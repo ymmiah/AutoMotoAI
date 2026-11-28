@@ -15,7 +15,7 @@ import secrets
 import tempfile
 from collections import defaultdict
 from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Literal
 
@@ -134,9 +134,10 @@ def summarise(book: FinanceBook) -> dict:
     months = {key: {
         "revenue": Decimal(0), "expenses": Decimal(0), "capital_in": Decimal(0),
         "capital_out": Decimal(0), "planned_revenue": Decimal(0), "planned_expenses": Decimal(0),
+        "planned_capital_in": Decimal(0), "planned_capital_out": Decimal(0),
     } for key in _monthly(book.period_from, book.period_to)}
     sums = {key: Decimal(0) for key in ("revenue", "expense", "capital_in", "capital_out")}
-    plans = {"revenue": Decimal(0), "expense": Decimal(0)}
+    plans = {key: Decimal(0) for key in ("revenue", "expense", "capital_in", "capital_out")}
     counts = {"actual": 0, "planned": 0}
     for entry in book.entries:
         amount = _money(entry.amount, "Transaction amount", positive=True)
@@ -149,7 +150,9 @@ def summarise(book: FinanceBook) -> dict:
         if entry.status == "planned":
             if entry.kind in plans:
                 plans[entry.kind] += amount
-                months[month]["planned_revenue" if entry.kind == "revenue" else "planned_expenses"] += amount
+                months[month][{"revenue": "planned_revenue", "expense": "planned_expenses",
+                               "capital_in": "planned_capital_in",
+                               "capital_out": "planned_capital_out"}[entry.kind]] += amount
             continue
         sums[entry.kind] += amount
         months[month][{"revenue": "revenue", "expense": "expenses",
@@ -176,13 +179,15 @@ def summarise(book: FinanceBook) -> dict:
             "cash_movement": _money_str(cash), "cash_balance": _money_str(running),
             "planned_revenue": _money_str(vals["planned_revenue"]),
             "planned_expenses": _money_str(vals["planned_expenses"]),
+            "planned_capital_in": _money_str(vals["planned_capital_in"]),
+            "planned_capital_out": _money_str(vals["planned_capital_out"]),
         })
     per_category = [
         {"category": name, "revenue": _money_str(values["revenue"]),
          "expenses": _money_str(values["expense"])}
         for name, values in sorted(categories.items())
     ]
-    ratio = (net_operating * 100 / sums["revenue"]).quantize(CENT) if sums["revenue"] else None
+    ratio = (net_operating * 100 / sums["revenue"]).quantize(CENT, rounding=ROUND_HALF_UP) if sums["revenue"] else None
     return {
         "name": book.name.strip(), "currency": book.currency,
         "period_from": book.period_from.isoformat(), "period_to": book.period_to.isoformat(),
@@ -193,7 +198,9 @@ def summarise(book: FinanceBook) -> dict:
         "capital_out": _money_str(sums["capital_out"]),
         "net_cash_movement": _money_str(net_operating + net_financing),
         "closing_cash": _money_str(closing), "planned_revenue": _money_str(plans["revenue"]),
-        "planned_expenses": _money_str(plans["expense"]), "entry_counts": counts,
+        "planned_expenses": _money_str(plans["expense"]),
+        "planned_capital_in": _money_str(plans["capital_in"]),
+        "planned_capital_out": _money_str(plans["capital_out"]), "entry_counts": counts,
         "months": monthly, "categories": per_category,
         "basis": "User-entered cash activity, not accrual accounts or statutory profit-and-loss.",
         "warnings": [
@@ -279,6 +286,8 @@ def _csv(book: FinanceBook, report: dict) -> bytes:
         ("Operating cash surplus (not statutory profit)", "operating_surplus"),
         ("Capital in", "capital_in"), ("Capital out", "capital_out"),
         ("Cash movement", "net_cash_movement"), ("Closing cash", "closing_cash"),
+        ("Planned revenue", "planned_revenue"), ("Planned expenses", "planned_expenses"),
+        ("Planned capital in", "planned_capital_in"), ("Planned capital out", "planned_capital_out"),
     ]:
         # Calculated monetary fields are trusted numeric strings. Preserve negative
         # values as numbers in Excel; only user-controlled report names need escaping.

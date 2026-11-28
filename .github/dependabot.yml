@@ -1,0 +1,11 @@
+# Keep GitHub Actions pins current so a pinned action never silently goes stale.
+# Security: Dependabot opens a PR for each new action release; pins stay
+# SHA-pinned in the workflows and the version comment next to the SHA is
+# updated by the same PR. Nothing here merges automatically.
+version: 2
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 10

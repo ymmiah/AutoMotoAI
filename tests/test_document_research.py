@@ -297,3 +297,34 @@ def test_malformed_pdf_fails_cleanly_without_creating_research_output(client):
     assert response.status_code == 422, response.text
     assert "Could not safely extract" in response.text
     assert path.read_bytes().startswith(b"%PDF-1.7")
+
+
+def test_index_mode_rejects_stale_pinned_sha(client):
+    # A pinned SHA is honoured on the index path exactly as on the
+    # ephemeral path: evidence must never cite a version the user did
+    # not select, even when the index already holds the newer version.
+    p = make_text("pinned-v1.txt", "The research budget for 2025 was £120,000. " * 40)
+    v1 = pinned(p)
+    assert client.post(BASE + "/index", headers=AUTH,
+                       json={"sources": [v1], "adapter": "hashed"}).status_code == 200
+    p.write_text("The revised research budget is £95,000. " * 40, encoding="utf-8")
+    assert client.post(BASE + "/index", headers=AUTH,
+                       json={"sources": [pinned(p)], "adapter": "hashed"}).status_code == 200
+    response = client.post(BASE + "/query", headers=AUTH, json={
+        "query": "What is the research budget?", "sources": [v1],
+        "mode": "evidence", "use_index": True})
+    assert response.status_code == 409, response.text
+
+
+def test_malformed_docx_fails_cleanly_with_422(client):
+    import zipfile
+
+    path = sandbox.default_root() / "uploads" / "malformed.docx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>truncated")
+    response = client.post(BASE + "/query", headers=AUTH,
+                           json=request("research budget", [pinned(path)]))
+    assert response.status_code == 422, response.text
+    assert "Could not safely extract" in response.text

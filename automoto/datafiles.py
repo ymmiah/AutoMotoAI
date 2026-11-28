@@ -290,9 +290,51 @@ _FUNCS = {"month", "year", "day", "quarter", "weekday", "yearmonth", "date", "ro
           "strip", "len", "int", "float", "str"}
 
 
+_MAX_POW_EXPONENT = 1000
+_MAX_POW_DIGITS = 1000
+
+
+def _pow_magnitude(x):
+    """Largest |value| in a scalar or Series, as a float, or None if not numeric."""
+    if hasattr(x, "abs"):  # pandas Series
+        try:
+            vals = x.dropna()
+            if len(vals) == 0:
+                return 0.0
+            return abs(float(vals.abs().max()))
+        except (TypeError, ValueError):
+            return None
+    try:
+        return abs(float(x))
+    except (TypeError, ValueError):
+        return None
+
+
+def _check_pow(a, b):
+    """Refuse a power before computing it when the result would be absurd.
+
+    ``10 ** 10 ** 9`` is a 1-billion-digit integer: computing it hangs the run
+    (and chained powers grow doubly-exponentially). Estimate the size first:
+    log10|a**b| = b * log10|a|.
+    """
+    import math
+
+    exp = _pow_magnitude(b)
+    if exp is None:
+        return
+    if exp > _MAX_POW_EXPONENT:
+        raise DataError(f"exponent too large (max {_MAX_POW_EXPONENT})")
+    base = _pow_magnitude(a)
+    if base is None or base <= 1:
+        return
+    if exp * math.log10(base) > _MAX_POW_DIGITS:
+        raise DataError(f"power result too large (over {_MAX_POW_DIGITS} digits)")
+
+
 def derive(df, columns: dict):
     """{'Revenue': '[Units] * [Unit Price]', 'Month': 'yearmonth([Order Date])'} - columns in [brackets] or bare
-    names; + - * / // % **, numbers, strings and the functions above. Parsed with ``ast``; nothing is executed."""
+    names; + - * / // % **, numbers, strings and the functions above. Parsed with ``ast``; nothing is executed.
+    Powers are bounded (exponent <= 1000, result <= 1000 digits) so one expression cannot hang the run."""
     import ast
 
     pd = _pd()
@@ -325,6 +367,8 @@ def derive(df, columns: dict):
                 return df[_col(df, node.id)]
             if isinstance(node, ast.BinOp):
                 a, b = ev(node.left), ev(node.right)
+                if isinstance(node.op, ast.Pow):
+                    _check_pow(a, b)
                 ops = {ast.Add: lambda: a + b, ast.Sub: lambda: a - b, ast.Mult: lambda: a * b, ast.Div: lambda: a / b,
                        ast.FloorDiv: lambda: a // b, ast.Mod: lambda: a % b, ast.Pow: lambda: a ** b}
                 f = ops.get(type(node.op))
@@ -332,8 +376,8 @@ def derive(df, columns: dict):
                     raise DataError("operator not allowed")
                 try:
                     return f()
-                except TypeError as exc:
-                    raise DataError(f"type error in {expr!r}: {exc} (numbers stored as text? check the delimiter/decimal)") from None
+                except (TypeError, ZeroDivisionError, OverflowError) as exc:
+                    raise DataError(f"cannot compute {expr!r}: {exc} (numbers stored as text? check the delimiter/decimal)") from None
             if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
                 v = ev(node.operand)
                 return -v if isinstance(node.op, ast.USub) else v
@@ -432,7 +476,10 @@ def apply_filters(df, filters: Iterable[dict] | None):
         elif op == "notnull":
             m = s.notna()
         elif op == "between":
-            lo, hi = (v if isinstance(v, list) else str(v).split(","))[:2]
+            bounds = v if isinstance(v, list) else str(v).split(",")
+            if len(bounds) != 2:
+                raise DataError("between needs exactly two values, e.g. [1, 10] or '1,10'")
+            lo, hi = bounds
             m = (s >= _coerce(s, lo)) & (s <= _coerce(s, hi))
         else:
             v = _coerce(s, v)
@@ -643,13 +690,7 @@ def load_structured(p: Path) -> Any:
             raise DataError(f"invalid YAML: {str(exc)[:300]}") from None
         return docs[0] if len(docs) == 1 else docs
     if k == "toml":
-        try:
-            import tomllib
-        except ImportError:  # Python 3.10
-            try:
-                import tomli as tomllib  # type: ignore[no-redef]
-            except ImportError:
-                raise DataError("TOML on Python 3.10 needs tomli - pip install tomli") from None
+        import tomllib  # stdlib since Python 3.11 (minimum supported version)
         try:
             return tomllib.loads(text)
         except Exception as exc:

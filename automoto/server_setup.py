@@ -43,7 +43,7 @@ def check(port: int = 8765) -> dict:
     hw = local_llm.hardware()
     du = shutil.disk_usage(str(sandbox.default_root()))
     items = [
-        ("Python 3.10+", sys.version_info >= (3, 10), platform.python_version()),
+        ("Python 3.11+", sys.version_info >= (3, 11), platform.python_version()),
         (f"{brand.name()} installed", True, __version__),
         (f"Port {port} free", _port_free(port), "free" if _port_free(port) else f"something already uses port {port}"),
         ("Docker", bool(shutil.which("docker")), shutil.which("docker") or "not installed (only needed for Docker/Oracle)"),

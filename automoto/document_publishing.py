@@ -182,6 +182,9 @@ def publishing_spec(name: str, markdown: str, spec: dict[str, Any],
         warnings.append("Contents requested without headings.")
     if publication.contents_page and not office_build.lo_available():
         warnings.append("Contents page numbers require a Word field update or local LibreOffice.")
-    if re.search(r"\[[^\]\n]{2,70}\]", markdown):
+    # Citation markers are not template placeholders: strip the resolved
+    # [@id] markers before looking for leftover bracketed template text,
+    # so a correctly cited document is not falsely warned about.
+    if re.search(r"\[[^\]\n]{2,70}\]", CITE_RE.sub("", markdown)):
         warnings.append("Bracketed template placeholders remain; check them before publishing.")
     return output, warnings

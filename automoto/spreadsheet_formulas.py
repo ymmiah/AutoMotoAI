@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from decimal import Decimal, DivisionByZero, InvalidOperation, localcontext
+from decimal import Decimal, DivisionByZero, InvalidOperation, ROUND_HALF_UP, localcontext
 from typing import Any
 
 MAX_FORMULA_LENGTH = 300
@@ -174,6 +174,27 @@ def _within(value: Decimal) -> Decimal:
     return value
 
 
+def _excel_round(value: Decimal) -> Decimal:
+    """Round to Excel's 15 significant decimal digits.
+
+    Applied only where Excel's precision shows: presented results and comparisons.
+    Intermediates keep full precision, so chained arithmetic does not drift the way
+    rounding every step would (1/3*3 is 1 in Excel, 0.999... at 28 digits).
+    """
+    if value == 0:
+        return Decimal(0)
+    return value.quantize(Decimal(1).scaleb(value.adjusted() - 14), rounding=ROUND_HALF_UP)
+
+
+def _type_rank(value: Any) -> int:
+    """Excel comparison ordering across types: number < text < logical."""
+    if isinstance(value, bool):
+        return 2
+    if isinstance(value, str):
+        return 1
+    return 0
+
+
 def _decimal(value: Any) -> Decimal:
     if isinstance(value, Decimal):
         return value
@@ -190,6 +211,7 @@ def _display(value: Any) -> str | bool | None:
     if isinstance(value, Decimal):
         if not value.is_finite():
             raise FormulaError("#NUM!", "Non-finite result.")
+        value = _excel_round(value)
         return format(value.normalize(), "f") if value else "0"
     return value
 
@@ -307,8 +329,16 @@ def calculate(workbook: dict[str, Any]) -> dict[str, Any]:
             if op in ("=", "<>", "<", ">", "<=", ">="):
                 if isinstance(left, str) and isinstance(right, str):
                     a, b = left.casefold(), right.casefold()
+                elif isinstance(left, str) or isinstance(right, str):
+                    # Excel never coerces text in a comparison: text is never equal to a
+                    # number or a logical, and ordering follows type (number < text < logical).
+                    if op == "=":
+                        return False
+                    if op == "<>":
+                        return True
+                    a, b = _type_rank(left), _type_rank(right)
                 else:
-                    a, b = _decimal(left), _decimal(right)
+                    a, b = _excel_round(_decimal(left)), _excel_round(_decimal(right))
                 return {"=": a == b, "<>": a != b, "<": a < b,
                         ">": a > b, "<=": a <= b, ">=": a >= b}[op]
             a, b = _decimal(left), _decimal(right)

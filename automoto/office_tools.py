@@ -49,7 +49,11 @@ def create_docx(ctx: ToolContext, path: str, spec: Any) -> str:
 def create_xlsx(ctx: ToolContext, path: str, spec: Any) -> str:
     from automoto import office_build
 
-    return office_build.create_xlsx(_spec(spec), office.resolve_out(path, XLSX))
+    # The agent tool advertises formulas ("cells starting with = are
+    # formulas"), so it opts in explicitly. The Document Assistant API paths
+    # stay literal-by-default: their cell text is request data, not a
+    # deliberate formula.
+    return office_build.create_xlsx(_spec(spec), office.resolve_out(path, XLSX), formulas=True)
 
 
 @_wrap
@@ -79,7 +83,10 @@ def edit(ctx: ToolContext, path: str, replace: list | None = None, cells: dict |
          append: list | None = None, notes: dict | None = None) -> str:
     from automoto import office_build
 
-    return office_build.edit(office.resolve_in(path), replace=replace, cells=cells, append=append, notes=notes)
+    # As with create_xlsx: this tool advertises cells like '=SUM(…)', so it
+    # opts in to live formulas explicitly.
+    return office_build.edit(office.resolve_in(path), replace=replace, cells=cells, append=append,
+                             notes=notes, formulas=True)
 
 
 @_wrap

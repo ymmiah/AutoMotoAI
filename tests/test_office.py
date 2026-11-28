@@ -121,16 +121,69 @@ XLSX_SPEC = {"sheets": [{"name": "Model", "rows": [["Month", "Revenue", "Cost", 
 
 def test_xlsx_build_and_read(ws):
     out = ws / "m.xlsx"
-    msg = office_build.create_xlsx(XLSX_SPEC, out)
+    msg = office_build.create_xlsx(XLSX_SPEC, out, formulas=True)
     assert "4 rows, 5 formulas, 1 chart" in msg
     import openpyxl
 
     wb = openpyxl.load_workbook(out)
     s = wb["Model"]
-    assert s["D2"].value == "=B2-C2" and s["B2"].number_format == "£#,##0" and s.freeze_panes == "A2"
+    assert s["D2"].value == "=B2-C2" and s["D2"].data_type == "f" and s["B2"].number_format == "£#,##0" and s.freeze_panes == "A2"
     assert len(s._charts) == 1 and s.data_validations.dataValidation
     text = office.read(str(out))
     assert "Model" in text and "=SUM(B2:B3)" in text
+
+
+def test_xlsx_formula_like_cells_are_literal_text_by_default(ws):
+    out = ws / "literal.xlsx"
+    office_build.create_xlsx(
+        {"sheets": [{"name": "S", "rows": [["=2+2", "+3", "@x", "\t=cmd", "plain"]]}]}, out)
+    import openpyxl
+
+    wb = openpyxl.load_workbook(out)
+    s = wb.active
+    for addr in ("A1", "B1", "C1", "D1"):
+        assert s[addr].data_type == "s", addr
+    assert s["A1"].value == "=2+2" and s["B1"].value == "+3"
+    assert s["E1"].value == "plain"
+    # explicit opt-in still writes a live formula
+    out2 = ws / "formulas.xlsx"
+    office_build.create_xlsx(
+        {"sheets": [{"name": "S", "rows": [["=2+2"]]}]}, out2, formulas=True)
+    assert openpyxl.load_workbook(out2).active["A1"].data_type == "f"
+
+
+def test_xlsx_edit_cells_are_literal_text_by_default(ws):
+    out = ws / "e2.xlsx"
+    office_build.create_xlsx({"sheets": [{"name": "S", "rows": [["a", "b"]]}]}, out)
+    office_build.edit(out, cells={"S!A1": "=9+9"})
+    import openpyxl
+
+    cell = openpyxl.load_workbook(out).active["A1"]
+    assert cell.value == "=9+9" and cell.data_type == "s"
+    office_build.edit(out, replace=[{"old": "b", "new": "=1+1"}])
+    cell = openpyxl.load_workbook(out).active["B1"]
+    assert cell.value == "=1+1" and cell.data_type == "s"
+
+
+def test_office_tools_keep_advertised_formulas_live(ws):
+    # The agent tools advertise formulas ("=SUM(…)"), so they opt in
+    # explicitly — unlike the Document Assistant API paths, which stay
+    # literal-by-default because their cell text is request data.
+    import openpyxl
+
+    t = tools.build()
+    ctx = tools.ToolContext()
+    ok, out = tools.call(t["office_create_xlsx"], ctx, {
+        "path": "scratch/tool.xlsx",
+        "spec": {"sheets": [{"name": "S", "rows": [[1, 2, "=SUM(A1:B1)"]]}]}})
+    assert ok, out
+    cell = openpyxl.load_workbook(ws / "scratch" / "tool.xlsx").active["C1"]
+    assert cell.value == "=SUM(A1:B1)" and cell.data_type == "f"
+    ok, out = tools.call(t["office_edit"], ctx, {
+        "path": "scratch/tool.xlsx", "cells": {"S!C1": "=SUM(A1:B1)*2"}})
+    assert ok, out
+    cell = openpyxl.load_workbook(ws / "scratch" / "tool.xlsx").active["C1"]
+    assert cell.value == "=SUM(A1:B1)*2" and cell.data_type == "f"
 
 
 def test_xlsx_bad_sheet_name(ws):
@@ -270,7 +323,7 @@ def test_convert_docx_to_pdf_and_toc_pages(ws, png):
 def test_recalc_reports_values_and_errors(ws):
     out = ws / "m.xlsx"
     spec = {"sheets": [{"name": "S", "rows": [["a", "b", "c"], [10, 0, "=A2/B2"], [5, 2, "=A3*B3"], ["", "", "=Missing!A1"]]}]}
-    office_build.create_xlsx(spec, out)
+    office_build.create_xlsx(spec, out, formulas=True)
     r = office.recalc(str(out), save=True)
     assert "recalculated 3 formula(s)" in r and "S!C3 =A3*B3 = 10" in r
     assert "#DIV/0!" in r and "error(s)" in r

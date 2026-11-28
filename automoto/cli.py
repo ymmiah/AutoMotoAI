@@ -162,7 +162,11 @@ def cmd_ask(args) -> int:
     console = _console()
     content: list | str = args.question
     if args.image:
-        content = [{"type": "text", "text": args.question}] + [_image_part(i) for i in args.image]
+        try:
+            content = [{"type": "text", "text": args.question}] + [_image_part(i) for i in args.image]
+        except OSError as exc:
+            _print(console, f"✗ {exc}", "red")
+            return 2
     try:
         ans = ask([{"role": "user", "content": content}], prefer=args.prefer,
                   system=system_prompt(desktop=False))
@@ -222,9 +226,9 @@ def cmd_chat(args) -> int:
 # -- v5 agent ----------------------------------------------------------------------
 def _terminal_approver(console):
     def approve(call, decision) -> bool:
-        from automoto.loop import format_args
+        from automoto.loop import format_args, mask_args
 
-        _print(console, f"   ⚠  {call['name']} {format_args(call['args'], 300)}", "yellow")
+        _print(console, f"   ⚠  {call['name']} {format_args(mask_args(call['args']), 300)}", "yellow")
         _print(console, f"      {decision.level}: {decision.reason}", "dim")
         try:
             ans = input("      Approve? [y/N] ").strip().lower()
@@ -295,7 +299,11 @@ def cmd_do(args) -> int:
     console = _console()
     content: list | str = args.goal
     if args.image:
-        content = [{"type": "text", "text": args.goal}] + [_image_part(i) for i in args.image]
+        try:
+            content = [{"type": "text", "text": args.goal}] + [_image_part(i) for i in args.image]
+        except OSError as exc:
+            _print(console, f"✗ {exc}", "red")
+            return 2
     agent = _agent(args, desktop=config.desktop_enabled())
     res = agent.run([{"role": "user", "content": content}], approver=_terminal_approver(console),
                     on_event=_event_printer(console), prefer=args.prefer, max_steps=args.max_steps)
@@ -407,7 +415,12 @@ def cmd_memory(args) -> int:
     if args.action == "add" and args.text:
         print(m.remember(" ".join(args.text)))
     elif args.action == "forget" and args.text:
-        print("forgotten" if m.forget(int(args.text[0])) else "no such memory")
+        try:
+            memory_id = int(args.text[0])
+        except ValueError:
+            print(f"memory id must be a number, not {args.text[0]!r}")
+            return 1
+        print("forgotten" if m.forget(memory_id) else "no such memory")
     else:
         for f in m.facts():
             print(f"#{f['id']} {f['text']}")
@@ -477,6 +490,9 @@ def cmd_open(_args) -> int:
     except (OSError, ValueError):
         print("No running AutoMoto server found - start it with `automoto serve`.")
         return 1
+    if not isinstance(info, dict) or "url" not in info or "token" not in info:
+        print("No running AutoMoto server found - start it with `automoto serve`.")
+        return 1
     req = urllib.request.Request(info["url"].rstrip("/") + "/api/session/launch", method="POST", data=b"{}",
                                  headers={"X-AutoMoto-Token": info["token"], "Content-Type": "application/json"})
     try:
@@ -484,7 +500,7 @@ def cmd_open(_args) -> int:
             raise OSError("session file URL is not a loopback address")
         with urllib.request.urlopen(req, timeout=5) as r:  # nosec B310 - loopback http URL checked above
             url = json.loads(r.read())["url"]
-    except OSError as exc:
+    except (OSError, KeyError, ValueError) as exc:
         print(f"Server not reachable at {info['url']}: {exc}")
         return 1
     if getattr(_args, "print_link", False):

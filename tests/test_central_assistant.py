@@ -218,7 +218,7 @@ def test_memory_edit_endpoint(ws):
 # -- server helper ----------------------------------------------------------------------------------
 def test_server_setup_check_plan_write(ws):
     chk = json.loads(server_setup.server_setup(CTX, action="check"))
-    assert {c["check"] for c in chk["checks"]} >= {"Python 3.10+", "Docker"}
+    assert {c["check"] for c in chk["checks"]} >= {"Python 3.11+", "Docker"}
     for target in server_setup.TARGETS:
         p = json.loads(server_setup.server_setup(CTX, action="plan", target=target))
         assert p["steps"] and "approval" in p["note"]

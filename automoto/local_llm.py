@@ -857,14 +857,14 @@ _THINK = re.compile(r"<think>.*?</think>\s*", re.S)
 def strip_thinking(text: str) -> str:
     """Drop private reasoning. Closed ``<think>`` blocks go; an unclosed tag (the reply was cut off)
     drops the unfinished reasoning and keeps any answer written before it. A stray ``</think>``
-    keeps only the answer after it."""
+    with no opening tag is removed on its own: the answer written before it is kept, never deleted."""
     if not text:
         return ""
     if "<think>" not in text and "</think>" not in text:
         return text
     text = _THINK.sub("", text)
     if "</think>" in text:
-        text = text.split("</think>", 1)[-1]
+        text = text.replace("</think>", "")
     if "<think>" in text:
         text = text.split("<think>", 1)[0]
     return text.strip()

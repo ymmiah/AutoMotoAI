@@ -1323,10 +1323,7 @@ def rename_undo(root: Path, undo_id: str) -> dict:
 
 
 # ------------------------------------------------------------------ V40 packages, bindings, generated code
-try:
-    import tomllib as _toml
-except ImportError:  # Python 3.10
-    _toml = None
+import tomllib as _toml  # stdlib since Python 3.11 (minimum supported version)
 
 
 def _tomlish(text: Optional[str]) -> dict:

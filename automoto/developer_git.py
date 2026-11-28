@@ -23,6 +23,7 @@ import hashlib
 import os
 import re
 import subprocess
+import tempfile
 import threading
 from pathlib import Path, PurePosixPath
 from typing import Literal
@@ -53,13 +54,14 @@ SAFE_ENV_FILES = re.compile(r"(?i)(^|/)\.env\.(example|sample|template|dist)$")
 # credential helpers are overridden on every call instead (see OVERRIDES / _env).
 DANGEROUS_CONFIG = re.compile(
     r"^(filter\..+\.(clean|smudge|process)|diff\..+\.(textconv|command)|merge\..+\.driver|"
-    r"include\.path|includeif\..+|core\.worktree|gpg\..*program)$", re.I)
+    r"include\.path|includeif\..+|core\.worktree|extensions\.worktreeconfig|gpg\..*program)$", re.I)
 OVERRIDES = [
     "-c", "core.fsmonitor=false", "-c", "core.untrackedCache=false",
     "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false",
     "-c", "protocol.allow=never", "-c", "core.pager=cat", "-c", "credential.helper=",
     "-c", "core.sshCommand=false", "-c", "diff.external=", "-c", "core.quotepath=false",
     "-c", "advice.detachedHead=false", "-c", "init.defaultBranch=main",
+    "-c", "extensions.worktreeConfig=false",
 ]
 
 
@@ -169,6 +171,28 @@ def _repo_state(root: Path) -> bool:
     return dot.is_dir()
 
 
+def _config_worktree_keys(root: Path) -> list[str]:
+    """Key names from .git/config.worktree, if that file exists.
+
+    ``git config --local --list`` never shows these keys, so a worktree config
+    that defines commands (filters, drivers, ...) would otherwise be invisible
+    to the safety checks. Read the file explicitly with ``--file``; an unreadable
+    or linked file is refused by the caller.
+    """
+    path = root / ".git" / "config.worktree"
+    if not path.exists():
+        return []
+    if path.is_symlink():
+        raise HTTPException(403, "Repository config cannot be a symbolic link.")
+    done = _run(root, ["config", "--file", str(path), "--no-includes", "--name-only", "--list"],
+                check=False)
+    if done.returncode != 0:
+        raise HTTPException(403, "Repository worktree config cannot be read; " + brand.short()
+                            + " will not run Git here.")
+    return [line.strip() for line in done.stdout.decode("utf-8", errors="replace").splitlines()
+            if line.strip()]
+
+
 def _check_config(root: Path) -> None:
     config = root / ".git" / "config"
     if config.is_symlink():
@@ -179,6 +203,12 @@ def _check_config(root: Path) -> None:
     if bad:
         raise HTTPException(403, "This repository's settings run extra programs (" + ", ".join(bad[:4])
                             + "). " + brand.short() + " will not run Git here; use your own terminal.")
+    bad_worktree = sorted({key for key in _config_worktree_keys(root)
+                           if DANGEROUS_CONFIG.match(key)})
+    if bad_worktree:
+        raise HTTPException(403, "This repository's worktree settings run extra programs ("
+                            + ", ".join(bad_worktree[:4]) + "). " + brand.short()
+                            + " will not run Git here; use your own terminal.")
 
 
 def _repo(project: str, *, trusted: bool = False, need_repo: bool = True) -> tuple[Path, bool]:
@@ -577,8 +607,21 @@ def resolve(request: Request, body: ResolveIn):
             raise HTTPException(422, "No conflict markers found. Edit the file, then stage it.")
         resolved = resolve_text(text, list(choices))
         target = studio._path(root, rel)
-        tmp = target.with_name("." + target.name + ".automoto-resolve")
-        tmp.write_bytes(resolved.encode("utf-8"))
-        os.replace(tmp, target)
+        # Exclusive, unpredictable temp file: a planted symlink at the old
+        # predictable ".<name>.automoto-resolve" path used to make resolve()
+        # overwrite an arbitrary outside file on os.replace().
+        fd, tmp_name = tempfile.mkstemp(prefix="." + target.name + ".automoto-resolve-",
+                                        dir=str(target.parent))
+        tmp = Path(tmp_name)
+        try:
+            with os.fdopen(fd, "wb") as stream:
+                stream.write(resolved.encode("utf-8"))
+            os.replace(tmp, target)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
         _run(root, ["add", "--", rel])
         return _status(root)

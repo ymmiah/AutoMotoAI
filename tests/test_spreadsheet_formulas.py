@@ -60,6 +60,26 @@ def test_arithmetic_precedence_references_and_dependencies(client):
     assert result.json()["errors"] == []
 
 
+def test_excel_comparison_and_precision_semantics(client):
+    # unary minus binds looser than power, as in Excel: -2^2 is -(2^2)
+    # unlike types are never equal and order by type (number < text < logical),
+    # instead of raising #VALUE!; chained arithmetic keeps Excel's 15-digit precision
+    result = calculate(client, [
+        ["=-2^2", '=1="1"', '="a"<1', "=1/3*3", "=1/3*3=1", '=1<"a"', "=TRUE=1", "=0.1+0.2"],
+    ])
+    assert result.status_code == 200, result.text
+    values = by_cell(result.json())
+    assert values["A1"]["value"] == "-4"
+    assert values["B1"]["value"] is False
+    assert values["C1"]["value"] is False
+    assert values["D1"]["value"] == "1"
+    assert values["E1"]["value"] is True
+    assert values["F1"]["value"] is True
+    assert values["G1"]["value"] is True
+    assert values["H1"]["value"] == "0.3"
+    assert result.json()["errors"] == []
+
+
 def test_aggregates_blank_and_text_values(client):
     result = calculate(client, [
         [2, "ignored", None, 8],

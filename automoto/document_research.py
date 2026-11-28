@@ -126,7 +126,8 @@ def _snapshot(source: PinnedSource) -> tuple[list[tuple[str, int | None, str]], 
                     break
     except HTTPException:
         raise
-    except (OSError, ValueError, TypeError, UnicodeError, KeyError, IndexError, EOFError, PdfReadError) as exc:
+    except (OSError, ValueError, TypeError, UnicodeError, KeyError, IndexError,
+            EOFError, PdfReadError, AttributeError) as exc:
         raise HTTPException(422, "Could not safely extract this source: " + str(exc)[:160]) from None
     bounded = []
     remaining = MAX_SOURCE_CHARS
@@ -360,6 +361,11 @@ def query_documents(body: ResearchIn, request: Request):
         # Sources are SHA-checked inside the index; changed files are
         # excluded and reported instead of being searched stale. An empty
         # source list searches every live document in the index.
+        # A pinned SHA is honoured here exactly as on the ephemeral path:
+        # evidence must never cite a version the user did not select.
+        for src in body.sources:
+            if _sha(_source_path(src.path)) != src.sha256:
+                raise HTTPException(409, "Research source has changed; reselect it before searching.")
         found = DocumentIndex().search(
             body.query, top_k=MAX_EVIDENCE,
             paths=[src.path for src in body.sources] or None)
@@ -369,6 +375,9 @@ def query_documents(body: ResearchIn, request: Request):
         retrieval = "hybrid-index"
         if stale_sources:
             partial.extend(stale_sources)
+        for src in body.sources:
+            if _sha(_source_path(src.path)) != src.sha256:
+                raise HTTPException(409, "A source changed while evidence was being prepared.")
     else:
         if not body.sources or len(body.sources) > MAX_SOURCES:
             raise HTTPException(

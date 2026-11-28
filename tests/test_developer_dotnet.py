@@ -73,7 +73,7 @@ def test_static_dotnet_console_inspection_does_not_run_sdk(workspace):
     assert data["safe_to_offer_builds"], data["warnings"]
     assert data["primary_project"] == "V22.Console.csproj"
     assert data["projects"][0]["sdk"] == "Microsoft.NET.Sdk"
-    assert data["projects"][0]["target_frameworks"] == ["net8.0"]
+    assert data["projects"][0]["target_frameworks"] == ["net10.0"]
     assert data["projects"][0]["output_type"] == "Exe"
     assert data["installed_sdk_version"] is None
     assert data["source_sha256"] and data["manifest_sha256"]

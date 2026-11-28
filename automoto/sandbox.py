@@ -86,7 +86,8 @@ _SYSTEM_DIRS = ["/etc", "/bin", "/sbin", "/usr", "/boot", "/dev", "/proc", "/sys
                 "C:/Windows", "C:/Program Files", "C:/Program Files (x86)", "C:/ProgramData"]
 _SECRET_NAME = re.compile(
     r"^(\.env(?!\.(example|sample|template|dist)$)(\..+)?|id_(rsa|dsa|ecdsa|ed25519)(\.pub)?|\.netrc|\.pgpass|\.git-credentials|\.npmrc|\.pypirc|"
-    r"(credentials|secrets?|service[-_]account)(\.[\w-]+)?\.(json|ya?ml|toml|ini)|.*\.(pem|key|p12|pfx|kdbx|keychain|keychain-db|ovpn))$",
+    r"(credentials|secrets?|service[-_]account)(\.[\w-]+)?\.(json|ya?ml|toml|ini)|.*\.(pem|key|p12|pfx|kdbx|keychain|keychain-db|ovpn))"
+    r"(?:\.(?:bak|old|orig|tmp|save|backup|copy|swp)|~)*$",
     re.I)
 
 

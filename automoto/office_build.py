@@ -604,7 +604,32 @@ def markdown_to_spec(md: str) -> dict[str, Any]:
 _RANGE = re.compile(r"^([A-Z]{1,3})(\d+)(:([A-Z]{1,3})(\d+))?$")
 
 
-def create_xlsx(spec: dict[str, Any], out: Path) -> str:
+def _is_formula_like(value: str) -> bool:
+    """True when a string would become a live formula (or a CSV-style injection) if stored verbatim.
+
+    Mirrors the invoice export guard: a leading ``=``, ``+``, ``-`` or ``@`` (after whitespace),
+    or a leading tab/CR/LF, is treated as data, never as a formula.
+    """
+    return value.lstrip().startswith(("=", "+", "-", "@")) or value.startswith(("\t", "\r", "\n"))
+
+
+def _set_cell_literal(cell, value, *, formulas: bool = False):
+    """Assign a cell value, forcing formula-like text to stay literal text.
+
+    openpyxl stores any ``=``-prefixed string as a live formula; setting ``data_type = "s"``
+    afterwards (the same trick the spreadsheet studio uses for user-controlled identifiers)
+    stores it as a plain string instead, so it can never execute on open in Excel.
+    Literal is the default: cell text arriving from a document, a model reply or a user
+    request is data, not code. Callers that deliberately build a formula workbook pass
+    ``formulas=True`` — the same opt-in the spreadsheet studio's ``calculation_mode``
+    already uses.
+    """
+    cell.value = value
+    if not formulas and isinstance(value, str) and _is_formula_like(value):
+        cell.data_type = "s"
+
+
+def create_xlsx(spec: dict[str, Any], out: Path, *, formulas: bool = False) -> str:
     import openpyxl
     from openpyxl.chart import BarChart, LineChart, PieChart, Reference, ScatterChart, Series
     from openpyxl.formatting.rule import CellIsRule, ColorScaleRule, DataBarRule, FormulaRule
@@ -639,9 +664,10 @@ def create_xlsx(spec: dict[str, Any], out: Path) -> str:
             if not isinstance(row, list):
                 raise OfficeError("each row must be a list")
             for j, v in enumerate(row):
-                cell = ws.cell(row=r0 + i, column=c0 + j, value=v)
+                cell = ws.cell(row=r0 + i, column=c0 + j)
+                _set_cell_literal(cell, v, formulas=formulas)
                 cell.font = Font(name=font_name, size=11)
-                if isinstance(v, str) and v.startswith("="):
+                if formulas and isinstance(v, str) and v.startswith("="):
                     nform += 1
         header = sh.get("header", True) and rows
         ncols = max((len(r) for r in rows), default=0)
@@ -1094,7 +1120,8 @@ def _add_picture(slide, img: Path, left, top, width, height, alt=None):
 
 # ======================================================================================== edit
 def edit(path: Path, replace: list[dict[str, str]] | None = None, cells: dict[str, Any] | None = None,
-         append: list[Any] | None = None, notes: dict[str, str] | None = None) -> str:
+         append: list[Any] | None = None, notes: dict[str, str] | None = None,
+         formulas: bool = False) -> str:
     ext = path.suffix.lower()
     inspect_file(path)
     changes = 0
@@ -1149,14 +1176,18 @@ def edit(path: Path, replace: list[dict[str, str]] | None = None, cells: dict[st
         for ref, v in (cells or {}).items():
             sheet, _, addr = ref.rpartition("!")
             ws = wb[sheet.strip("'")] if sheet else wb.active
-            ws[addr] = v
+            _set_cell_literal(ws[addr], v, formulas=formulas)
             changes += 1
         for r in replace or []:
             for ws in wb.worksheets:
                 for row in ws.iter_rows():
                     for c in row:
                         if isinstance(c.value, str) and r["old"] in c.value:
-                            c.value = c.value.replace(r["old"], r["new"])
+                            was_formula = c.data_type == "f"
+                            new = c.value.replace(r["old"], r["new"])
+                            c.value = new
+                            if not formulas and not was_formula and _is_formula_like(new):
+                                c.data_type = "s"
                             changes += 1
         wb.save(str(path))
     elif ext == ".pptx":

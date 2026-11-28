@@ -16,7 +16,10 @@ from typing import Any
 
 SECRETISH = re.compile(r"(passw|pass ?code|passcode|pin\b|api[ _-]?key|token|secret|private key|ssh|otp|2fa|"
                        r"\bkey is\b|sk-[a-z0-9]|ghp_|bearer|credit card|card number|cvv|iban|sort code|"
-                       r"national insurance|ssn|social security|@[a-z0-9-]+\.[a-z]|\d{6,}|\+\d{2,})", re.I)
+                       r"national insurance|ssn|social security|@[a-z0-9-]+\.[a-z]|\d{6,}|\+\d{2,}|"
+                       # A short number next to a code word is a door/safe/gate code, not a fact.
+                       r"\b(?:code|combination|lock)\b[^0-9]{0,25}\b\d{4,5}\b|"
+                       r"\b\d{4,5}\b[^0-9]{0,25}\b(?:code|combination|lock)\b)", re.I)
 _SENT = re.compile(r"(?<=[.!?;\n])\s+|\n")
 _CLEAN = re.compile(r"[\s,.;:!]+$")
 _NOT_THINGS = r"(?!(?:it|this|that|these|those|the answer|your|you|to know|to ask|so|very|really|a lot)\b)"
@@ -47,7 +50,11 @@ RULES: list[tuple[re.Pattern[str], str | None, str, str]] = [
 
 
 def _ok(s: str) -> bool:
-    return bool(s) and not SECRETISH.search(s)
+    if not s or SECRETISH.search(s):
+        return False
+    # A bare short number ("remember 4821") is a code on its own, not a fact.
+    bare = s.strip().strip("\"'`")
+    return not (bare.isdigit() and 4 <= len(bare) <= 6)
 
 
 def extract(text: str) -> list[dict[str, Any]]:

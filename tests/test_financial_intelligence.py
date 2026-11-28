@@ -129,6 +129,39 @@ def test_planned_only_cannot_be_mistaken_for_real_revenue(client):
     assert summary["planned_expenses"] == "100.00"
 
 
+def test_planned_capital_is_reported_not_silently_dropped(client):
+    value = book()
+    value["entries"] = [
+        entry("loan", "2026-01-05", "capital_in", "5000.00", status="planned", category="Capital"),
+        entry("repay", "2026-01-06", "capital_out", "1000.00", status="planned", category="Capital"),
+        entry("sale", "2026-01-07", "revenue", "100.00", status="planned", category="Sales"),
+    ]
+    summary = analyse(client, value).json()
+    assert summary["planned_revenue"] == "100.00"
+    assert summary["planned_capital_in"] == "5000.00"
+    assert summary["planned_capital_out"] == "1000.00"
+    assert summary["months"][0]["planned_capital_in"] == "5000.00"
+    assert summary["months"][0]["planned_capital_out"] == "1000.00"
+    assert summary["capital_in"] == "0.00" and summary["capital_out"] == "0.00"
+    csv_export = client.post(API + "/export", headers=AUTH,
+                             json={**value, "format": "csv"})
+    assert csv_export.status_code == 200, csv_export.text
+    output = (sandbox.default_root() / csv_export.json()["path"]).read_text(encoding="utf-8-sig")
+    rows = list(csv.reader(io.StringIO(output)))
+    assert ["Planned capital in", "5000.00"] in rows
+    assert ["Planned capital out", "1000.00"] in rows
+
+
+def test_operating_margin_rounds_half_up(client):
+    value = book()
+    value["entries"] = [
+        entry("sale", "2026-01-05", "revenue", "3200.00", category="Sales"),
+        entry("rent", "2026-01-06", "expense", "3100.00", category="Rent"),
+    ]
+    summary = analyse(client, value).json()
+    assert summary["operating_margin_percent"] == "3.13"  # 3.125% rounds half-up, not half-even 3.12
+
+
 def test_private_immutable_snapshots_and_isolation(client):
     saved = client.post(API + "/save", headers=AUTH, json=book())
     assert saved.status_code == 200, saved.text

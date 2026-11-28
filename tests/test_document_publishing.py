@@ -208,3 +208,17 @@ def test_v4_no_external_lookups_and_no_mutation_by_citation_compiler():
     assert items[0]["type"]=="references"
     assert len(items[0]["items"])==2
     assert not warnings
+
+
+def test_v4_cited_document_has_no_false_placeholder_warning(client):
+    # Citation markers are not template placeholders: a correctly cited
+    # document must not be warned about, while a real leftover bracketed
+    # placeholder still must be.
+    data=source()
+    result=client.post(BASE+"/preflight",headers=AUTH,json=data)
+    assert result.status_code==200,result.text
+    assert not any("placeholders" in w for w in result.json()["warnings"])
+    data["markdown"]="# Case study\n\n## Context\n\n[Report title]\n\nAn author-supported statement [@doe2025]."
+    result=client.post(BASE+"/preflight",headers=AUTH,json=data)
+    assert result.status_code==200,result.text
+    assert any("placeholders" in w for w in result.json()["warnings"])

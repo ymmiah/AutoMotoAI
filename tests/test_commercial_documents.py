@@ -47,6 +47,18 @@ def document(kind="invoice"):
     }
 
 
+def test_discount_free_invoice_never_prints_negative_zero(client):
+    body = document()
+    body["lines"] = [{**line, "discount_percent": "0"} for line in body["lines"]]
+    body["discount_percent"] = "0"
+    response = client.post(API + "/export", headers=AUTH, json=body)
+    assert response.status_code == 200, response.text
+    pdf_path = sandbox.default_root() / response.json()["path"]
+    text = "\n".join(page.extract_text() or "" for page in PdfReader(str(pdf_path)).pages)
+    assert "-0.00" not in text
+    assert "GBP 0.00" in text
+
+
 def test_authentication_and_hosted_scopes(client):
     body = document()
     for path, method in [

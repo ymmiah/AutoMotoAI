@@ -19,10 +19,7 @@ import time
 from pathlib import Path
 from typing import Literal, Mapping, Optional
 
-try:
-    import tomllib
-except ModuleNotFoundError:  # Supported AutoMoto Python 3.10
-    import tomli as tomllib
+import tomllib  # stdlib since Python 3.11 (minimum supported version)
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
