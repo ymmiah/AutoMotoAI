@@ -682,6 +682,32 @@ def test_scan_rules(world, rel, content, rule):
     assert all(b.get("message") for b in p["blocks"])
 
 
+def test_scan_blocks_secret_in_binary_file(world):
+    w = world
+    signin()
+    root = project(w)
+    pick(w, root)
+    commit(root, "data.bin", b"\x00\x01\x02" + GH_CLASSIC.encode() + b"\x00\x03", "Add data")
+    p = do_plan(w, root)
+    assert not p["ok"]
+    hit = [b for b in p["blocks"] if b["rule"] == "secret" and b.get("path") == "data.bin"]
+    assert hit, p["blocks"]
+    assert GH_CLASSIC not in json.dumps(p)
+
+
+def test_scan_blocks_secret_in_commit_message(world):
+    w = world
+    signin()
+    root = project(w)
+    pick(w, root)
+    commit(root, "notes.txt", "plain notes\n", "Rotate key " + GH_CLASSIC)
+    p = do_plan(w, root)
+    assert not p["ok"]
+    hit = [b for b in p["blocks"] if b["rule"] == "secret" and b.get("path") is None]
+    assert hit and "commit message" in hit[0]["message"], p["blocks"]
+    assert GH_CLASSIC not in json.dumps(p)
+
+
 def test_scan_allows_env_example_and_placeholders(world):
     w = world
     signin()

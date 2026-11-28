@@ -15,10 +15,7 @@ import sys
 import tempfile
 import threading
 import time
-try:
-    import tomllib  # Python 3.11+
-except ModuleNotFoundError:
-    import tomli as tomllib  # Python 3.10; declared project dependency
+import tomllib  # stdlib since Python 3.11 (minimum supported version)
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Request

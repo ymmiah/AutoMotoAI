@@ -64,6 +64,13 @@ def test_query_filter_group_sort(ws, t):
         dfm.query(df, filters=[{"column": "Nope", "op": "==", "value": 1}])
     with pytest.raises(dfm.DataError, match="unknown op"):
         dfm.query(df, filters=[{"column": "Units", "op": "__import__", "value": 1}])
+    # between needs exactly two bounds: a single value is a friendly DataError, not a raw ValueError
+    with pytest.raises(dfm.DataError, match="between needs exactly two values"):
+        dfm.query(df, filters=[{"column": "Units", "op": "between", "value": [5]}])
+    with pytest.raises(dfm.DataError, match="between needs exactly two values"):
+        dfm.query(df, filters=[{"column": "Units", "op": "between", "value": "5"}])
+    r = dfm.query(df, filters=[{"column": "Units", "op": "between", "value": [3, 7]}])
+    assert sorted(r["Units"].tolist()) == [3, 4, 7]
     out = call(t, "data_query", path="s.csv", group_by=["Region"], aggregate={"Units": "sum"}, sort=["-Units_sum"],
                out="scratch/by_region.xlsx")
     assert "| North | 13.0 |" in out and "wrote scratch/by_region.xlsx" in out
@@ -220,6 +227,15 @@ def test_decimal_comma_dates_and_derived_columns(ws, t):
     for bad in ("__import__('os').system('x')", "Units.__class__", "[Units] if 1 else 2", "open('x')", "lambda: 1"):
         with pytest.raises(dfm.DataError):
             dfm.derive(df, {"x": bad})
+    # Powers are bounded before computing: a billion-digit result must be refused, not hang the run.
+    for bad_pow in ("10 ** 10 ** 9", "10 ** 1000000", "(2 ** 100) ** 100", "[Units] ** 1000000"):
+        with pytest.raises(dfm.DataError):
+            dfm.derive(df, {"x": bad_pow})
+    import pandas as pd
+    small = pd.DataFrame({"v": [2, 3]})
+    assert dfm.derive(small, {"x": "2 ** 10"})["x"].tolist() == [1024, 1024]
+    assert dfm.derive(small, {"x": "[v] ** 2"})["x"].tolist() == [4, 9]
+    assert dfm.derive(small, {"x": "[v] ** 0.5"})["x"].tolist()[0] == pytest.approx(2 ** 0.5)
     out = call(t, "data_query", path="eu.csv", add_columns='{"Revenue": "[Units] * [Price (£)]"}', aggregate={"Revenue": "sum"})
     assert "35.0" in out
 

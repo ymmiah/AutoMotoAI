@@ -60,7 +60,8 @@ WORKFLOW_RE = re.compile(r"(?i)^(\.github/workflows/|\.github/actions/|\.gitlab/
 REFUSED_CONFIG = re.compile(
     r"^(url\..+\.(insteadof|pushinsteadof)|http\..*|https\..*|credential\..*|core\.(sshcommand|gitproxy|askpass)|"
     r"remote\..+\.(pushurl|receivepack|uploadpack|proxy|proxyauthmethod|vcs|mirror)|protocol\..*|"
-    r"submodule\..*|transfer\.(credentialsinurl|bundleuri)|fetch\.bundleuri|lfs\..*|ssh\..*)$", re.I)
+    r"submodule\..*|transfer\.(credentialsinurl|bundleuri)|fetch\.bundleuri|lfs\..*|ssh\..*|"
+    r"extensions\.worktreeconfig)$", re.I)
 GH_REPO = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})/[A-Za-z0-9._-]{1,100}$")
 GL_REPO = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}(?:/[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}){1,5}$")
 _PLANS: dict[str, dict] = {}
@@ -402,6 +403,17 @@ def _refuse_redirects(root: Path) -> None:
         raise RemoteError("This repository's own settings could send your sign-in or your code somewhere else ("
                           + ", ".join(bad[:4]) + "). " + brand.short() + " won't share from it. Remove those "
                           "settings, or share it yourself from a terminal.", "refused_config", 403)
+    try:
+        wt_keys = dgit._config_worktree_keys(root)
+    except HTTPException as exc:
+        raise RemoteError(str(exc.detail), "refused_config", exc.status_code) from None
+    bad_wt = sorted({key for key in wt_keys
+                     if REFUSED_CONFIG.match(key) or dgit.DANGEROUS_CONFIG.match(key)})
+    if bad_wt:
+        raise RemoteError("This repository's worktree settings could send your sign-in or your code "
+                          "somewhere else (" + ", ".join(bad_wt[:4]) + "). " + brand.short()
+                          + " won't share from it. Remove those settings, or share it yourself "
+                          "from a terminal.", "refused_config", 403)
     if (root / ".git" / "shallow").exists():
         raise RemoteError("This is a shallow copy of a repository. Get the full history before sharing.",
                           "refused_config", 409)
@@ -569,7 +581,7 @@ def outgoing(root: Path, head: str, exclude: list[str]) -> list[dict]:
         bits = line.split("\x1f")
         if len(bits) == 5:
             commits.append({"sha": bits[0], "short": bits[0][:8], "author": bits[1][:120], "email": bits[2][:200],
-                            "date": bits[3], "subject": _clean(bits[4], 200)})
+                            "date": bits[3], "subject": redaction.redact(_clean(bits[4], 200))})
     if len(commits) > MAX_COMMITS:
         raise RemoteError(f"More than {MAX_COMMITS} checkpoints would be shared at once. Share them yourself "
                           "from a terminal.", "too_big", 413)
@@ -577,13 +589,29 @@ def outgoing(root: Path, head: str, exclude: list[str]) -> list[dict]:
 
 
 def scan(root: Path, commits: list[dict], known: tuple[str, ...] = ()) -> dict:
-    """Check every outgoing commit: added lines (so a secret removed later still counts), file names,
-    file sizes and CI/workflow files."""
+    """Check every outgoing commit: added lines (so a secret removed later still counts), binary files,
+    commit messages, file names, file sizes and CI/workflow files."""
     blocks: list[dict] = []
     warns: list[dict] = []
     files: dict[str, str] = {}
     binaries: set[str] = set()
+    binary_commits: dict[str, str] = {}
+    binary_shas: dict[str, str] = {}
     for c in commits:
+        # A secret in the commit message is shared just as surely as one in a file.
+        message = _git(root, ["log", "-1", "--format=%B", c["sha"]], check=False)
+        for lineno, line in enumerate(message.splitlines(), 1):
+            for rule, name, masked in secretscan.scan_line(line, generic=True):
+                blocks.append({"rule": "secret", "kind": rule, "path": None, "line": lineno,
+                               "commit": c["short"], "masked": masked,
+                               "message": f"commit message line {lineno} looks like it contains a secret: "
+                                          f"{name} ({masked})."})
+            for k in known:
+                if k and redaction.contains_secret(line, k):
+                    blocks.append({"rule": "secret", "kind": "signed_in_token", "path": None, "line": lineno,
+                                   "commit": c["short"], "masked": "hidden",
+                                   "message": f"commit message line {lineno} contains your sign-in token."})
+        shas: dict[str, str] = {}
         raw = _git(root, ["diff-tree", "-r", "--root", "--no-commit-id", "--no-renames", "-z", "--raw",
                           "--no-abbrev", c["sha"]])
         parts = raw.split("\0")
@@ -604,6 +632,7 @@ def scan(root: Path, commits: list[dict], known: tuple[str, ...] = ()) -> dict:
                 blocks.append({"rule": "submodule", "path": path, "commit": c["short"],
                                "message": f"{path} points to another repository (a submodule). Share it yourself."})
                 continue
+            shas[path] = new_sha
             if dgit._secret(path):
                 blocks.append({"rule": "secret_file", "path": path, "commit": c["short"],
                                "message": f"{path} looks like a file of passwords or keys. Keep it on this computer "
@@ -634,6 +663,9 @@ def scan(root: Path, commits: list[dict], known: tuple[str, ...] = ()) -> dict:
                 m = re.search(r" and b/(.+) differ$", line)
                 if m:
                     binaries.add(m.group(1))
+                    binary_commits[m.group(1)] = c["short"]
+                    if m.group(1) in shas:
+                        binary_shas[m.group(1)] = shas[m.group(1)]
                 continue
             if line.startswith("@@"):
                 m = re.search(r"\+(\d+)", line)
@@ -651,10 +683,26 @@ def scan(root: Path, commits: list[dict], known: tuple[str, ...] = ()) -> dict:
                         blocks.append({"rule": "secret", "kind": "signed_in_token", "path": current, "line": lineno,
                                        "commit": c["short"], "masked": "hidden",
                                        "message": f"{current} line {lineno} contains your sign-in token."})
+    # Binary blobs produce no "+" lines, so scan their raw content directly.
+    for path in sorted(binaries):
+        sha = binary_shas.get(path)
+        if not sha:
+            continue
+        blob = dgit._run(root, ["cat-file", "blob", sha], check=False).stdout
+        for lineno, line in enumerate(blob.decode("utf-8", "replace").splitlines(), 1):
+            for rule, name, masked in secretscan.scan_line(line, generic=True):
+                blocks.append({"rule": "secret", "kind": rule, "path": path, "line": lineno,
+                               "commit": binary_commits.get(path), "masked": masked,
+                               "message": f"{path} line {lineno} looks like it contains a secret: {name} ({masked})."})
+            for k in known:
+                if k and redaction.contains_secret(line, k):
+                    blocks.append({"rule": "secret", "kind": "signed_in_token", "path": path, "line": lineno,
+                                   "commit": binary_commits.get(path), "masked": "hidden",
+                                   "message": f"{path} line {lineno} contains your sign-in token."})
     seen = set()
     uniq = []
     for b in blocks:
-        key = (b["rule"], b.get("path"), b.get("line"), b.get("kind"))
+        key = (b["rule"], b.get("path"), b.get("line"), b.get("kind"), b.get("commit"))
         if key not in seen:
             seen.add(key)
             uniq.append(b)

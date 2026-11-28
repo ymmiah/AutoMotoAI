@@ -207,12 +207,19 @@ def open_document(request: Request, path: str):
                 "editable": True, "sha256": _sha(file),
                 "notice": "Native editable Markdown draft. The original source remains unchanged."}
     if kind in {"md", "txt"}:
-        if file.stat().st_size > MAX_DRAFT_CHARS:
+        # The limit is characters, not bytes: a 50,000-character CJK
+        # document is ~150,000 UTF-8 bytes and is well under the limit.
+        # A file over 4 bytes per character cannot be within the limit
+        # (UTF-8 is at most 4 bytes per character), so it is refused
+        # without reading; anything smaller is judged on its real length.
+        if file.stat().st_size > MAX_DRAFT_CHARS * 4:
             raise HTTPException(413, "plain-text document is too large for the source editor")
         try:
             text = file.read_text(encoding="utf-8")
         except UnicodeError:
             raise HTTPException(422, "document requires UTF-8 text") from None
+        if len(text) > MAX_DRAFT_CHARS:
+            raise HTTPException(413, "plain-text document is too large for the source editor")
         return {"path": relative, "name": file.stem, "kind": kind, "markdown": text,
                 "editable": True, "sha256": _sha(file),
                 "notice": "Edits will save as a new draft; the imported file will not be overwritten."}
@@ -549,7 +556,7 @@ def replace_copy(body: ReplaceIn, request: Request):
         if target.exists():
             raise HTTPException(409, "document output already exists")
         temporary.replace(target)
-    except (office.OfficeError, ValueError, OSError) as exc:
+    except (office.OfficeError, ValueError, OSError, KeyError) as exc:
         raise HTTPException(422, f"copy edit failed: {str(exc)[:350]}") from None
     finally:
         temporary.unlink(missing_ok=True)

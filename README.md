@@ -113,7 +113,7 @@ These may show a SmartScreen warning until they are Authenticode-signed.
 | **Advanced — exe** | [`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe) | Per-user, no admin |
 | **Advanced — msi** | [`AutoMoto-AI-5.6.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
 | **VS Code** | [`AutoMoto-AI-5.6.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
-| **Python 3.10+** (any OS) | [`automoto_ai-5.6.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/automoto_ai-5.6.0-py3-none-any.whl) | Command-line engine and web UI |
+| **Python 3.11+** (any OS) | [`automoto_ai-5.6.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/automoto_ai-5.6.0-py3-none-any.whl) | Command-line engine and web UI |
 | **Mac, Linux, phone or tablet** | [Start here: pick your device](docs/START.md) | Phones sign in from the browser; no store app yet |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:
@@ -185,7 +185,7 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 |---|---|
 | **Windows 10/11** (64-bit) | Current stable app, version **5.6.0**. Recommended from the Microsoft Store; GitHub `.exe` / `.msi` also published. |
 | **VS Code** | Extension on the [v5.6.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0). |
-| **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.10+). |
+| **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
 | **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
 | **macOS / Linux desktop app** | The same codebase can be built; those installers are not released or tested in CI yet. Use the Python engine and [Start here](docs/START.md) for now. |
 

@@ -107,6 +107,26 @@ def test_risky_call_waits_for_approval_and_denial_is_reported():
     assert not result["ok"] and "denied" in result["output"]
 
 
+def test_approver_never_sees_archive_password():
+    seen = []
+    events = []
+
+    def approver(call, decision):
+        seen.append(call)
+        return False
+
+    t = scripted(("", [call("archive_extract", path="a.zip", dest="out", password="SECRET123")]),
+                 ("ok, skipped", []))
+    res = agent(t).run("extract the archive",
+                       approver=approver, on_event=events.append)
+    assert len(seen) == 1
+    assert seen[0]["args"]["password"] == "••••••"
+    assert "SECRET123" not in json.dumps(seen)
+    shown = next(e for e in events if e["type"] == "approval_needed")
+    assert shown["args"]["password"] == "••••••"
+    assert "SECRET123" not in json.dumps(events)
+
+
 def test_approved_shell_runs_in_workspace():
     t = scripted(("", [call("run_shell", command="echo cousin")]), ("done", []))
     res = agent(t).run("echo", approver=lambda c, d: True)

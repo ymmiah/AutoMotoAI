@@ -96,7 +96,7 @@ is signed; the app refuses one whose signature doesn't match.
 ## 1. Install
 
 The full guide for every system is **[INSTALL.md](INSTALL.md)**. These are the short versions. You need
-**Python 3.10 or newer** and **Git** (INSTALL.md shows how to get them).
+**Python 3.11 or newer** and **Git** (INSTALL.md shows how to get them).
 
 ### Windows 10/11 (PowerShell)
 

@@ -30,7 +30,7 @@ See our [Code of Conduct](CODE_OF_CONDUCT.md) for more details.
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Python 3.10 or higher
+- Python 3.11 or higher
 - Windows, macOS or Linux (desktop tools are OS-aware)
 - Git for version control
 - No API keys needed for tests (all AI calls are mocked); one free key for manual testing

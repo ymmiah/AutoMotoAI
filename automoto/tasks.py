@@ -75,8 +75,12 @@ class TaskManager:
         def approver(call: dict[str, Any], decision: policy.Decision) -> bool:
             if auto_deny:
                 return False
+            from automoto.loop import mask_args
+
             with task._cv:
-                task.pending = {"id": call["id"], "name": call["name"], "args": call["args"],
+                # Store the masked args only: a raw password here would leak
+                # through Task.summary() to the API.
+                task.pending = {"id": call["id"], "name": call["name"], "args": mask_args(call["args"]),
                                 "reason": decision.reason, "level": decision.level}
                 task.status = "waiting_approval"
                 timeout = min(APPROVAL_TIMEOUT_S, coding_budget.remaining()) if coding_budget else APPROVAL_TIMEOUT_S

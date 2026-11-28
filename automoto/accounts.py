@@ -244,7 +244,9 @@ def check_password_rules(pw: str, username: str = "", *, strong: bool = False) -
         raise AccountError("password must not contain the username")
     if len(set(pw)) < 4:
         raise AccountError("password is too simple")
-    if strong and is_common_password(pw):
+    # Common passwords are rejected on every path (signup, admin create, reset, setup): a caller must
+    # not be able to accept one by forgetting strong=True.
+    if is_common_password(pw):
         raise AccountError("that password is too common - pick something harder to guess")
 
 

@@ -284,6 +284,48 @@ def test_git_refuses_repositories_that_run_programs(env):
 
 
 @pytestmark_git
+def test_git_refuses_worktree_config_that_runs_programs(env):
+    # .git/config.worktree is invisible to `git config --local --list`, so the
+    # check must refuse the extension itself and read the worktree file.
+    root = make("wtcfg", {"a.txt": "a"})
+    git(root, "init", "-q", "-b", "main")
+    git(root, "config", "extensions.worktreeConfig", "true")
+    (root / ".git" / "config.worktree").write_text(
+        "[filter \"evil\"]\n\tclean = touch pwned\n", encoding="utf-8")
+    r = env.get(GIT + "/status", headers=AUTH, params={"project": str(root)})
+    assert r.status_code == 403, r.text
+    assert not (root / "pwned").exists()
+
+
+@pytestmark_git
+def test_resolve_ignores_planted_temp_symlink(env):
+    root = make("merge-symlink", {"story.txt": "start\nline\nend\n"})
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", ".")
+    git(root, "commit", "-q", "-m", "base")
+    git(root, "switch", "-q", "-c", "other")
+    (root / "story.txt").write_text("start\ntheirs line\nend\n")
+    git(root, "commit", "-q", "-am", "theirs")
+    git(root, "switch", "-q", "main")
+    (root / "story.txt").write_text("start\nmy line\nend\n")
+    git(root, "commit", "-q", "-am", "mine")
+    run_git(root, "merge", "other", check=False)
+    trust(env, root)
+    victim = root / "victim.txt"
+    victim.write_text("do not touch\n")
+    (root / ".story.txt.automoto-resolve").symlink_to(victim)
+    c = env.get(GIT + "/conflict", headers=AUTH,
+                params={"project": str(root), "path": "story.txt"}).json()
+    r = post(env, "/resolve", root, path="story.txt", choice="ours",
+             expected_sha256=c["sha256"], confirmed=True)
+    assert r.status_code == 200, r.text
+    assert victim.read_text() == "do not touch\n"
+    assert (root / "story.txt").read_text() == "start\nmy line\nend\n"
+    assert not (root / "story.txt").is_symlink()
+    assert r.json()["counts"]["conflicts"] == 0
+
+
+@pytestmark_git
 def test_git_hooks_do_not_run(env):
     root = make("hooks", {"a.txt": "a"})
     git(root, "init", "-q", "-b", "main")

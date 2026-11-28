@@ -403,9 +403,63 @@ def _rate_limited(client: str, path: str) -> bool:
     return False
 
 
+class _BodyTooLarge(Exception):
+    pass
+
+
+class _BodyLimitMiddleware:
+    """Cap request bodies while they stream in, before Starlette buffers them.
+
+    A body with no Content-Length (chunked upload) would otherwise be read in full
+    before any endpoint sees it; one oversized body can exhaust server memory.
+    Raises once the cap is passed; FastAPI turns the aborted read into a 400 for
+    JSON endpoints, while a declared Content-Length is refused with 413 in guard().
+    Either way the body is never buffered past the cap.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        total = 0
+
+        async def capped_receive():
+            nonlocal total
+            message = await receive()
+            if message["type"] == "http.request":
+                total += len(message.get("body", b""))
+                if total > MAX_REQUEST_BODY:
+                    raise _BodyTooLarge()
+            return message
+
+        try:
+            await self.app(scope, capped_receive, send)
+        except _BodyTooLarge:
+            response = JSONResponse({"detail": "request body too large"}, status_code=413)
+            await response(scope, receive, send)
+
+
+app.add_middleware(_BodyLimitMiddleware)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     tenancy.set_current(None)  # never inherit a tenant; _authorise sets it per request
+    # Reject an oversized declared body before anything buffers it: Starlette only
+    # parses the JSON body inside the endpoint, so without this a single huge upload
+    # balloons server memory first and is rejected only afterwards. Chunked bodies
+    # (no Content-Length) are capped by _BodyLimitMiddleware below.
+    if request.method in ("POST", "PUT", "PATCH"):
+        declared = request.headers.get("content-length")
+        if declared is not None:
+            try:
+                if int(declared) > MAX_REQUEST_BODY:
+                    return JSONResponse({"detail": "request body too large"}, status_code=413)
+            except ValueError:
+                pass
     origin = request.headers.get("origin")
     # hosted mode: the desktop/phone apps' own pages may call a few sign-in paths (no cookies), see hosted.CORS_PATHS
     cors = origin is not None and tenancy.multiuser() and hosted.cors_allowed(origin, request.url.path)
@@ -1386,6 +1440,10 @@ def ideas(body: dict[str, Any], request: Request) -> dict[str, Any]:
 
 # -- files (workspace only): upload Office files, preview, download ------------------------
 MAX_UPLOAD = 50 * 1024 * 1024
+# Largest request body the server will buffer: twice the largest legitimate upload
+# (a 50 MB file is ~67 MB base64-encoded JSON). Anything bigger is refused with 413
+# before it is read; see the Content-Length check in guard() and _BodyLimitMiddleware.
+MAX_REQUEST_BODY = MAX_UPLOAD * 2
 _TABLE_EXT = {".csv", ".tsv", ".tab", ".psv", ".jsonl", ".ndjson", ".parquet", ".pq"}
 _DATA_EXT = {".json", ".geojson", ".yaml", ".yml", ".toml", ".xml", ".sqlite", ".sqlite3", ".db"}
 _TEXT_EXT = {".log", ".txt", ".md", ".markdown", ".ini", ".cfg", ".conf", ".php", ".css", ".js", ".html"}
@@ -1471,7 +1529,10 @@ def files_list(request: Request, dir: str = ".") -> dict[str, Any]:
     for p in sorted(d.iterdir(), key=lambda x: (not x.is_dir(), x.name.lower()))[:500]:
         if p.name in _FILES_SKIP or sandbox.sensitive(p):
             continue
-        st = p.stat()
+        try:
+            st = p.stat()
+        except OSError:
+            continue  # a dangling symlink (or unreadable entry) must not break the whole listing
         items.append({"name": p.name, "path": p.relative_to(root).as_posix(), "dir": p.is_dir(),
                       "size": st.st_size if p.is_file() else None, "mtime": int(st.st_mtime),
                       "preview": p.suffix.lower() in _PREVIEW_EXT or p.suffix.lower() in _IMAGE_MIME,
@@ -1480,6 +1541,22 @@ def files_list(request: Request, dir: str = ".") -> dict[str, Any]:
     from automoto import office
 
     return {"dir": rel_dir, "items": items, "libreoffice": office.lo_available()}
+
+
+def _next_upload_path(dest: Path) -> Path | None:
+    """First free numbered name for an upload (``name (2).ext`` ... ``name (999).ext``).
+
+    Returns None when every numbered name is taken, so the upload is refused instead
+    of silently overwriting the original file.
+    """
+    if not dest.exists():
+        return dest
+    stem, ext = dest.stem, dest.suffix
+    for i in range(2, 1000):
+        cand = dest.with_name(f"{stem} ({i}){ext}")
+        if not cand.exists():
+            return cand
+    return None
 
 
 @app.post("/api/files/upload")
@@ -1501,14 +1578,9 @@ def files_upload(request: Request, body: UploadIn) -> dict[str, Any]:
     d = _ws_path(body.dir)
     d.mkdir(parents=True, exist_ok=True)
     name = _safe_name(body.name)
-    dest = _ws_path((d / name).relative_to(sandbox.default_root().resolve()).as_posix())
-    if dest.exists():
-        stem, ext = dest.stem, dest.suffix
-        for i in range(2, 1000):
-            cand = dest.with_name(f"{stem} ({i}){ext}")
-            if not cand.exists():
-                dest = cand
-                break
+    dest = _next_upload_path(_ws_path((d / name).relative_to(sandbox.default_root().resolve()).as_posix()))
+    if dest is None:
+        raise HTTPException(409, "too many files with this name - rename or delete one first")
     # write under a hidden temporary name, check it, then publish it
     probe = dest.with_name(".upload-" + secrets.token_hex(6) + dest.suffix)
     probe.write_bytes(raw)

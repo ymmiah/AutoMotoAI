@@ -74,6 +74,15 @@ def test_create_xlsx_from_rows(client):
     assert ws["B3"].value == 80000
 
 
+def test_create_xlsx_formula_like_rows_are_literal_text(client):
+    path, _ = created_path(client, "xlsx", rows=[
+        ["Item", "Amount"], ["=2+2", 4], ["+3", "@x"]])
+    from openpyxl import load_workbook
+    ws = load_workbook(str(path)).active
+    assert ws["A2"].value == "=2+2" and ws["A2"].data_type == "s"
+    assert ws["A3"].value == "+3" and ws["A3"].data_type == "s"
+
+
 def test_create_xlsx_from_markdown_table(client):
     markdown = "# Budget\n\n| Item | Amount |\n| --- | --- |\n| Revenue | 120000 |\n| Costs | 80000 |\n"
     path, _ = created_path(client, "xlsx", markdown=markdown)

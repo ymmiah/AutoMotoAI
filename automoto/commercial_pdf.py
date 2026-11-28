@@ -6,6 +6,7 @@ webfonts, images, callbacks, scripts, invoice sends or network access.
 """
 from __future__ import annotations
 
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from xml.sax.saxutils import escape
 
@@ -26,6 +27,16 @@ TEXT = colors.HexColor("#16283D")
 
 def _safe(value: object) -> str:
     return escape(str(value or "")).replace("\n", "<br/>")
+
+
+def _discount(value: str) -> str:
+    """Discounts print with a minus sign, except a zero discount, which is 0.00, never -0.00."""
+    try:
+        if Decimal(str(value)) == 0:
+            return "0.00"
+    except InvalidOperation:
+        pass
+    return "-" + str(value)
 
 
 def _party(party, style) -> Paragraph:
@@ -133,9 +144,9 @@ def render_pdf(body, totals: dict, destination: Path) -> None:
 
     rows = [
         ("Line subtotal", totals["subtotal"]),
-        ("Line discounts", "-" + totals["line_discounts"]),
+        ("Line discounts", _discount(totals["line_discounts"])),
         ("Order discount (" + totals["document_discount_percent"] + "%)",
-         "-" + totals["document_discount"]),
+         _discount(totals["document_discount"])),
         ("Taxable amount", totals["taxable"]),
         (totals["tax_label"] + " (" + totals["tax_percent"] + "%)", totals["tax"]),
         ("TOTAL", totals["total"]),

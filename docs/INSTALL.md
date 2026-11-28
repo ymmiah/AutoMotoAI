@@ -29,7 +29,7 @@ Everything here is free. Latest **stable** release: **v5.6.0** ([downloads](http
 
 Good to know before you start:
 
-* AutoMoto is a Python app (Python **3.10 or newer**). The command is **`automoto`** (or `python -m automoto`).
+* AutoMoto is a Python app (Python **3.11 or newer**). The command is **`automoto`** (or `python -m automoto`).
 * It runs a small web app on **http://127.0.0.1:8765** — only your own computer can reach it unless you choose hosted mode.
 * Your data (chats, memory, skills, files the agent makes) lives in **`~/.automoto`** —
   `C:\Users\<you>\.automoto` on Windows. The agent's sandbox is `~/.automoto/workspace`.
@@ -256,7 +256,7 @@ brew install --cask libreoffice
 
 ## 5. Linux (Ubuntu / Debian, Fedora, Arch and others)
 
-**Step 1 — Python 3.10+ and Git**
+**Step 1 — Python 3.11+ and Git**
 
 ```bash
 # Ubuntu 22.04+ / Debian 12+ / Linux Mint / Pop!_OS / Raspberry Pi OS (64-bit)
@@ -584,5 +584,5 @@ Still stuck? Run `automoto status` and open an issue at <https://github.com/ymmi
 | Hosted mode on a LAN address (phone scenario) | By hand on Debian 13: sign-in by IP works, other host names get 421 |
 | Windows app (`.exe` NSIS + `.msi`): build, Rust unit tests, silent install (`/S`, `msiexec /qn`), launch on the sign-in screen, Local mode starts the engine and it answers `/api/health`, closing the window stops it, silent uninstall | CI on **windows-latest** (`.github/workflows/desktop.yml`, screenshots saved as an artifact) |
 | App sign-in, opening the account, two devices on one account seeing the same chat, My devices, admin sign-out, Local mode | By hand: the same app built on Debian 13 (Linux WebKitGTK), against a hosted server on the same machine |
-| Python test suite | CI on Windows, macOS, Linux × Python 3.10 and 3.13 |
+| Python test suite | CI on Windows, macOS, Linux × Python 3.11 and 3.13 |
 | ChromeOS, Raspberry Pi, WSL, Codespaces, BSD, Oracle Cloud, Cloudflare Tunnel, Render | **Not tested** — instructions follow each platform's documentation |

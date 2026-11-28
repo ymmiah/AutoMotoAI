@@ -469,8 +469,11 @@ class Agent:
                   "reason": decision.reason})
             ok = False
             try:
+                # The approver only decides yes/no; it gets the masked display
+                # args, never the raw ones — archive passwords must not reach
+                # the task record or the terminal.
                 ok = bool(approver({"id": approval_id, "name": name,
-                                    "args": shown if prepared_patch else args}, decision))
+                                    "args": shown}, decision))
             except Exception:
                 ok = False
             if ok and self.coding_budget is not None and self.coding_budget.check():

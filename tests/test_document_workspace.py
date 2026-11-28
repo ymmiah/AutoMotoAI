@@ -312,3 +312,43 @@ def test_v2_rejects_malicious_or_out_of_bounds_layout(client, bad):
             payload["format"] = "docx"
         result = client.post(BASE + "/" + action, headers=AUTH, json=payload)
         assert result.status_code == 422, (action, bad, result.text)
+
+
+def test_replace_copy_unknown_sheet_is_422_not_500(client):
+    import openpyxl
+
+    root = sandbox.default_root()
+    folder = root / "uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    file = folder / "sheet.xlsx"
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Data"
+    ws["A1"] = "hello world"
+    wb.save(str(file))
+    digest = hashlib.sha256(file.read_bytes()).hexdigest()
+    response = client.post(BASE + "/replace-copy", headers=AUTH, json={
+        "path": "uploads/sheet.xlsx", "sha256": digest,
+        "find": "hello", "replace": "goodbye", "cells": {"Missing!A1": "x"}})
+    assert response.status_code == 422, response.text
+    assert hashlib.sha256(file.read_bytes()).hexdigest() == digest
+
+
+def test_open_cjk_plain_text_counts_characters_not_bytes(client):
+    # 60,000 CJK characters is ~180,000 UTF-8 bytes: under the 120,000
+    # character limit, so it must open even though the byte size exceeds it.
+    root = sandbox.default_root()
+    folder = root / "uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    file = folder / "cjk.md"
+    text = "这是一个中文句子，用于测试字符数与字节数的区别。" * 2500
+    assert len(text) == 60_000
+    assert len(text.encode("utf-8")) > 120_000
+    file.write_text(text, encoding="utf-8")
+    response = client.get(BASE + "/open", headers=AUTH, params={"path": "uploads/cjk.md"})
+    assert response.status_code == 200, response.text
+    assert response.json()["markdown"] == text
+    # A document genuinely over the character limit is still refused.
+    file.write_text("x" * 120_001, encoding="utf-8")
+    assert client.get(BASE + "/open", headers=AUTH,
+                      params={"path": "uploads/cjk.md"}).status_code == 413

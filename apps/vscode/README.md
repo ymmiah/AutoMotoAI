@@ -18,7 +18,7 @@ The extension finds the server through AutoMoto's private session file (`~/.auto
 readable only by you), so there's nothing to configure. It only talks to `127.0.0.1` / `localhost`.
 
 ## Requirements
-- VS Code 1.85+ and Python 3.10+ with AutoMoto AI 5.5 running locally. The extension uses the single-user
+- VS Code 1.85+ and Python 3.11+ with AutoMoto AI 5.5 running locally. The extension uses the single-user
   local server; it doesn't sign in to hosted multi-user servers (use their web page instead).
 
 ## Commands

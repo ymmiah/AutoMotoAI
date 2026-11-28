@@ -259,7 +259,7 @@ def _extract_sections(path: Path) -> tuple[list[tuple[str, int | None, str]], bo
     except HTTPException:
         raise
     except (OSError, ValueError, TypeError, UnicodeError, KeyError, IndexError,
-            EOFError, PdfReadError) as exc:
+            EOFError, PdfReadError, AttributeError) as exc:
         raise HTTPException(422, "Could not safely extract this source: " + str(exc)[:160]) from None
     bounded: list[tuple[str, int | None, str]] = []
     remaining = MAX_SOURCE_CHARS
@@ -353,12 +353,33 @@ class DocumentIndex:
             raise HTTPException(422, "Select at least one document to index.")
         if len(sources) > MAX_INDEX_DOCS:
             raise HTTPException(422, f"Index at most {MAX_INDEX_DOCS} documents at once.")
+        # One index, one embedding: vectors of different dimensions cannot be
+        # compared, and search would break for every document. Refuse to mix
+        # adapters instead of silently corrupting the index. This runs before
+        # the adapter is constructed, so it also applies when that adapter
+        # is unavailable (e.g. no Ollama model selected).
+        requested = adapter_name or "hashed"
+        with self._connect() as conn:
+            existing = {row[0] for row in
+                        conn.execute("SELECT DISTINCT adapter FROM documents").fetchall()}
+            if existing and requested not in existing:
+                have = ", ".join(sorted(existing))
+                raise HTTPException(422, "This index already uses " + have + "; delete the index "
+                                    "first, or index with the same embedding.")
         adapter = get_adapter(adapter_name)
         root = sandbox.default_root().resolve()
         from automoto.document_workspace import _allowed_source
         indexed: list[dict[str, Any]] = []
         skipped: list[dict[str, str]] = []
         with self._connect() as conn:
+            # Same adapter name but a different vector width (e.g. the
+            # sentence-transformers model changed) is the same breakage.
+            dims = {row[0] for row in conn.execute(
+                "SELECT DISTINCT dim FROM documents WHERE adapter=?", (adapter.name,)).fetchall()}
+            if dims and adapter.dim and adapter.dim not in dims:
+                raise HTTPException(422, "This index already uses " + adapter.name + " with "
+                                    f"{sorted(dims)[0]} dimensions; delete the index first, or "
+                                    "index with the same embedding.")
             for src in sources:
                 rel = src.path
                 try:
@@ -377,6 +398,13 @@ class DocumentIndex:
                     if not chunks:
                         skipped.append({"path": rel, "reason": "no extractable text"})
                         continue
+                    # Embed BEFORE touching the database: if embedding fails
+                    # (e.g. Ollama 503) the document is reported as skipped
+                    # and no row is left behind claiming it is indexed and
+                    # healthy. The previous document, if any, is kept until
+                    # the new embedding succeeds.
+                    texts = [c["text"] for c in chunks]
+                    vectors = adapter.embed(texts)
                     self._delete_document(conn, rel)
                     import datetime
                     conn.execute(
@@ -385,8 +413,6 @@ class DocumentIndex:
                         (rel, src.sha256, Path(rel).name, adapter.name, adapter.dim,
                          datetime.datetime.now(datetime.timezone.utc).isoformat(),
                          len(chunks), 1 if partial else 0))
-                    texts = [c["text"] for c in chunks]
-                    vectors = adapter.embed(texts)
                     for number, (chunk, vector) in enumerate(zip(chunks, vectors)):
                         cur = conn.execute(
                             "INSERT INTO chunks(doc_path, chunk_no, section, page, offset, text)"
@@ -490,7 +516,11 @@ class DocumentIndex:
         if not live:
             return {"results": [], "stale_sources": stale, "adapter": None,
                     "retrieval": "hybrid-index", "live_sources": 0}
-        adapter_name = next(iter({a for _, a in live.values()}), "hashed")
+        # Deterministic choice, and vector ranking only over chunks embedded
+        # with that adapter: a legacy mixed index must not break search for
+        # every document (vectors of different dimensions cannot be compared).
+        adapter_counts = Counter(a for _, a in live.values())
+        adapter_name = sorted(adapter_counts.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
         adapter = get_adapter(adapter_name)
         query_vector = adapter.embed([query])[0]
         with self._connect() as conn:
@@ -520,7 +550,7 @@ class DocumentIndex:
             vector_rank: dict[int, int] = {}
             try:
                 import numpy as np
-                ids = [r[0] for r in rows]
+                ids = [r[0] for r in rows if live[r[1]][1] == adapter_name]
                 # Static SQL only: embeddings are fetched whole and matched
                 # to chunk ids in Python, so no id list is interpolated.
                 all_blobs = conn.execute(
@@ -537,6 +567,8 @@ class DocumentIndex:
             except ImportError:
                 scored = []
                 for row in rows:
+                    if live[row[1]][1] != adapter_name:
+                        continue
                     blob = conn.execute("SELECT vector FROM embeddings WHERE chunk_id=?",
                                         (row[0],)).fetchone()
                     if blob:

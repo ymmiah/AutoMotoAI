@@ -151,6 +151,52 @@ def test_build_search_and_delete_index(client):
     assert client.get(BASE + "/index/status", headers=AUTH).json()["exists"] is False
 
 
+def test_index_refuses_mixed_embedding_adapters(client):
+    a = make_text("a.txt", "The annual research budget for 2025 was £120,000. " * 40)
+    build = client.post(BASE + "/index", headers=AUTH,
+                        json={"sources": [pinned(a)], "adapter": "hashed"})
+    assert build.status_code == 200, build.text
+    b = make_text("b.txt", "The fieldwork schedule depends on the spring timetable. " * 40)
+    mixed = client.post(BASE + "/index", headers=AUTH,
+                        json={"sources": [pinned(b)], "adapter": "ollama"})
+    assert mixed.status_code == 422, mixed.text
+    assert "already uses" in mixed.text
+    assert client.get(BASE + "/index/status", headers=AUTH).json()["documents"][0]["adapter"] == "hashed"
+
+
+def test_search_survives_legacy_mixed_adapter_index(client):
+    import sqlite3
+
+    a = make_text("a.txt", "The annual research budget for 2025 was £120,000. " * 40)
+    assert client.post(BASE + "/index", headers=AUTH,
+                       json={"sources": [pinned(a)], "adapter": "hashed"}).status_code == 200
+    b = make_text("b.txt", "The fieldwork schedule depends on the spring timetable. " * 40)
+    # A legacy index built before the mixing guard: one document embedded
+    # with a 768-dim adapter alongside the 384-dim hashed one.
+    index = document_index.DocumentIndex()
+    with index._connect() as conn:
+        conn.execute("INSERT INTO documents(path, sha256, title, adapter, dim, indexed_at,"
+                     " chunk_count, partial) VALUES (?,?,?,?,?,?,?,?)",
+                     ("uploads/b.txt", pinned(b)["sha256"], "b.txt", "ollama", 768,
+                      "2026-01-01T00:00:00+00:00", 1, 0))
+        cur = conn.execute("INSERT INTO chunks(doc_path, chunk_no, section, page, offset, text)"
+                           " VALUES (?,?,?,?,?,?)",
+                           ("uploads/b.txt", 0, "Plain text", None, 0, b.read_text(encoding="utf-8")))
+        conn.execute("INSERT INTO chunks_fts(rowid, text) VALUES (?,?)",
+                     (cur.lastrowid, b.read_text(encoding="utf-8")))
+        conn.execute("INSERT INTO embeddings(chunk_id, vector) VALUES (?,?)",
+                     (cur.lastrowid, document_index._pack([0.0] * 768)))
+        conn.commit()
+    response = client.post(BASE + "/query", headers=AUTH, json={
+        "query": "What is the research budget?", "sources": [pinned(a)],
+        "mode": "evidence", "use_index": True})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["retrieval"] == "hybrid-index"
+    assert data["has_verifiable_matches"]
+    assert data["evidence"][0]["source"] == "uploads/a.txt"
+
+
 def test_changed_source_goes_stale_not_searched(client):
     p = make_text("paper.txt", "The research budget is £120,000. " * 40)
     assert client.post(BASE + "/index", headers=AUTH,
@@ -219,3 +265,47 @@ def test_index_scales_to_twenty_sources(client):
     assert whole.json()["source_count"] == 20
     assert any(e["source"] == "uploads/brief-17.txt"
                for e in whole.json()["evidence"])
+
+
+def test_embedding_failure_leaves_no_ghost_document(client, monkeypatch):
+    # If embedding fails mid-index (e.g. Ollama 503), the document is
+    # reported as skipped and must never appear healthy in status.
+    from fastapi import HTTPException
+
+    a = make_text("good.txt", "The harbour allocation is £1,000. " * 40)
+    b = make_text("failed.txt", "The orchard allocation is £2,000. " * 40)
+    calls = {"n": 0}
+    original = document_index.HashedEmbeddingAdapter.embed
+
+    def flaky(self, texts):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise HTTPException(503, "Local Ollama embeddings were unavailable")
+        return original(self, texts)
+
+    monkeypatch.setattr(document_index.HashedEmbeddingAdapter, "embed", flaky)
+    build = client.post(BASE + "/index", headers=AUTH, json={
+        "sources": [pinned(a), pinned(b)], "adapter": "hashed"})
+    assert build.status_code == 200, build.text
+    assert len(build.json()["indexed"]) == 1
+    assert build.json()["skipped"][0]["path"] == "uploads/failed.txt"
+    status = client.get(BASE + "/index/status", headers=AUTH).json()
+    assert [d["path"] for d in status["documents"]] == ["uploads/good.txt"]
+    assert status["chunks"] == build.json()["indexed"][0]["chunks"]
+
+
+def test_malformed_docx_is_skipped_not_a_crash(client):
+    import zipfile
+
+    path = sandbox.default_root() / "uploads" / "malformed.docx"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("[Content_Types].xml", "<Types/>")
+        z.writestr("word/document.xml", "<w:document><w:body><w:p><w:r><w:t>truncated")
+    build = client.post(BASE + "/index", headers=AUTH,
+                        json={"sources": [pinned(path)], "adapter": "hashed"})
+    assert build.status_code == 200, build.text
+    assert build.json()["indexed"] == []
+    assert build.json()["skipped"][0]["path"] == "uploads/malformed.docx"
+    assert "Could not safely extract" in build.json()["skipped"][0]["reason"]
+    assert client.get(BASE + "/index/status", headers=AUTH).json()["documents"] == []

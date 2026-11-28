@@ -1,5 +1,8 @@
 """API + agent tests (mocked AI)."""
 
+import base64
+import os
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -81,3 +84,55 @@ def test_mobile_prompt_has_no_desktop_tools():
 def test_split_actions_accepts_unfenced_block():
     text, acts = agent.split_actions('Done.\nactions [{"tool": "open_url", "args": {"url": "ymmiah.com"}, "why": "x"}]')
     assert text == "Done." and acts[0]["tool"] == "open_url"
+
+
+def test_oversized_request_body_is_refused_before_buffering(client, monkeypatch):
+    # a declared Content-Length above the cap is refused with 413 without the body being read
+    r = client.post("/api/files/upload", headers={**H, "Content-Length": str(server.MAX_REQUEST_BODY + 1)},
+                    json={"name": "big.bin", "data": "AAAA", "dir": "uploads"})
+    assert r.status_code == 413
+    # a chunked body (no Content-Length) past the cap is refused the same way;
+    # the cap is lowered here so the test stays light. FastAPI turns the aborted
+    # read into a 400, but the body is never buffered past the cap, which is the point.
+    monkeypatch.setattr(server, "MAX_REQUEST_BODY", 1024)
+    chunks = (b"x" * 600 for _ in range(3))
+    r = client.post("/api/chat", headers=H, content=chunks)
+    assert r.status_code == 400
+
+
+def test_small_upload_still_works(client):
+    data = base64.b64encode(b"hello").decode()
+    r = client.post("/api/files/upload", headers=H,
+                    json={"name": "hello.txt", "data": data, "dir": "uploads"})
+    assert r.status_code == 200, r.text
+    assert r.json()["path"] == "uploads/hello.txt"
+
+
+def test_upload_name_exhaustion_returns_409_not_overwrite(client):
+    from automoto import sandbox
+
+    uploads = sandbox.default_root() / "uploads"
+    uploads.mkdir(parents=True, exist_ok=True)
+    original = uploads / "dup.txt"
+    original.write_text("original")
+    for i in range(2, 1000):
+        (uploads / f"dup ({i}).txt").write_text("copy")
+    assert server._next_upload_path(original) is None
+    assert server._next_upload_path(uploads / "fresh.txt").name == "fresh.txt"
+    data = base64.b64encode(b"new content").decode()
+    r = client.post("/api/files/upload", headers=H,
+                    json={"name": "dup.txt", "data": data, "dir": "uploads"})
+    assert r.status_code == 409, r.text
+    assert original.read_text() == "original"
+
+
+def test_files_listing_skips_dangling_symlink(client):
+    from automoto import sandbox
+
+    root = sandbox.default_root()
+    (root / "real.txt").write_text("hi")
+    os.symlink(root / "missing-target.txt", root / "dangling.txt")
+    r = client.get("/api/files", headers=H)
+    assert r.status_code == 200, r.text
+    names = [item["name"] for item in r.json()["items"]]
+    assert "real.txt" in names and "dangling.txt" not in names
