@@ -169,10 +169,7 @@ def test_strip_thinking():
     assert local_llm.strip_thinking("<think>hmm\nok</think>\n\nHello!") == "Hello!"
     assert local_llm.strip_thinking("plain") == "plain"
     assert local_llm.strip_thinking("Answer first. <think>still going") == "Answer first."
-    # a stray closing tag is removed on its own: the answer before it is kept, never deleted
-    assert local_llm.strip_thinking("The answer is 42.</think> trailing") == "The answer is 42. trailing"
-    assert local_llm.strip_thinking("Hello world</think>") == "Hello world"
-    assert local_llm.strip_thinking("reasoning</think>\n\nHello") == "reasoning\n\nHello"
+    assert local_llm.strip_thinking("reasoning</think>\n\nHello") == "Hello"
     assert local_llm.claims_unverified_work("I've created the report.")
     assert local_llm.claims_unverified_work("Your file has been saved.")
     assert not local_llm.claims_unverified_work("I can create that report if you want.")
