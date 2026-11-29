@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]"
@@ -97,7 +97,7 @@ jobs:
           sbcl --noinform --no-sysinit --no-userinit --script test/v31_fixture.lisp | grep -Fx "V31_LISP_PASS 42"
           guile --no-auto-compile -s test/v31_fixture.scm | grep -Fx "V31_SCHEME_PASS 42"
           swipl -q -f none -s test/v31_fixture.pl -g main -t halt | grep -Fx "V31_PROLOG_PASS 42"
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
       - run: python -m pip install -e ".[dev]"
