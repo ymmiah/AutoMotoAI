@@ -204,7 +204,7 @@ jobs:
             $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($f.FullName)
             $icon.ToBitmap().Save("shots/icon-$($f.BaseName).png", [System.Drawing.Imaging.ImageFormat]::Png)
           }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: automoto-ai-windows
           path: out/*
@@ -217,7 +217,7 @@ jobs:
           MSSTORE_PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME }}
           MSSTORE_DISPLAY_NAME: ${{ vars.MSSTORE_DISPLAY_NAME }}
         run: ./scripts/ci/pack-msix.ps1 -Out msstore -TestInstall
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: automoto-ai-msstore
           path: msstore/*
@@ -233,7 +233,7 @@ jobs:
       - name: Smoke test - MSI silent install, launch, local engine, close, uninstall
         shell: pwsh
         run: ./scripts/ci/smoke-windows.ps1 -Kind msi -Dir out -Shots shots
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: smoke-test-screenshots-and-logs
