@@ -328,3 +328,76 @@ def test_malformed_docx_fails_cleanly_with_422(client):
                            json=request("research budget", [pinned(path)]))
     assert response.status_code == 422, response.text
     assert "Could not safely extract" in response.text
+
+
+def test_confidence_is_deterministic_documented_and_bounded():
+    from automoto import research_confidence as confidence
+    assert confidence.band_for(0.7) == "high"
+    assert confidence.band_for(0.699) == "medium"
+    assert confidence.band_for(0.4) == "medium"
+    assert confidence.band_for(0.399) == "low"
+    # Unreviewed evidence can never reach the high band: human review is
+    # required before an assertion is called high-confidence.
+    assert confidence.confidence_for(1.0, "unreviewed", 0, 0) == {
+        "confidence": 0.6, "band": "medium"}
+    assert confidence.confidence_for(1.0, "supports", 3, 0) == {
+        "confidence": 1.0, "band": "high"}
+    assert confidence.confidence_for(1.0, "contradicts", 0, 2)["confidence"] == 1.0
+    assert confidence.confidence_for(0.5, "uncertain", 0, 0)["confidence"] == 0.4
+    contested = confidence.confidence_for(1.0, "supports", 1, 1)["confidence"]
+    unanimous = confidence.confidence_for(1.0, "supports", 2, 0)["confidence"]
+    assert contested < unanimous
+    assert confidence.confidence_for(0.0, "supports", 5, 0) == {
+        "confidence": 0.0, "band": "low"}
+    for bad in ({"normalised": 1.5, "stance": "supports"},
+                {"normalised": -0.1, "stance": "supports"},
+                {"normalised": 0.5, "stance": "agrees"},
+                {"normalised": 0.5, "stance": "supports", "supports": -1},
+                {"normalised": 0.5, "stance": "supports", "contradicts": 1.5}):
+        with pytest.raises(ValueError):
+            confidence.confidence_for(bad["normalised"], bad["stance"],
+                                      bad.get("supports", 0), bad.get("contradicts", 0))
+    # Normalisation: the RRF maximum maps to 1, zero maps to 0, and the
+    # unbounded ephemeral score saturates.
+    assert confidence.normalise_retrieval_score(2 / 61, "hybrid-index") == 1.0
+    assert confidence.normalise_retrieval_score(0.0, "hybrid-index") == 0.0
+    assert confidence.normalise_retrieval_score(30.0, "ephemeral-lexical") == pytest.approx(0.75)
+    assert confidence.normalise_retrieval_score(30.0, "unknown-mode") == pytest.approx(0.75)
+    for bad in (-1.0, float("nan"), float("inf"), "high", True):
+        with pytest.raises(ValueError):
+            confidence.normalise_retrieval_score(bad, "ephemeral-lexical")
+
+
+def test_evidence_items_carry_confidence_and_provenance_defaults(client):
+    path = make_text("budget.txt",
+                     "The research budget for 2025 was £120,000. " * 40)
+    response = client.post(BASE + "/query", headers=AUTH,
+                           json=request("research budget", [pinned(path)]))
+    assert response.status_code == 200, response.text
+    evidence = response.json()["evidence"]
+    assert evidence
+    for item in evidence:
+        assert 0.0 <= item["confidence"] <= 1.0
+        assert item["confidence_band"] in ("low", "medium", "high")
+        # Unreviewed evidence never reaches the high band.
+        assert item["confidence_band"] != "high"
+        assert item["retraction_flag"] is False
+        assert item["licence"] is None
+        assert item["access"] == "unknown"
+
+
+def test_index_path_evidence_carries_confidence(client):
+    path = make_text("indexed-budget.txt",
+                     "The research budget for 2025 was £120,000. " * 40)
+    assert client.post(BASE + "/index", headers=AUTH,
+                       json={"sources": [pinned(path)], "adapter": "hashed"}).status_code == 200
+    response = client.post(BASE + "/query", headers=AUTH, json={
+        "query": "What is the research budget?", "sources": [pinned(path)],
+        "mode": "evidence", "use_index": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["retrieval"] == "hybrid-index"
+    evidence = response.json()["evidence"]
+    assert evidence
+    for item in evidence:
+        assert 0.0 <= item["confidence"] <= 1.0
+        assert item["confidence_band"] in ("low", "medium", "high")

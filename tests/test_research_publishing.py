@@ -11,6 +11,7 @@ import zipfile
 import pytest
 from docx import Document
 from fastapi.testclient import TestClient
+from pptx import Presentation
 
 from automoto import (
     document_workspace, office, research_discovery, sandbox, server,
@@ -388,3 +389,205 @@ def test_pdf_has_explicit_local_libreoffice_dependency(client):
         **body, "format": "pdf", "acknowledgement": "EXPORT REVIEW",
         "confirm_checked_references": True})
     assert result.status_code == 501, result.text
+
+
+# --- Phase 3 V1 (Agent C): PPTX, OpenAlex, retraction/licence, figure guard ---
+
+def _openalex_meta(doi, title, author, year, *, retracted=False, licence=None, access="open"):
+    meta = {
+        "doi": doi, "title": title, "authors": [author], "venue": "Journal of Real-Source Checks",
+        "publication_date": year, "type": "article",
+        "registry": "OpenAlex",
+        "doi_url": "https://doi.org/" + doi,
+        "registry_url": "https://openalex.org/W123456789",
+        "retrieved_at": "2026-11-08T12:00:00+00:00",
+        "metadata_only": True,
+        "provenance": "OpenAlex-indexed work metadata.",
+        "retraction_flag": retracted,
+        "access": access,
+    }
+    if licence is not None:
+        meta["licence"] = licence
+    return meta
+
+
+def _rebind(body, sources, index, meta):
+    record = _meta_file(meta)
+    bindings = [dict(x) for x in body["bindings"]]
+    bindings[index] = {
+        "source_path": sources[index]["path"], "source_sha256": sources[index]["sha256"],
+        "metadata_path": record["path"], "metadata_sha256": record["sha256"],
+        "confirm_same_publication": True,
+    }
+    return {**body, "bindings": bindings}, record
+
+
+def _slide_texts(path):
+    deck = Presentation(str(path))
+    texts = []
+    for slide in deck.slides:
+        texts.append("\n".join(
+            shape.text_frame.text for shape in slide.shapes if shape.has_text_frame))
+    return deck, texts
+
+
+def test_pptx_export_contains_claim_source_and_reference_slides(client):
+    body, sources, project, records = _fixture(client)
+    root = sandbox.default_root()
+    initial = {s["path"]: _sha(root / s["path"]) for s in sources}
+    result = _post(client, "/export", {
+        **body, "format": "pptx", "acknowledgement": "EXPORT REVIEW",
+        "confirm_checked_references": True})
+    assert result.status_code == 200, result.text
+    data = result.json()
+    assert data["format"] == "pptx"
+    assert data["slides"] == 5
+    assert data["reference_count"] == 2
+    assert not data["source_files_modified"]
+    assert data["manual_reference_check_required"] is True
+    assert data["science_verified"] is False
+    file = root / data["path"]
+    assert file.is_file() and file.suffix == ".pptx"
+    assert file.read_bytes()[:2] == b"PK"
+    deck, texts = _slide_texts(file)
+    assert len(deck.slides) == 5
+    assert "Evidence-led review of release automation" in texts[0]
+    assert "The audited release process decreased deployment risk" in texts[1]
+    assert "10.5555/release-checks.2025" in texts[2]
+    assert "10.5555/monitoring-gaps.2026" in texts[3]
+    assert "Patel" in texts[4] and "Akhtar" in texts[4]
+    assert "Human stance" in texts[2] or "supports" in texts[2]
+    assert {s["path"]: _sha(root / s["path"]) for s in sources} == initial
+
+
+def test_pptx_export_blocked_when_unreviewed(client):
+    body, _, _, _ = _fixture(client, reviewed=False)
+    assert _post(client, "/export", {
+        **body, "format": "pptx", "acknowledgement": "EXPORT REVIEW",
+        "confirm_checked_references": True}).status_code == 422
+
+
+def test_openalex_binding_accepted_when_not_retracted(client):
+    body, sources, _, _ = _fixture(client)
+    rebound, _ = _rebind(body, sources, 0, _openalex_meta(
+        "10.5555/release-checks.2025", "Evaluating Signed Release Checks",
+        "M. Patel", "2025-09", licence="CC BY 4.0"))
+    response = _post(client, "/preflight", rebound)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["ready"]
+    assert data["retraction_blocked"] == []
+    assert len(data["licence_warnings"]) == 1
+    assert "Investigating Build Monitoring Gaps" in data["licence_warnings"][0]
+    assert data["source_bindings"][0]["registry"] == "OpenAlex"
+    assert data["source_bindings"][0]["access"] == "open"
+
+
+def test_retracted_openalex_binding_blocks_export_and_preflight_flags_it(client):
+    body, sources, _, _ = _fixture(client)
+    rebound, _ = _rebind(body, sources, 1, _openalex_meta(
+        "10.5555/monitoring-gaps.2026", "Investigating Build Monitoring Gaps",
+        "M. Akhtar", "2026", retracted=True))
+    preflight = _post(client, "/preflight", rebound)
+    assert preflight.status_code == 200, preflight.text
+    data = preflight.json()
+    assert data["ready"] is False
+    assert len(data["retraction_blocked"]) == 1
+    blocked = data["retraction_blocked"][0]
+    assert blocked["doi"] == "10.5555/monitoring-gaps.2026"
+    assert "Investigating Build Monitoring Gaps" in blocked["title"]
+    assert any("Investigating Build Monitoring Gaps" in w for w in data["warnings"])
+    assert any("10.5555/monitoring-gaps.2026" in w for w in data["warnings"])
+    export = _post(client, "/export", {
+        **rebound, "format": "docx", "acknowledgement": "EXPORT REVIEW",
+        "confirm_checked_references": True})
+    assert export.status_code == 422
+    assert "Investigating Build Monitoring Gaps" in export.text
+    assert "10.5555/monitoring-gaps.2026" in export.text
+    assert _post(client, "/save-draft", {
+        **rebound, "acknowledgement": "SAVE DRAFT",
+        "confirm_checked_references": True}).status_code == 422
+
+
+def test_missing_licence_warns_in_preflight_without_blocking(client):
+    body, _, _, _ = _fixture(client)
+    data = _post(client, "/preflight", body).json()
+    assert data["ready"]
+    assert len(data["licence_warnings"]) == 2
+    assert all("Licence unknown" in w for w in data["licence_warnings"])
+    assert any("Evaluating Signed Release Checks" in w for w in data["licence_warnings"])
+    result = _post(client, "/export", {
+        **body, "format": "docx", "acknowledgement": "EXPORT REVIEW",
+        "confirm_checked_references": True})
+    assert result.status_code == 200, result.text
+
+
+def test_licence_present_removes_warning(client):
+    body, sources, _, _ = _fixture(client)
+    rebound, _ = _rebind(body, sources, 0, _metadata(
+        "Evaluating Signed Release Checks", "10.5555/release-checks.2025",
+        "M. Patel", "2025-09") | {"licence": "CC BY 4.0", "access": "open"})
+    data = _post(client, "/preflight", rebound).json()
+    assert data["ready"]
+    assert len(data["licence_warnings"]) == 1
+    assert "Investigating Build Monitoring Gaps" in data["licence_warnings"][0]
+
+
+def test_figure_logo_declaration_in_preflight_and_guard_rejects_payload(client):
+    from automoto import research_publishing
+    body, _, _, _ = _fixture(client)
+    data = _post(client, "/preflight", body).json()
+    assert data["figures_present"] is False
+    assert "text-only" in data["figure_logo_declaration"]
+    assert "no figures, logos or images" in data["report_markdown"].lower()
+    with pytest.raises(Exception) as excinfo:
+        research_publishing._check_no_figures("# Title\n\n![Figure 1](https://example.invalid/x.png)\n")
+    assert excinfo.value.status_code == 422
+    with pytest.raises(Exception) as excinfo:
+        research_publishing._check_no_figures("<img src=\"https://example.invalid/logo.png\">")
+    assert excinfo.value.status_code == 422
+    research_publishing._check_no_figures("# Title\n\nPlain text with a [@r1] citation marker.\n")
+
+
+def test_confidence_text_only_shows_well_formed_values():
+    from automoto import research_publishing
+    assert research_publishing._confidence_text(
+        {"confidence": 0.82, "confidence_band": "high"}) == "Confidence: 0.82 (high)"
+    assert research_publishing._confidence_text(
+        {"confidence": 0.35, "confidence_band": "low"}) == "Confidence: 0.35 (low)"
+    assert research_publishing._confidence_text({}) is None
+    assert research_publishing._confidence_text(
+        {"confidence": 0.82}) is None
+    assert research_publishing._confidence_text(
+        {"confidence": 1.4, "confidence_band": "high"}) is None
+    assert research_publishing._confidence_text(
+        {"confidence": 0.5, "confidence_band": "certain"}) is None
+
+
+def test_report_surfaces_agent_b_confidence_per_excerpt(client):
+    # End-to-end Contract 3: Agent B's matrix rows carry confidence, and the
+    # report displays it next to each excerpt.
+    body, _, _, _ = _fixture(client)
+    data = _post(client, "/preflight", body).json()
+    assert data["ready"]
+    lines = [line for line in data["report_markdown"].splitlines()
+             if line.startswith("Confidence: ")]
+    headings = [line for line in data["report_markdown"].splitlines()
+                if line.startswith("#### Evidence ")]
+    assert len(lines) == len(headings) >= 2
+    assert all(re.fullmatch(r"Confidence: 0\.\d\d \((low|medium|high)\)", line)
+               for line in lines)
+
+
+def test_prepare_lists_openalex_records_with_retraction_and_licence(client):
+    body, sources, _, _ = _fixture(client)
+    _meta_file(_openalex_meta(
+        "10.5555/monitoring-gaps.2026", "Investigating Build Monitoring Gaps",
+        "M. Akhtar", "2026", retracted=True, licence="CC BY 4.0"))
+    data = _post(client, "/prepare", {"comparison_path": body["comparison_path"]}).json()
+    assert len(data["metadata_records"]) == 3
+    openalex = [r for r in data["metadata_records"] if r["registry"] == "OpenAlex"]
+    assert len(openalex) == 1
+    assert openalex[0]["retraction_flag"] is True
+    assert openalex[0]["licence"] == "CC BY 4.0"
+    assert openalex[0]["access"] == "open"

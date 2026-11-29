@@ -233,3 +233,79 @@ def test_saved_project_schema_tampering_is_refused(client):
     saved.write_text(json.dumps(payload), encoding="utf-8")
     assert client.get(BASE + "/open", headers=AUTH,
                       params={"path": response.json()["path"]}).status_code == 422
+
+
+def index_sources(client, paths):
+    response = client.post("/api/documents/research/index", headers=AUTH,
+                           json={"sources": [pinned(p) for p in paths],
+                                 "adapter": "hashed"})
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_index_mode_project_searches_persistent_index(client):
+    first = source("index-a.txt")
+    second = source("index-b.txt")
+    index_sources(client, [first, second])
+    response = client.post(BASE + "/save", headers=AUTH, json={
+        **project(first), "sources": [], "use_index": True})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["evidence_count"] >= 1
+    loaded = client.get(BASE + "/open", headers=AUTH,
+                        params={"path": data["path"]}).json()
+    result = loaded["result"]
+    assert result["retrieval"] == "hybrid-index"
+    assert result["source_count"] == 2
+    assert result["evidence"]
+    for item in result["evidence"]:
+        assert 0.0 <= item["confidence"] <= 1.0
+        assert item["confidence_band"] in ("low", "medium", "high")
+        assert item["retraction_flag"] is False
+    assert loaded["project"]["use_index"] is True
+
+
+def test_index_mode_project_honours_pinned_sources_and_stale_exclusion(client):
+    first = source("pinned-a.txt")
+    second = source("pinned-b.txt")
+    index_sources(client, [first, second])
+    response = client.post(BASE + "/query", headers=AUTH, json={
+        **project(first), "sources": [pinned(first), pinned(second)],
+        "use_index": True})
+    assert response.status_code == 200, response.text
+    assert response.json()["result"]["retrieval"] == "hybrid-index"
+    assert response.json()["result"]["source_count"] == 2
+    # A changed pinned source is refused on the index path exactly as on
+    # the ephemeral path; evidence must never cite an unselected version.
+    old_pin = pinned(second)
+    second.write_text(TEXT + "Changed after indexing.", encoding="utf-8")
+    stale = client.post(BASE + "/query", headers=AUTH, json={
+        **project(first), "sources": [pinned(first), old_pin],
+        "use_index": True})
+    assert stale.status_code == 409, stale.text
+
+
+def test_ephemeral_source_limit_unchanged_but_index_takes_more(client):
+    paths = [source(f"many-{i}.txt") for i in range(6)]
+    six = [pinned(p) for p in paths]
+    ephemeral = client.post(BASE + "/query", headers=AUTH,
+                            json={**project(paths[0]), "sources": six})
+    assert ephemeral.status_code == 422, ephemeral.text
+    index_sources(client, paths)
+    indexed = client.post(BASE + "/query", headers=AUTH,
+                          json={**project(paths[0]), "sources": six,
+                                "use_index": True})
+    assert indexed.status_code == 200, indexed.text
+    assert indexed.json()["result"]["retrieval"] == "hybrid-index"
+
+
+def test_ephemeral_query_evidence_carries_confidence(client):
+    file = source()
+    response = client.post(BASE + "/query", headers=AUTH, json=project(file))
+    assert response.status_code == 200, response.text
+    for item in response.json()["result"]["evidence"]:
+        assert 0.0 <= item["confidence"] <= 1.0
+        assert item["confidence_band"] in ("low", "medium", "high")
+        assert item["retraction_flag"] is False
+        assert item["licence"] is None
+        assert item["access"] == "unknown"

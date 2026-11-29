@@ -34,8 +34,12 @@ class ProjectIn(BaseModel):
     title: str = Field(..., min_length=3, max_length=120)
     question: str = Field(..., min_length=3, max_length=320)
     notes: str = Field("", max_length=1400)
-    sources: list[document_research.PinnedSource] = Field(..., min_length=1, max_length=5)
+    # Ephemeral projects take 1 to 5 pinned sources. With use_index the
+    # project searches the persistent V8 document index instead: up to 50
+    # pinned sources, or the whole live index when the list is empty.
+    sources: list[document_research.PinnedSource] = Field(..., min_length=0, max_length=50)
     mode: Literal["evidence", "outline"] = "evidence"
+    use_index: bool = False
 
     @model_validator(mode="after")
     def valid_project(self):
@@ -43,6 +47,9 @@ class ProjectIn(BaseModel):
                 or CONTROL.search(self.title) or CONTROL.search(self.question)
                 or CONTROL.search(self.notes)):
             raise ValueError("Research title, question and notes must be printable.")
+        if not self.use_index and not 1 <= len(self.sources) <= 5:
+            raise ValueError("Ephemeral research takes 1 to 5 sources; "
+                             "index sources first and use use_index for larger sets.")
         if len({source.path for source in self.sources}) != len(self.sources):
             raise ValueError("Research sources must be distinct.")
         return self
@@ -85,7 +92,17 @@ def _read(path: Path) -> dict:
         evidence = data["result"]
         if not isinstance(evidence, dict) or not isinstance(evidence.get("evidence"), list):
             raise ValueError("Research evidence is malformed.")
-        if evidence.get("source_count") != len(project.sources) or not evidence.get("read_only"):
+        count = evidence.get("source_count")
+        if (not isinstance(count, int) or isinstance(count, bool) or count < 0
+                or not evidence.get("read_only")):
+            raise ValueError("Research source count is inconsistent.")
+        if project.use_index:
+            # Index search reports live sources only: stale pinned sources
+            # are excluded, and an empty source list searches the whole
+            # live index, so the count may be below the pinned list.
+            if project.sources and count > len(project.sources):
+                raise ValueError("Research source count is inconsistent.")
+        elif count != len(project.sources):
             raise ValueError("Research source count is inconsistent.")
         return data
     except (UnicodeError, OSError, ValueError, TypeError, KeyError, AttributeError):
@@ -107,9 +124,12 @@ def _status(project: ProjectIn) -> list[dict]:
 
 def _evaluate(project: ProjectIn, request: Request) -> dict:
     # Reuse the existing source extraction, source hashing, excerpt positioning,
-    # lexical retrieval and no-invented-citation safeguards verbatim.
+    # lexical retrieval and no-invented-citation safeguards verbatim. With
+    # use_index the persistent V8 index is searched instead of re-extracting
+    # the pinned sources on every request.
     query = document_research.ResearchIn(
-        query=project.question, sources=project.sources, mode=project.mode)
+        query=project.question, sources=project.sources, mode=project.mode,
+        use_index=project.use_index)
     return document_research.query_documents(query, request)
 
 

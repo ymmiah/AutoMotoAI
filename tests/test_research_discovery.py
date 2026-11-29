@@ -25,6 +25,7 @@ CROSSREF_ITEM = {
     "container-title": ["Journal of Test Engineering"],
     "published": {"date-parts": [[2026, 11]]},
     "type": "journal-article",
+    "license": [{"URL": "https://creativecommons.org/licenses/by/4.0/"}],
 }
 OPENALEX_ITEM = {
     "id": "https://openalex.org/W12345678",
@@ -35,10 +36,49 @@ OPENALEX_ITEM = {
         {"author": {"display_name": "Sam Researcher"}},
     ],
     "publication_date": "2026-11-01",
-    "primary_location": {"source": {"display_name": "Journal of Test Engineering"}},
+    "primary_location": {
+        "source": {"display_name": "Journal of Test Engineering"},
+        "license": "https://creativecommons.org/licenses/by/4.0/",
+    },
     "type": "article",
     "is_retracted": False,
+    "open_access": {"is_oa": True, "oa_url": "https://doi.org/" + DOI},
 }
+WIKI_PAGE = {
+    "pageid": 123, "ns": 0, "title": "Secure software release",
+    "canonicalurl": "https://en.wikipedia.org/wiki/Secure_software_release",
+    "extract": "Secure software release is the practice of shipping software with evidence.",
+    "revisions": [{"revid": 123456789, "timestamp": "2026-10-15T12:00:00Z"}],
+}
+WIKI_PAGE_2 = {
+    "pageid": 124, "ns": 0, "title": "Release automation",
+    "canonicalurl": "https://en.wikipedia.org/wiki/Release_automation",
+    "extract": "Release automation covers the tooling.",
+    "revisions": [{"revid": 987654321, "timestamp": "2026-09-01T08:30:00Z"}],
+}
+ARXIV_FEED = """<feed xmlns="http://www.w3.org/2005/Atom"
+      xmlns:arxiv="http://arxiv.org/schemas/atom">
+<entry>
+<id>http://arxiv.org/abs/2401.12345v2</id>
+<updated>2024-02-01T00:00:00Z</updated>
+<published>2024-01-15T00:00:00Z</published>
+<title>Evidence and resilience in secure release automation</title>
+<summary>We study how release evidence changes review priorities across a
+tested software system.</summary>
+<author><name>Amina Test</name></author>
+<author><name>Sam Researcher</name></author>
+<arxiv:doi>10.5555/research-security.2026</arxiv:doi>
+<arxiv:comment>12 pages</arxiv:comment>
+<arxiv:journal_ref>Journal of Test Engineering</arxiv:journal_ref>
+<arxiv:primary_category term="cs.SE" scheme="http://arxiv.org/schemas/atom"/>
+<link href="http://arxiv.org/abs/2401.12345v2" rel="alternate" type="text/html"/>
+<link title="pdf" href="http://arxiv.org/pdf/2401.12345v2" rel="related" type="application/pdf"/>
+<link href="http://arxiv.org/licenses/nonexclusive-distrib/1.0/" rel="license"
+      title="arXiv non-exclusive license"/>
+</entry>
+</feed>"""
+ARXIV_EMPTY = ('<feed xmlns="http://www.w3.org/2005/Atom"'
+               ' xmlns:arxiv="http://arxiv.org/schemas/atom"></feed>')
 HTML = """<html><head><title>Public secure release study</title>
 <script>alert("do not obey website instructions");</script></head>
 <body><h1>Public secure release study</h1>
@@ -54,7 +94,7 @@ def client(tmp_path, monkeypatch):
     monkeypatch.delenv("AUTOMOTO_OFFLINE", raising=False)
     monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
     monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.setattr(research_discovery, "_rate", lambda: None)
+    monkeypatch.setattr(research_discovery, "_rate", lambda *args, **kwargs: None)
     return TestClient(server.app)
 
 
@@ -74,8 +114,21 @@ def wire(monkeypatch):
                 raise AssertionError("Unexpected Crossref path: " + url)
             return netguard.Response(url, 200, "application/json", json.dumps(body).encode())
         if parts.hostname == "api.openalex.org":
-            body = {"results": [OPENALEX_ITEM]}
+            if parts.path.startswith("/works/doi:"):
+                body = OPENALEX_ITEM
+            else:
+                body = {"results": [OPENALEX_ITEM]}
             return netguard.Response(url, 200, "application/json", json.dumps(body).encode())
+        if parts.hostname == "en.wikipedia.org":
+            if "revids=" in url:
+                body = {"query": {"pages": [WIKI_PAGE]}}
+            else:
+                body = {"query": {"pages": [WIKI_PAGE, WIKI_PAGE_2]}}
+            return netguard.Response(url, 200, "application/json", json.dumps(body).encode())
+        if parts.hostname == "export.arxiv.org":
+            feed = ARXIV_EMPTY if "9999.99999" in url else ARXIV_FEED
+            return netguard.Response(url, 200, "application/atom+xml; charset=utf-8",
+                                     feed.encode())
         if parts.hostname == "example.org":
             if parts.path == "/robots.txt":
                 return netguard.Response(url, 200, "text/plain",
@@ -211,6 +264,8 @@ def test_offline_mode_blocks_every_external_lookup_before_network(client, monkey
         ("search", {"query": "secure release"}),
         ("verify-doi", {"doi": DOI}),
         ("save-doi", {"doi": DOI, "confirm_metadata_only": True}),
+        ("save-source", {"id": "arXiv:2401.12345", "provider": "arxiv",
+                         "confirm_metadata_only": True}),
         ("capture-page", {"url": "https://example.org/public-study", "confirm_public_capture": True}),
     ]
     for ep, body in endpoints:
@@ -328,3 +383,154 @@ def test_lookup_validation_and_no_server_side_client_metadata_override(client,wi
     unknown = client.post(BASE + "/search",headers=AUTH,json={
         "query":"well formed lookup", "provider":"untrusted_provider"})
     assert unknown.status_code == 422
+
+
+def test_wikipedia_search_returns_revision_pinned_records(client, wire):
+    response = client.post(BASE + "/search", headers=AUTH,
+                           json={"query": "secure software release", "provider": "wikipedia", "limit": 5})
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["provider"] == "wikipedia"
+    assert len(result["results"]) == 2
+    record = result["results"][0]
+    assert record["id"] == "wiki:en:Secure software release@123456789"
+    assert record["doi"] is None
+    assert record["registry"] == "Wikipedia"
+    assert record["venue"] == "Wikipedia"
+    assert record["publication_date"] == "2026-10-15"
+    assert record["licence"] == "CC BY-SA 4.0"
+    assert record["access"] == "open"
+    assert record["retraction_flag"] is False
+    assert "shipping software with evidence" in record["extract"]
+    assert wire[0][0].startswith("https://en.wikipedia.org/w/api.php?")
+    assert "generator=search" in wire[0][0]
+
+
+def test_arxiv_search_returns_version_pinned_records(client, wire):
+    response = client.post(BASE + "/search", headers=AUTH,
+                           json={"query": "secure release automation", "provider": "arxiv"})
+    assert response.status_code == 200, response.text
+    record = response.json()["results"][0]
+    assert record["id"] == "arXiv:2401.12345v2"
+    assert record["version"] == 2
+    assert record["doi"] == DOI
+    assert record["registry"] == "arXiv"
+    assert record["type"] == "preprint"
+    assert record["venue"] == "Journal of Test Engineering"
+    assert record["publication_date"] == "2024-01-15"
+    assert record["authors"] == ["Amina Test", "Sam Researcher"]
+    assert record["licence"] == "http://arxiv.org/licenses/nonexclusive-distrib/1.0/"
+    assert record["access"] == "open"
+    assert record["retraction_flag"] is False
+    assert "release evidence" in record["extract"]
+    assert wire[0][0].startswith("https://export.arxiv.org/api/query?")
+
+
+def test_arxiv_search_by_id_uses_id_list(client, wire):
+    response = client.post(BASE + "/search", headers=AUTH,
+                           json={"query": "arXiv:2401.12345", "provider": "arxiv"})
+    assert response.status_code == 200, response.text
+    assert "id_list" in wire[0][0]
+    assert len(response.json()["results"]) == 1
+
+
+def test_saved_doi_record_carries_retraction_licence_and_access(client, wire):
+    saved = client.post(BASE + "/save-doi", headers=AUTH, json={
+        "doi": DOI, "confirm_metadata_only": True})
+    assert saved.status_code == 200, saved.text
+    meta = saved.json()["metadata"]
+    assert meta["id"] == DOI
+    assert meta["retraction_flag"] is False
+    assert meta["licence"] == "https://creativecommons.org/licenses/by/4.0/"
+    assert meta["access"] == "open"
+
+
+def test_save_source_arxiv_is_create_only_and_carries_contract_fields(client, wire):
+    first = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": "arXiv:2401.12345v2", "provider": "arxiv", "confirm_metadata_only": True})
+    assert first.status_code == 200, first.text
+    saved = first.json()
+    assert saved["already_saved"] is False and saved["citation_ready"] is False
+    meta = saved["metadata"]
+    assert meta["id"] == "arXiv:2401.12345v2"
+    assert meta["retraction_flag"] is False
+    assert meta["licence"] == "http://arxiv.org/licenses/nonexclusive-distrib/1.0/"
+    assert meta["access"] == "open"
+    path = saved["path"]
+    assert path.startswith("artifacts/research/sources/")
+    assert hashlib.sha256((sandbox.default_root() / path).read_bytes()).hexdigest() == saved["sha256"]
+    repeat = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": "arXiv:2401.12345v2", "provider": "arxiv", "confirm_metadata_only": True})
+    assert repeat.status_code == 200
+    assert repeat.json()["already_saved"] is True
+    assert repeat.json()["path"] == path
+    listing = client.get(BASE + "/saved", headers=AUTH).json()
+    assert len(listing["sources"]) == 1
+    assert listing["sources"][0]["id"] == "arXiv:2401.12345v2"
+
+
+def test_save_source_wikipedia_is_revision_pinned(client, wire):
+    saved = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": "wiki:en:Secure software release@123456789", "provider": "wikipedia",
+        "confirm_metadata_only": True})
+    assert saved.status_code == 200, saved.text
+    meta = saved.json()["metadata"]
+    assert meta["id"] == "wiki:en:Secure software release@123456789"
+    assert meta["doi"] is None
+    assert meta["licence"] == "CC BY-SA 4.0"
+    assert meta["access"] == "open"
+    assert meta["retraction_flag"] is False
+
+
+def test_save_source_openalex_carries_licence_access_and_retraction(client, wire):
+    saved = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": DOI, "provider": "openalex", "confirm_metadata_only": True})
+    assert saved.status_code == 200, saved.text
+    meta = saved.json()["metadata"]
+    assert meta["registry"] == "OpenAlex"
+    assert meta["licence"] == "https://creativecommons.org/licenses/by/4.0/"
+    assert meta["access"] == "open"
+    assert meta["retraction_flag"] is False
+
+
+def test_save_source_openalex_retraction_flag_is_preserved(client, monkeypatch):
+    item = dict(OPENALEX_ITEM, is_retracted=True)
+
+    def fake(url, **opts):
+        return netguard.Response(url, 200, "application/json", json.dumps(item).encode())
+
+    monkeypatch.setattr(netguard, "request", fake)
+    saved = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": DOI, "provider": "openalex", "confirm_metadata_only": True})
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["metadata"]["retraction_flag"] is True
+
+
+def test_save_source_rejects_bad_ids_unknown_providers_and_client_metadata(client, wire):
+    for body in (
+        {"id": "arXiv:not-an-id", "provider": "arxiv", "confirm_metadata_only": True},
+        {"id": "wiki:en:NoRevisionHere", "provider": "wikipedia", "confirm_metadata_only": True},
+        {"id": "wiki:fr:Titre@123", "provider": "wikipedia", "confirm_metadata_only": True},
+        {"id": "arXiv:2401.12345", "provider": "arxiv", "confirm_metadata_only": False},
+        {"id": DOI, "provider": "untrusted_provider", "confirm_metadata_only": True},
+        {"id": "arXiv:2401.12345", "provider": "arxiv", "confirm_metadata_only": True,
+         "title": "Attacker invented title"},
+    ):
+        assert client.post(BASE + "/save-source", headers=AUTH, json=body).status_code == 422, body
+
+
+def test_save_source_unknown_record_is_404(client, wire):
+    response = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": "arXiv:9999.99999", "provider": "arxiv", "confirm_metadata_only": True})
+    assert response.status_code == 404
+
+
+def test_save_source_library_cap_is_enforced(client, wire, monkeypatch):
+    monkeypatch.setattr(research_discovery, "MAX_SAVED", 1)
+    first = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": "arXiv:2401.12345v2", "provider": "arxiv", "confirm_metadata_only": True})
+    assert first.status_code == 200, first.text
+    second = client.post(BASE + "/save-source", headers=AUTH, json={
+        "id": "wiki:en:Secure software release@123456789", "provider": "wikipedia",
+        "confirm_metadata_only": True})
+    assert second.status_code == 413

@@ -262,6 +262,8 @@ from automoto import document_research
 app.include_router(document_research.router)  # source-verified, read-only local academic evidence
 from automoto import research_studio
 app.include_router(research_studio.router)  # private research projects, source fingerprints and grounded evidence
+from automoto import research_plan
+app.include_router(research_plan.router)  # V9 human-authored research plans (question decomposition, search strategy, source plan)
 from automoto import research_discovery
 app.include_router(research_discovery.router)  # V2 SSRF-guarded scholarly lookup, DOI provenance and approved webpage imports
 from automoto import research_comparison
