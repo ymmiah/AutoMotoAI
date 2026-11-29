@@ -273,7 +273,7 @@ jobs:
             Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
           if ($missing) { "::notice::Microsoft Store upload skipped - not set: $($missing -join ', ')"; "go=false" >> $env:GITHUB_OUTPUT }
           else { "go=true" >> $env:GITHUB_OUTPUT }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.gate.outputs.go == 'true'
         with:
           name: automoto-ai-msstore
