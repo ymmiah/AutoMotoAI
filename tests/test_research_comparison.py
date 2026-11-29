@@ -363,3 +363,89 @@ def test_corrupt_historical_review_is_rejected(client):
     file.write_text(json.dumps(stored), encoding="utf-8")
     assert client.get(BASE + "/open", headers=AUTH,
                       params={"path": saved.json()["path"]}).status_code == 422
+
+
+def unanimous_supports(data, draft):
+    for mark in draft["annotations"]:
+        mark["stance"] = "supports"
+        mark["rationale"] = "This excerpt directly describes the reported outcome."
+    return draft
+
+
+def test_matrix_rows_carry_confidence_and_provenance_fields(client):
+    project, _ = saved_project(client)
+    data = prepared(client, project)
+    preview = client.post(BASE + "/preview", headers=AUTH, json=body(data))
+    assert preview.status_code == 200, preview.text
+    report = preview.json()["report"]
+    assert report["automatic_contradiction_detection"] is False
+    assert report["human_labelled"] is True
+    assert report["matrix"]
+    for row in report["matrix"]:
+        assert 0.0 <= row["confidence"] <= 1.0
+        assert row["confidence_band"] in ("low", "medium", "high")
+        assert row["stance"] == "unreviewed"
+        # Unreviewed rows never reach the high band.
+        assert row["confidence_band"] != "high"
+        assert row["retraction_flag"] is False
+        assert row["licence"] is None
+        assert row["access"] == "unknown"
+
+
+def test_human_review_raises_confidence_and_contest_lowers_it(client):
+    project, _ = saved_project(client)
+    data = prepared(client, project)
+    unreviewed = client.post(BASE + "/preview", headers=AUTH,
+                             json=body(data)).json()["report"]
+    contested = client.post(
+        BASE + "/preview", headers=AUTH,
+        json=add_judgements(data, body(data))).json()["report"]
+    assert contested["disagreement_flag"] is True
+    assert contested["automatic_contradiction_detection"] is False
+    unanimous = client.post(
+        BASE + "/preview", headers=AUTH,
+        json=unanimous_supports(data, body(data))).json()["report"]
+    assert unanimous["disagreement_flag"] is False
+    by_id = lambda report: {row["id"]: row for row in report["matrix"]}
+    plain, judged, agreed = (by_id(unreviewed), by_id(contested), by_id(unanimous))
+    reviewed_ids = {row["id"] for row in contested["matrix"]
+                    if row["reviewer_assigned"]}
+    assert reviewed_ids, "The contested preview must review at least one excerpt."
+    for evidence_id in reviewed_ids:
+        row = plain[evidence_id]
+        # The same excerpt scores higher once a human has reviewed it, even
+        # when the comparison as a whole is contested.
+        assert judged[evidence_id]["confidence"] > row["confidence"]
+        assert agreed[evidence_id]["confidence"] > row["confidence"]
+    supporting = [row for row in contested["matrix"] if row["stance"] == "supports"]
+    assert supporting
+    for row in supporting:
+        # The same supporting excerpt scores lower when another source
+        # contradicts the claim than when every source supports it.
+        assert row["confidence"] < agreed[row["id"]]["confidence"]
+
+
+def test_pre_v1_saved_comparison_still_opens(client):
+    project, _ = saved_project(client)
+    data = prepared(client, project)
+    saved = client.post(BASE + "/save", headers=AUTH, json={
+        **body(data), "acknowledgement": "SAVE REVIEW",
+        "confirm_human_classification": True})
+    assert saved.status_code == 200, saved.text
+    file = sandbox.default_root() / saved.json()["path"]
+    stored = json.loads(file.read_text(encoding="utf-8"))
+    # Simulate a snapshot written before V1: no retrieval scores, no
+    # confidence fields and no provenance flags anywhere.
+    for item in stored["evidence"]:
+        for key in ("retrieval_score", "retrieval", "confidence",
+                    "confidence_band", "retraction_flag", "licence", "access"):
+            item.pop(key, None)
+    for row in stored["report"]["matrix"]:
+        for key in ("retrieval_score", "retrieval", "confidence",
+                    "confidence_band", "retraction_flag", "licence", "access"):
+            row.pop(key, None)
+    file.write_text(json.dumps(stored), encoding="utf-8")
+    opened = client.get(BASE + "/open", headers=AUTH,
+                        params={"path": saved.json()["path"]})
+    assert opened.status_code == 200, opened.text
+    assert opened.json()["report"]["counts"] == stored["report"]["counts"]

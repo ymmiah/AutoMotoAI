@@ -17,6 +17,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from automoto import document_publishing, document_workspace, research_comparison, research_discovery
+from automoto import office, office_build
 from automoto.visual_studio import _auth
 
 router = APIRouter(prefix="/api/research/studio/publish", tags=["research-publishing"])
@@ -24,6 +25,16 @@ CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 CITE = re.compile(r"\[@[^\]\n]*\]")
 PREFIX = "artifacts/research/sources/"
 MAX_MARKDOWN = 48_000
+# Contract 6: retrieval and publishing are text-only. No figure, logo or image
+# payload is ever carried into a report; preflight states this and refuses
+# any such payload if one is ever present.
+FIGURE_LOGO_DECLARATION = (
+    "Research retrieval and publishing are text-only: no figures, logos or "
+    "images are carried into this report. Any figure or logo payload is "
+    "refused at preflight."
+)
+_FIGURE_RE = re.compile(r"!\[|<img\b", re.IGNORECASE)
+_BIBTEX_ESCAPE = re.compile(r"([\\{}%])")
 
 
 class CompareRef(BaseModel):
@@ -69,7 +80,7 @@ class ReportIn(CompareRef):
 
 
 class ExportIn(ReportIn):
-    format: Literal["docx", "pdf"] = "docx"
+    format: Literal["docx", "pdf", "pptx"] = "docx"
     acknowledgement: Literal["EXPORT REVIEW"]
     confirm_checked_references: Literal[True]
 
@@ -77,6 +88,187 @@ class ExportIn(ReportIn):
 class SaveDraftIn(ReportIn):
     acknowledgement: Literal["SAVE DRAFT"]
     confirm_checked_references: Literal[True]
+
+
+class BibliographyIn(CompareRef):
+    """Standalone bibliography for the bound sources of one comparison.
+
+    Uses the same manual DOI bindings as a report, but needs no author prose.
+    """
+    comparison_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
+    style: Literal["harvard", "ieee"] = "harvard"
+    bindings: list[Binding] = Field(..., min_length=2, max_length=5)
+
+    @model_validator(mode="after")
+    def safe(self):
+        if len({b.source_path for b in self.bindings}) != len(self.bindings):
+            raise ValueError("A source may be bound to one bibliographic entry only.")
+        if len({b.metadata_path for b in self.bindings}) != len(self.bindings):
+            raise ValueError("One DOI record cannot be presented as several different publications.")
+        return self
+
+
+def _check_no_figures(markdown: str) -> None:
+    """Contract 6 carry-block: fail if any figure/logo payload is present.
+
+    Author text and quotes are Markdown-escaped before assembly, so image
+    syntax cannot survive the current builders; this is defence in depth
+    for any future content path.
+    """
+    if _FIGURE_RE.search(markdown):
+        raise HTTPException(422, "Figure or logo payload detected in report content; publishing is text-only.")
+
+
+def _confidence_text(excerpt: dict) -> str | None:
+    """Contract 3 display: surface Agent B's per-assertion confidence, if present.
+
+    Only well-formed values are shown; anything else is omitted, never invented.
+    """
+    confidence = excerpt.get("confidence")
+    band = excerpt.get("confidence_band")
+    if (isinstance(confidence, (int, float)) and not isinstance(confidence, bool)
+            and 0.0 <= float(confidence) <= 1.0 and band in ("low", "medium", "high")):
+        return f"Confidence: {float(confidence):.2f} ({band})"
+    return None
+
+
+def _retraction_message(retracted: list[dict]) -> str:
+    names = "; ".join(
+        f"{item['title']} ({item['doi']}, {item['registry']})" for item in retracted)
+    return ("Retracted source bound: " + names +
+            " — unbind the source before export.")
+
+
+def _bibtex_authors(authors: list[str]) -> str:
+    """'M. Patel' -> 'Patel, M.'; 'Patel, M.' is kept; joined with ' and '."""
+    out = []
+    for name in authors:
+        name = name.strip()
+        if "," in name:
+            family, given = (part.strip() for part in name.split(",", 1))
+        else:
+            parts = name.split()
+            if len(parts) >= 2:
+                family, given = parts[-1], " ".join(parts[:-1])
+            else:
+                family, given = parts[0], ""
+        out.append(f"{family}, {given}" if given else family)
+    return " and ".join(out)
+
+
+def _bibtex_key(authors: list[str], year: str, title: str, used: set[str]) -> str:
+    """authorYearTitle-style key, e.g. patel2025evaluating; suffixed on collision."""
+    first = authors[0].strip() if authors else "anon"
+    if "," in first:
+        family = first.split(",", 1)[0]
+    else:
+        family = first.split()[-1]
+    family = re.sub(r"[^a-z0-9]", "", family.lower()) or "anon"
+    words = re.findall(r"[A-Za-z0-9]+", title.lower())
+    base = family + year + (words[0] if words else "untitled")
+    key, suffix = base, ord("a")
+    while key in used:
+        key = base + chr(suffix)
+        suffix += 1
+    used.add(key)
+    return key
+
+
+def _bibtex_escape(value: str) -> str:
+    return _BIBTEX_ESCAPE.sub(r"\\\1", value)
+
+
+def _bibtex_entry(item: dict, key: str) -> str:
+    """One deterministic BibTeX entry from a validated publishing record."""
+    is_article = item["type"] in ("journal-article", "article") and item["venue"]
+    entry_type = "article" if is_article else "misc"
+    fields = [
+        ("author", _bibtex_authors(item["authors"])),
+        ("title", item["title"]),
+    ]
+    if is_article:
+        fields.append(("journal", item["venue"]))
+    fields.append(("year", item["year"]))
+    fields.append(("doi", item["doi"]))
+    fields.append(("url", "https://doi.org/" + item["doi"]))
+    fields.append(("note", "Retrieved " + item["retrieved_at"][:10] +
+                   " from " + item["registry"] + ". Metadata only."))
+    body = ",\n".join(f"  {name} = {{{_bibtex_escape(value)}}}" for name, value in fields)
+    return f"@{entry_type}{{{key},\n{body}\n}}"
+
+
+def _bibtex(records: list[dict]) -> str:
+    used: set[str] = set()
+    entries = [_bibtex_entry(item, _bibtex_key(item["authors"], item["year"],
+                                               item["title"], used))
+               for item in records]
+    return "\n\n".join(entries) + "\n"
+
+
+def _slide_text(value: str) -> str:
+    """Plain slide text: strip the Harvard renderer's *italic* markers."""
+    return re.sub(r"\*([^*]+)\*", r"\1", value).strip()
+
+
+def _slides(body: ReportIn, source: document_workspace.DocumentSource, state: dict) -> dict:
+    """Contract 5 slide deck: title + claim + one slide per source + references.
+
+    Text-only layouts throughout (Contract 6); no image, logo or figure slide.
+    """
+    report = state["report"]
+    records = state["records"]
+    refs = source.publication.references
+    formatted = [_slide_text(ref.format(body.style, i)) if body.style == "ieee"
+                 else _slide_text(ref.format("harvard"))
+                 for i, ref in enumerate(refs, start=1)]
+    lookup = {item["source_path"]: (i, item) for i, item in enumerate(records, 1)}
+    counts = report["counts"]
+    slides: list[dict] = [{
+        "layout": "title", "title": body.title,
+        "subtitle": body.author +
+        (f" — {body.institution}" if body.institution.strip() else "") +
+        "  •  " + source.publication.document_date,
+    }, {
+        "layout": "bullets", "title": "Reviewer-assessed claim",
+        "bullets": [
+            report["claim"],
+            f"Evidence: {counts['supports']} supports · {counts['contradicts']} contradicts · "
+            f"{counts['uncertain']} uncertain · {counts['unreviewed']} unreviewed",
+            "Cross-source reviewer-labelled disagreement: " +
+            ("Present" if report["disagreement_flag"] else "Not established"),
+            "Human-labelled stances; not machine-verified.",
+        ],
+    }]
+    for item in report["source_coverage"]:
+        i, meta = lookup[item["path"]]
+        bullets = [
+            "DOI: " + meta["doi"],
+            f"Registry: {meta['registry']} ({meta['publication_date']})",
+            "Methodology: " + item["methodology"].replace("_", " ") +
+            "; quality: " + item["quality"].replace("_", " "),
+            "Excerpts: " + str(item["excerpt_count"]) +
+            ("; coverage gap: " + item["gap"].replace("_", " ") if item["gap"] else ""),
+        ]
+        notes: list[str] = []
+        for excerpt in report["matrix"]:
+            if excerpt["source"] != item["path"]:
+                continue
+            quote = excerpt["quote"]
+            confidence = _confidence_text(excerpt)
+            bullets.append(f"{excerpt['id']} — {excerpt['stance']}: "
+                           + ("“" + quote[:160] + ("…”" if len(quote) > 160 else "”")))
+            if confidence:
+                bullets.append(confidence)
+            notes.append(f"{excerpt['id']} ({excerpt['stance']}): {quote}")
+        slides.append({
+            "layout": "bullets",
+            "title": f"Source {i}: {meta['title'][:80]}",
+            "bullets": bullets,
+            "notes": "\n\n".join(notes),
+        })
+    slides.append({"layout": "bullets", "title": "References", "bullets": formatted})
+    return {"slides": slides[:300],
+            "properties": {"title": body.title, "author": body.author}}
 
 
 def _comparison(raw: str, sha256: str | None = None) -> tuple[dict, dict, str]:
@@ -125,8 +317,9 @@ def _metadata(binding: Binding) -> dict:
         if not isinstance(envelope, dict) or envelope.get("schema") != "research-source-v2":
             raise ValueError("Wrong bibliographic source schema.")
         meta = envelope["metadata"]
-        if not isinstance(meta, dict) or meta.get("registry") != "Crossref":
-            raise ValueError("Only Crossref-verified saved DOI records can be used in V4.")
+        registry = meta.get("registry")
+        if not isinstance(meta, dict) or registry not in ("Crossref", "OpenAlex"):
+            raise ValueError("Only Crossref- or OpenAlex-verified saved records can be used in V4.")
         doi = research_discovery._normalise_doi(_required(meta.get("doi"), 260))
         if meta.get("doi_url") != "https://doi.org/" + doi:
             raise ValueError("Canonical DOI URL does not match the registered DOI.")
@@ -147,6 +340,17 @@ def _metadata(binding: Binding) -> dict:
         kind = meta.get("type")
         if kind is not None:
             kind = _required(kind, 60)
+        # Contract 4: retraction is a safety gate, so a malformed flag fails
+        # closed; licence/access are informational and normalise to unknown.
+        retraction_flag = meta.get("retraction_flag", False)
+        if not isinstance(retraction_flag, bool):
+            raise ValueError("Retraction flag must be a boolean.")
+        licence = meta.get("licence")
+        if licence is not None:
+            licence = _required(licence, 200)
+        access = meta.get("access")
+        if access not in ("open", "closed", "unknown"):
+            access = "unknown"
     except (ValueError, TypeError, OSError, UnicodeError, KeyError, HTTPException):
         raise HTTPException(422, "Saved DOI record is missing required or consistent metadata.") from None
     return {
@@ -154,7 +358,8 @@ def _metadata(binding: Binding) -> dict:
         "metadata_path": binding.metadata_path, "metadata_sha256": binding.metadata_sha256,
         "doi": doi, "title": title, "authors": authors, "year": publication_date[:4],
         "publication_date": publication_date, "retrieved_at": retrieved_at,
-        "venue": venue, "type": kind,
+        "venue": venue, "type": kind, "registry": registry,
+        "retraction_flag": retraction_flag, "licence": licence, "access": access,
     }
 
 
@@ -179,8 +384,8 @@ def _reference(meta: dict, i: int) -> document_publishing.Reference:
     return document_publishing.Reference(
         id="r" + str(i), authors=", ".join(names), author_label=names[0],
         year=meta["year"], title=meta["title"],
-        type="journal" if meta["type"] == "journal-article" and meta["venue"] else "web",
-        journal=meta["venue"] if meta["type"] == "journal-article" else None,
+        type="journal" if meta["type"] in ("journal-article", "article") and meta["venue"] else "web",
+        journal=meta["venue"] if meta["type"] in ("journal-article", "article") else None,
         doi=meta["doi"], url="https://doi.org/" + meta["doi"],
         accessed=meta["retrieved_at"][:10],
     )
@@ -211,6 +416,7 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
         "## Research provenance and limitations", "",
         "This is a human-reviewed evidence comparison, not an automatically verified scientific conclusion. "
         "Bibliographic fields come from historical Crossref metadata and may need checking against the original publication.", "",
+        FIGURE_LOGO_DECLARATION, "",
         "Research comparison SHA-256: " + digest, "",
         "Original research question:", "", _quotation(current["project"]["question"]), "",
         "## Research context and scope", "", _paragraphs(body.introduction), "",
@@ -248,6 +454,9 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
                 (", PDF page " + str(excerpt["page"]) if excerpt["page"] else
                  " (no verified page number)"), "",
             ])
+            confidence = _confidence_text(excerpt)
+            if confidence:
+                parts.extend([confidence, ""])
     counts = report["counts"]
     parts.extend([
         "## Evidence comparison summary", "",
@@ -273,6 +482,7 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
         "document version, DOI, claim context and institutional reference formatting.", "",
     ])
     markdown = "\n".join(parts)
+    _check_no_figures(markdown)
     if len(markdown) > MAX_MARKDOWN:
         raise HTTPException(413, "Generated report exceeds bounded Markdown size.")
     pub = document_publishing.PublicationOptions(
@@ -287,14 +497,29 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
             line_spacing=1.5, margins_cm=2.5, page_numbers=True,
         ), publication=pub,
     )
+    retracted = [item for item in records if item["retraction_flag"]]
+    licence_warnings = [
+        f"Licence unknown for '{item['title']}' ({item['doi']}); "
+        "check the publisher's terms before citing."
+        for item in records if not item["licence"]
+    ]
     return doc, {
         "comparison_sha256": digest,
         "review_complete": bool(report["all_assessed"]),
         "references": len(refs),
+        "report": report, "records": records,
+        "retracted": [
+            {"source_path": item["source_path"], "doi": item["doi"],
+             "title": item["title"], "registry": item["registry"]}
+            for item in retracted
+        ],
+        "licence_warnings": licence_warnings,
         "source_bindings": [
             {"source_path": item["source_path"], "source_sha256": item["source_sha256"],
              "doi": item["doi"], "metadata_sha256": item["metadata_sha256"],
              "metadata_path": item["metadata_path"], "publication_date": item["publication_date"],
+             "registry": item["registry"], "retraction_flag": item["retraction_flag"],
+             "licence": item["licence"], "access": item["access"],
              "author_confirmed_association": True} for item in records
         ],
         "warnings": list(report["warnings"]) + [
@@ -312,7 +537,7 @@ def prepare(body: CompareRef, request: Request):
     records = []
     for path, data in research_discovery._saved_metadata():
         meta = data["metadata"]
-        if meta.get("registry") != "Crossref":
+        if meta.get("registry") not in ("Crossref", "OpenAlex"):
             continue
         records.append({
             "path": path.relative_to(document_workspace._root()).as_posix(),
@@ -320,6 +545,10 @@ def prepare(body: CompareRef, request: Request):
             "title": meta.get("title"), "authors": meta.get("authors"),
             "publication_date": meta.get("publication_date"),
             "retrieved_at": meta.get("retrieved_at"), "venue": meta.get("venue"),
+            "registry": meta.get("registry"),
+            "retraction_flag": meta.get("retraction_flag", False) is True,
+            "licence": meta.get("licence"),
+            "access": meta.get("access") or "unknown",
         })
     return {
         "comparison_path": body.comparison_path, "comparison_sha256": digest,
@@ -338,7 +567,10 @@ def preflight(body: ReportIn, request: Request):
     _auth(request)
     source, state = _assemble(body)
     result = document_workspace.preflight_document(source, request)
-    ready = bool(state["review_complete"])
+    ready = bool(state["review_complete"]) and not state["retracted"]
+    warnings = (result["warnings"] + state["warnings"] + state["licence_warnings"]
+                + ([] if ready else ["Unreviewed excerpts remain; report export is blocked."])
+                + ([_retraction_message(state["retracted"])] if state["retracted"] else []))
     return {
         "ready": ready, "word_build_valid": result["ready"],
         "word_bytes": result["word_bytes"],
@@ -348,8 +580,11 @@ def preflight(body: ReportIn, request: Request):
             for i, ref in enumerate(source.publication.references, start=1)
         ],
         "report_markdown": source.markdown,
-        "warnings": result["warnings"] + state["warnings"] +
-        ([] if ready else ["Unreviewed excerpts remain; report export is blocked."]),
+        "warnings": warnings,
+        "retraction_blocked": state["retracted"],
+        "licence_warnings": state["licence_warnings"],
+        "figure_logo_declaration": FIGURE_LOGO_DECLARATION,
+        "figures_present": False,
         "source_bindings": state["source_bindings"],
         "no_files_saved": True, "no_network_requests": True,
         "science_verified": False, "manual_reference_check_required": True,
@@ -362,6 +597,8 @@ def save_draft(body: SaveDraftIn, request: Request):
     source, state = _assemble(body)
     if not state["review_complete"]:
         raise HTTPException(422, "All V3 excerpts require human classification before formal report saving.")
+    if state["retracted"]:
+        raise HTTPException(422, _retraction_message(state["retracted"]))
     saved = document_workspace.save_document(source, request)
     return {
         **saved, "create_only": True, "editable_in": "Document Assistant",
@@ -376,11 +613,88 @@ def export(body: ExportIn, request: Request):
     source, state = _assemble(body)
     if not state["review_complete"]:
         raise HTTPException(422, "All V3 excerpts require human classification before export.")
+    if state["retracted"]:
+        raise HTTPException(422, _retraction_message(state["retracted"]))
+    if body.format == "pptx":
+        from tempfile import TemporaryDirectory
+        spec = _slides(body, source, state)
+        with TemporaryDirectory(prefix="automoto-research-pptx-") as td:
+            produced = Path(td) / "slides.pptx"
+            try:
+                office_build.create_pptx(spec, produced)
+                office.inspect_file(produced)
+                data = produced.read_bytes()
+            except (office.OfficeError, ValueError, OSError) as exc:
+                raise HTTPException(422, f"slide export failed: {str(exc)[:450]}") from None
+        target = document_workspace._unique(body.title, ".pptx")
+        document_workspace._atomic_file(target, data)
+        return {
+            "path": target.relative_to(document_workspace._root()).as_posix(),
+            "format": "pptx", "slides": len(spec["slides"]),
+            "warnings": state["warnings"] + state["licence_warnings"],
+            "message": "Published a new slide deck from the reviewed report; original documents unchanged",
+            "source_files_modified": False,
+            "reference_count": state["references"], "citation_style": body.style,
+            "comparison_sha256": state["comparison_sha256"],
+            "manual_reference_check_required": True, "science_verified": False,
+        }
     result = document_workspace.export_document(
         document_workspace.ExportIn(**source.model_dump(), format=body.format), request)
     return {
         **result, "source_files_modified": False,
         "reference_count": state["references"], "citation_style": body.style,
         "comparison_sha256": state["comparison_sha256"],
+        "manual_reference_check_required": True, "science_verified": False,
+    }
+
+
+@router.post("/bibliography")
+def bibliography(body: BibliographyIn, request: Request):
+    """Standalone .bib file + formatted reference list for the bound sources.
+
+    Same manual DOI bindings as a report, same retraction block, no author
+    prose required. The .bib file is a create-only artifact; nothing is
+    overwritten and no registry is queried.
+    """
+    _auth(request)
+    entry, current, digest = _comparison(body.comparison_path, body.comparison_sha256)
+    records = _records(current, body.bindings)
+    refs = [_reference(item, i) for i, item in enumerate(records, 1)]
+    retracted = [item for item in records if item["retraction_flag"]]
+    if retracted:
+        raise HTTPException(422, _retraction_message([
+            {"source_path": item["source_path"], "doi": item["doi"],
+             "title": item["title"], "registry": item["registry"]}
+            for item in retracted]))
+    licence_warnings = [
+        f"Licence unknown for '{item['title']}' ({item['doi']}); "
+        "check the publisher's terms before citing."
+        for item in records if not item["licence"]
+    ]
+    bibtex = _bibtex(records)
+    target = document_workspace._unique("research-bibliography", ".bib")
+    document_workspace._atomic_file(target, bibtex.encode("utf-8"))
+    return {
+        "path": target.relative_to(document_workspace._root()).as_posix(),
+        "format": "bib", "bibtex": bibtex,
+        "formatted_references": [
+            ref.format(body.style, i) if body.style == "ieee" else ref.format("harvard")
+            for i, ref in enumerate(refs, start=1)
+        ],
+        "reference_count": len(refs), "citation_style": body.style,
+        "comparison_sha256": digest,
+        "source_bindings": [
+            {"source_path": item["source_path"], "source_sha256": item["source_sha256"],
+             "doi": item["doi"], "metadata_sha256": item["metadata_sha256"],
+             "metadata_path": item["metadata_path"], "publication_date": item["publication_date"],
+             "registry": item["registry"], "retraction_flag": item["retraction_flag"],
+             "licence": item["licence"], "access": item["access"],
+             "author_confirmed_association": True} for item in records
+        ],
+        "licence_warnings": licence_warnings,
+        "retraction_blocked": [],
+        "figure_logo_declaration": FIGURE_LOGO_DECLARATION,
+        "figures_present": False,
+        "source_files_modified": False, "no_network_requests": True,
         "manual_reference_check_required": True, "science_verified": False,
     }

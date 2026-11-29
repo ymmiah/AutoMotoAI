@@ -16,18 +16,32 @@ import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Literal
-from urllib.parse import quote, urlencode, urlsplit
+from urllib.parse import quote, urlsplit
 from urllib.robotparser import RobotFileParser
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from automoto import config, document_workspace, netguard, settings
+from automoto import config, document_workspace, netguard, research_providers, settings
+from automoto.research_providers import PROVIDERS, fetch_response, normalise_doi
 from automoto.tools import html_to_text, _title
 from automoto.visual_studio import _auth
 
 router = APIRouter(prefix="/api/research/studio/discovery", tags=["research-discovery"])
-DOI = re.compile(r"^10\.[0-9]{4,9}/[^\s<>\"#?]{1,220}$", re.I)
+# DOI validation and the Crossref/OpenAlex converters live in the provider
+# registry now; these names stay so existing callers (publishing, tools,
+# tests) keep working unchanged.
+DOI = research_providers.DOI
+_normalise_doi = normalise_doi
+_clean = research_providers._clean
+
+
+def _crossref(item: dict, retrieved_at: str) -> dict | None:
+    return research_providers.CROSSREF.convert(item, retrieved_at)
+
+
+def _openalex(item: dict, retrieved_at: str) -> dict | None:
+    return research_providers.OPENALEX.convert(item, retrieved_at)
 FILE = re.compile(r"^source-[0-9a-f]{24}\.source\.json$")
 PAGE = re.compile(r"^web-[0-9a-f]{24}\.web\.json$")
 DOC = re.compile(r"^web-source-[0-9a-f]{24}\.txt$")
@@ -44,11 +58,15 @@ CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 class SearchIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     query: str = Field(..., min_length=3, max_length=180)
-    provider: Literal["crossref", "openalex"] = "crossref"
+    # The provider must be a key of the registry (research_providers.PROVIDERS);
+    # the registry — not this model — is the source of truth for what exists.
+    provider: str = "crossref"
     limit: int = Field(8, ge=1, le=10)
 
     @model_validator(mode="after")
     def validated_query(self):
+        if self.provider not in PROVIDERS:
+            raise ValueError("Unknown scholarly provider.")
         if CONTROL.search(self.query) or len(self.query.strip()) < 3:
             raise ValueError("Search terms must be printable, with at least three meaningful characters.")
         return self
@@ -61,6 +79,21 @@ class DoiIn(BaseModel):
 
 class SaveDoi(DoiIn):
     confirm_metadata_only: Literal[True]
+
+
+class SaveSource(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    id: str = Field(..., min_length=3, max_length=300)
+    provider: str = "crossref"
+    confirm_metadata_only: Literal[True]
+
+    @model_validator(mode="after")
+    def validated_source(self):
+        if self.provider not in PROVIDERS:
+            raise ValueError("Unknown scholarly provider.")
+        if CONTROL.search(self.id) or not self.id.strip():
+            raise ValueError("A provider record id is required.")
+        return self
 
 
 class CapturePage(BaseModel):
@@ -79,12 +112,14 @@ def _online() -> None:
         raise HTTPException(403, "Research discovery requires Internet access; offline mode is enabled.")
 
 
-def _rate() -> None:
+def _rate(min_interval: float = _MIN_INTERVAL) -> None:
     global _LAST_REQUEST
     # Do not accumulate unbounded pending jobs or retry a provider automatically.
+    # The caller passes the provider's own interval (MediaWiki 1 s, arXiv 3 s);
+    # the default keeps the previous 0.6 s floor for the registry providers.
     with _RATE_LOCK:
         current = time.monotonic()
-        if current - _LAST_REQUEST < _MIN_INTERVAL:
+        if current - _LAST_REQUEST < min_interval:
             raise HTTPException(429, "Scholarly lookup is rate-limited. Retry shortly.")
         _LAST_REQUEST = current
 
@@ -92,22 +127,7 @@ def _rate() -> None:
 def _get(url: str, *, host: str, cap: int = 350_000) -> netguard.Response:
     _online()
     _rate()
-    if urlsplit(url).scheme != "https" or urlsplit(url).hostname != host:
-        raise HTTPException(422, "Unapproved scholarly registry host.")
-    try:
-        result = netguard.request(url, timeout=10, total_timeout=22, max_bytes=cap,
-                                  max_redirects=0, headers={"Accept": "application/json"})
-    except (netguard.BlockedURL, OSError, TimeoutError, ValueError):
-        raise HTTPException(503, "Scholarly source lookup failed securely.") from None
-    if result.status in (403, 429):
-        raise HTTPException(429, "Scholarly registry quota or access limit was reached.")
-    if result.status == 404:
-        raise HTTPException(404, "The requested DOI was not found in this registry.")
-    if result.status != 200 or urlsplit(result.url).hostname != host:
-        raise HTTPException(503, "Scholarly registry did not return a valid response.")
-    if "json" not in result.content_type.lower():
-        raise HTTPException(502, "Scholarly registry returned unexpected content.")
-    return result
+    return fetch_response(url, host, cap=cap)
 
 
 def _json(url: str, host: str) -> dict:
@@ -119,113 +139,6 @@ def _json(url: str, host: str) -> dict:
         return data
     except (UnicodeError, ValueError, TypeError):
         raise HTTPException(502, "Scholarly metadata response was malformed.") from None
-
-
-def _normalise_doi(raw: str) -> str:
-    value = raw.strip()
-    if value.lower().startswith("https://doi.org/"):
-        value = value[len("https://doi.org/"):]
-    elif value.lower().startswith("doi:"):
-        value = value[4:].strip()
-    # DOI suffix is case-insensitive and may contain punctuation, but not
-    # fragments, whitespace or URL query delimiters in this bounded version.
-    value = value.strip().lower()
-    if not DOI.fullmatch(value) or ".." in value or "%2f" in value:
-        raise HTTPException(422, "Enter a valid DOI beginning 10.xxxx/...")
-    return value
-
-
-def _date_parts(item: dict) -> str | None:
-    for key in ("published", "issued", "published-print", "published-online"):
-        date = item.get(key)
-        if not isinstance(date, dict):
-            continue
-        parts = date.get("date-parts")
-        if not isinstance(parts, list) or not parts or not isinstance(parts[0], list):
-            continue
-        p = parts[0]
-        if not p or not isinstance(p[0], int) or not 1000 <= p[0] <= 2200:
-            continue
-        if len(p) > 1 and isinstance(p[1], int) and 1 <= p[1] <= 12:
-            if len(p) > 2 and isinstance(p[2], int) and 1 <= p[2] <= 31:
-                return f"{p[0]:04d}-{p[1]:02d}-{p[2]:02d}"
-            return f"{p[0]:04d}-{p[1]:02d}"
-        return str(p[0])
-    return None
-
-
-def _clean(value, size=240) -> str:
-    return re.sub(r"\s+", " ", str(value or "")).strip()[:size]
-
-
-def _crossref(item: dict, retrieved_at: str) -> dict | None:
-    if not isinstance(item, dict):
-        return None
-    try:
-        doi = _normalise_doi(item.get("DOI") or "")
-    except HTTPException:
-        return None
-    title = item.get("title")
-    if not isinstance(title, list) or not title or not isinstance(title[0], str):
-        return None
-    title = _clean(title[0], 400)
-    if not title:
-        return None
-    names = []
-    for person in (item.get("author") or [])[:12]:
-        if not isinstance(person, dict):
-            continue
-        name = _clean(" ".join([person.get("given") or "", person.get("family") or ""]), 100)
-        if name:
-            names.append(name)
-    container = item.get("container-title")
-    venue = _clean(container[0], 180) if isinstance(container, list) and container else None
-    date = _date_parts(item)
-    return {
-        "doi": doi, "title": title, "authors": names[:8], "venue": venue,
-        "publication_date": date, "type": _clean(item.get("type"), 60) or None,
-        "registry": "Crossref", "registry_url": "https://api.crossref.org/works/" + quote(doi, safe="/"),
-        "doi_url": "https://doi.org/" + quote(doi, safe="/"),
-        "retrieved_at": retrieved_at,
-        "provenance": "Member-deposited Crossref metadata. Neither peer-review status nor article claims are independently verified.",
-        "metadata_only": True,
-    }
-
-
-def _openalex(item: dict, retrieved_at: str) -> dict | None:
-    if not isinstance(item, dict):
-        return None
-    try:
-        doi = _normalise_doi(item.get("doi") or "")
-    except HTTPException:
-        return None
-    title = _clean(item.get("title"), 400)
-    if not title:
-        return None
-    names = []
-    for authorship in (item.get("authorships") or [])[:10]:
-        if isinstance(authorship, dict):
-            author = authorship.get("author") or {}
-            if isinstance(author, dict) and author.get("display_name"):
-                names.append(_clean(author["display_name"], 100))
-    location = item.get("primary_location") or {}
-    journal = location.get("source") if isinstance(location, dict) else None
-    venue = _clean(journal.get("display_name"), 180) if isinstance(journal, dict) else None
-    date = item.get("publication_date")
-    date = date if isinstance(date, str) and re.fullmatch(r"\d{4}-\d{2}-\d{2}", date) else None
-    registry_id = item.get("id") or ""
-    if not isinstance(registry_id, str) or not re.fullmatch(r"https://openalex\.org/W[0-9]+", registry_id):
-        registry_id = None
-    return {
-        "doi": doi, "title": title, "authors": names[:8], "venue": venue,
-        "publication_date": date, "type": _clean(item.get("type"), 60) or None,
-        "registry": "OpenAlex", "registry_url": registry_id,
-        "doi_url": "https://doi.org/" + quote(doi, safe="/"),
-        "retrieved_at": retrieved_at,
-        "provenance": "OpenAlex-indexed work metadata. Search ranking, review status and study claims are not verified.",
-        "metadata_only": True,
-        "retraction_flag": item.get("is_retracted") is True,
-    }
 
 
 def _folder(kind: str, create: bool = False) -> Path:
@@ -271,33 +184,19 @@ def search(body: SearchIn, request: Request):
     _auth(request)
     _online()
     when = _now()
-    if body.provider == "crossref":
-        url = "https://api.crossref.org/works?" + urlencode({
-            "query.bibliographic": body.query.strip(), "rows": body.limit,
-            "select": "DOI,title,author,container-title,published,issued,published-online,type",
-        })
-        data = _json(url, "api.crossref.org")
-        message = data.get("message")
-        records = message.get("items", []) if isinstance(message, dict) else []
-        convert = _crossref
-    else:
-        url = "https://api.openalex.org/works?" + urlencode({
-            "search": body.query.strip(), "per_page": body.limit,
-            "select": "id,doi,title,authorships,publication_date,primary_location,type,is_retracted",
-        })
-        data = _json(url, "api.openalex.org")
-        records = data.get("results", [])
-        convert = _openalex
-    if not isinstance(records, list):
-        raise HTTPException(502, "Scholarly search returned an unexpected result list.")
-    seen, results = set(), []
-    for item in records[:body.limit]:
-        record = convert(item, when)
-        if record and record["doi"] not in seen:
-            seen.add(record["doi"])
-            results.append(record)
+    provider = PROVIDERS[body.provider]
+    # One shared rate gate, with the provider's own interval: Crossref/OpenAlex
+    # 0.6 s, MediaWiki 1 s, arXiv 3 s.
+    _rate(provider.rate_limit_s)
+    results = provider.search(body.query.strip(), body.limit)
+    seen, deduped = set(), []
+    for record in results:
+        key = record.get("id")
+        if key and key not in seen:
+            seen.add(key)
+            deduped.append(record)
     return {
-        "provider": body.provider, "query": body.query.strip(), "results": results,
+        "provider": body.provider, "query": body.query.strip(), "results": deduped,
         "retrieved_at": when, "source_type": "bibliographic_metadata_only",
         "not_verified_claims": True, "external_request": True, "paid_api_required": False,
         "warning": "A DOI and registry listing do not establish peer review, reliable findings or full-text access. Verify the original publication.",
@@ -349,16 +248,19 @@ def saved_entry(path: str, request: Request):
             "historical_snapshot": True, "claim_verification": False}
 
 
-@router.post("/save-doi")
-def save_doi(body: SaveDoi, request: Request):
-    _auth(request)
-    verified = verify_doi(DoiIn(doi=body.doi), request)
-    meta = verified["metadata"]
+def _find_saved(meta: dict) -> tuple[Path, dict] | None:
+    """Return the stored record matching ``meta`` by provider id, else by DOI."""
     for path, entry in _saved_metadata():
-        if entry["metadata"].get("doi") == meta["doi"]:
-            return {"path": path.relative_to(document_workspace._root()).as_posix(),
-                    "already_saved": True, "metadata": entry["metadata"],
-                    "fresh_metadata": meta, "source_files_modified": False}
+        stored = entry["metadata"]
+        if meta.get("id") and stored.get("id") == meta["id"]:
+            return path, entry
+        if meta.get("doi") and stored.get("doi") == meta["doi"]:
+            return path, entry
+    return None
+
+
+def _write_saved(meta: dict) -> tuple[Path, str]:
+    """Store one provider record; returns (path, sha256 of the stored file)."""
     folder = _folder("sources", create=True)
     if len(_saved_metadata()) >= MAX_SAVED:
         raise HTTPException(413, "Scholarly source library has reached its 200-record limit.")
@@ -371,9 +273,53 @@ def save_doi(body: SaveDoi, request: Request):
         raise HTTPException(413, "Scholarly metadata exceeds the safe storage limit.")
     target = folder / f"source-{secrets.token_hex(12)}.source.json"
     document_workspace._atomic_file(target, raw)
+    return target, hashlib.sha256(raw).hexdigest()
+
+
+@router.post("/save-doi")
+def save_doi(body: SaveDoi, request: Request):
+    _auth(request)
+    verified = verify_doi(DoiIn(doi=body.doi), request)
+    meta = verified["metadata"]
+    found = _find_saved(meta)
+    if found:
+        path, entry = found
+        return {"path": path.relative_to(document_workspace._root()).as_posix(),
+                "already_saved": True, "metadata": entry["metadata"],
+                "fresh_metadata": meta, "source_files_modified": False}
+    target, digest = _write_saved(meta)
     return {"path": target.relative_to(document_workspace._root()).as_posix(),
             "already_saved": False, "metadata": meta,
-            "sha256": hashlib.sha256(raw).hexdigest(), "source_files_modified": False,
+            "sha256": digest, "source_files_modified": False,
+            "citation_ready": False}
+
+
+@router.post("/save-source")
+def save_source(body: SaveSource, request: Request):
+    """Save a non-DOI provider record (Wikipedia, arXiv, or any registry id).
+
+    The record is never taken from the client: the server re-fetches it from
+    the provider by id and stores exactly what the provider returned, with
+    its retraction flag, licence and access as populated at save time.
+    ``save-doi`` stays the DOI-only path.
+    """
+    _auth(request)
+    _online()
+    provider = PROVIDERS[body.provider]
+    _rate(provider.rate_limit_s)
+    record = provider.fetch_by_id(body.id.strip())
+    if record is None:
+        raise HTTPException(404, "No record with that identifier was found in this registry.")
+    found = _find_saved(record)
+    if found:
+        path, entry = found
+        return {"path": path.relative_to(document_workspace._root()).as_posix(),
+                "already_saved": True, "metadata": entry["metadata"],
+                "fresh_metadata": record, "source_files_modified": False}
+    target, digest = _write_saved(record)
+    return {"path": target.relative_to(document_workspace._root()).as_posix(),
+            "already_saved": False, "metadata": record,
+            "sha256": digest, "source_files_modified": False,
             "citation_ready": False}
 
 

@@ -22,7 +22,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from pypdf.errors import PdfReadError
 
-from automoto import office, tenancy, local_llm
+from automoto import office, research_confidence, tenancy, local_llm
 from automoto.document_ai import _loopback_ollama, _selected_model
 from automoto.document_index import DocumentIndex, IndexedSource
 from automoto.document_workspace import _allowed_source, _draft, _root, _sha
@@ -394,6 +394,23 @@ def query_documents(body: ResearchIn, request: Request):
             if _sha(_source_path(src.path)) != src.sha256:
                 raise HTTPException(409, "A source changed while evidence was being prepared.")
     synthesis: list[dict[str, Any]] = []
+    # Every evidence item carries a deterministic grounding confidence
+    # (research_confidence): retrieval strength only, stance unreviewed, no
+    # source agreement yet. Local sources have no retraction or licence
+    # metadata; discovery records populate those fields at save time and
+    # comparison passes them through.
+    for item in evidence:
+        raw = item.get("retrieval_score")
+        if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+            raw = 0.0
+        normalised = research_confidence.normalise_retrieval_score(
+            raw, "hybrid-index" if body.use_index else "ephemeral-lexical")
+        scored = research_confidence.confidence_for(normalised, "unreviewed", 0, 0)
+        item["confidence"] = scored["confidence"]
+        item["confidence_band"] = scored["band"]
+        item.setdefault("retraction_flag", False)
+        item.setdefault("licence", None)
+        item.setdefault("access", "unknown")
     if body.mode == "synthesis" and evidence:
         synthesis = _synthesise(body.query, evidence)
         for src in body.sources:

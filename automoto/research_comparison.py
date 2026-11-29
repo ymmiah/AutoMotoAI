@@ -18,7 +18,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from automoto import document_research, document_workspace, research_studio
+from automoto import document_research, document_workspace, research_confidence, research_studio
 from automoto.visual_studio import _auth
 
 router = APIRouter(prefix="/api/research/studio/compare", tags=["research-comparison"])
@@ -179,7 +179,9 @@ def _prepare(ref: ProjectRef, expected_sha: str | None = None) -> dict:
         "project": project.model_dump(mode="json"),
         "evidence": [
             {key: e.get(key) for key in ("id", "source", "sha256", "page", "section",
-                                         "offset", "quote")}
+                                         "offset", "quote", "retrieval_score", "retrieval",
+                                         "confidence", "confidence_band",
+                                         "retraction_flag", "licence", "access")}
             for e in findings
         ],
         "partial_sources": partial,
@@ -201,6 +203,10 @@ def _report(prepared: dict, body: ComparisonIn) -> dict:
         raise HTTPException(422, "Assess every selected source, including sources with no matching excerpt.")
     by_id = {a.evidence_id: a for a in body.annotations}
     quality = {a.source_path: a for a in body.source_reviews}
+    # Stance totals are known before any row is scored: row confidence uses
+    # the reviewer's stance for that row and the agreement across all rows.
+    supports = sum(1 for a in body.annotations if a.stance == "supports")
+    contradicts = sum(1 for a in body.annotations if a.stance == "contradicts")
     matrix, counts, coverage = [], {s: 0 for s in
                                      ("supports", "contradicts", "uncertain", "unreviewed")}, []
     for source in prepared["project"]["sources"]:
@@ -218,9 +224,26 @@ def _report(prepared: dict, body: ComparisonIn) -> dict:
         for excerpt in matches:
             annotation = by_id[excerpt["id"]]
             counts[annotation.stance] += 1
+            raw = excerpt.get("retrieval_score")
+            if isinstance(raw, bool) or not isinstance(raw, (int, float)):
+                raw = 0.0
+            kind = excerpt.get("retrieval") or "ephemeral-lexical"
+            normalised = research_confidence.normalise_retrieval_score(raw, kind)
+            scored = research_confidence.confidence_for(
+                normalised, annotation.stance, supports, contradicts)
+            # Retraction/licence/access are populated by discovery at save
+            # time; comparison only passes them through, coerced so a
+            # tampered snapshot cannot smuggle a wrong-typed value forward.
+            licence = excerpt.get("licence")
+            access = excerpt.get("access")
             matrix.append({
                 **excerpt, "stance": annotation.stance, "rationale": annotation.rationale,
                 "reviewer_assigned": annotation.stance != "unreviewed",
+                "confidence": scored["confidence"],
+                "confidence_band": scored["band"],
+                "retraction_flag": excerpt.get("retraction_flag") is True,
+                "licence": licence if isinstance(licence, str) and len(licence) <= 200 else None,
+                "access": access if access in ("open", "closed", "unknown") else "unknown",
             })
     has_support = {e["source"] for e in matrix if e["stance"] == "supports"}
     has_challenge = {e["source"] for e in matrix if e["stance"] == "contradicts"}
@@ -251,6 +274,24 @@ def _report(prepared: dict, body: ComparisonIn) -> dict:
     }
 
 
+def _comparable(report: dict) -> dict:
+    """Report with V1 derived/pass-through fields stripped from matrix rows.
+
+    Confidence and provenance flags are recomputed from the stored evidence
+    on every read, so they are not part of the consistency check. This keeps
+    comparisons saved before V1 — which have no retrieval scores or
+    confidence fields — readable instead of failing as inconsistent.
+    """
+    import copy
+    core = copy.deepcopy(report)
+    for row in core.get("matrix", []):
+        if isinstance(row, dict):
+            for key in ("confidence", "confidence_band", "retraction_flag",
+                        "licence", "access", "retrieval_score", "retrieval"):
+                row.pop(key, None)
+    return core
+
+
 def _read_saved(path: Path) -> dict:
     if path.stat().st_size > MAX_FILE:
         raise HTTPException(413, "Private comparison record exceeds the storage limit.")
@@ -268,7 +309,7 @@ def _read_saved(path: Path) -> dict:
         }
         stored = entry["report"]
         fresh = _report(snapshot, body)
-        if fresh != stored:
+        if _comparable(fresh) != _comparable(stored):
             raise ValueError("Comparison summary is inconsistent with saved assessments.")
     except (OSError, UnicodeError, KeyError, TypeError, ValueError, AttributeError, HTTPException):
         raise HTTPException(422, "Saved comparison has invalid or inconsistent content.") from None
