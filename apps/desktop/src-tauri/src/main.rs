@@ -1,4 +1,4 @@
-// AutoMoto AI desktop app (Windows first; macOS and Linux build from the same code).
+// Mewlith desktop app (Windows first; macOS and Linux build from the same code).
 //
 // The window opens on a small sign-in screen that ships inside the app (dist/). From there:
 //   * AutoMoto account: sign in to an AutoMoto account server (hosted mode). Chats, files, memory and
@@ -27,7 +27,7 @@ use url::Url;
 /// Default account server baked in at build time (repository variable AUTOMOTO_DEFAULT_SERVER in CI).
 const DEFAULT_SERVER: Option<&str> = option_env!("AUTOMOTO_DEFAULT_SERVER");
 const CHANNEL: &str = "Release";
-const TITLE: &str = "AutoMoto AI";
+const TITLE: &str = "Mewlith";
 const GUIDE: &str = "https://ymmiah.github.io/AutoMotoAI/GUI-GUIDE.html";
 const STORE: &str = "https://apps.microsoft.com/detail/9N9J7FLSSFG8";
 const LINKS: &[(&str, &str)] = &[
@@ -273,7 +273,7 @@ fn install_engine(app: AppHandle, webview: tauri::Webview) -> Result<Value, Stri
             .map_err(|e| e.to_string())?;
         if store_package() || wheel.is_file() {
             if !wheel.is_file() {
-                return Err("The bundled engine is missing. Repair or reinstall AutoMoto from the Microsoft Store.".into());
+                return Err("The bundled engine is missing. Repair or reinstall Mewlith from the Microsoft Store.".into());
             }
             let checksum = std::fs::read_to_string(wheel.with_extension("whl.sha256"))
                 .map_err(|e| format!("Couldn't read the bundled engine checksum: {e}"))?;
@@ -349,7 +349,7 @@ async fn check_updates(app: AppHandle, interactive: bool) {
     if store_package() {
         if interactive {
             app.dialog()
-                .message(format!("This copy of AutoMoto AI ({}) comes from the Microsoft Store, which installs updates for it automatically.",
+                .message(format!("This copy of Mewlith ({}) comes from the Microsoft Store, which installs updates for it automatically.",
                                  env!("CARGO_PKG_VERSION")))
                 .title("Updates")
                 .show(|_| {});
@@ -365,7 +365,7 @@ async fn check_updates(app: AppHandle, interactive: bool) {
             let version = update.version.clone();
             let app2 = app.clone();
             app.dialog()
-                .message(format!("AutoMoto AI app {version} ({CHANNEL}) is available (you have {}).\n\nInstall it now? The app restarts when it's done.",
+                .message(format!("Mewlith app {version} ({CHANNEL}) is available (you have {}).\n\nInstall it now? The app restarts when it's done.",
                                  env!("CARGO_PKG_VERSION")))
                 .title("Update available")
                 .buttons(MessageDialogButtons::OkCancelCustom("Install update".into(), "Later".into()))
@@ -396,14 +396,14 @@ async fn check_updates(app: AppHandle, interactive: bool) {
 }
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
-    let file = Submenu::with_items(app, "AutoMoto", true, &[
+    let file = Submenu::with_items(app, "Mewlith", true, &[
         &MenuItem::with_id(app, "home", "Switch Local / Cloud / Server", true, Some("CmdOrCtrl+Shift+H"))?,
         &MenuItem::with_id(app, "reload", "Reload", true, Some("CmdOrCtrl+R"))?,
         &PredefinedMenuItem::separator(app)?,
         &MenuItem::with_id(app, "updates", "Check for updates…", true, None::<&str>)?,
         &MenuItem::with_id(app, "signout", "Sign out of this device", true, None::<&str>)?,
         &PredefinedMenuItem::separator(app)?,
-        &MenuItem::with_id(app, "quit", "Quit AutoMoto AI", true, Some("CmdOrCtrl+Q"))?,
+        &MenuItem::with_id(app, "quit", "Quit Mewlith", true, Some("CmdOrCtrl+Q"))?,
     ])?;
     let edit = Submenu::with_items(app, "Edit", true, &[
         &PredefinedMenuItem::undo(app, None)?,
@@ -419,7 +419,7 @@ fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
         &MenuItem::with_id(app, "store", "Get it from Microsoft", true, None::<&str>)?,
         &MenuItem::with_id(app, "releases", "Advanced: GitHub installers", true, None::<&str>)?,
         &MenuItem::with_id(app, "log", "Open the local engine log", true, None::<&str>)?,
-        &MenuItem::with_id(app, "about", "About AutoMoto AI", true, None::<&str>)?,
+        &MenuItem::with_id(app, "about", "About Mewlith", true, None::<&str>)?,
     ])?;
     Menu::with_items(app, &[&file, &edit, &help])
 }
@@ -466,10 +466,10 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         "about" => {
             app.dialog()
-                .message(format!("AutoMoto AI app {} - {CHANNEL}\n\nYour AI cousin - an agent that actually does the work.\n\n\
+                .message(format!("Mewlith app {} - {CHANNEL}\n\nAutoMoto, the AI agent by Mewlith.\n\n\
                                   Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)\nAGPL-3.0-only, with a commercial licence available\ngithub.com/ymmiah/AutoMotoAI",
                                  env!("CARGO_PKG_VERSION")))
-                .title("About AutoMoto AI")
+                .title("About Mewlith")
                 .show(|_| {});
         }
         _ => {}

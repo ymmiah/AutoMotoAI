@@ -1,7 +1,7 @@
 {
   "name": "automoto-ai",
-  "displayName": "AutoMoto AI",
-  "description": "Chat with your local AutoMoto AI agent in VS Code: ask about code, fix errors, explain files and run agent tasks on your project - every risky step asks you first.",
+  "displayName": "Mewlith",
+  "description": "AutoMoto, the AI agent by Mewlith — chat with your local agent in VS Code: ask about code, fix errors, explain files and run agent tasks on your project; every risky step asks you first.",
   "version": "5.6.1",
   "publisher": "ymmiah",
   "author": {
@@ -53,7 +53,7 @@
       "activitybar": [
         {
           "id": "automoto",
-          "title": "AutoMoto AI",
+          "title": "Mewlith",
           "icon": "media/activity.svg"
         }
       ]
@@ -158,7 +158,7 @@
       }
     ],
     "configuration": {
-      "title": "AutoMoto AI",
+      "title": "Mewlith",
       "properties": {
         "automoto.serverUrl": {
           "type": "string",

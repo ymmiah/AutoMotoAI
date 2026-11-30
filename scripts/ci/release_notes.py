@@ -23,7 +23,7 @@ sys.path.insert(0, str(ROOT))
 from automoto import brand  # noqa: E402
 
 SITE = brand.HOMEPAGE.rstrip("/")
-SLUG = brand.DEFAULT_NAME.replace(" ", "-")  # "AutoMoto-AI"
+SLUG = brand.DEFAULT_NAME.replace(" ", "-")  # "Mewlith"
 
 
 def names(version: str) -> dict[str, str]:

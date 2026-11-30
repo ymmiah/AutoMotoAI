@@ -18,7 +18,7 @@ export async function createOfflineMonaco({host,textarea,onChange,onSave,onCurso
     value:"",language:"plaintext",readOnly:true,automaticLayout:true,
     scrollBeyondLastLine:false,minimap:{enabled:false},
     wordWrap:"off",fontSize:13,tabSize:2,
-    theme:document.documentElement.dataset.theme==="light"?"vs":"vs-dark",
+    theme:document.documentElement.dataset.theme==="cloud"?"vs":"vs-dark",
     accessibilitySupport:"auto",ariaLabel:"AutoMoto source code editor",
     renderWhitespace:"selection",bracketPairColorization:{enabled:true}
   });
@@ -113,7 +113,7 @@ export async function createOfflineMonaco({host,textarea,onChange,onSave,onCurso
         secondary?.layout();
       }
     },
-    setTheme(theme){monaco.editor.setTheme(theme==="light"?"vs":"vs-dark");},
+    setTheme(theme){monaco.editor.setTheme(theme==="cloud"?"vs":"vs-dark");},
     remove(path){
       const model=models.get(path);
       if(model){
@@ -140,7 +140,7 @@ export async function createOfflineMonaco({host,textarea,onChange,onSave,onCurso
   const responsive=()=>adapter.setVisible(wantedVisible);
   narrow.addEventListener("change",responsive);
   const themeWatcher=new MutationObserver(()=>
-    adapter.setTheme(document.documentElement.dataset.theme||"dark"));
+    adapter.setTheme(document.documentElement.dataset.theme||"midnight"));
   themeWatcher.observe(document.documentElement,{attributes:true,attributeFilter:["data-theme"]});
   adapter.setVisible(true);
   return adapter;

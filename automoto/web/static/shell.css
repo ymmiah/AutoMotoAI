@@ -2,15 +2,29 @@
    sidebar with projects and recents, centred chat and a resizable preview panel.
    Loaded after the studio stylesheets so it can restyle the shared frame. */
 :root { --side-w: 260px; --rail-w: 52px; --info-w: 440px; --chat-w: 720px; }
-[data-theme="dark"] {
-  --bg: #212121; --bg2: #181818; --panel: #2a2a2a; --panel2: #303030; --hover: #2f2f2f;
-  --line: #2d2d2d; --line2: #3b3b3b; --text: #ececec; --dim: #b4b4b4; --faint: #8b8b8b;
-  --code: #171717; --user: #303030; --rail: #131313; --shadow: 0 12px 40px rgba(0,0,0,.5);
+[data-theme="midnight"] {
+  --bg: #0D1117; --bg2: #11161F; --panel: #151B26; --panel2: #1B2331; --hover: #212B3A;
+  --line: #232D3D; --line2: #2F3D50; --text: #F3F4F6; --dim: #9AA5B3; --faint: #6B7686;
+  --code: #0A0E14; --user: #1A2230; --rail: #0A0E14; --shadow: 0 12px 40px rgba(0,0,0,.5);
+  --accent: #8B5CF6; --on-accent: #FFFFFF;
+  --ok: #34D399; --warn: #FBBF24; --bad: #F87171; --info: #7C9CFF;
+  --logo-mark: #FFFFFF; --logo-mark-filter: invert(1);
 }
-[data-theme="light"] {
-  --bg: #ffffff; --bg2: #f9f9f9; --panel: #ffffff; --panel2: #f4f4f4; --hover: #ececec;
-  --line: #e7e7e7; --line2: #d9d9d9; --text: #0d0d0d; --dim: #5d5d5d; --faint: #8f8f8f;
-  --code: #f7f7f8; --user: #f1f1f1; --rail: #f1f1f1;
+[data-theme="cloud"] {
+  --bg: #FFFFFF; --bg2: #F3F4F6; --panel: #FFFFFF; --panel2: #EDEFF3; --hover: #E7EAEF;
+  --line: #E2E5EB; --line2: #D3D8E0; --text: #0D1117; --dim: #5B6472; --faint: #8A93A1;
+  --code: #F3F4F6; --user: #EDE9FE; --rail: #EDEFF3; --shadow: 0 12px 40px rgba(13,17,23,.12);
+  --accent: #8B5CF6; --on-accent: #FFFFFF;
+  --ok: #0F9D63; --warn: #A86B00; --bad: #D23C3C; --info: #6D28D9;
+  --logo-mark: #0D1117; --logo-mark-filter: none;
+}
+[data-theme="violet"] {
+  --bg: #150F24; --bg2: #1B1230; --panel: #221743; --panel2: #2A1D52; --hover: #322363;
+  --line: #3A2C66; --line2: #4A3A80; --text: #F3F4F6; --dim: #B9B0D6; --faint: #8B7FB3;
+  --code: #120C1F; --user: #2A1D52; --rail: #120C1F; --shadow: 0 12px 40px rgba(0,0,0,.55);
+  --accent: #A78BFA; --on-accent: #1E1033;
+  --ok: #34D399; --warn: #FBBF24; --bad: #F87171; --info: #93C5FD;
+  --logo-mark: #FFFFFF; --logo-mark-filter: invert(1);
 }
 
 /* Keep .app's top margin inside <body>. Without a new formatting context the margin collapses

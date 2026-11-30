@@ -1,12 +1,12 @@
-:root { color-scheme:dark; --bg:#0c1017; --panel:#131a24; --input:#0f151e; --line:#2a3544; --fg:#edf1f7; --dim:#a1adbd; --acc:#b9ef75; --ink:#16210c; --bad:#ff9c99; }
-@media (prefers-color-scheme:light) { :root { color-scheme:light; --bg:#f3f5ef; --panel:#fff; --input:#f8faf5; --line:#d4ddcb; --fg:#19241d; --dim:#596554; --acc:#b9ef75; --ink:#16210c; --bad:#ae2721; } }
+:root { color-scheme:dark; --bg:#0D1117; --panel:#151B26; --input:#11161F; --line:#232D3D; --fg:#F3F4F6; --dim:#9AA5B3; --acc:#8B5CF6; --ink:#FFFFFF; --bad:#F87171; }
+@media (prefers-color-scheme:light) { :root { color-scheme:light; --bg:#FFFFFF; --panel:#FFFFFF; --input:#F3F4F6; --line:#E2E5EB; --fg:#0D1117; --dim:#5B6472; --acc:#8B5CF6; --ink:#FFFFFF; --bad:#D23C3C; } }
 * { box-sizing:border-box; }
 [hidden] { display:none !important; }
 body { margin:0; min-height:100vh; background:var(--bg); color:var(--fg); font:15px/1.5 "Segoe UI",system-ui,sans-serif; }
 .wrap { max-width:1120px; margin:auto; padding:28px 40px; }
 .brand { display:flex; gap:12px; align-items:center; padding-bottom:24px; border-bottom:1px solid var(--line); }
-.logo { width:46px; height:46px; display:grid; place-items:center; position:relative; border-radius:14px; background:var(--acc); color:var(--ink); font-size:28px; font-weight:800; }
-.logo span { position:absolute; right:5px; top:0; font-size:17px; }
+.logo { width:46px; height:46px; display:grid; place-items:center; position:relative; border-radius:14px; background:var(--acc); color:#FFFFFF; }
+.logo .cat { width:34px; height:34px; }
 h1 { margin:0; font-size:22px; letter-spacing:-.7px; } h1 b { font-weight:400; }
 .brand p { margin:2px 0 0; font-size:12px; }
 h2 { margin:0 0 6px; font-size:22px; letter-spacing:-.5px; }
@@ -57,14 +57,14 @@ a { color:inherit; text-underline-offset:3px; } a:hover { color:var(--acc); }
 .foot { margin-top:26px; padding:20px 0 0; border-top:1px solid var(--line); text-align:center; font-size:11px; } .foot div { margin-top:8px; }
 .ok-dot::before { content:"● "; color:var(--acc); } .no-dot::before { content:"● "; color:var(--dim); }
 .chan { display:inline-block; vertical-align:middle; font-size:9px; font-weight:600; letter-spacing:.06em; text-transform:uppercase; margin-left:6px; padding:3px 7px; border-radius:6px; background:var(--input); color:var(--dim); border:1px solid var(--line); }
-@media (prefers-color-scheme:light) { .welcome em,.mode-icon,.local-features li::before,.ok-dot::before { color:#426b21; } }
+@media (prefers-color-scheme:light) { .welcome em,.mode-icon,.local-features li::before,.ok-dot::before { color:#6D28D9; } }
 @media (max-width:760px) { .wrap { padding:24px; } .cards { grid-template-columns:1fr; } .welcome { padding:30px 0; } .workflow { display:none; } .section-head>span { display:none; } }
 @media (max-width:400px) { .wrap { padding:18px; } .card { padding:20px; } .wide-only { display:none; } }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; } }
 
 .card { min-width:0; }
 .arrow { width:16px; height:16px; stroke:currentColor; stroke-width:1.7; fill:none; }
-.logo span { right:4px; top:3px; } .logo .arrow { width:12px; height:12px; }
+.am-mark svg.cat { width:14px; height:14px; }
 /* Keep workspace actions in view on laptops and smaller Windows displays. */
 @media (min-width:761px) and (max-height:850px) {
   .wrap { padding:20px 32px; }

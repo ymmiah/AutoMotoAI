@@ -264,7 +264,7 @@ def test_planner_routes_prompts_to_the_right_tools():
 
 # -- brand -------------------------------------------------------------------------------------------
 def test_brand_is_central_and_overridable(monkeypatch):
-    assert brand.name() == "AutoMoto AI"
+    assert brand.name() == "Mewlith"
     monkeypatch.setenv("AUTOMOTO_BRAND_NAME", "Nova <AI>")
     monkeypatch.setenv("AUTOMOTO_BRAND_SHORT", "Nova")
     assert brand.fill("<title>__BRAND__</title> __BRAND_SHORT__") == "<title>Nova &lt;AI&gt;</title> Nova"

@@ -1,4 +1,4 @@
-"""Product display name in ONE place ("AutoMoto" is a temporary name).
+"""Product display name in ONE place (Mewlith; the agent is AutoMoto).
 
 Change the defaults here, or set ``AUTOMOTO_BRAND_NAME`` / ``AUTOMOTO_BRAND_SHORT`` in the environment
 or .env, and every new UI string, page title, prompt and doc snippet follows. The Python package, the
@@ -10,14 +10,14 @@ from __future__ import annotations
 import html
 import os
 
-DEFAULT_NAME = "AutoMoto AI"
+DEFAULT_NAME = "Mewlith"
 DEFAULT_SHORT = "AutoMoto"
 
 # Installer / Windows app branding (packaging/branding/generate.py reads these; re-run it after a change)
 PUBLISHER = "Yasin Mohammed Miah"
 CREDIT = "Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)"
-TAGLINE = "The AI agent that does the work, and asks before anything risky"
-HOMEPAGE = "https://ymmiah.github.io/AutoMotoAI/"
+TAGLINE = "Build. Automate. Evolve."
+HOMEPAGE = "https://mewlith.com"
 REPO_URL = "https://github.com/ymmiah/AutoMotoAI"
 STORE_ID = "9N9J7FLSSFG8"
 STORE_URL = "https://apps.microsoft.com/detail/9N9J7FLSSFG8"
@@ -25,12 +25,12 @@ SUPPORT_URL = REPO_URL + "/issues"
 LICENSE_ID = "AGPL-3.0-only"
 COPYRIGHT = "Copyright (C) 2025-2026 Yasin Mohammed Miah"
 COMMERCIAL_URL = REPO_URL + "/blob/main/COMMERCIAL-LICENSE.md"
-COLORS = {"bg": "#0a0d12", "bg2": "#0e1219", "panel": "#131922", "line": "#222c39", "text": "#e8edf3",
-          "dim": "#93a0ae", "accent": "#38f2a5", "accent2": "#7c5cff", "on_accent": "#04110b"}
+COLORS = {"bg": "#0D1117", "bg2": "#0e1219", "panel": "#131922", "line": "#222c39", "text": "#F3F4F6",
+          "dim": "#93a0ae", "accent": "#8B5CF6", "accent2": "#A78BFA", "on_accent": "#FFFFFF"}
 
 
 def name() -> str:
-    """Full display name, e.g. 'AutoMoto AI'."""
+    """Full display name, e.g. 'Mewlith'."""
     return (os.getenv("AUTOMOTO_BRAND_NAME") or "").strip()[:60] or DEFAULT_NAME
 
 

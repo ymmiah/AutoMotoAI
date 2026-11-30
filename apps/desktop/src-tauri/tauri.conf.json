@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "AutoMoto AI",
-  "mainBinaryName": "AutoMoto AI",
+  "productName": "Mewlith",
+  "mainBinaryName": "Mewlith",
   "version": "5.6.1",
   "identifier": "com.ymmiah.automoto",
   "build": {
@@ -21,11 +21,11 @@
     "createUpdaterArtifacts": true,
     "publisher": "Yasin Mohammed Miah",
     "copyright": "Copyright (C) 2025-2026 Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons). AGPL-3.0-only",
-    "homepage": "https://ymmiah.github.io/AutoMotoAI/",
+    "homepage": "https://mewlith.com",
     "license": "AGPL-3.0-only",
     "category": "Productivity",
     "shortDescription": "AI agent: chat, research, Office files and tasks, with approvals",
-    "longDescription": "AutoMoto AI is an AI agent that does the work: it researches, writes Word/Excel/PowerPoint files, works on archives and data, and asks before risky steps. Sign in to your AutoMoto account to see the same chats and files on every device, or use Local mode on this PC.",
+    "longDescription": "AutoMoto, the AI agent by Mewlith, does the work: it researches, writes Word/Excel/PowerPoint files, works on archives and data, and asks before risky steps. Sign in to your Mewlith account to see the same chats and files on every device, or use Local mode on this PC.",
     "resources": {
       "../../../scripts/install.ps1": "resources/install.ps1"
     },
@@ -49,7 +49,7 @@
         "headerImage": "../../../packaging/branding/out/nsis-header.bmp",
         "uninstallerHeaderImage": "../../../packaging/branding/out/nsis-header.bmp",
         "sidebarImage": "../../../packaging/branding/out/nsis-sidebar.bmp",
-        "startMenuFolder": "AutoMoto AI",
+        "startMenuFolder": "Mewlith",
         "installerHooks": "../../../packaging/branding/out/installer-hooks.nsh"
       },
       "wix": {

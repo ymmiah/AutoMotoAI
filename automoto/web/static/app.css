@@ -1,6 +1,5 @@
 /* AutoMoto AI GUI - build-free, no external fonts or CDNs. */
 :root {
-  --accent: #38f2a5;
   --radius: 14px;
   --side-w: 272px;
   --info-w: 320px;
@@ -8,18 +7,43 @@
   --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
 }
-[data-theme="dark"] {
-  --bg: #0a0d12; --bg2: #0e1219; --panel: #131922; --panel2: #18202b; --hover: #1c2531;
-  --line: #222c39; --line2: #2c3847; --text: #e8edf3; --dim: #93a0ae; --faint: #66727f;
-  --code: #0b0f15; --user: #1a2431; --shadow: 0 10px 40px rgba(0,0,0,.45);
-  --ok: #38f2a5; --warn: #ffc857; --bad: #ff6b6b; --info: #7cc4ff; --on-accent: #04110b;
+/* --accent lives inside each theme block; a custom accent picked in Settings
+   overrides it inline on <html> (see theme-boot.js / app.js). */
+/* Mewlith cat mark: white on Midnight / Electric Violet, black on Cloud.
+   The black cat SVG is the single source; the dark themes invert it, so no
+   per-theme src swap is needed. Inline SVGs follow --logo-mark instead. */
+.logo-mark { color: var(--logo-mark); }
+.logo-mark img, img.logo-mark, .am-mark img, .rail-mark img, .logo img { filter: var(--logo-mark-filter); }
+[data-theme="midnight"] {
+  --bg: #0D1117; --bg2: #11161F; --panel: #151B26; --panel2: #1B2331; --hover: #212B3A;
+  --line: #232D3D; --line2: #2F3D50; --text: #F3F4F6; --dim: #9AA5B3; --faint: #6B7686;
+  --code: #0A0E14; --user: #1A2230; --shadow: 0 10px 40px rgba(0,0,0,.5);
+  --accent: #8B5CF6; --on-accent: #FFFFFF;
+  --ok: #34D399; --warn: #FBBF24; --bad: #F87171; --info: #7C9CFF;
+  --logo-mark: #FFFFFF; --logo-mark-filter: invert(1);
 }
-[data-theme="light"] {
-  --bg: #ffffff; --bg2: #f6f7f9; --panel: #ffffff; --panel2: #f3f5f8; --hover: #eef1f5;
-  --line: #e3e7ed; --line2: #d5dbe3; --text: #14181f; --dim: #5b6573; --faint: #8a94a1;
-  --code: #f6f8fa; --user: #eef3f9; --shadow: 0 10px 40px rgba(20,30,50,.14);
-  --ok: #0f9d63; --warn: #a86b00; --bad: #d23c3c; --info: #1f6fd1; --on-accent: #04110b;
+[data-theme="cloud"] {
+  --bg: #FFFFFF; --bg2: #F3F4F6; --panel: #FFFFFF; --panel2: #EDEFF3; --hover: #E7EAEF;
+  --line: #E2E5EB; --line2: #D3D8E0; --text: #0D1117; --dim: #5B6472; --faint: #8A93A1;
+  --code: #F3F4F6; --user: #EDE9FE; --shadow: 0 10px 40px rgba(13,17,23,.12);
+  --accent: #8B5CF6; --on-accent: #FFFFFF;
+  --ok: #0F9D63; --warn: #A86B00; --bad: #D23C3C; --info: #6D28D9;
+  --logo-mark: #0D1117; --logo-mark-filter: none;
 }
+[data-theme="violet"] {
+  --bg: #150F24; --bg2: #1B1230; --panel: #221743; --panel2: #2A1D52; --hover: #322363;
+  --line: #3A2C66; --line2: #4A3A80; --text: #F3F4F6; --dim: #B9B0D6; --faint: #8B7FB3;
+  --code: #120C1F; --user: #2A1D52; --shadow: 0 10px 40px rgba(0,0,0,.55);
+  --accent: #A78BFA; --on-accent: #1E1033;
+  --ok: #34D399; --warn: #FBBF24; --bad: #F87171; --info: #93C5FD;
+  --logo-mark: #FFFFFF; --logo-mark-filter: invert(1);
+}
+/* Cloud theme: the logo mark is a bare cat in --logo-mark (black), no violet
+   chip — the contract requires a black cat on Cloud, white on Midnight/Violet. */
+[data-theme="cloud"] .rail-mark,
+[data-theme="cloud"] .logo,
+[data-theme="cloud"] .am-mark,
+[data-theme="cloud"] .am-chrome-app .am-logo .am-mark { background: transparent; color: var(--logo-mark); }
 * { box-sizing: border-box; }
 html, body { height: 100%; }
 body { margin: 0; font: 15px/1.55 var(--font); background: var(--bg); color: var(--text); -webkit-font-smoothing: antialiased; overflow: hidden; }
@@ -419,8 +443,6 @@ a.btn { text-decoration: none; }
 
 /* Workspace refresh: shared by the browser and the Windows local engine. */
 [hidden] { display:none !important; }
-[data-theme="dark"] { --bg:#0c1017; --bg2:#101620; --panel:#151d29; --panel2:#1c2735; --line:#273242; --line2:#344254; --dim:#a5b0bf; --faint:#8593a4; }
-[data-theme="light"] { --bg:#fdfefb; --bg2:#f3f5ef; --panel2:#edf2e7; --faint:#687562; }
 .sidebar { padding:20px 14px 14px; gap:10px; }
 .side-head { padding:0 7px 15px; }
 .new-chat { background:var(--accent); color:var(--on-accent); border-color:transparent; padding:11px 13px; }

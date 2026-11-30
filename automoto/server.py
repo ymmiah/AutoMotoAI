@@ -1147,7 +1147,7 @@ def studio_queue_finish(body: dict[str, Any], request: Request) -> dict[str, Any
 def settings_get(request: Request) -> dict[str, Any]:
     _authorise(request)
     if tenancy.multiuser():  # never the host's settings (allowed folders etc.)
-        return {"theme": "dark", "default_mode": "agent", "hosted": True, "effective_approval_mode": "ask"}
+        return {"theme": "midnight", "default_mode": "agent", "hosted": True, "effective_approval_mode": "ask"}
     return {**settings_mod.load(), "effective_approval_mode": policy.mode()}
 
 

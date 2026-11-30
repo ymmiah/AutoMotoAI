@@ -707,11 +707,18 @@ function macLabels(root) {
   if (quit && quit.firstChild) quit.firstChild.textContent = "Quit ";
 }
 
+// Mewlith cat mark (rebrand): inline SVG, stroke="currentColor", so the mark
+// follows its span's `color` — white on Midnight/Violet, dark on Cloud
+// (theme rules drive `color` via --text/--on-accent in app.css). Same artwork
+// as the inline SVGs in index.html and CAT_MARK in chrome.js. Width/height
+// 100% so the mark fills whichever span it is stamped into (rail 28px,
+// sidebar logo 24px, chrome 18-20px).
+const CAT_SVG = '<svg viewBox="0 0 110 110" width="100%" height="100%" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg>';
+
 // ---------------------------------------------------------------- init
 export function initShell(context) {
   ctx = context;
-  const letter = (ctx.BRAND_SHORT || ctx.BRAND || "").trim().charAt(0).toUpperCase();
-  $$(".am-chrome-app .am-mark, .rail-mark, .side-head .logo").forEach((el) => { el.textContent = letter; });
+  $$(".am-chrome-app .am-mark, .rail-mark, .side-head .logo").forEach((el) => { el.innerHTML = CAT_SVG; });
   const z = store.get("automoto.zoom", 1);
   if (z && z !== 1) setZoom(z);
   wireMenubar(); wireRail(); wireConvMenu(); wirePanel(); wireKeys();

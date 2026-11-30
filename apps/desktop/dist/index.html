@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>AutoMoto AI (Beta)</title>
+<title>Mewlith (Beta)</title>
 <link rel="stylesheet" href="app.css" />
 <script src="chrome.js"></script>
 <script type="module" src="app.js"></script>
@@ -12,8 +12,8 @@
 <header class="am-chrome" id="amChrome">
   <button type="button" class="am-menu" data-chrome="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="amAppMenu">Menu</button>
   <div class="am-drag" data-tauri-drag-region>
-    <span class="am-mark" aria-hidden="true">A</span>
-    <span class="am-caption" id="amChromeTitle" data-tauri-drag-region>AutoMoto AI</span>
+    <span class="am-mark" aria-hidden="true"><svg class="cat" viewBox="0 0 110 110" aria-hidden="true"><g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></span>
+    <span class="am-caption" id="amChromeTitle" data-tauri-drag-region>Mewlith</span>
   </div>
   <div class="am-controls" role="toolbar" aria-label="Window">
     <button type="button" data-chrome="min" aria-label="Minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5h10"/></svg></button>
@@ -30,17 +30,17 @@
     <button type="button" role="menuitem" data-chrome="act" data-action="store">Get it from Microsoft</button>
     <button type="button" role="menuitem" data-chrome="act" data-action="releases">Advanced: GitHub installers</button>
     <button type="button" role="menuitem" data-chrome="act" data-action="log">Open the local engine log</button>
-    <button type="button" role="menuitem" data-chrome="act" data-action="about">About AutoMoto AI</button>
+    <button type="button" role="menuitem" data-chrome="act" data-action="about">About Mewlith</button>
     <div role="separator"></div>
     <button type="button" role="menuitem" data-chrome="act" data-action="quit">Quit <span class="k">Ctrl+Q</span></button>
   </div>
 </header>
 <main class="wrap">
   <header class="brand">
-    <div class="logo" aria-hidden="true">A<span><svg class="arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 18 18 6M6 6h12v12"/></svg></span></div>
+    <div class="logo" aria-hidden="true"><svg class="cat" viewBox="0 0 110 110" aria-hidden="true"><g fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></div>
     <div>
-      <h1>AutoMoto <b>AI</b> <span id="chan" class="chan" title="This Windows app is a beta: please report problems on GitHub" hidden>Beta</span></h1>
-      <p class="dim">Your personal workspace for getting things done.</p>
+      <h1>Mewlith <span id="chan" class="chan" title="This Windows app is a beta: please report problems on GitHub" hidden>Beta</span></h1>
+      <p class="dim">AutoMoto, the AI agent by Mewlith. Build. Automate. Evolve.</p>
     </div>
   </header>
 
@@ -58,14 +58,14 @@
   <section class="cards" id="cards">
     <form class="card" id="signIn" autocomplete="on">
       <div class="card-head"><span class="mode-icon" aria-hidden="true">☁</span><span class="mode-label">CONNECTED WORKSPACE</span></div>
-      <h2>Your AutoMoto account</h2>
+      <h2>Your Mewlith account</h2>
       <p class="dim small">One account on every device: your chats, files and usage time follow you to the Windows app, the web and your phone.</p>
       <div id="signedIn" class="signed" hidden>
         <p>Signed in as <b id="siUser"></b> on <span id="siServer"></span></p>
-        <div class="row"><button type="button" class="btn primary" id="openBtn">Open AutoMoto</button><button type="button" class="btn" id="outBtn">Sign out</button></div>
+        <div class="row"><button type="button" class="btn primary" id="openBtn">Open Mewlith</button><button type="button" class="btn" id="outBtn">Sign out</button></div>
       </div>
       <div id="signForm">
-        <label>Server address<input id="server" name="server" type="text" inputmode="url" placeholder="https://automoto.example.org" required spellcheck="false" autocapitalize="off" /></label>
+        <label>Server address<input id="server" name="server" type="text" inputmode="url" placeholder="https://mewlith.example.org" required spellcheck="false" autocapitalize="off" /></label>
         <label>Username<input id="username" name="username" autocomplete="username" required spellcheck="false" autocapitalize="off" /></label>
         <label for="password">Password</label><div class="password-field"><input id="password" name="password" type="password" autocomplete="current-password" required /><button type="button" class="show-password" id="showPassword" aria-label="Show password" aria-pressed="false">Show</button></div>
         <details class="more"><summary>This device's name</summary>

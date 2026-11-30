@@ -156,15 +156,20 @@ async function copyText(text, btn) {
 installCopyButtons(document.body);
 
 // ---------------------------------------------------------------- theme
+// Theme names are midnight | cloud | violet | system. dataset.theme always holds
+// the resolved name (midnight/cloud/violet); "system" is stored, never applied.
+// Legacy stored values ("dark"/"light") resolve to midnight/cloud.
 function applyTheme(theme, accent) {
-  const dark = theme === "dark" || (theme === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-  $("#hljsTheme").href = `/static/vendor/hljs-${dark ? "dark" : "light"}.css`;
+  const resolved = theme === "system"
+    ? (matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "cloud")
+    : (theme === "cloud" || theme === "violet" ? theme : "midnight");
+  document.documentElement.dataset.theme = resolved;
+  $("#hljsTheme").href = `/static/vendor/hljs-${resolved === "cloud" ? "light" : "dark"}.css`;
   localStorage.setItem("automoto_theme", theme);
   if (accent) { document.documentElement.style.setProperty("--accent", accent); localStorage.setItem("automoto_accent", accent); }
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-  if ((localStorage.getItem("automoto_theme") || "dark") === "system") applyTheme("system");
+  if ((localStorage.getItem("automoto_theme") || "midnight") === "system") applyTheme("system");
 });
 async function saveSetting(patch) {
   try { state.settings = await api("/api/settings", patch, "PUT"); return true; }
@@ -1572,17 +1577,17 @@ PAGES.files = async () => {
   }
 };
 
-const ACCENTS = ["#38f2a5", "#4da3ff", "#a78bfa", "#ff7ab6", "#ffb020", "#ff5d5d", "#22d3ee"];
+const ACCENTS = ["#8B5CF6", "#A78BFA", "#4da3ff", "#ff7ab6", "#ffb020", "#ff5d5d", "#22d3ee"];
 PAGES.settings = async () => {
   const shellAt = performance.now();
   const s = state.settings || {
     approval_mode: "", default_mode: state.mode || "agent", effective_approval_mode: "ask",
-    theme: localStorage.getItem("automoto_theme") || "dark",
-    accent: localStorage.getItem("automoto_accent") || "#38f2a5",
+    theme: localStorage.getItem("automoto_theme") || "midnight",
+    accent: localStorage.getItem("automoto_accent") || "#8B5CF6",
     allowed_roots: [], provider_order: [], offline: false,
   };
   const st = { providers: state.providers || [] };
-  const theme = localStorage.getItem("automoto_theme") || s.theme || "dark";
+  const theme = localStorage.getItem("automoto_theme") || s.theme || "midnight";
   const accent = localStorage.getItem("automoto_accent") || s.accent;
   const k = keys();
   const mod = isMac ? "⌘" : "Ctrl";
@@ -1617,8 +1622,8 @@ PAGES.settings = async () => {
         <section class="set-panel" data-set-panel="look" tabindex="-1" hidden>
           <h3>Appearance</h3>
           <p class="set-lead">Theme and accent for this computer.</p>
-          <div class="field" data-help="theme" title="Dark, light, or the same theme as Windows."><span>Theme</span><div class="seg" role="radiogroup" aria-label="Theme" id="themeSeg">
-            ${[["dark", "moon", "Dark"], ["light", "sun", "Light"], ["system", "monitor", "System"]].map(([v, i, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${theme === v}">${icon(i)}<span class="lbl">${l}</span></button>`).join("")}</div></div>
+          <div class="field" data-help="theme" title="Midnight, Cloud, Electric Violet, or the same theme as your system."><span>Theme</span><div class="seg" role="radiogroup" aria-label="Theme" id="themeSeg">
+            ${[["midnight", "moon", "Midnight"], ["cloud", "sun", "Cloud"], ["violet", "sparkle", "Electric Violet"], ["system", "monitor", "System"]].map(([v, i, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${theme === v}">${icon(i)}<span class="lbl">${l}</span></button>`).join("")}</div></div>
           <div class="field" data-help="accent" title="Highlight colour for buttons and the open chat."><span>Accent</span><div class="swatches" id="swatches">${ACCENTS.map((c) => `<button type="button" class="swatch" style="background:${c}" data-c="${c}" aria-label="Accent ${c}" aria-pressed="${c === accent}"></button>`).join("")}
             <input type="color" id="accentPick" value="${esc(accent)}" aria-label="Custom accent colour"></div></div>
         </section>
@@ -1692,7 +1697,7 @@ PAGES.settings = async () => {
     $$("#themeSeg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
     applyTheme(b.dataset.v); saveSetting({ theme: b.dataset.v });
   };
-  const setAccent = (c) => { applyTheme(localStorage.getItem("automoto_theme") || "dark", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
+  const setAccent = (c) => { applyTheme(localStorage.getItem("automoto_theme") || "midnight", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
   $("#swatches").onclick = (e) => { const b = e.target.closest(".swatch"); if (b) { setAccent(b.dataset.c); saveSetting({ accent: b.dataset.c }); } };
   $("#accentPick").oninput = (e) => setAccent(e.target.value);
   $("#accentPick").onchange = (e) => saveSetting({ accent: e.target.value });
@@ -1940,8 +1945,9 @@ const COMMANDS = [
   { t: "Skills", i: "book", run: () => (location.hash = "#/skills") },
   { t: "Tools", i: "wrench", run: () => (location.hash = "#/tools") },
   { t: "Settings", i: "settings", run: () => (location.hash = "#/settings") },
-  { t: "Theme: dark", i: "moon", run: () => { applyTheme("dark"); saveSetting({ theme: "dark" }); } },
-  { t: "Theme: light", i: "sun", run: () => { applyTheme("light"); saveSetting({ theme: "light" }); } },
+  { t: "Theme: midnight", i: "moon", run: () => { applyTheme("midnight"); saveSetting({ theme: "midnight" }); } },
+  { t: "Theme: cloud", i: "sun", run: () => { applyTheme("cloud"); saveSetting({ theme: "cloud" }); } },
+  { t: "Theme: violet", i: "sparkle", run: () => { applyTheme("violet"); saveSetting({ theme: "violet" }); } },
   { t: "Theme: system", i: "monitor", run: () => { applyTheme("system"); saveSetting({ theme: "system" }); } },
   { t: "Toggle sidebar", i: "menu", k: "mod+B", run: () => toggleSidebar() },
   { t: "Toggle info panel", i: "panel", run: () => $("#toggleInfo").click() },
@@ -1958,7 +1964,8 @@ function openPalette() {
 function closePalette() { $("#palette").hidden = true; paletteFocus?.focus?.(); }
 $("#commandLaunch").onclick = openPalette;
 $("#quickTheme").onclick = () => {
-  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  const cur = document.documentElement.dataset.theme;
+  const theme = cur === "midnight" ? "cloud" : cur === "cloud" ? "violet" : "midnight";
   applyTheme(theme); saveSetting({ theme });
 };
 function drawPalette() {
@@ -2124,7 +2131,7 @@ async function boot() {
     if (!localStorage.getItem("automoto_theme")) applyTheme(s.theme, s.accent);
     else applyTheme(localStorage.getItem("automoto_theme"), localStorage.getItem("automoto_accent") || s.accent);
     if (!localStorage.getItem("automoto_mode")) state.mode = s.default_mode || "agent";
-  } catch { applyTheme(localStorage.getItem("automoto_theme") || "dark"); }
+  } catch { applyTheme(localStorage.getItem("automoto_theme") || "midnight"); }
   setMode(state.mode, false);
   if (localStorage.getItem("automoto_info") === "1" && !mobile()) shell.togglePanel(true);
   if (localStorage.getItem("automoto_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");

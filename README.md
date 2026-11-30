@@ -1,10 +1,12 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="AutoMoto AI" width="128" height="128">
+<img src="docs/assets/brand/mewlith-logo-violet.svg" alt="Mewlith" width="128" height="128">
 
-# AutoMoto AI
+# Mewlith
 
-**The AI agent that does the work, and asks before anything risky**
+**Build. Automate. Evolve.**
+
+AutoMoto, the AI agent by Mewlith, does the work — and asks before anything risky.
 
 Give it a goal. It chooses the steps, works on your files in a sandbox, and
 asks before anything risky. After you download a model, it can run fully offline
@@ -41,7 +43,7 @@ on this computer — no extra installs.
 
 ## Contents
 
-- [Why AutoMoto](#why-automoto)
+- [Why Mewlith](#why-mewlith)
 - [Key features](#key-features)
 - [Screenshots](#screenshots)
 - [Install](#install)
@@ -53,7 +55,7 @@ on this computer — no extra installs.
 - [Licence](#licence)
 - [Credits](#credits)
 
-## Why AutoMoto
+## Why Mewlith
 
 Most assistants only talk. AutoMoto is built to **finish the work**: research a topic,
 write a report, analyse a spreadsheet, edit a document, or work through a coding task.
@@ -153,7 +155,7 @@ Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md)
 ## Quick start
 
 1. Install from the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
-2. Open **AutoMoto AI**. Sign in to your account, or choose **Start local mode**.
+2. Open **Mewlith**. Sign in to your account, or choose **Start local mode**.
 3. For offline chat, open **Settings → Offline AI**, download a model that fits this
    computer, then click **Use** and **Test**.
 4. Press <kbd>F1</kbd> or open **Help** for plain-language guides to every setting,
@@ -161,7 +163,7 @@ Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md)
 5. Describe what you want finished, or pick one of the idea cards on the home screen.
 
 The window is chat-first: studios and chats in the sidebar, the conversation in the
-main column, Settings in its own panel. The Windows caption bar is AutoMoto's own.
+main column, Settings in its own panel. The Windows caption bar is Mewlith's own.
 
 ## Offline AI
 
@@ -183,7 +185,7 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 
 | Platform | Status |
 |---|---|
-| **Windows 10/11** (64-bit) | Current stable app, version **5.6.0**. Recommended from the Microsoft Store; GitHub `.exe` / `.msi` also published. |
+| **Windows 10/11** (64-bit) | Current stable app, version **5.6.1**. Recommended from the Microsoft Store; GitHub `.exe` / `.msi` also published. |
 | **VS Code** | Extension on the [v5.6.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
 | **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
@@ -214,7 +216,7 @@ How to set up a dev environment, run tests, and the sign-off we need:
 
 ## Licence
 
-Copyright (C) 2025-2026 Yasin Mohammed Miah. AutoMoto AI is dual-licensed:
+Copyright (C) 2025-2026 Yasin Mohammed Miah. Mewlith is dual-licensed:
 
 - **Free under [AGPL-3.0-only](LICENSE)** (see [NOTICE](NOTICE)) for personal,
   educational and open-source use. If you change it and run it as a service for
