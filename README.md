@@ -94,7 +94,7 @@ New here? **[Start here: pick your device](docs/START.md)**
 
 | Chat-first layout | Settings → Offline AI |
 |:---:|:---:|
-| <img src="docs/assets/screenshots/01-chat-dark.png" alt="AutoMoto AI 5.6.0: chat-first layout in dark theme, with studios in the sidebar and idea cards in the main column" width="560"> | <img src="docs/assets/screenshots/02-settings-offline-ai.png" alt="Settings → Offline AI: built-in engine and a catalogue of Kimi, Qwen and other GGUF models, with sizes and a Won't fit warning where needed" width="560"> |
+| <img src="docs/assets/screenshots/01-chat-dark.png" alt="AutoMoto AI 5.6.1: chat-first layout in dark theme, with studios in the sidebar and idea cards in the main column" width="560"> | <img src="docs/assets/screenshots/02-settings-offline-ai.png" alt="Settings → Offline AI: built-in engine and a catalogue of Kimi, Qwen and other GGUF models, with sizes and a Won't fit warning where needed" width="560"> |
 | **In-app Help** | **Phone layout** |
 | <img src="docs/assets/screenshots/03-help-guide.png" alt="In-app Help guide explaining Chat, Tasks, Memory, Routines, Files and Settings in plain language" width="560"> | <img src="docs/assets/screenshots/04-mobile.png" alt="AutoMoto AI on a phone: the same chat-first home, with idea cards and a compact composer" width="280"> |
 
