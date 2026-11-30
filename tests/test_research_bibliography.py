@@ -257,3 +257,124 @@ def test_bibliography_does_not_require_reviewed_excerpts(client):
     response = _post(client, "/bibliography", body)
     assert response.status_code == 200, response.text
     assert response.json()["reference_count"] == 2
+
+# --- Phase 3 V2 (Agent C, Contract 4): non-DOI bibliography ---
+
+WIKI_URL = "https://en.wikipedia.org/wiki/Secure_software_release"
+ARXIV_URL = "https://arxiv.org/abs/2401.12345v2"
+
+
+def _wiki_meta(*, retracted=False, licence="CC BY-SA 4.0", authors=None,
+               url=None, registry_url=None):
+    return {
+        "id": "wiki:en:Secure software release@123456789",
+        "title": "Secure software release", "authors": [] if authors is None else authors,
+        "venue": "Wikipedia", "publication_date": "2026-10-15",
+        "type": "encyclopedia-article",
+        "url": WIKI_URL if url is None else url,
+        "doi": None, "registry": "Wikipedia",
+        "registry_url": WIKI_URL if registry_url is None else registry_url,
+        "retrieved_at": "2026-11-08T12:00:00+00:00",
+        "metadata_only": True,
+        "provenance": "English Wikipedia article introduction, revision-pinned.",
+        "retraction_flag": retracted, "licence": licence, "access": "open",
+    }
+
+
+def _arxiv_meta(*, retracted=False,
+                licence="http://arxiv.org/licenses/nonexclusive-distrib/1.0/",
+                authors=None, url=None, doi="10.5555/research-security.2026",
+                version=2, record_id="arXiv:2401.12345v2"):
+    return {
+        "id": record_id,
+        "title": "Evidence and resilience in secure release automation",
+        "authors": ["Amina Test", "Sam Researcher"] if authors is None else authors,
+        "venue": "Journal of Test Engineering", "publication_date": "2024-01-15",
+        "type": "preprint",
+        "url": ARXIV_URL if url is None else url,
+        "doi": doi, "registry": "arXiv",
+        "registry_url": ARXIV_URL if url is None else url,
+        "retrieved_at": "2026-11-08T12:00:00+00:00",
+        "metadata_only": True,
+        "provenance": "arXiv API metadata (version-pinned).",
+        "retraction_flag": retracted, "licence": licence, "access": "open",
+        "version": version,
+    }
+
+
+def _rebind(body, sources, index, meta):
+    record = _meta_file(meta)
+    bindings = [dict(x) for x in body["bindings"]]
+    bindings[index] = {
+        "source_path": sources[index]["path"], "source_sha256": sources[index]["sha256"],
+        "metadata_path": record["path"], "metadata_sha256": record["sha256"],
+        "confirm_same_publication": True,
+    }
+    return {**body, "bindings": bindings}, record
+
+
+def test_bibliography_accepts_wikipedia_and_arxiv_bindings(client):
+    body, sources, records = _fixture(client)
+    rebound, wiki_record = _rebind(body, sources, 0, _wiki_meta())
+    rebound, arxiv_record = _rebind(rebound, sources, 1, _arxiv_meta())
+    root = sandbox.default_root()
+    response = _post(client, "/bibliography", rebound)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["format"] == "bib"
+    assert data["reference_count"] == 2
+    assert data["retraction_blocked"] == []
+    file = root / data["path"]
+    assert file.is_file() and file.suffix == ".bib"
+    content = file.read_text(encoding="utf-8")
+    assert content == data["bibtex"]
+    # Wikipedia: @misc with the page URL and the display author, no DOI.
+    assert "@misc{contributors2026secure," in content
+    assert "author = {Wikipedia contributors}" in content
+    assert "url = {https://en.wikipedia.org/wiki/Secure_software_release}" in content
+    assert "doi = {None}" not in content
+    # arXiv: @misc with the arXiv id in eprint, no fabricated journal.
+    assert "@misc{test2024evidence," in content
+    assert "eprint = {2401.12345v2}" in content
+    assert "url = {https://arxiv.org/abs/2401.12345v2}" in content
+    assert "journal = {" not in content
+    assert any("Wikipedia contributors" in ref for ref in data["formatted_references"])
+    assert any("Amina Test" in ref for ref in data["formatted_references"])
+    assert data["source_bindings"][0]["id"] == "wiki:en:Secure software release@123456789"
+    assert data["source_bindings"][1]["id"] == "arXiv:2401.12345v2"
+    # The display author is output-only: the saved Wikipedia record is untouched.
+    saved = json.loads((root / wiki_record["path"]).read_text())
+    assert saved["metadata"]["authors"] == []
+
+
+@pytest.mark.parametrize("bad_meta", [
+    _wiki_meta(url="https://en.wikipedia.org/wiki/Release_automation"),
+    _arxiv_meta(url="https://arxiv.org/abs/2401.12345v1"),
+])
+def test_bibliography_rejects_non_doi_url_mismatch(client, bad_meta):
+    body, sources, records = _fixture(client)
+    rebound, _ = _rebind(body, sources, 0, bad_meta)
+    assert _post(client, "/bibliography", rebound).status_code == 422
+
+
+@pytest.mark.parametrize("meta", [_wiki_meta(retracted=True), _arxiv_meta(retracted=True)])
+def test_bibliography_blocked_for_retracted_non_doi_source(client, meta):
+    body, sources, records = _fixture(client)
+    rebound, _ = _rebind(body, sources, 0, meta)
+    response = _post(client, "/bibliography", rebound)
+    assert response.status_code == 422
+    assert meta["title"] in response.text
+    assert meta["id"] in response.text
+    bibs = list((sandbox.default_root() / "artifacts" / "documents").glob("*.bib"))
+    assert bibs == []
+
+
+def test_bibliography_wikipedia_licence_unknown_is_a_warning_not_a_block(client):
+    body, sources, records = _fixture(client)
+    rebound, _ = _rebind(body, sources, 0, _wiki_meta(licence=None))
+    response = _post(client, "/bibliography", rebound)
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert len(data["licence_warnings"]) == 2
+    assert any("Secure software release" in w and "wiki:en:" in w
+               for w in data["licence_warnings"])

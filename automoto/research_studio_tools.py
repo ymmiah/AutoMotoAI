@@ -106,6 +106,91 @@ def research_bibliography(ctx: ToolContext, comparison_path: str, comparison_sha
     return call_studio(research_publishing.bibliography, body, studio_request("POST"))
 
 
+def research_board_build(ctx: ToolContext, comparisons: list, title: str) -> str:
+    """Build a cross-claim evidence board over saved comparisons. References only; never rewrites them."""
+    from automoto import research_board
+
+    body = research_board.BoardIn.model_validate({
+        "title": title,
+        "comparisons": [str(item) for item in comparisons if str(item).strip()],
+    })
+    return call_studio(research_board.build_board, body, studio_request("POST"))
+
+
+def research_board_list(ctx: ToolContext) -> str:
+    from automoto import research_board
+
+    return call_studio(research_board.list_boards, studio_request("GET"))
+
+
+def research_board_open(ctx: ToolContext, path: str) -> str:
+    from automoto import research_board
+
+    return call_studio(research_board.open_board, studio_request("GET"), path=path)
+
+
+def research_project_version(ctx: ToolContext, parent_path: str, parent_sha256: str, question: str,
+                             paths: list | str, title: str = "", mode: str = "evidence") -> str:
+    """Save a new version of a research project, linked to its parent. Evidence is recomputed, never trusted."""
+    from automoto import research_studio
+
+    body = research_studio.ProjectVersionIn.model_validate({
+        **_project(question, paths, title, mode),
+        "parent_path": parent_path, "parent_sha256": parent_sha256,
+    })
+    return call_studio(research_studio.version_project, body, studio_request("POST"))
+
+
+def research_project_diff(ctx: ToolContext, path: str, other: str) -> str:
+    from automoto import research_studio
+
+    return call_studio(research_studio.diff_projects, studio_request("GET"), path=path, other=other)
+
+
+def research_project_history(ctx: ToolContext, path: str) -> str:
+    from automoto import research_studio
+
+    return call_studio(research_studio.project_history, studio_request("GET"), path=path)
+
+
+def research_plan_version(ctx: ToolContext, parent_path: str, parent_sha256: str, question: str,
+                          sub_questions: list, search_strategy: dict, source_plan: dict,
+                          status: str = "draft", project_id: str | None = None) -> str:
+    """Save a new version of a human-authored research plan, linked to its parent."""
+    from automoto import research_plan
+
+    body = research_plan.PlanVersionIn.model_validate({
+        "question": question,
+        "sub_questions": [{"text": item.get("text", ""), "rationale": item.get("rationale", "")}
+                          for item in sub_questions],
+        "search_strategy": search_strategy,
+        "source_plan": source_plan,
+        "status": status if status in ("draft", "active", "complete") else "draft",
+        "project_id": project_id,
+        "parent_path": parent_path, "parent_sha256": parent_sha256,
+    })
+    return call_studio(research_plan.version_plan, body, studio_request("POST"))
+
+
+def research_plan_diff(ctx: ToolContext, path: str, other: str) -> str:
+    from automoto import research_plan
+
+    return call_studio(research_plan.diff_plans, studio_request("GET"), path=path, other=other)
+
+
+def research_plan_history(ctx: ToolContext, path: str) -> str:
+    from automoto import research_plan
+
+    return call_studio(research_plan.plan_history, studio_request("GET"), path=path)
+
+
+def research_compare_disagreements(ctx: ToolContext, path: str, sha256: str | None = None) -> str:
+    """Head-to-head view of one comparison's human-labelled excerpts. Read-only; assigns no labels."""
+    from automoto import research_comparison
+
+    return call_studio(research_comparison.disagreements, studio_request("GET"), path=path, sha256=sha256)
+
+
 def _project(question: str, paths: list | str, title: str, mode: str) -> dict:
     sources = [_pin(path) for path in _paths(paths)]
     if not sources:
@@ -137,10 +222,10 @@ STUDIO = StudioSpec(
     hosted_ok=True,
     approval="risky",
     online_only=("research_verify_doi", "research_discovery_search", "research_discovery_save_source"),
-    words=r"\b(doi|literature|research studio|research question|research evidence|crossref|openalex|wikipedia|arxiv|research plan|bibliography|slides)\b|\b10\.\d{4,9}/",
+    words=r"\b(doi|literature|research studio|research question|research evidence|crossref|openalex|wikipedia|arxiv|research plan|bibliography|slides|evidence board|disagreement)\b|\b10\.\d{4,9}/",
     exts=(),
     skills=("research-studio",),
-    fuzzy=("doi", "literature", "citation", "research plan", "bibliography"),
+    fuzzy=("doi", "literature", "citation", "research plan", "bibliography", "evidence board"),
     how="Answer only from the user's files: research_query with the file paths. It pins each file's "
         "checksum and returns quotes, not a made-up bibliography. research_save writes a new evidence "
         "project. research_verify_doi checks a DOI online and is unavailable offline; never invent a DOI "
@@ -150,7 +235,12 @@ STUDIO = StudioSpec(
         "record by id after the server re-fetches it. research_compare_prepare drafts the evidence "
         "matrix for a saved project without assigning labels — only a human assigns support or "
         "contradiction. research_bibliography exports a .bib file and reference list for a comparison's "
-        "bound sources. Name the saved file when you finish.",
+        "bound sources. research_board_build groups saved comparisons into a cross-claim evidence board; "
+        "research_board_list and research_board_open read boards back. research_project_version and "
+        "research_plan_version save a new version linked to its parent snapshot; research_project_history "
+        "and research_plan_history walk the version chain, and research_project_diff and research_plan_diff "
+        "compare two versions. research_compare_disagreements shows one comparison's supports and "
+        "contradicts excerpts head-to-head. Name the saved file when you finish.",
     labels={
         "research_query": "Searching your sources",
         "research_save": "Saving the research project",
@@ -162,6 +252,16 @@ STUDIO = StudioSpec(
         "research_discovery_save_source": "Saving the provider record",
         "research_compare_prepare": "Preparing the evidence matrix",
         "research_bibliography": "Exporting the bibliography",
+        "research_board_build": "Building the evidence board",
+        "research_board_list": "Listing evidence boards",
+        "research_board_open": "Opening the evidence board",
+        "research_project_version": "Saving a new project version",
+        "research_project_diff": "Comparing project versions",
+        "research_project_history": "Showing the project history",
+        "research_plan_version": "Saving a new plan version",
+        "research_plan_diff": "Comparing plan versions",
+        "research_plan_history": "Showing the plan history",
+        "research_compare_disagreements": "Showing the disagreement view",
     },
     tools=(
         Tool("research_query", "Find evidence for a question in local files. Pins each file's checksum. "
@@ -205,5 +305,39 @@ STUDIO = StudioSpec(
                       "metadata_sha256": S}, "required": ["source_path", "source_sha256", "metadata_path",
                                                           "metadata_sha256"]}}},
                  ["comparison_path", "comparison_sha256", "bindings"]), "risky", research_bibliography),
+        Tool("research_board_build", "Build a cross-claim evidence board over saved comparison snapshots. "
+             "References only; never rewrites the comparisons. At most 50 comparisons.",
+             obj({"comparisons": {"type": "array", "items": S}, "title": S},
+                 ["comparisons", "title"]), "risky", research_board_build),
+        Tool("research_board_list", "List saved evidence boards.", obj({}), "safe", research_board_list),
+        Tool("research_board_open", "Open a saved evidence board. Reports referenced comparisons that drifted.",
+             obj({"path": S}, ["path"]), "safe", research_board_open),
+        Tool("research_project_version", "Save a new version of a research project, linked to its parent "
+             "snapshot by path and SHA-256. Evidence is recomputed from the pinned sources; the parent is "
+             "never edited.",
+             obj({"parent_path": S, "parent_sha256": S, "question": S,
+                  "paths": {"type": "array", "items": S}, "title": S, "mode": S},
+                 ["parent_path", "parent_sha256", "question", "paths"]), "risky", research_project_version),
+        Tool("research_project_diff", "Compare two saved project versions and list what changed.",
+             obj({"path": S, "other": S}, ["path", "other"]), "safe", research_project_diff),
+        Tool("research_project_history", "Show the version chain of a saved research project, newest first.",
+             obj({"path": S}, ["path"]), "safe", research_project_history),
+        Tool("research_plan_version", "Save a new version of a human-authored research plan, linked to its "
+             "parent snapshot by path and SHA-256. The parent is never edited.",
+             obj({"parent_path": S, "parent_sha256": S, "question": S,
+                  "sub_questions": {"type": "array", "items": {"type": "object", "properties": {
+                      "text": S, "rationale": S}, "required": ["text"]}},
+                  "search_strategy": {"type": "object", "additionalProperties": {"type": "array", "items": S}},
+                  "source_plan": {"type": "object", "additionalProperties": {"type": "integer"}},
+                  "status": S, "project_id": S},
+                 ["parent_path", "parent_sha256", "question", "sub_questions", "search_strategy",
+                  "source_plan"]), "risky", research_plan_version),
+        Tool("research_plan_diff", "Compare two saved plan versions and list what changed.",
+             obj({"path": S, "other": S}, ["path", "other"]), "safe", research_plan_diff),
+        Tool("research_plan_history", "Show the version chain of a saved research plan, newest first.",
+             obj({"path": S}, ["path"]), "safe", research_plan_history),
+        Tool("research_compare_disagreements", "Show one saved comparison's supports and contradicts "
+             "excerpts head-to-head. Read-only; assigns no labels. Pass sha256 to fail if the snapshot changed.",
+             obj({"path": S, "sha256": S}, ["path"]), "safe", research_compare_disagreements),
     ),
 )

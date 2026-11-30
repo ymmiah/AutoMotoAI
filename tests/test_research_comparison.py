@@ -449,3 +449,95 @@ def test_pre_v1_saved_comparison_still_opens(client):
                         params={"path": saved.json()["path"]})
     assert opened.status_code == 200, opened.text
     assert opened.json()["report"]["counts"] == stored["report"]["counts"]
+
+
+# -- V2 disagreement view ------------------------------------------------------
+
+ROW_FIELDS = ("source", "quote", "section", "page", "stance", "rationale",
+              "confidence", "confidence_band", "retraction_flag", "licence", "access")
+
+
+def save_review(client, draft):
+    response = client.post(BASE + "/save", headers=AUTH, json={
+        **draft, "acknowledgement": "SAVE REVIEW", "confirm_human_classification": True,
+    })
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def test_disagreements_groups_human_labels_head_to_head(client):
+    project, _ = saved_project(client)
+    data = prepared(client, project)
+    review = add_judgements(data, body(data))
+    saved = save_review(client, review)
+    path, sha = saved["path"], saved["sha256"]
+    response = client.get(BASE + "/disagreements", headers=AUTH, params={"path": path})
+    assert response.status_code == 200, response.text
+    view = response.json()
+    assert view["claim"] == review["claim"]
+    assert view["disagreement_flag"] is True
+    assert view["counts"] == {"supports": 1, "contradicts": 1, "uncertain": 0,
+                              "unreviewed": data["evidence_count"] - 2}
+    assert len(view["supports"]) == 1 and len(view["contradicts"]) == 1
+    assert view["uncertain"] == []
+    assert len(view["unreviewed"]) == data["evidence_count"] - 2
+    for row in view["supports"] + view["contradicts"] + view["unreviewed"]:
+        for field in ROW_FIELDS:
+            assert field in row, (field, row)
+    assert view["supports"][0]["stance"] == "supports"
+    assert view["contradicts"][0]["stance"] == "contradicts"
+    assert all(row["stance"] == "unreviewed" for row in view["unreviewed"])
+    assert view["automatic_contradiction_detection"] is False
+    # The view is read-only: the snapshot file is byte-identical afterwards.
+    assert hashlib.sha256((sandbox.default_root() / path).read_bytes()).hexdigest() == sha
+
+
+def test_disagreements_groups_uncertain_rows(client):
+    project, _ = saved_project(client)
+    data = prepared(client, project)
+    draft = body(data)
+    draft["annotations"][0]["stance"] = "uncertain"
+    draft["annotations"][0]["rationale"] = "The excerpt is ambiguous about the outcome."
+    saved = save_review(client, draft)
+    view = client.get(BASE + "/disagreements", headers=AUTH,
+                      params={"path": saved["path"]}).json()
+    assert view["disagreement_flag"] is False
+    assert view["counts"]["uncertain"] == 1
+    assert len(view["uncertain"]) == 1
+    assert view["uncertain"][0]["stance"] == "uncertain"
+    assert view["supports"] == [] and view["contradicts"] == []
+    assert len(view["unreviewed"]) == data["evidence_count"] - 1
+
+
+def test_disagreements_409_on_changed_snapshot(client):
+    project, _ = saved_project(client)
+    data = prepared(client, project)
+    saved = save_review(client, body(data))
+    path, sha = saved["path"], saved["sha256"]
+    file = sandbox.default_root() / path
+    stored = json.loads(file.read_text(encoding="utf-8"))
+    # created_at is not part of the snapshot consistency check, so the
+    # review still opens — but its checksum has changed.
+    stored["created_at"] = "2000-01-01T00:00:00+00:00"
+    file.write_text(json.dumps(stored), encoding="utf-8")
+    assert client.get(BASE + "/open", headers=AUTH,
+                      params={"path": path}).status_code == 200
+    pinned = client.get(BASE + "/disagreements", headers=AUTH,
+                        params={"path": path, "sha256": sha})
+    assert pinned.status_code == 409, pinned.text
+    # Without a pinned checksum the view follows the current file.
+    current = client.get(BASE + "/disagreements", headers=AUTH, params={"path": path})
+    assert current.status_code == 200, current.text
+    assert current.json()["sha256"] != sha
+
+
+def test_disagreements_auth_and_invalid_paths(client):
+    valid = "artifacts/research/comparisons/comparison-" + "a" * 24 + ".comparison.json"
+    assert client.get(BASE + "/disagreements", params={"path": valid}).status_code == 403
+    for bad in ("../../etc/passwd", "artifacts/research/comparisons/comparison-" +
+                "g" * 24 + ".comparison.json",
+                "artifacts/research/research-" + "a" * 24 + ".research.json"):
+        response = client.get(BASE + "/disagreements", headers=AUTH, params={"path": bad})
+        assert response.status_code == 403, (bad, response.text)
+    assert client.get(BASE + "/disagreements", headers=AUTH,
+                      params={"path": valid}).status_code == 404

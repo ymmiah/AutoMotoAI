@@ -309,3 +309,111 @@ def test_ephemeral_query_evidence_carries_confidence(client):
         assert item["retraction_flag"] is False
         assert item["licence"] is None
         assert item["access"] == "unknown"
+
+
+# -- V2 versioned history ----------------------------------------------------
+
+def version_body(file, parent, **overrides):
+    return {**project(file), "parent_path": parent["path"],
+            "parent_sha256": parent["sha256"], **overrides}
+
+
+def test_project_version_requires_auth_and_valid_parent(client):
+    file = source()
+    parent = client.post(BASE + "/save", headers=AUTH, json=project(file)).json()
+    body = version_body(file, parent)
+    assert client.post(BASE + "/version", json=body).status_code == 403
+    assert client.get(BASE + "/diff", params={"path": parent["path"],
+                                              "other": parent["path"]}).status_code == 403
+    assert client.get(BASE + "/history",
+                      params={"path": parent["path"]}).status_code == 403
+    assert client.post(BASE + "/version", headers=AUTH, json={
+        **body, "parent_sha256": "0" * 64}).status_code == 409
+    assert client.post(BASE + "/version", headers=AUTH, json={
+        **body, "parent_path": "artifacts/research/research-" + "b" * 24
+        + ".research.json"}).status_code == 404
+    assert client.post(BASE + "/version", headers=AUTH, json={
+        **body, "parent_path": "../../etc/passwd"}).status_code == 403
+
+
+def test_project_version_create_diff_and_history(client):
+    file = source()
+    first = client.post(BASE + "/save", headers=AUTH, json=project(file))
+    assert first.status_code == 200, first.text
+    parent = first.json()
+    parent_file = sandbox.default_root() / parent["path"]
+    parent_sha = hashlib.sha256(parent_file.read_bytes()).hexdigest()
+    assert parent_sha == parent["sha256"]
+    # Version 2 changes only the notes, so retrieval is identical and the
+    # diff is exactly one changed field (the new notes truncate to 200 chars).
+    second = client.post(BASE + "/version", headers=AUTH, json=version_body(
+        file, parent, notes="N" * 300))
+    assert second.status_code == 200, second.text
+    child = second.json()
+    assert child["version"] == 2 and child["parent_path"] == parent["path"]
+    assert child["path"] != parent["path"]
+    stored = json.loads((sandbox.default_root() / child["path"]).read_text(encoding="utf-8"))
+    assert stored["version"] == 2
+    assert stored["parent_path"] == parent["path"]
+    assert stored["parent_sha256"] == parent["sha256"]
+    assert stored["project"]["notes"] == "N" * 300
+    # Snapshots are immutable: versioning never rewrites the parent file.
+    assert hashlib.sha256(parent_file.read_bytes()).hexdigest() == parent_sha
+    # Old snapshots carry no version fields but read as version 1.
+    assert "version" not in json.loads(parent_file.read_text(encoding="utf-8"))
+    old_history = client.get(BASE + "/history", headers=AUTH,
+                             params={"path": parent["path"]})
+    assert old_history.status_code == 200, old_history.text
+    assert old_history.json()["history"] == [{
+        "version": 1, "path": parent["path"], "sha256": parent["sha256"],
+        "created_at": json.loads(parent_file.read_text(encoding="utf-8"))["created_at"],
+    }]
+    # Diff excludes identity and version metadata (created_at differs, but
+    # is not reported) and truncates long values to 200 characters.
+    diff = client.get(BASE + "/diff", headers=AUTH,
+                      params={"path": parent["path"], "other": child["path"]})
+    assert diff.status_code == 200, diff.text
+    assert diff.json() == {"added": [], "removed": [], "changed": [{
+        "path": "project.notes",
+        "old": "Compare source excerpts without inventing references.",
+        "new": "N" * 200}]}
+    # Version 3 chains from version 2; history is newest first.
+    third = client.post(BASE + "/version", headers=AUTH, json=version_body(
+        file, child, notes="Third revision notes."))
+    assert third.status_code == 200, third.text
+    assert third.json()["version"] == 3
+    history = client.get(BASE + "/history", headers=AUTH,
+                         params={"path": third.json()["path"]})
+    assert history.status_code == 200, history.text
+    entries = history.json()["history"]
+    assert [entry["version"] for entry in entries] == [3, 2, 1]
+    assert [entry["path"] for entry in entries] == [
+        third.json()["path"], child["path"], parent["path"]]
+    assert [entry["sha256"] for entry in entries] == [
+        third.json()["sha256"], child["sha256"], parent["sha256"]]
+
+
+def test_project_history_409_on_changed_or_missing_parent(client):
+    file = source()
+    parent = client.post(BASE + "/save", headers=AUTH,
+                         json=project(file)).json()
+    child = client.post(BASE + "/version", headers=AUTH,
+                        json=version_body(file, parent)).json()
+    grandchild = client.post(BASE + "/version", headers=AUTH,
+                             json=version_body(file, child)).json()
+    root = sandbox.default_root()
+    # Editing the oldest snapshot changes its checksum: the chain is broken.
+    oldest = root / parent["path"]
+    payload = json.loads(oldest.read_text(encoding="utf-8"))
+    payload["project"]["notes"] = "Edited after versioning."
+    oldest.write_text(json.dumps(payload), encoding="utf-8")
+    broken = client.get(BASE + "/history", headers=AUTH,
+                        params={"path": grandchild["path"]})
+    assert broken.status_code == 409, broken.text
+    assert parent["path"] in broken.json()["detail"]
+    # Deleting the oldest snapshot breaks the chain the same way.
+    oldest.unlink()
+    missing = client.get(BASE + "/history", headers=AUTH,
+                         params={"path": grandchild["path"]})
+    assert missing.status_code == 409, missing.text
+    assert parent["path"] in missing.json()["detail"]
