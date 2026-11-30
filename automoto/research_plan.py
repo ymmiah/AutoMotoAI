@@ -117,12 +117,31 @@ def _read(path: Path) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("schema") != SCHEMA:
             raise ValueError("Unsupported research plan schema.")
+        # V2 versioned history: optional snapshot fields. Old snapshots
+        # without them stay readable (version defaults to 1, parent None);
+        # a present field with the wrong type is corruption, not a default.
+        version = data.get("version", 1)
+        if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            raise ValueError("Research plan version is invalid.")
+        for key in ("parent_path", "parent_sha256"):
+            value = data.get(key)
+            if value is not None and not isinstance(value, str):
+                raise ValueError("Research plan parent link is invalid.")
+        parent_sha = data.get("parent_sha256")
+        if parent_sha is not None and not research_studio.SHA256.fullmatch(parent_sha):
+            raise ValueError("Research plan parent checksum is invalid.")
         PlanIn.model_validate(data["plan"])
         if not isinstance(data.get("created_at"), str):
             raise ValueError("Research plan has no creation time.")
         return data
     except (UnicodeError, OSError, ValueError, TypeError, KeyError, AttributeError):
         raise HTTPException(422, "Saved research plan is corrupt.") from None
+
+
+class PlanVersionIn(PlanIn):
+    """A new plan version: the full create body plus its parent link."""
+    parent_path: str
+    parent_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
 
 
 @router.get("/list")
@@ -190,3 +209,57 @@ def create_plan(body: PlanIn, request: Request):
         "human_authored": True, "model_decomposition": False,
         "warning": "A plan records intent only; it performs no retrieval and makes no claims.",
     }
+
+
+@router.post("/version")
+def version_plan(body: PlanVersionIn, request: Request):
+    _auth(request)
+    parent_file = _file(body.parent_path)
+    parent_data = _read(parent_file)
+    if document_workspace._sha(parent_file) != body.parent_sha256:
+        raise HTTPException(
+            409, "Parent research plan changed. Reload it and version again.")
+    folder = research_studio._folder(create=True)
+    count = sum(1 for item in folder.iterdir()
+                if item.is_file() and not item.is_symlink()
+                and PLAN_FILE.fullmatch(item.name))
+    if count >= MAX_PLANS:
+        raise HTTPException(413, "Research plan limit reached (150 saved plans).")
+    plan = PlanIn.model_validate(
+        body.model_dump(mode="json", exclude={"parent_path", "parent_sha256"}))
+    version = research_studio._version_of(parent_data) + 1
+    payload = {
+        "schema": SCHEMA,
+        "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "parent_path": body.parent_path, "parent_sha256": body.parent_sha256,
+        "version": version,
+        "plan": plan.model_dump(mode="json"),
+    }
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if len(raw) > MAX_PLAN:
+        raise HTTPException(413, "Research plan exceeds private plan limits.")
+    target = folder / f"research-plan-{secrets.token_hex(12)}.research.json"
+    document_workspace._atomic_file(target, raw)
+    return {
+        "path": "artifacts/research/" + target.name,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "parent_path": body.parent_path, "version": version,
+        "sub_question_count": len(plan.sub_questions),
+        "status": plan.status, "create_only": True,
+        "human_authored": True, "model_decomposition": False,
+        "warning": "A plan records intent only; it performs no retrieval and makes no claims.",
+    }
+
+
+@router.get("/diff")
+def diff_plans(request: Request, path: str, other: str):
+    _auth(request)
+    first = _read(_file(path))
+    second = _read(_file(other))
+    return research_studio._snapshot_diff(first, second)
+
+
+@router.get("/history")
+def plan_history(request: Request, path: str):
+    _auth(request)
+    return research_studio._history_chain(_file(path), _file, _read)

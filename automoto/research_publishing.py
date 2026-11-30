@@ -12,6 +12,7 @@ import re
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -75,7 +76,7 @@ class ReportIn(CompareRef):
         if len({b.source_path for b in self.bindings}) != len(self.bindings):
             raise ValueError("A source may be bound to one bibliographic entry only.")
         if len({b.metadata_path for b in self.bindings}) != len(self.bindings):
-            raise ValueError("One DOI record cannot be presented as several different publications.")
+            raise ValueError("One bibliographic record cannot be presented as several different publications.")
         return self
 
 
@@ -93,7 +94,7 @@ class SaveDraftIn(ReportIn):
 class BibliographyIn(CompareRef):
     """Standalone bibliography for the bound sources of one comparison.
 
-    Uses the same manual DOI bindings as a report, but needs no author prose.
+    Uses the same manual bibliographic bindings as a report, but needs no author prose.
     """
     comparison_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
     style: Literal["harvard", "ieee"] = "harvard"
@@ -104,7 +105,7 @@ class BibliographyIn(CompareRef):
         if len({b.source_path for b in self.bindings}) != len(self.bindings):
             raise ValueError("A source may be bound to one bibliographic entry only.")
         if len({b.metadata_path for b in self.bindings}) != len(self.bindings):
-            raise ValueError("One DOI record cannot be presented as several different publications.")
+            raise ValueError("One bibliographic record cannot be presented as several different publications.")
         return self
 
 
@@ -132,9 +133,18 @@ def _confidence_text(excerpt: dict) -> str | None:
     return None
 
 
+def _identifier(item: dict) -> str:
+    """The citable identifier: the DOI for DOI registries, the provider id
+    for Wikipedia/arXiv records (their identity, even when an arXiv record
+    also carries a DOI)."""
+    if item.get("registry") in ("Wikipedia", "arXiv"):
+        return item.get("id") or item.get("doi") or "unidentified"
+    return item.get("doi") or item.get("id") or "unidentified"
+
+
 def _retraction_message(retracted: list[dict]) -> str:
     names = "; ".join(
-        f"{item['title']} ({item['doi']}, {item['registry']})" for item in retracted)
+        f"{item['title']} ({_identifier(item)}, {item['registry']})" for item in retracted)
     return ("Retracted source bound: " + names +
             " — unbind the source before export.")
 
@@ -179,18 +189,30 @@ def _bibtex_escape(value: str) -> str:
 
 
 def _bibtex_entry(item: dict, key: str) -> str:
-    """One deterministic BibTeX entry from a validated publishing record."""
+    """One deterministic BibTeX entry from a validated publishing record.
+
+    DOI records keep the existing @article/@misc shape with a doi field.
+    Non-DOI records are @misc: Wikipedia carries the page URL, arXiv
+    carries the arXiv id in eprint. No journal is fabricated for either.
+    """
     is_article = item["type"] in ("journal-article", "article") and item["venue"]
     entry_type = "article" if is_article else "misc"
+    # The Wikipedia display author is a collective name, not a personal
+    # family/given name: keep it verbatim instead of reversing it.
+    author_field = ("Wikipedia contributors" if item["authors"] == ["Wikipedia contributors"]
+                    else _bibtex_authors(item["authors"]))
     fields = [
-        ("author", _bibtex_authors(item["authors"])),
+        ("author", author_field),
         ("title", item["title"]),
     ]
     if is_article:
         fields.append(("journal", item["venue"]))
     fields.append(("year", item["year"]))
-    fields.append(("doi", item["doi"]))
-    fields.append(("url", "https://doi.org/" + item["doi"]))
+    if item.get("doi"):
+        fields.append(("doi", item["doi"]))
+    if item["registry"] == "arXiv":
+        fields.append(("eprint", item["id"][len("arXiv:"):]))
+    fields.append(("url", item["url"]))
     fields.append(("note", "Retrieved " + item["retrieved_at"][:10] +
                    " from " + item["registry"] + ". Metadata only."))
     body = ",\n".join(f"  {name} = {{{_bibtex_escape(value)}}}" for name, value in fields)
@@ -242,7 +264,8 @@ def _slides(body: ReportIn, source: document_workspace.DocumentSource, state: di
     for item in report["source_coverage"]:
         i, meta = lookup[item["path"]]
         bullets = [
-            "DOI: " + meta["doi"],
+            ("DOI: " + meta["doi"] if meta["registry"] in ("Crossref", "OpenAlex")
+             else "Identifier: " + meta["id"]),
             f"Registry: {meta['registry']} ({meta['publication_date']})",
             "Methodology: " + item["methodology"].replace("_", " ") +
             "; quality: " + item["quality"].replace("_", " "),
@@ -291,7 +314,7 @@ def _comparison(raw: str, sha256: str | None = None) -> tuple[dict, dict, str]:
 
 def _metadata_path(raw: str) -> Path:
     if not isinstance(raw, str) or not raw.startswith(PREFIX) or not research_discovery.FILE.fullmatch(raw[len(PREFIX):]):
-        raise HTTPException(403, "Only privately saved V2 DOI records are supported.")
+        raise HTTPException(403, "Only privately saved V2 bibliographic records are supported.")
     path = research_discovery._folder("sources") / raw[len(PREFIX):]
     if path.is_symlink() or not path.is_file():
         raise HTTPException(404, "Saved bibliographic record does not exist.")
@@ -308,26 +331,51 @@ def _required(value: object, cap: int) -> str:
     return value.strip()
 
 
+# Contract 4 (V2): non-DOI provider identities. Wikipedia ids are
+# wiki:<lang>:<title>@<revid>; arXiv ids are arXiv:<core>[v<n>] as the
+# provider returns them (new-style YYMM.NNNNN or legacy subject/NNNNNNN).
+_WIKI_ID = re.compile(r"^wiki:([a-z]{2,3}(?:-[a-z]+)?):(.+)@([0-9]+)$")
+_ARXIV_ID = re.compile(
+    r"^arXiv:([A-Za-z\-]+(?:\.[A-Z]{2})?/\d{7}|\d{4}\.\d{4,5})(v\d+)?$")
+
+
+def _wiki_title(value: str) -> str:
+    # MediaWiki titles use spaces; URLs use underscores; the first letter
+    # is case-insensitive. Compare on that basis, never on raw strings.
+    return value.replace("_", " ").strip().casefold()
+
+
+def _authors(meta: dict, registry: str) -> list[str]:
+    """Validate saved authors exactly like DOI records (1-8, each <=100 chars).
+
+    Wikipedia records carry no per-page authors (the saved record has
+    ``authors: []``): an empty or missing list renders as
+    ["Wikipedia contributors"] in the report/bibliography output ONLY.
+    That display name is never written into the saved record and is never
+    claimed to be a registered author. A Wikipedia record that already
+    carries a real authors list uses that list instead, validated as usual.
+    """
+    authors = meta.get("authors")
+    if registry == "Wikipedia" and (authors is None or authors == []):
+        return ["Wikipedia contributors"]
+    if not isinstance(authors, list) or not 1 <= len(authors) <= 8:
+        raise ValueError("Author information must be present in the saved record.")
+    return [_required(author, 100) for author in authors]
+
+
 def _metadata(binding: Binding) -> dict:
     path = _metadata_path(binding.metadata_path)
     if document_workspace._sha(path) != binding.metadata_sha256:
-        raise HTTPException(409, "Saved DOI record changed: reselect the original bibliographic metadata.")
+        raise HTTPException(409, "Saved bibliographic record changed: reselect the original bibliographic metadata.")
     try:
         envelope = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(envelope, dict) or envelope.get("schema") != "research-source-v2":
             raise ValueError("Wrong bibliographic source schema.")
         meta = envelope["metadata"]
         registry = meta.get("registry")
-        if not isinstance(meta, dict) or registry not in ("Crossref", "OpenAlex"):
-            raise ValueError("Only Crossref- or OpenAlex-verified saved records can be used in V4.")
-        doi = research_discovery._normalise_doi(_required(meta.get("doi"), 260))
-        if meta.get("doi_url") != "https://doi.org/" + doi:
-            raise ValueError("Canonical DOI URL does not match the registered DOI.")
+        if not isinstance(meta, dict) or registry not in ("Crossref", "OpenAlex", "Wikipedia", "arXiv"):
+            raise ValueError("Only Crossref-, OpenAlex-, Wikipedia- or arXiv-verified saved records can be used in V4.")
         title = _required(meta.get("title"), 320)
-        authors = meta.get("authors")
-        if not isinstance(authors, list) or not 1 <= len(authors) <= 8:
-            raise ValueError("Author information must be present in the saved record.")
-        authors = [_required(author, 100) for author in authors]
         publication_date = _required(meta.get("publication_date"), 10)
         if not re.fullmatch(r"[12][0-9]{3}(?:-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12][0-9]|3[01]))?)?", publication_date):
             raise ValueError("A real publication year must be known; no dates are guessed.")
@@ -351,11 +399,79 @@ def _metadata(binding: Binding) -> dict:
         access = meta.get("access")
         if access not in ("open", "closed", "unknown"):
             access = "unknown"
+        if registry in ("Crossref", "OpenAlex"):
+            # DOI rules unchanged: DOI normalisation + doi_url must equal
+            # https://doi.org/<doi>.
+            doi = research_discovery._normalise_doi(_required(meta.get("doi"), 260))
+            if meta.get("doi_url") != "https://doi.org/" + doi:
+                raise ValueError("Canonical DOI URL does not match the registered DOI.")
+            record_id = meta.get("id")
+            if record_id is not None:
+                if not isinstance(record_id, str) or research_discovery._normalise_doi(record_id) != doi:
+                    raise ValueError("Saved record id does not match the registered DOI.")
+            else:
+                record_id = doi
+            url = "https://doi.org/" + doi
+        elif registry == "Wikipedia":
+            # Identity is the provider id; a Wikipedia record must not
+            # carry a DOI. Canonical URL check, no guessing, no fetching:
+            # url and registry_url must both be the page URL for the stored
+            # title on the stored language subdomain.
+            if meta.get("doi") is not None or meta.get("doi_url") is not None:
+                raise ValueError("A Wikipedia record must not carry a DOI.")
+            doi = None
+            record_id = _required(meta.get("id"), 300)
+            match = _WIKI_ID.fullmatch(record_id)
+            if not match:
+                raise ValueError("Wikipedia record id must look like wiki:en:<title>@<revid>.")
+            lang, id_title = match.group(1), match.group(2)
+            if _wiki_title(id_title) != _wiki_title(title):
+                raise ValueError("Wikipedia record id does not name the stored title.")
+            url = ("https://" + lang + ".wikipedia.org/wiki/"
+                   + quote(title.replace(" ", "_")))
+            if meta.get("url") != url or meta.get("registry_url") != url:
+                raise ValueError("Canonical Wikipedia URL does not match the stored title.")
+        else:  # arXiv
+            # Identity is the provider id. Canonical URL check, no guessing,
+            # no fetching: url must be https://arxiv.org/abs/<core>, where
+            # <core> is the stored id without the arXiv: prefix; an optional
+            # vN suffix must match the stored version when present.
+            record_id = _required(meta.get("id"), 120)
+            match = _ARXIV_ID.fullmatch(record_id)
+            if not match:
+                raise ValueError("arXiv record id must look like arXiv:YYMM.NNNNNvN.")
+            base, suffix = match.group(1), match.group(2)
+            version = meta.get("version")
+            if version is not None:
+                if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+                    raise ValueError("arXiv record version must be a positive integer.")
+                if suffix and int(suffix[1:]) != version:
+                    raise ValueError("arXiv record id does not match the stored version.")
+            elif suffix:
+                version = int(suffix[1:])
+            url = _required(meta.get("url"), 600)
+            prefix = "https://arxiv.org/abs/"
+            if not url.startswith(prefix):
+                raise ValueError("Canonical arXiv URL does not match the stored id.")
+            core = url[len(prefix):]
+            if suffix:
+                allowed = {base + suffix}
+            else:
+                allowed = {base}
+                if version is not None:
+                    allowed.add(base + "v" + str(version))
+            if core not in allowed:
+                raise ValueError("Canonical arXiv URL does not match the stored id.")
+            doi_raw = meta.get("doi")
+            doi = (research_discovery._normalise_doi(_required(doi_raw, 260))
+                   if doi_raw is not None else None)
+        authors = _authors(meta, registry)
     except (ValueError, TypeError, OSError, UnicodeError, KeyError, HTTPException):
-        raise HTTPException(422, "Saved DOI record is missing required or consistent metadata.") from None
+        raise HTTPException(422, "Saved bibliographic record is missing required or consistent metadata.") from None
     return {
         "source_path": binding.source_path, "source_sha256": binding.source_sha256,
         "metadata_path": binding.metadata_path, "metadata_sha256": binding.metadata_sha256,
+        "id": record_id, "url": url,
         "doi": doi, "title": title, "authors": authors, "year": publication_date[:4],
         "publication_date": publication_date, "retrieved_at": retrieved_at,
         "venue": venue, "type": kind, "registry": registry,
@@ -366,7 +482,7 @@ def _metadata(binding: Binding) -> dict:
 def _records(current: dict, bindings: list[Binding]) -> list[dict]:
     sources = current["project"]["sources"]
     if len(sources) != len(bindings) or {s["path"] for s in sources} != {b.source_path for b in bindings}:
-        raise HTTPException(422, "Link exactly one saved DOI record to every pinned original document.")
+        raise HTTPException(422, "Link exactly one saved bibliographic record to every pinned original document.")
     by_source = {b.source_path: b for b in bindings}
     result = []
     for source in sources:
@@ -374,8 +490,8 @@ def _records(current: dict, bindings: list[Binding]) -> list[dict]:
         if binding.source_sha256 != source["sha256"]:
             raise HTTPException(409, "Document fingerprint does not match the confirmed publication association.")
         result.append(_metadata(binding))
-    if len({item["doi"] for item in result}) != len(result):
-        raise HTTPException(422, "Two different documents cannot be presented as separate publications under one DOI.")
+    if len({_identifier(item) for item in result}) != len(result):
+        raise HTTPException(422, "Two different documents cannot be presented as separate publications under one identifier.")
     return result
 
 
@@ -386,7 +502,7 @@ def _reference(meta: dict, i: int) -> document_publishing.Reference:
         year=meta["year"], title=meta["title"],
         type="journal" if meta["type"] in ("journal-article", "article") and meta["venue"] else "web",
         journal=meta["venue"] if meta["type"] in ("journal-article", "article") else None,
-        doi=meta["doi"], url="https://doi.org/" + meta["doi"],
+        doi=meta["doi"], url=meta["url"],
         accessed=meta["retrieved_at"][:10],
     )
 
@@ -415,7 +531,7 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
         "# " + _plain(body.title), "",
         "## Research provenance and limitations", "",
         "This is a human-reviewed evidence comparison, not an automatically verified scientific conclusion. "
-        "Bibliographic fields come from historical Crossref metadata and may need checking against the original publication.", "",
+        "Bibliographic fields come from historical registry metadata and may need checking against the original publication.", "",
         FIGURE_LOGO_DECLARATION, "",
         "Research comparison SHA-256: " + digest, "",
         "Original research question:", "", _quotation(current["project"]["question"]), "",
@@ -430,7 +546,9 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
             "Registered source reference: [@r" + str(i) + "]", "",
             "Local source file: " + _plain(source["path"]), "",
             "Pinned document SHA-256: " + source["sha256"], "",
-            "Registered DOI: " + meta["doi"], "",
+            "Registered DOI: " + meta["doi"] if meta["registry"] in ("Crossref", "OpenAlex")
+            else "Registered identifier: " + meta["id"], "",
+            "Registered URL: " + meta["url"], "",
             "Registry metadata captured: " + meta["retrieved_at"], "",
             "Methodology (reviewer-labelled): " + source["methodology"].replace("_", " "), "",
             "Quality (reviewer-labelled): " + source["quality"].replace("_", " "), "",
@@ -476,7 +594,7 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
     parts.extend([
         "## Conclusion (author supplied)", "", _paragraphs(body.conclusion), "",
         "## Citation verification note", "",
-        "References were compiled from historical DOI registry snapshots and deliberately linked "
+        "References were compiled from historical registry snapshots and deliberately linked "
         "to local files by the author. A valid DOI does not establish peer review or prove that "
         "the selected file is the corresponding paper. Verify author names, year, journal, "
         "document version, DOI, claim context and institutional reference formatting.", "",
@@ -499,7 +617,7 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
     )
     retracted = [item for item in records if item["retraction_flag"]]
     licence_warnings = [
-        f"Licence unknown for '{item['title']}' ({item['doi']}); "
+        f"Licence unknown for '{item['title']}' ({_identifier(item)}); "
         "check the publisher's terms before citing."
         for item in records if not item["licence"]
     ]
@@ -510,13 +628,14 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
         "report": report, "records": records,
         "retracted": [
             {"source_path": item["source_path"], "doi": item["doi"],
-             "title": item["title"], "registry": item["registry"]}
+             "id": item["id"], "title": item["title"], "registry": item["registry"]}
             for item in retracted
         ],
         "licence_warnings": licence_warnings,
         "source_bindings": [
             {"source_path": item["source_path"], "source_sha256": item["source_sha256"],
-             "doi": item["doi"], "metadata_sha256": item["metadata_sha256"],
+             "doi": item["doi"], "id": item["id"], "url": item["url"],
+             "metadata_sha256": item["metadata_sha256"],
              "metadata_path": item["metadata_path"], "publication_date": item["publication_date"],
              "registry": item["registry"], "retraction_flag": item["retraction_flag"],
              "licence": item["licence"], "access": item["access"],
@@ -524,8 +643,8 @@ def _assemble(body: ReportIn) -> tuple[document_workspace.DocumentSource, dict]:
         ],
         "warnings": list(report["warnings"]) + [
             "Bibliographic metadata was checked when saved in V2, not against a live registry during this report.",
-            "Crossref author display names may require manual adaptation to your institution's Harvard or IEEE variant.",
-            "The association between a local file and a DOI was confirmed by the author, not independently proved.",
+            "Author display names may require manual adaptation to your institution's Harvard or IEEE variant.",
+            "The association between a local file and a publication was confirmed by the author, not independently proved.",
         ],
     }
 
@@ -537,11 +656,13 @@ def prepare(body: CompareRef, request: Request):
     records = []
     for path, data in research_discovery._saved_metadata():
         meta = data["metadata"]
-        if meta.get("registry") not in ("Crossref", "OpenAlex"):
+        if meta.get("registry") not in ("Crossref", "OpenAlex", "Wikipedia", "arXiv"):
             continue
         records.append({
             "path": path.relative_to(document_workspace._root()).as_posix(),
             "sha256": document_workspace._sha(path), "doi": meta.get("doi"),
+            "id": meta.get("id") or meta.get("doi"),
+            "url": meta.get("url") or meta.get("doi_url"),
             "title": meta.get("title"), "authors": meta.get("authors"),
             "publication_date": meta.get("publication_date"),
             "retrieved_at": meta.get("retrieved_at"), "venue": meta.get("venue"),
@@ -652,7 +773,7 @@ def export(body: ExportIn, request: Request):
 def bibliography(body: BibliographyIn, request: Request):
     """Standalone .bib file + formatted reference list for the bound sources.
 
-    Same manual DOI bindings as a report, same retraction block, no author
+    Same manual bibliographic bindings as a report, same retraction block, no author
     prose required. The .bib file is a create-only artifact; nothing is
     overwritten and no registry is queried.
     """
@@ -664,10 +785,10 @@ def bibliography(body: BibliographyIn, request: Request):
     if retracted:
         raise HTTPException(422, _retraction_message([
             {"source_path": item["source_path"], "doi": item["doi"],
-             "title": item["title"], "registry": item["registry"]}
+             "id": item["id"], "title": item["title"], "registry": item["registry"]}
             for item in retracted]))
     licence_warnings = [
-        f"Licence unknown for '{item['title']}' ({item['doi']}); "
+        f"Licence unknown for '{item['title']}' ({_identifier(item)}); "
         "check the publisher's terms before citing."
         for item in records if not item["licence"]
     ]
@@ -685,7 +806,8 @@ def bibliography(body: BibliographyIn, request: Request):
         "comparison_sha256": digest,
         "source_bindings": [
             {"source_path": item["source_path"], "source_sha256": item["source_sha256"],
-             "doi": item["doi"], "metadata_sha256": item["metadata_sha256"],
+             "doi": item["doi"], "id": item["id"], "url": item["url"],
+             "metadata_sha256": item["metadata_sha256"],
              "metadata_path": item["metadata_path"], "publication_date": item["publication_date"],
              "registry": item["registry"], "retraction_flag": item["retraction_flag"],
              "licence": item["licence"], "access": item["access"],

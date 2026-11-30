@@ -373,6 +373,43 @@ def open_review(path: str, request: Request):
     }
 
 
+@router.get("/disagreements")
+def disagreements(request: Request, path: str, sha256: str | None = None):
+    """Head-to-head view of one saved comparison's human-labelled excerpts.
+
+    Read-only: it never writes a snapshot and never changes the comparison
+    file. Grouping is purely the human stance labels already in the
+    snapshot — no new labelling and no automatic stance detection. When
+    the caller pins the snapshot with ``sha256``, a changed file fails
+    409 instead of showing stale labels.
+    """
+    _auth(request)
+    file = _file(path)
+    if sha256 is not None:
+        if not SHA.fullmatch(sha256):
+            raise HTTPException(422, "Comparison checksum must be a SHA-256 hex digest.")
+        if document_workspace._sha(file) != sha256:
+            raise HTTPException(
+                409, "Saved comparison changed. Reopen it and view disagreements again.")
+    entry = _read_saved(file)
+    report = entry["report"]
+    groups: dict[str, list[dict]] = {
+        "supports": [], "contradicts": [], "uncertain": [], "unreviewed": []}
+    for row in report["matrix"]:
+        stance = row.get("stance")
+        groups[stance if stance in groups else "unreviewed"].append(row)
+    return {
+        "path": path, "sha256": document_workspace._sha(file),
+        "claim": report["claim"],
+        "supports": groups["supports"], "contradicts": groups["contradicts"],
+        "uncertain": groups["uncertain"], "unreviewed": groups["unreviewed"],
+        "disagreement_flag": report["disagreement_flag"],
+        "counts": report["counts"],
+        "human_labelled": True, "automatic_contradiction_detection": False,
+        "warning": "Stance labels are human review judgements, not automated fact verification.",
+    }
+
+
 @router.post("/save")
 def save(body: SaveIn, request: Request):
     _auth(request)

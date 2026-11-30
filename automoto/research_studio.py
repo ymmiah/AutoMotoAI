@@ -23,8 +23,10 @@ from automoto.visual_studio import _auth
 
 router = APIRouter(prefix="/api/research/studio", tags=["research-studio"])
 PROJECT_FILE = re.compile(r"^research-[0-9a-f]{24}\.research\.json$")
+SHA256 = re.compile(r"^[0-9a-f]{64}$")
 MAX_PROJECT = 65_000
 MAX_PROJECTS = 150
+MAX_HISTORY = 150
 SCHEMA = "research-studio-v1"
 CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
@@ -88,6 +90,19 @@ def _read(path: Path) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("schema") != SCHEMA:
             raise ValueError("Unsupported research schema.")
+        # V2 versioned history: optional snapshot fields. Old snapshots
+        # without them stay readable (version defaults to 1, parent None);
+        # a present field with the wrong type is corruption, not a default.
+        version = data.get("version", 1)
+        if isinstance(version, bool) or not isinstance(version, int) or version < 1:
+            raise ValueError("Research snapshot version is invalid.")
+        for key in ("parent_path", "parent_sha256"):
+            value = data.get(key)
+            if value is not None and not isinstance(value, str):
+                raise ValueError("Research snapshot parent link is invalid.")
+        parent_sha = data.get("parent_sha256")
+        if parent_sha is not None and not SHA256.fullmatch(parent_sha):
+            raise ValueError("Research snapshot parent checksum is invalid.")
         project = ProjectIn.model_validate(data["project"])
         evidence = data["result"]
         if not isinstance(evidence, dict) or not isinstance(evidence.get("evidence"), list):
@@ -131,6 +146,122 @@ def _evaluate(project: ProjectIn, request: Request) -> dict:
         query=project.question, sources=project.sources, mode=project.mode,
         use_index=project.use_index)
     return document_research.query_documents(query, request)
+
+
+# -- V2 versioned history (shared by studio projects and plans) -------------
+
+def _version_of(data: dict) -> int:
+    """Snapshot version; old snapshots without the field are version 1."""
+    version = data.get("version", 1)
+    return version if isinstance(version, int) and not isinstance(version, bool) else 1
+
+
+def _truncate(value):
+    """A changed diff value, capped at 200 characters for string-like data."""
+    if isinstance(value, str):
+        return value[:200]
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False, sort_keys=True,
+                          separators=(",", ":"))[:200]
+    return value
+
+
+def _diff_walk(a, b, prefix: str, added: list[str], removed: list[str],
+               changed: list[dict]) -> None:
+    """Deterministic recursive walk; dotted paths, lists indexed by position."""
+    if isinstance(a, dict) and isinstance(b, dict):
+        for key in sorted(set(a) | set(b)):
+            child = f"{prefix}.{key}" if prefix else str(key)
+            if key not in a:
+                added.append(child)
+            elif key not in b:
+                removed.append(child)
+            else:
+                _diff_walk(a[key], b[key], child, added, removed, changed)
+    elif isinstance(a, list) and isinstance(b, list):
+        for index in range(max(len(a), len(b))):
+            child = f"{prefix}.{index}"
+            if index >= len(a):
+                added.append(child)
+            elif index >= len(b):
+                removed.append(child)
+            else:
+                _diff_walk(a[index], b[index], child, added, removed, changed)
+    elif a != b:
+        changed.append({"path": prefix, "old": _truncate(a), "new": _truncate(b)})
+
+
+def _snapshot_diff(first: dict, second: dict) -> dict:
+    """Diff two snapshot entries, excluding identity and version metadata."""
+    excluded = {"created_at", "path", "sha256", "parent_path", "parent_sha256", "version"}
+    clean_first = {k: v for k, v in first.items() if k not in excluded}
+    clean_second = {k: v for k, v in second.items() if k not in excluded}
+    added: list[str] = []
+    removed: list[str] = []
+    changed: list[dict] = []
+    _diff_walk(clean_first, clean_second, "", added, removed, changed)
+    changed.sort(key=lambda item: item["path"])
+    return {"added": sorted(added), "removed": sorted(removed), "changed": changed}
+
+
+def _history_chain(start: Path, resolve, read) -> dict:
+    """Walk the parent_path chain from ``start``, newest first.
+
+    Each parent's SHA-256 is verified against the checksum the child
+    recorded before the parent is trusted. A missing parent, a parent
+    without a recorded checksum, a checksum mismatch, or a repeated link
+    is a broken chain and fails 409 naming the link. The chain is capped
+    at 150 entries.
+    """
+    entries: list[dict] = []
+    seen: set[str] = set()
+    current: Path | None = start
+    expected_sha: str | None = None
+    while current is not None:
+        rel = current.relative_to(document_workspace._root()).as_posix()
+        if current.name in seen:
+            raise HTTPException(
+                409, f"Version history link is broken: snapshot {rel} repeats.")
+        seen.add(current.name)
+        try:
+            data = read(current)
+        except HTTPException as exc:
+            if expected_sha is None:
+                raise
+            raise HTTPException(
+                409, f"Version history link is broken: parent snapshot "
+                     f"{rel} cannot be read ({exc.detail}).") from None
+        actual_sha = document_workspace._sha(current)
+        if expected_sha is not None and actual_sha != expected_sha:
+            raise HTTPException(
+                409, f"Version history link is broken: parent snapshot "
+                     f"{rel} changed (checksum mismatch).")
+        entries.append({"version": _version_of(data), "path": rel,
+                        "sha256": actual_sha, "created_at": data["created_at"]})
+        if len(entries) >= MAX_HISTORY:
+            break
+        parent_path = data.get("parent_path")
+        if parent_path is None:
+            break
+        parent_sha = data.get("parent_sha256")
+        if not isinstance(parent_sha, str):
+            raise HTTPException(
+                409, f"Version history link is broken: snapshot {rel} names "
+                     f"parent {parent_path} without a recorded checksum.")
+        try:
+            current = resolve(parent_path)
+        except HTTPException:
+            raise HTTPException(
+                409, f"Version history link is broken: parent snapshot "
+                     f"{parent_path} is missing.") from None
+        expected_sha = parent_sha
+    return {"history": entries}
+
+
+class ProjectVersionIn(ProjectIn):
+    """A new project version: the full create body plus its parent link."""
+    parent_path: str
+    parent_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
 
 
 @router.get("/sources")
@@ -226,3 +357,58 @@ def save_project(body: ProjectIn, request: Request):
         "applied": False, "verified_citations_only": True,
         "warning": "Evidence excerpts are extracted text, not independently verified facts.",
     }
+
+
+@router.post("/version")
+def version_project(body: ProjectVersionIn, request: Request):
+    _auth(request)
+    parent_file = _file(body.parent_path)
+    parent_data = _read(parent_file)
+    if document_workspace._sha(parent_file) != body.parent_sha256:
+        raise HTTPException(
+            409, "Parent research project changed. Reload it and version again.")
+    folder = _folder(create=True)
+    count = sum(1 for item in folder.iterdir()
+                if item.is_file() and not item.is_symlink()
+                and PROJECT_FILE.fullmatch(item.name))
+    if count >= MAX_PROJECTS:
+        raise HTTPException(413, "Research workspace limit reached (150 saved projects).")
+    project = ProjectIn.model_validate(
+        body.model_dump(mode="json", exclude={"parent_path", "parent_sha256"}))
+    report = _evaluate(project, request)  # recompute; never accept client-written evidence
+    version = _version_of(parent_data) + 1
+    payload = {
+        "schema": SCHEMA, "created_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "parent_path": body.parent_path, "parent_sha256": body.parent_sha256,
+        "version": version,
+        "project": project.model_dump(mode="json"),
+        "result": report,
+    }
+    raw = json.dumps(payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    if len(raw) > MAX_PROJECT:
+        raise HTTPException(413, "Research evidence exceeds private project limits.")
+    target = folder / f"research-{secrets.token_hex(12)}.research.json"
+    document_workspace._atomic_file(target, raw)
+    return {
+        "path": "artifacts/research/" + target.name,
+        "sha256": hashlib.sha256(raw).hexdigest(),
+        "parent_path": body.parent_path, "version": version,
+        "source_count": len(project.sources),
+        "evidence_count": len(report["evidence"]), "create_only": True,
+        "applied": False, "verified_citations_only": True,
+        "warning": "Evidence excerpts are extracted text, not independently verified facts.",
+    }
+
+
+@router.get("/diff")
+def diff_projects(request: Request, path: str, other: str):
+    _auth(request)
+    first = _read(_file(path))
+    second = _read(_file(other))
+    return _snapshot_diff(first, second)
+
+
+@router.get("/history")
+def project_history(request: Request, path: str):
+    _auth(request)
+    return _history_chain(_file(path), _file, _read)

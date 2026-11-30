@@ -179,3 +179,111 @@ def test_plan_is_tenant_isolated(client, tmp_path, monkeypatch):
 
 def test_list_is_empty_before_any_plan(client):
     assert client.get(BASE + "/list", headers=AUTH).json() == {"plans": []}
+
+
+# -- V2 versioned history ----------------------------------------------------
+
+def version_body(parent, **overrides):
+    return {**plan(), "parent_path": parent["path"],
+            "parent_sha256": parent["sha256"], **overrides}
+
+
+def test_plan_version_requires_auth_and_valid_parent(client):
+    parent = client.post(BASE + "/create", headers=AUTH, json=plan()).json()
+    body = version_body(parent)
+    assert client.post(BASE + "/version", json=body).status_code == 403
+    assert client.get(BASE + "/diff", params={"path": parent["path"],
+                                              "other": parent["path"]}).status_code == 403
+    assert client.get(BASE + "/history",
+                      params={"path": parent["path"]}).status_code == 403
+    assert client.post(BASE + "/version", headers=AUTH, json={
+        **body, "parent_sha256": "0" * 64}).status_code == 409
+    assert client.post(BASE + "/version", headers=AUTH, json={
+        **body, "parent_path": "artifacts/research/research-plan-" + "b" * 24
+        + ".research.json"}).status_code == 404
+    assert client.post(BASE + "/version", headers=AUTH, json={
+        **body, "parent_path": "../../etc/passwd"}).status_code == 403
+
+
+def test_plan_version_create_diff_and_history(client):
+    first = client.post(BASE + "/create", headers=AUTH, json=plan())
+    assert first.status_code == 200, first.text
+    parent = first.json()
+    parent_file = sandbox.default_root() / parent["path"]
+    parent_sha = hashlib.sha256(parent_file.read_bytes()).hexdigest()
+    assert parent_sha == parent["sha256"]
+    extra = {"text": "What did the review cost?", "rationale": "Budget the work."}
+    second = client.post(BASE + "/version", headers=AUTH, json=version_body(
+        parent, sub_questions=[*plan()["sub_questions"], extra]))
+    assert second.status_code == 200, second.text
+    child = second.json()
+    assert child["version"] == 2 and child["parent_path"] == parent["path"]
+    assert child["path"] != parent["path"]
+    stored = json.loads((sandbox.default_root() / child["path"]).read_text(encoding="utf-8"))
+    assert stored["version"] == 2
+    assert stored["parent_path"] == parent["path"]
+    assert stored["parent_sha256"] == parent["sha256"]
+    assert len(stored["plan"]["sub_questions"]) == 3
+    # Snapshots are immutable: versioning never rewrites the parent file.
+    assert hashlib.sha256(parent_file.read_bytes()).hexdigest() == parent_sha
+    # Old snapshots carry no version fields but read as version 1.
+    assert "version" not in json.loads(parent_file.read_text(encoding="utf-8"))
+    old_history = client.get(BASE + "/history", headers=AUTH,
+                             params={"path": parent["path"]})
+    assert old_history.status_code == 200, old_history.text
+    assert old_history.json()["history"] == [{
+        "version": 1, "path": parent["path"], "sha256": parent["sha256"],
+        "created_at": json.loads(parent_file.read_text(encoding="utf-8"))["created_at"],
+    }]
+    # A third sub-question is an added dotted path; reversing the diff
+    # makes it removed. Identity and version metadata are never reported.
+    diff = client.get(BASE + "/diff", headers=AUTH,
+                      params={"path": parent["path"], "other": child["path"]})
+    assert diff.status_code == 200, diff.text
+    assert diff.json() == {"added": ["plan.sub_questions.2"],
+                           "removed": [], "changed": []}
+    reverse = client.get(BASE + "/diff", headers=AUTH,
+                         params={"path": child["path"], "other": parent["path"]})
+    assert reverse.json() == {"added": [], "removed": ["plan.sub_questions.2"],
+                              "changed": []}
+    # Version 3 changes the question; history is newest first.
+    third = client.post(BASE + "/version", headers=AUTH, json=version_body(
+        child, sub_questions=[*plan()["sub_questions"], extra],
+        question="What does the audited release process report about cost?"))
+    assert third.status_code == 200, third.text
+    assert third.json()["version"] == 3
+    changed = client.get(BASE + "/diff", headers=AUTH,
+                         params={"path": child["path"],
+                                 "other": third.json()["path"]}).json()
+    assert changed == {"added": [], "removed": [], "changed": [{
+        "path": "plan.question", "old": QUESTION,
+        "new": "What does the audited release process report about cost?"}]}
+    history = client.get(BASE + "/history", headers=AUTH,
+                         params={"path": third.json()["path"]})
+    assert history.status_code == 200, history.text
+    entries = history.json()["history"]
+    assert [entry["version"] for entry in entries] == [3, 2, 1]
+    assert [entry["path"] for entry in entries] == [
+        third.json()["path"], child["path"], parent["path"]]
+
+
+def test_plan_history_409_on_changed_or_missing_parent(client):
+    parent = client.post(BASE + "/create", headers=AUTH, json=plan()).json()
+    child = client.post(BASE + "/version", headers=AUTH,
+                        json=version_body(parent)).json()
+    grandchild = client.post(BASE + "/version", headers=AUTH,
+                             json=version_body(child)).json()
+    root = sandbox.default_root()
+    oldest = root / parent["path"]
+    payload = json.loads(oldest.read_text(encoding="utf-8"))
+    payload["plan"]["question"] = "Edited after versioning."
+    oldest.write_text(json.dumps(payload), encoding="utf-8")
+    broken = client.get(BASE + "/history", headers=AUTH,
+                        params={"path": grandchild["path"]})
+    assert broken.status_code == 409, broken.text
+    assert parent["path"] in broken.json()["detail"]
+    oldest.unlink()
+    missing = client.get(BASE + "/history", headers=AUTH,
+                         params={"path": grandchild["path"]})
+    assert missing.status_code == 409, missing.text
+    assert parent["path"] in missing.json()["detail"]
