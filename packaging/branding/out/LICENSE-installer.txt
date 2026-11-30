@@ -1,12 +1,12 @@
-AutoMoto AI - Copyright (C) 2025-2026 Yasin Mohammed Miah
+Mewlith - Copyright (C) 2025-2026 Yasin Mohammed Miah
 
-AutoMoto AI is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License version 3 (AGPL-3.0-only), printed below. It comes with NO WARRANTY.
+Mewlith is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License version 3 (AGPL-3.0-only), printed below. It comes with NO WARRANTY.
 
 Using it in a closed-source or commercial product or service without the AGPL obligations needs a commercial licence: https://github.com/ymmiah/AutoMotoAI/blob/main/COMMERCIAL-LICENSE.md
 
 Versions up to and including 5.6.0-beta.3 were released under the MIT licence and stay MIT for those copies.
 
-PRIVACY: AutoMoto AI has no telemetry. It only connects to the AI providers, web pages, connectors and account server you choose, checks this project's GitHub releases for updates (set AUTOMOTO_NO_UPDATE_CHECK=1 to turn the automatic check off), and downloads WebView2 from Microsoft during installation if it is missing. Full policy: https://ymmiah.github.io/AutoMotoAI/PRIVACY.html
+PRIVACY: Mewlith has no telemetry. It only connects to the AI providers, web pages, connectors and account server you choose, checks this project's GitHub releases for updates (set AUTOMOTO_NO_UPDATE_CHECK=1 to turn the automatic check off), and downloads WebView2 from Microsoft during installation if it is missing. Full policy: https://mewlith.com/PRIVACY.html
 
 GNU AFFERO GENERAL PUBLIC LICENSE Version 3, 19 November 2007
 

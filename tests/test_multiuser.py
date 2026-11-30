@@ -384,7 +384,7 @@ def test_hosted_agent_gets_only_the_safe_tools_in_its_own_sandbox(monkeypatch):
     assert not any(t["group"].startswith("mcp") for t in info["tools"])
     assert {"web_search", "fetch_url", "office_create_docx", "archive_extract", "data_query", "write_file"} <= names
     assert info["workspace"] == "your private workspace" and info["extra_roots"] == [] and info["approval_mode"] == "ask"
-    assert s.get("/api/settings").json() == {"theme": "dark", "default_mode": "agent", "hosted": True,
+    assert s.get("/api/settings").json() == {"theme": "midnight", "default_mode": "agent", "hosted": True,
                                               "effective_approval_mode": "ask"}
     calls = [{"id": "w1", "name": "write_file", "arguments": {"path": "scratch/note.txt", "content": "hello"}},
              {"id": "r1", "name": "read_file", "arguments": {"path": "../../../accounts.db"}},

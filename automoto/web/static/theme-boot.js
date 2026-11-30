@@ -1,10 +1,17 @@
 // Applies the saved theme/accent before first paint (no flash). Not secret: theme only.
+// Theme names are midnight | cloud | violet | system; "system" resolves to
+// midnight/cloud by OS preference. Legacy stored values ("dark"/"light") resolve
+// to midnight/cloud. The resolved name (never dark/light) goes on dataset.theme.
 (function () {
   try {
-    var t = localStorage.getItem("automoto_theme") || "dark";
+    var t = localStorage.getItem("automoto_theme") || "midnight";
     var a = localStorage.getItem("automoto_accent");
-    var dark = t === "dark" || (t === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    var resolved;
+    if (t === "cloud" || t === "light") resolved = "cloud";
+    else if (t === "violet") resolved = "violet";
+    else if (t === "system") resolved = window.matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "cloud";
+    else resolved = "midnight";
+    document.documentElement.dataset.theme = resolved;
     if (a) document.documentElement.style.setProperty("--accent", a);
   } catch (e) {}
   // Same three-pane layout on every platform. The Windows app draws its own caption ("custom",

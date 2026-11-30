@@ -1,11 +1,11 @@
-# AutoMoto AI — Windows app (Tauri 2)
+# Mewlith — Windows app (Tauri 2)
 
-> **5.6.0.** The window keeps AutoMoto's own caption bar (minimize, maximize, close, drag). Store steps: [docs/store/RELEASE_STEPS.md](../../docs/store/RELEASE_STEPS.md).
+> **5.6.1.** The window keeps Mewlith's own caption bar (minimize, maximize, close, drag). Store steps: [docs/store/RELEASE_STEPS.md](../../docs/store/RELEASE_STEPS.md).
 
-The **AutoMoto AI app** is a small native window (Tauri 2, the system WebView2 on Windows) that opens on a
+The **Mewlith app** is a small native window (Tauri 2, the system WebView2 on Windows) that opens on a
 **sign-in screen** with two choices:
 
-* **Your AutoMoto account** — sign in to an AutoMoto server (hosted mode, see `docs/HOSTING.md`). Chats, files,
+* **Your Mewlith account** — sign in to a Mewlith account server (hosted mode, see `docs/HOSTING.md`). Chats, files,
   memory, usage time and bonus time live on the server, so the same account shows the same things in the app, in a
   browser and on a phone.
 * **Local mode** — no account: the app starts the AutoMoto engine installed on this PC on `127.0.0.1:8765`, opens

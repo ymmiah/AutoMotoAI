@@ -44,7 +44,7 @@ def test_manifest_placeholder_and_variables():
     assert ident.get("Publisher").startswith("CN=")
     assert "Beta" in root.find("m:Properties/m:DisplayName", NS).text
     app = root.find("m:Applications/m:Application", NS)
-    assert app.get("Executable") == "AutoMoto AI.exe" and app.get("EntryPoint") == "Windows.FullTrustApplication"
+    assert app.get("Executable") == "Mewlith.exe" and app.get("EntryPoint") == "Windows.FullTrustApplication"
     caps = [c.get("Name") for c in root.find("m:Capabilities", NS)]
     assert caps == ["internetClient", "runFullTrust"]
     env = {"MSSTORE_IDENTITY_NAME": "12345YasinMohammedMiah.AutoMotoAIBeta", "MSSTORE_PUBLISHER": "CN=ABCD-1234",

@@ -316,7 +316,7 @@ def cmd_agent_chat(args) -> int:
 
     console = _console()
     agent = _agent(args, desktop=config.desktop_enabled())
-    _print(console, f"🤖 {brand.name()} v{__version__} \"{CODENAME}\" — your AI cousin. Tools: {len(agent.tools)} · "
+    _print(console, f"🤖 {brand.name()} v{__version__} \"{CODENAME}\" — AI agent by Mewlith. Tools: {len(agent.tools)} · "
                     f"sandbox: {sandbox.mode()} ({sandbox.root()}) · approvals: {policy.mode()}", "bold green")
     _print(console, "Ask me to do things. /image <path> attaches, /memory, /tools, /plain, /exit.", "dim")
     history: list[dict] = []

@@ -8,7 +8,17 @@
 <title>__BRAND__</title>
 <meta name="automoto-brand" content="__BRAND__" />
 <meta name="automoto-brand-short" content="__BRAND_SHORT__" />
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='9' fill='%2338f2a5'/%3E%3Cpath d='M9 22l7-13 7 13M12 17h8' stroke='%230b0f14' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+<link rel="icon" type="image/svg+xml" href="/static/brand/mewlith-favicon.svg?v=__AUTOMOTO_VERSION__" />
+<style>
+/* Mewlith brand-mark hook (rebrand workstream A): the cat SVG uses
+   stroke="currentColor", so its colour follows its span's `color`.
+   .am-mark/.logo/.rail-mark chips set color:var(--on-accent) in app.css /
+   shell.css (theme workstream B owns those rules), so the cat renders white
+   on the violet chip on Midnight/Cloud and dark plum on Violet. This block
+   is only a fallback for the rail mark if shell.css ever drops its
+   .rail-mark rule; the stylesheets below win at equal specificity. */
+.rail-mark{color:var(--text);display:inline-grid;place-items:center;width:26px;height:26px}
+</style>
 <link rel="stylesheet" href="/static/app.css?v=__AUTOMOTO_VERSION__" />
 <link rel="stylesheet" href="/static/visual-studio.css?v=__AUTOMOTO_VERSION__" />
 <link rel="stylesheet" href="/static/developer-studio.css?v=__AUTOMOTO_VERSION__" />
@@ -36,7 +46,7 @@
 <body>
 <a class="skip" href="#composerInput">Skip to message box</a>
 <header class="am-chrome am-chrome-app" id="amChrome">
-  <button type="button" class="am-menu am-logo" data-chrome="menu" aria-label="Menu" title="App menu" aria-haspopup="menu" aria-expanded="false" aria-controls="amAppMenu"><span class="am-mark" aria-hidden="true">A</span></button>
+  <button type="button" class="am-menu am-logo" data-chrome="menu" aria-label="Menu" title="App menu" aria-haspopup="menu" aria-expanded="false" aria-controls="amAppMenu"><span class="am-mark" aria-hidden="true"><svg viewBox="0 0 110 110" width="18" height="18" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></span></button>
   <div class="am-nav" role="toolbar" aria-label="Navigation">
     <button type="button" class="am-ico" id="navBack" aria-label="Back" title="Back (Alt+Left)" data-icon="back"></button>
     <button type="button" class="am-ico" id="navForward" aria-label="Forward" title="Forward (Alt+Right)" data-icon="forward"></button>
@@ -114,7 +124,7 @@
 </header>
 <div class="app" id="app">
   <nav class="rail" id="rail" aria-label="Main">
-    <a class="rail-btn rail-logo" href="#/new" data-rail="chat" aria-label="Chat" title="Chat"><span class="rail-mark" aria-hidden="true">A</span></a>
+    <a class="rail-btn rail-logo" href="#/new" data-rail="chat" aria-label="Chat" title="Chat"><span class="rail-mark" aria-hidden="true"><svg viewBox="0 0 110 110" width="26" height="26" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></span></a>
     <a class="rail-btn" href="#/new" data-rail="new" aria-label="Start a new chat" title="New chat" data-icon="edit"></a>
     <button type="button" class="rail-btn" data-rail="studios" data-rail-menu="studios" aria-label="Studios" title="Studios" aria-haspopup="menu" aria-expanded="false" data-icon="grid"></button>
     <a class="rail-btn" href="#/tasks" data-rail="tasks" aria-label="Task history" title="Task history" data-icon="history"></a>
@@ -143,7 +153,7 @@
   <aside class="sidebar" id="sidebar" aria-label="Sidebar">
     <div class="side-pin">
     <div class="side-head">
-      <button type="button" class="brand brand-pick" id="brandPick" aria-haspopup="menu" aria-expanded="false" title="Switch workspace or open settings"><span class="logo" aria-hidden="true">A</span><span class="brand-name">__BRAND__</span><span class="brand-chev" data-icon="chev_down"></span></button>
+      <button type="button" class="brand brand-pick" id="brandPick" aria-haspopup="menu" aria-expanded="false" title="Switch workspace or open settings"><span class="logo" aria-hidden="true"><svg viewBox="0 0 110 110" width="30" height="30" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></span><span class="brand-name">__BRAND__</span><span class="brand-chev" data-icon="chev_down"></span></button>
       <span class="side-head-acts">
         <button type="button" class="icon-btn sm" id="sideNew" aria-label="Start a new chat" title="New chat (Ctrl+N)" data-icon="edit"></button>
         <button type="button" class="icon-btn sm" id="sideSearch" aria-label="Search chats" title="Search chats" data-icon="search"></button>

@@ -1,5 +1,5 @@
-site_name: AutoMoto AI docs
-site_description: Step-by-step guides for AutoMoto AI - install, the web GUI, VS Code, hosted multi-user mode.
+site_name: Mewlith docs
+site_description: "Step-by-step guides for Mewlith — AutoMoto, the AI agent by Mewlith: install, the web GUI, VS Code, hosted multi-user mode."
 site_url: https://ymmiah.github.io/AutoMotoAI/
 repo_url: https://github.com/ymmiah/AutoMotoAI
 repo_name: ymmiah/AutoMotoAI
@@ -34,13 +34,13 @@ theme:
   palette:
     - media: "(prefers-color-scheme: dark)"
       scheme: slate
-      primary: teal
-      accent: green
+      primary: deep-purple
+      accent: deep-purple
       toggle: {icon: material/weather-sunny, name: Light mode}
     - media: "(prefers-color-scheme: light)"
       scheme: default
-      primary: teal
-      accent: green
+      primary: deep-purple
+      accent: deep-purple
       toggle: {icon: material/weather-night, name: Dark mode}
   features:
     - content.code.copy

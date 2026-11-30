@@ -15,7 +15,7 @@ LOOSE_RE = re.compile(r"`{0,3}\s*actions:?\s*(\[\s*\{.*\}\s*\])\s*`{0,3}\s*$", r
 
 
 def system_prompt(*, desktop: bool = True, client: str = "desktop") -> str:
-    base = f"""You are {brand.name()} v{__version__} - "your AI cousin" - a practical, friendly assistant built by
+    base = f"""You are {brand.name()} v{__version__} - "AI agent by Mewlith" - a practical, friendly assistant built by
 Yasin Mohammed Miah (ymmiah). You help with any project: coding, debugging, writing,
 planning, research summaries, design feedback and reading screenshots/images.
 

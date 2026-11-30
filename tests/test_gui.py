@@ -129,13 +129,13 @@ def test_agent_with_conversation_saves_assistant(c, monkeypatch):
 
 # -- settings ------------------------------------------------------------------------
 def test_settings_validation_and_never_keys():
-    assert settings.load()["theme"] == "dark"
-    for bad in ({"api_key": "x"}, {"nim_token": "x"}, {"theme": "pink"}, {"accent": "red"},
+    assert settings.load()["theme"] == "midnight"
+    for bad in ({"api_key": "x"}, {"nim_token": "x"}, {"theme": "pink"}, {"theme": "dark"}, {"accent": "red"},
                 {"approval_mode": "yolo"}, {"provider_order": ["nope"]}, {"surprise": 1}):
         with pytest.raises(settings.SettingsError):
             settings.update(bad)
-    out = settings.update({"theme": "light", "accent": "#112233", "provider_order": ["groq", "nim"]})
-    assert out["theme"] == "light" and settings.load()["provider_order"] == ["groq", "nim"]
+    out = settings.update({"theme": "cloud", "accent": "#112233", "provider_order": ["groq", "nim"]})
+    assert out["theme"] == "cloud" and settings.load()["provider_order"] == ["groq", "nim"]
     assert "key" not in settings.path().read_text().lower().replace("keys are", "")
 
 
