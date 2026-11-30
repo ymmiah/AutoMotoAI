@@ -3166,7 +3166,7 @@ let browser;
   await page.locator('#newChat').click();
   await page.locator('.hero h2').waitFor();
   await page.locator('#quickTheme').click();
-  assert.equal(await page.locator('html').getAttribute('data-theme'), 'light');
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'cloud');
   await page.screenshot({ path: path.join(output, 'workspace-light.png') });
   // Every platform gets the same layout: a plain browser shows the in-page bar with menus, no window controls.
   assert.equal(await page.locator('html').getAttribute('data-chrome'), 'bar');
@@ -3194,6 +3194,8 @@ let browser;
   assert.equal(await page.locator('#amAppMenu').isVisible(), false);
   await page.screenshot({ path: path.join(output, 'chrome-home-light.png') });
   await page.locator('#quickTheme').click();
+  await page.locator('#quickTheme').click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'midnight');
   await page.screenshot({ path: path.join(output, 'chrome-home-dark.png') });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, 'custom chrome must not overflow');
   await page.evaluate(() => { document.documentElement.dataset.chrome = 'bar'; });

@@ -488,7 +488,7 @@ let sendForPlan;
   await page.locator('#dsxBackSimple').click();
   assert.equal(await page.locator('#dsxRoot').isVisible(), true);
   step('classic all-panels layout and back');
-  // Light theme and narrow widths.
+  // Cloud (light) theme and narrow widths.
   await page.locator('#dsPath').evaluate(() => 0);
   await page.locator('#dsxProject').click(); await page.locator('#dsPath').fill(proj); await page.locator('#dsOpen').click();
   await page.keyboard.press('Escape');
@@ -503,7 +503,7 @@ let sendForPlan;
   assert.equal(await page.locator('#dsxHero').isVisible(), true);
   step('studio chat is restored with the project and can be cleared');
   await page.setViewportSize({ width: 1600, height: 1000 }); await delay(200);
-  await page.evaluate(() => { document.documentElement.dataset.theme = 'light'; });
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'cloud'; });
   await delay(200);
   await shot('07-light-theme.png');
   await page.setViewportSize({ width: 820, height: 1000 }); await delay(300);
@@ -515,8 +515,8 @@ let sendForPlan;
     const L1 = lum(fg), L2 = lum(bg); const [a, b] = L1 > L2 ? [L1, L2] : [L2, L1];
     return (a + 0.05) / (b + 0.05);
   });
-  assert.ok(contrast >= 4.5, 'light-theme footer contrast on phone/tablet ' + contrast);
-  await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+  assert.ok(contrast >= 4.5, 'cloud-theme footer contrast on phone/tablet ' + contrast);
+  await page.evaluate(() => { document.documentElement.dataset.theme = 'midnight'; });
   const ov = await page.evaluate(() => { const v = document.querySelector('#view .page'); return [v.scrollWidth, v.clientWidth]; });
   assert.ok(ov[0] <= ov[1] + 2, 'narrow: no horizontal overflow');
   await shot('09-narrow-820.png');

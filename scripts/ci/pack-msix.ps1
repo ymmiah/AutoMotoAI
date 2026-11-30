@@ -5,7 +5,10 @@
 # self-signed certificate, installs it, launches it, checks it runs and removes it again (CI only).
 param([string]$Out = "msstore", [switch]$TestInstall)
 $ErrorActionPreference = "Stop"
-$ver = (Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+$tauri = Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+$ver = $tauri.version
+$exeName = "$($tauri.mainBinaryName).exe"
+$procName = $tauri.mainBinaryName
 $mver = python packaging/msstore/msix.py version $ver
 if ($LASTEXITCODE) { throw "version mapping failed" }
 $kit = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
@@ -16,7 +19,7 @@ $stage = Join-Path $env:RUNNER_TEMP "msix-stage"
 Remove-Item -Recurse -Force $stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $stage, "$stage\Assets", "$stage\resources", $Out | Out-Null
 $release = "apps/desktop/src-tauri/target/release"
-Copy-Item "$release/AutoMoto AI.exe" $stage
+Copy-Item -LiteralPath "$release/$exeName" $stage
 Copy-Item scripts/install.ps1 "$stage\resources\install.ps1"   # same place Tauri's bundle puts it
 # A Store update must be installable before its GitHub release is published.
 $pyver = $ver -replace '-beta\.', 'b'
@@ -37,14 +40,14 @@ $priCode = $LASTEXITCODE
 Remove-Item priconfig.xml -ErrorAction SilentlyContinue
 Pop-Location
 if ($priCode) { "::warning::makepri failed ($priCode) - packaging without resources.pri (the 100% images are used)"; Remove-Item "$stage\resources.pri" -ErrorAction SilentlyContinue }
-$name = "AutoMoto-AI-$ver-Windows-x64"
+$name = "$($tauri.productName -replace ' ', '-')-$ver-Windows-x64"
 $msix = Join-Path $Out "$name.msix"
 & "$bin\makeappx.exe" pack /d $stage /p $msix /o
 if ($LASTEXITCODE) { throw "makeappx pack failed (see the errors above: manifest schema or missing files)" }
 $unpacked = Join-Path $env:RUNNER_TEMP "msix-unpacked"
 & "$bin\makeappx.exe" unpack /p $msix /d $unpacked /o | Out-Null
 if ($LASTEXITCODE) { throw "makeappx unpack failed" }
-foreach ($f in @("AutoMoto AI.exe", "AppxManifest.xml", "resources\install.ps1", "resources\automoto_ai-$pyver-py3-none-any.whl", "resources\automoto_ai-$pyver-py3-none-any.whl.sha256", "Assets\StoreLogo.png", "Assets\Square44x44Logo.png")) {
+foreach ($f in @($exeName, "AppxManifest.xml", "resources\install.ps1", "resources\automoto_ai-$pyver-py3-none-any.whl", "resources\automoto_ai-$pyver-py3-none-any.whl.sha256", "Assets\StoreLogo.png", "Assets\Square44x44Logo.png")) {
   if (-not (Test-Path (Join-Path $unpacked $f))) { throw "package is missing $f" }
 }
 $packagedWheel = Join-Path $unpacked "resources\automoto_ai-$pyver-py3-none-any.whl"
@@ -80,10 +83,10 @@ if ($TestInstall) {
     "installed: $($pkg.PackageFullName) at $($pkg.InstallLocation)"
     Start-Process "shell:AppsFolder\$($pkg.PackageFamilyName)!AutoMotoAI"
     $proc = $null
-    for ($i = 0; $i -lt 30 -and -not $proc; $i++) { Start-Sleep 1; $proc = Get-Process -Name "AutoMoto AI" -ErrorAction SilentlyContinue }
+    for ($i = 0; $i -lt 30 -and -not $proc; $i++) { Start-Sleep 1; $proc = Get-Process -Name $procName -ErrorAction SilentlyContinue }
     if (-not $proc) { throw "the packaged app didn't start" }
     Start-Sleep 6
-    $proc = Get-Process -Name "AutoMoto AI" -ErrorAction SilentlyContinue
+    $proc = Get-Process -Name $procName -ErrorAction SilentlyContinue
     if (-not $proc) { throw "the packaged app exited right after starting" }
     "packaged app running: pid $($proc[0].Id), window '$($proc[0].MainWindowTitle)'"
     $proc | Stop-Process -Force
