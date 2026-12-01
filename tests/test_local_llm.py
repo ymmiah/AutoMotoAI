@@ -94,6 +94,8 @@ def test_hardware_detects_ram():
 
 
 def test_local_providers_off_until_turned_on(monkeypatch):
+    # An existing install with Offline off (a fresh install starts offline, which turns Ollama on).
+    settings.update({"offline": False})
     assert REGISTRY["ollama"].key() is None and REGISTRY["local"].key() is None
     monkeypatch.setenv("OLLAMA_MODEL", "llama3.2:3b")
     o = REGISTRY["ollama"]
@@ -118,6 +120,7 @@ def test_local_urls_must_stay_on_this_computer_or_lan(monkeypatch):
 
 
 def test_offline_mode_uses_only_local_ai(monkeypatch):
+    settings.update({"offline": False})  # existing install, online: cloud routing applies until the env var is set
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
     assert [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")][0] == "gemini"
@@ -145,6 +148,7 @@ def test_offline_without_local_model_explains_what_to_do(monkeypatch):
 
 
 def test_offline_mode_removes_internet_tools(monkeypatch):
+    settings.update({"offline": False})  # existing install, online: web tools are present until the env var is set
     on = tools.build()
     assert {"web_search", "fetch_url", "download_file"} <= set(on)
     monkeypatch.setenv("MEWLITH_OFFLINE", "true")
@@ -188,6 +192,7 @@ def test_api_local_panel_is_local_only():
     c = TestClient(server.app)
     H = {"X-Mewlith-Token": server.SESSION_TOKEN}
     d = c.get("/api/local", headers=H).json()
+    # conftest gives every test an existing install with Offline off.
     assert d["recommend"]["best"] and d["ollama"]["running"] is False and d["offline"] is False
     assert c.post("/api/local/pull", headers=H, json={"model": "bad name!"}).status_code == 400
     assert c.get("/api/local").status_code in (401, 403)

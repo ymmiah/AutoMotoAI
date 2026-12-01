@@ -26,6 +26,10 @@ def isolated_home(monkeypatch, tmp_path_factory):
     """Every test gets its own ~/.mewlith so nothing touches the real one."""
     home = tmp_path_factory.mktemp("mewlith_home")
     monkeypatch.setenv("MEWLITH_DATA_DIR", str(home))
+    # D3: a fresh install (no settings file) starts offline, but the suite was written for an
+    # existing install with Offline off. Give every test that baseline; a test that needs a
+    # fresh install removes the file first (see tests/test_offline_first_run.py).
+    (home / "settings.json").write_text('{"offline": false}', encoding="utf-8")
     for k in ("AI_PROVIDER", "AI_TIMEOUT", "MEWLITH_WORKSPACE", "MEWLITH_MEMORY_DB", "MEWLITH_APPROVAL", "MEWLITH_AUTO_APPROVE",
               "MEWLITH_BLOCK_TOOLS", "MEWLITH_TOOL_MODE", "MEWLITH_ENABLE_DESKTOP", "MEWLITH_ALLOW_SHELL", "MEWLITH_MAX_STEPS", "MEWLITH_NET_ALLOW_CIDRS", "MEWLITH_MCP_CONFIG",
               "MEWLITH_MODE", "MEWLITH_SIGNUP", "MEWLITH_OFFLINE", "MEWLITH_OLLAMA", "OLLAMA_MODEL", "OLLAMA_HOST", "LOCAL_AI_CONTEXT", "LOCAL_AI_THINK", "LOCAL_LLM_URL", "LOCAL_LLM_MODEL", "MEWLITH_DEFAULT_QUOTA_MINUTES", "MEWLITH_ADMIN_USER", "MEWLITH_ADMIN_PASSWORD", "MEWLITH_SETUP_CODE", "MEWLITH_ADMIN_RESET",

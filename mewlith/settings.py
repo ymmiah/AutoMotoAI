@@ -8,7 +8,9 @@ Settings that change behaviour:
   * ``provider_order`` - list of provider ids; reorders auto-mode failover priority
   * ``allowed_roots`` - extra folders (absolute paths) the agent may reach with approval,
     e.g. a VS Code project or ~/Documents. Sensitive folders are refused.
-  * ``offline`` - Offline mode: only AI on this computer (Ollama / local server), no web tools
+  * ``offline`` - Offline mode: only AI on this computer (Ollama / local server), no web tools.
+    On by default for a first install (no settings file yet); an existing install keeps whatever
+    it already has stored (or off, when the file has no ``offline`` key).
   * ``auto_memory`` - learn lasting facts and preferences from your messages (default on)
   * ``local_model`` - the Ollama model to use, e.g. ``qwen2.5:3b`` (turns Ollama on)
   * ``gguf_model`` - a built-in GGUF catalog id or an imported ``custom-...`` id
@@ -43,12 +45,23 @@ def path() -> Path:
 def load() -> dict[str, Any]:
     p = path()
     data: dict[str, Any] = {}
+    # First run (D3): no settings file yet means a fresh local install, and a fresh install
+    # starts offline - nothing leaves the computer until the user turns online use on. An
+    # existing install keeps what it has: a stored value stands, and a file without the key
+    # keeps the old default (off). A corrupt file is treated the same as a file without the
+    # key. Hosted accounts are not installs - a tenant has no settings file of their own and
+    # no way to change the switch (PUT /api/settings is local-only) - so the fresh-install
+    # default never applies to them; they keep the old default (off).
+    from mewlith import tenancy
+
+    fresh = not p.exists() and tenancy.current() is None
     if p.exists():
         try:
             data = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             data = {}
-    return {**DEFAULTS, **{k: v for k, v in data.items() if k in DEFAULTS}}
+    defaults = {**DEFAULTS, "offline": True} if fresh else DEFAULTS
+    return {**defaults, **{k: v for k, v in data.items() if k in DEFAULTS}}
 
 
 def validate(patch: dict[str, Any]) -> dict[str, Any]:

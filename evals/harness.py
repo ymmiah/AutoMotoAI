@@ -224,6 +224,10 @@ def isolated(env: dict[str, str] | None = None):
                 os.environ.pop(k, None)
         os.environ.update({"MEWLITH_DATA_DIR": str(home), "MEWLITH_SANDBOX": "local", "MEWLITH_APPROVAL": "ask"})
         os.environ.update(env or {})
+        # D3: a fresh install (no settings file) starts offline, but evals were written for
+        # an existing install with Offline off. Give every eval run that baseline; a
+        # scenario that wants offline sets MEWLITH_OFFLINE=1 in its env.
+        (home / "settings.json").write_text('{"offline": false}', encoding="utf-8")
         providers.clear_unavailable()
         fixtures.make(sandbox.root())
         yield home

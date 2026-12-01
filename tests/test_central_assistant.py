@@ -252,6 +252,9 @@ def test_server_setup_never_runs_commands(monkeypatch, ws):
 
 
 def test_planner_routes_prompts_to_the_right_tools():
+    from mewlith import settings
+
+    settings.update({"offline": False})  # existing install, online: web tools are in the plan
     avail = tools.build()
     p = planner.plan("help me host mewlith on oracle cloud so I can reach it from my phone", avail, skills={})
     assert "server" in p.capabilities and "server_setup" in p.tools

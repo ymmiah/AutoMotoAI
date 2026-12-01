@@ -27,6 +27,10 @@ CTX = ToolContext()
 def client(tmp_path, monkeypatch):
     monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
     monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
+    # D3: a fresh install starts offline, but these tests exercise online flows (Send to
+    # Apple). Give the fixture an existing install with Offline off.
+    (tmp_path / "data").mkdir(parents=True, exist_ok=True)
+    (tmp_path / "data" / "settings.json").write_text('{"offline": false}', encoding="utf-8")
     monkeypatch.setenv("MEWLITH_IOS_TOOLCHAIN", "fake")
     monkeypatch.setenv("MEWLITH_IOS_ALLOW_TEST_DOUBLE", "1")
     monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")

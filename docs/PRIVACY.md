@@ -50,7 +50,8 @@ computer (`~/.mewlith/memory.db`); turn this off with the `auto_memory` setting.
 for, until one answers — so a failed request can send your messages and attached files to a second provider's API
 without asking you again.
 
-**Offline mode** (Settings) switches all web and connector traffic off. Data in transit to providers and servers uses
+**Offline mode** (Settings) switches all web and connector traffic off. It is on by default for a first install;
+an existing install keeps the setting it already has. Data in transit to providers and servers uses
 HTTPS where the service supports it (local AIs on your own network may use plain HTTP).
 
 ## The mewlith.com website

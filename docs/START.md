@@ -23,10 +23,11 @@ Every code box has a **copy button** in its top-right corner. Click it, then pas
 * **Account**: a username and password on an **Mewlith server** that someone runs (often your admin, teacher or
   Yasin). Your chats and files are saved **on that server**, so you see them on every device. You don't need your own
   AI key.
-* **Local mode**: Mewlith runs **only on your own computer**, with no account. Local mode is available without an
-  account once you add your own free AI key, or download a free AI model that runs on your computer with no key
-  and no internet: see [Offline AI](OFFLINE.md). Until you do one of those, it has no AI to answer with.
-  Phones can't use Local mode.
+* **Local mode**: Mewlith runs **only on your own computer**, with no account. A first install starts in
+  **Offline mode**: no internet, no AI key needed, and nothing leaves your computer. To get answers, either
+  add your own free AI key (which turns online use on) or download a free AI model that runs on your computer
+  with no key and no internet: see [Offline AI](OFFLINE.md). Until you do one of those, it has no AI to answer
+  with. An existing install keeps the Offline setting it already has. Phones can't use Local mode.
 
 ---
 
@@ -122,7 +123,9 @@ runs Mewlith's official installer, which comes inside the app:
 * It creates your private settings file `%USERPROFILE%\.mewlith\.env`.
 * When it says **Done**, close that PowerShell window.
 
-**Step 3: add a free AI key.** Mewlith needs one AI key in Local mode, or skip the key and download a model in **Settings → Offline AI** to work with no key and no internet.
+**Step 3: add a free AI key.** A first install starts in Offline mode, so Mewlith needs one AI key in Local mode
+before it can answer online, or skip the key and download a model in **Settings → Offline AI** to work with no key
+and no internet.
 
 1. Go to <https://build.nvidia.com>, sign in (it's free) and click **Get API Key**. Copy the key (it starts with
    `nvapi-`). *Kids: ask an adult to help with this step.*

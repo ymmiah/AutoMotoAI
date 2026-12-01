@@ -51,7 +51,10 @@ def _setting(name: str) -> Any:
 
 
 def offline() -> bool:
-    """Offline mode: local AI only, no web tools."""
+    """Offline mode: local AI only, no web tools. On with ``MEWLITH_OFFLINE=1`` (or the
+    ``AUTOMOTO_OFFLINE`` alias), off with ``MEWLITH_OFFLINE=0``; otherwise the Settings switch,
+    which is on by default for a first local install (no settings file yet) and stays off for
+    hosted accounts, which have no install of their own."""
     v = (config.env("MEWLITH_OFFLINE") or "").lower()
     if v in ("1", "true", "yes", "on"):
         return True

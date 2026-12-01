@@ -65,7 +65,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFBMUJBOTQ5Njg2OEQxOTEKUldTUjBXaG9TYWticWlzb3BEWEtIU1RNYkY4cjFlN3NUZkthZ1ZjeDF2QmJZRnRZWWF2d3VwTVcK",
       "endpoints": [
-        "https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/packaging/updater/beta.json"
+        "https://github.com/ymmiah/AutoMotoAI/releases/latest/download/latest.json"
       ],
       "windows": {
         "installMode": "passive"
