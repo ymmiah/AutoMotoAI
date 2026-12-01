@@ -18,6 +18,9 @@
   powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -AutoStart
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Uninstall
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -CheckPythonDownload
+  (downloads the pinned python.org installer and checks its SHA-256 and signature, without installing)
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'interactive installer: coloured console output')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Yes', Justification = 'used inside Confirm-Step')]
@@ -36,7 +39,8 @@ param(
     [switch]$AutoStart,
     [switch]$Yes,
     [switch]$Uninstall,
-    [switch]$Purge
+    [switch]$Purge,
+    [switch]$CheckPythonDownload
 )
 
 Set-StrictMode -Version Latest
@@ -49,6 +53,15 @@ $Pinned = @{
     "5.6.0b1" = "0c9529605b3d18e9739f408da745074a48dd77408fdc4526e241938955a13b22"   # beta (tag v5.6.0-beta.1)
     "5.6.0b2" = "f4c1ab42003f2cf8964dfec783e005fa847a38831d5f22385b119d27922f68c5"   # beta (tag v5.6.0-beta.2)
     "5.6.0b3" = "48dbf3a3f08c95781221fef287b8377f80a7caecba79e9b07a15a04a6f488216"   # beta (tag v5.6.0-beta.3)
+    "5.6.0"   = "f95bad6d29346839382a4e770e539e800109bc3ab28d91b9c99b48f7f7dc633e"   # stable (tag v5.6.0)
+}
+# When no Python 3.11+ is found, Mewlith can install this exact python.org build for the current user
+# (no admin rights, PATH left alone). SHA-256 from python.org's release file list; the Authenticode
+# signature must also be valid and from the Python Software Foundation.
+$PythonInstaller = @{
+    Version = "3.13.17"
+    Url     = "https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.exe"
+    Sha256  = "5da012101ba2e17113a9a1cd901e9ce1441086f2b7ecb5de06ec94163899a190"
 }
 $AppDir = Join-Path $env:LOCALAPPDATA "mewlith"
 $Venv = Join-Path $AppDir "venv"
@@ -96,29 +109,77 @@ if ($Uninstall) {
     return
 }
 
-# ---- 1. Python 3.10+ ---------------------------------------------------------------------------------
+# ---- 1. Python 3.11+ ---------------------------------------------------------------------------------
+$UserPython = Join-Path $env:LOCALAPPDATA "Programs\Python\Python313\python.exe"
 function Find-Python {
     $candidates = @()
     if (Get-Command py -ErrorAction SilentlyContinue) {
-        foreach ($v in "3.13", "3.12", "3.11", "3.10") { $candidates += , @("py", "-$v") }
+        foreach ($v in "3.13", "3.12", "3.11") { $candidates += , @("py", "-$v") }
     }
     $candidates += , @("python")
     $candidates += , @("python3")
+    if (Test-Path $UserPython) { $candidates += , @($UserPython) }
     foreach ($c in $candidates) {
         $exe = $c[0]; $pre = @($c | Select-Object -Skip 1)
         if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) { continue }
         try {
             # the Microsoft Store "python" alias opens the Store instead of running - this check skips it
-            $out = & $exe @pre -c "import sys; print(sys.executable if sys.version_info >= (3, 10) else '')" 2>$null
+            $out = & $exe @pre -c "import sys; print(sys.executable if sys.version_info >= (3, 11) else '')" 2>$null
             if ($LASTEXITCODE -eq 0 -and $out) { return ($out | Select-Object -Last 1).Trim() }
         } catch { continue }
     }
     return $null
 }
+# Download the pinned python.org installer and check it. Returns the file path; throws if anything is off.
+function Get-VerifiedPythonInstaller {
+    $dir = Join-Path ([IO.Path]::GetTempPath()) ("mewlith-python-" + [Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Path $dir | Out-Null
+    $file = Join-Path $dir ([IO.Path]::GetFileName($PythonInstaller.Url))
+    Say "Downloading Python $($PythonInstaller.Version) from python.org"
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -Uri $PythonInstaller.Url -OutFile $file -UseBasicParsing -ErrorAction Stop
+    $got = (Get-FileHash -Algorithm SHA256 -Path $file).Hash.ToLowerInvariant()
+    if ($got -ne $PythonInstaller.Sha256) {
+        Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+        throw "Checksum mismatch for the Python installer (got $got, expected $($PythonInstaller.Sha256)) - not running it"
+    }
+    $sig = Get-AuthenticodeSignature -FilePath $file
+    if ($sig.Status -ne "Valid" -or -not $sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch "Python Software Foundation") {
+        Remove-Item -Recurse -Force $dir -ErrorAction SilentlyContinue
+        throw "The Python installer's signature isn't a valid Python Software Foundation signature ($($sig.Status)) - not running it"
+    }
+    Say "Python installer verified: SHA-256 and Python Software Foundation signature"
+    return $file
+}
+
+if ($CheckPythonDownload) {
+    $f = Get-VerifiedPythonInstaller
+    Remove-Item -Recurse -Force (Split-Path -Parent $f) -ErrorAction SilentlyContinue
+    return
+}
+
 $Py = Find-Python
 if (-not $Py) {
-    Warn "Python 3.10 or newer is needed. Install it, open a NEW PowerShell window, and run this again:"
-    Write-Host "  winget install -e --id Python.Python.3.12"
+    Warn "Mewlith's local engine needs Python 3.11 or newer, and this PC doesn't have it yet."
+    Write-Host "  Mewlith can install Python $($PythonInstaller.Version) from python.org for you: just for your user,"
+    Write-Host "  no admin rights, and your PATH is left alone. The download is checked (SHA-256 and signature)."
+    if (Confirm-Step "Install Python $($PythonInstaller.Version) now?") {
+        $file = Get-VerifiedPythonInstaller
+        try {
+            Say "Installing Python $($PythonInstaller.Version) for this user (about a minute)"
+            $argList = @("/quiet", "InstallAllUsers=0", "PrependPath=0", "Include_launcher=0", "Include_test=0",
+                         "Include_doc=0", "Include_tcltk=0", "Shortcuts=0", "AssociateFiles=0")
+            $proc = Start-Process -FilePath $file -ArgumentList $argList -Wait -PassThru
+            if ($proc.ExitCode -ne 0) { throw "The Python installer stopped with code $($proc.ExitCode)" }
+        } finally {
+            Remove-Item -Recurse -Force (Split-Path -Parent $file) -ErrorAction SilentlyContinue
+        }
+        $Py = Find-Python
+    }
+}
+if (-not $Py) {
+    Warn "Python 3.11 or newer is needed. Install it, open a NEW PowerShell window, and run this again:"
+    Write-Host "  winget install -e --id Python.Python.3.13 --scope user"
     Write-Host "  (or https://www.python.org/downloads/ - tick 'Add python.exe to PATH')"
     exit 1
 }
