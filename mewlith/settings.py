@@ -14,7 +14,8 @@ Settings that change behaviour:
   * ``auto_memory`` - learn lasting facts and preferences from your messages (default on)
   * ``local_model`` - the Ollama model to use, e.g. ``qwen2.5:3b`` (turns Ollama on)
   * ``gguf_model`` - a built-in GGUF catalog id or an imported ``custom-...`` id
-UI-only: ``theme`` (midnight | cloud | violet | system), ``accent`` (#rrggbb), ``default_mode`` (agent | chat).
+UI-only: ``theme`` (midnight | cloud | violet | system), ``accent`` (#rrggbb), ``default_mode`` (agent | chat),
+``layout`` (centred | workbench).
 """
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from typing import Any
 from mewlith import home
 
 _LOCK = threading.Lock()
-DEFAULTS: dict[str, Any] = {"theme": "midnight", "accent": "#8B5CF6", "default_mode": "agent",
+DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": "#8B5CF6", "default_mode": "agent",
                             "approval_mode": None, "provider_order": [], "allowed_roots": [],
                             "offline": False, "local_model": None, "gguf_model": None, "auto_memory": True}
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
@@ -75,6 +76,8 @@ def validate(patch: dict[str, Any]) -> dict[str, Any]:
             raise SettingsError(f"unknown setting '{k}'")
         if k == "theme" and v not in ("midnight", "cloud", "violet", "system"):
             raise SettingsError("theme must be midnight, cloud, violet or system")
+        if k == "layout" and v not in ("centred", "workbench"):
+            raise SettingsError("layout must be centred or workbench")
         if k == "accent" and not (isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)):
             raise SettingsError("accent must be a #rrggbb colour")
         if k == "default_mode" and v not in ("agent", "chat"):

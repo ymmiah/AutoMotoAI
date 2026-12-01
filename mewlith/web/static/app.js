@@ -176,6 +176,29 @@ async function saveSetting(patch) {
   catch (e) { toast(e.message, "bad"); return false; }
 }
 
+// ---------------------------------------------------------------- layout
+// Layout names are centred | workbench. dataset.layout holds the applied name;
+// "centred" is the default and keeps the current single-column home. Workbench
+// adds a right rail on the home view; on narrow screens it degrades to centred.
+function applyLayout(layout, persist = true) {
+  const name = layout === "workbench" ? "workbench" : "centred";
+  document.documentElement.dataset.layout = name;
+  localStorage.setItem("mewlith_layout", name);
+  if (persist) saveSetting({ layout: name });
+  syncWorkbenchRail();
+}
+const currentLayout = () => document.documentElement.dataset.layout || localStorage.getItem("mewlith_layout") || "centred";
+function syncWorkbenchRail() {
+  const rail = $("#workbenchRail");
+  if (!document.querySelector(".hero")) { rail?.remove(); return; }
+  if (currentLayout() === "workbench" && !rail) {
+    $(".chat")?.insertAdjacentHTML("beforeend", '<aside class="workbench-rail" id="workbenchRail" aria-label="Workbench"></aside>');
+    drawWorkbenchRail();
+  } else if (currentLayout() !== "workbench") {
+    rail?.remove();
+  }
+}
+
 // ---------------------------------------------------------------- providers
 async function refreshStatus() {
   const [st, full] = await Promise.all([api("/api/status", { keys: keys() }), api("/api/status")]);
@@ -400,6 +423,55 @@ function drawHeroIdeas() {
     .map(({ s, i }) => ideaChip(s, i)).join("");
   $$(".chip", box).forEach((b) => b.onclick = () => useIdea(IDEAS[b.dataset.i]));
 }
+// Four quick prompts under the hero heading; each drops its text into the composer.
+const SUGGESTIONS = [
+  { title: "Summarise my file", prompt: "Summarise the attached file.", attach: true },
+  { title: "Make a Word report", prompt: "Make a Word report about the benefits of regular exercise for students, with headings, a table of contents and references." },
+  { title: "Fix my code", prompt: "Here is my code and the error I get. Find the bug, fix it and explain:\n\n" },
+  { title: "Analyse my spreadsheet", prompt: "Analyse the attached data and give me the key insights with a chart.", attach: true },
+];
+function drawHeroSuggest() {
+  const box = $(".hero-suggest"); if (!box) return;
+  box.innerHTML = SUGGESTIONS.map((s, i) => `<button type="button" class="suggest" data-i="${i}">${esc(s.title)}</button>`).join("");
+  $$(".suggest", box).forEach((b) => b.onclick = () => useIdea(SUGGESTIONS[b.dataset.i]));
+}
+// ---------------------------------------------------------------- workbench rail
+// Right rail on the home view (workbench layout only): recent tasks with their
+// status, pending approvals with Approve/Edit, and the studio shortcuts. Real
+// data from GET /api/tasks; recent chats fill in when there are no tasks.
+const WB_STUDIOS = [
+  ["documents", "file", "Documents"], ["research", "search", "Research"],
+  ["spreadsheets", "sheet", "Spreadsheets"], ["visual", "image", "Visual"],
+  ["developer", "code", "Developer"],
+];
+const WB_LIVE = (t) => ["running", "waiting_approval", "queued"].includes(t.status) ? 0 : 1;
+async function drawWorkbenchRail(tasks) {
+  const rail = $("#workbenchRail"); if (!rail) return;
+  if (!tasks) { try { tasks = (await api("/api/tasks")).tasks; } catch { tasks = []; } }
+  const waiting = tasks.filter((t) => t.status === "waiting_approval" && t.pending?.id);
+  const recent = tasks.slice().sort((a, b) => WB_LIVE(a) - WB_LIVE(b) || (b.created || 0) - (a.created || 0)).slice(0, 4);
+  const convs = !tasks.length ? (state.convs || []).slice(0, 4) : [];
+  rail.innerHTML = `
+    <h3>Pick up where you left off</h3>
+    ${recent.length ? recent.map((t) => `<a class="wb-task" href="${t.conversation_id ? `#/c/${esc(t.conversation_id)}` : "#/tasks"}"><span class="wb-task-t">${esc(t.title || "task")}</span>${statusPill(t.status)}<span class="muted small">${esc(timeAgo(t.created))}</span></a>`).join("")
+      : convs.length ? convs.map((c) => `<a class="wb-task" href="#/c/${esc(c.id)}"><span class="wb-task-t">${esc(c.title || "Untitled chat")}</span><span class="muted small">${esc(timeAgo(c.created))}</span></a>`).join("")
+      : '<p class="muted wb-empty">No tasks yet — send a request to see progress here.</p>'}
+    ${waiting.length ? `<div class="wb-wait"><b>Waiting for you</b>${waiting.slice(0, 2).map((t) => `<p>${esc(t.pending.name || t.title || "Approval needed")}</p><div class="row"><button class="btn primary sm" data-approve="${esc(t.id)}" data-call="${esc(t.pending.id)}">Approve</button><button class="btn sm" data-deny="${esc(t.id)}" data-call="${esc(t.pending.id)}">Edit</button></div>`).join("")}</div>` : ""}
+    <h3>Studios</h3>
+    <div class="wb-studios">${WB_STUDIOS.map(([r, i, l]) => `<a class="wb-studio" href="#/${r}">${icon(i)}${l}</a>`).join("")}</div>`;
+  $$("[data-approve]", rail).forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/tasks/${b.dataset.approve}/approve`, { call_id: b.dataset.call, approve: true }); toast("Approved"); }
+    catch (e) { toast(e.message, "bad"); }
+    drawWorkbenchRail();
+  });
+  $$("[data-deny]", rail).forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try { await api(`/api/tasks/${b.dataset.deny}/approve`, { call_id: b.dataset.call, approve: false }); toast("Not approved — adjust your request and send it again"); }
+    catch (e) { toast(e.message, "bad"); }
+    drawWorkbenchRail();
+  });
+}
 let ideasLoaded = false;
 async function loadIdeas() {
   if (ideasLoaded) return;
@@ -438,7 +510,9 @@ function renderTitle() {
 }
 function renderChat(conv) {
   renderTitle();
+  const isHero = !conv || !conv.messages?.length;
   $("#view").innerHTML = `<div class="chat">
+    <div class="chat-main">
     <div class="messages" id="msgs" role="log" aria-live="polite" aria-label="Conversation"><div class="thread" id="thread"></div></div>
     <button type="button" class="jump-latest" id="jumpLatest" hidden>Latest reply ↓</button>
     <div class="composer-wrap">
@@ -461,15 +535,16 @@ function renderChat(conv) {
         </div>
       </form>
       <div class="footer-note"><a href="#/files">Browse files</a> · <a href="#/memory">Saved memory</a> · ${BRAND_SHORT} can make mistakes. Risky actions always ask you first.</div>
-    </div></div>`;
+    </div></div>${isHero && currentLayout() === "workbench" ? '<aside class="workbench-rail" id="workbenchRail" aria-label="Workbench"></aside>' : ""}</div>`;
   const thread = $("#thread");
-  if (!conv || !conv.messages?.length) {
+  if (isHero) {
     const ready = state.providers.filter((p) => p.configured).length;
     $("#msgs").innerHTML = `<div class="hero">
       <div class="workspace-label"><span class="workspace-dot" aria-hidden="true"></span>${HOSTED ? "YOUR CONNECTED WORKSPACE" : "YOUR PERSONAL WORKSPACE"}</div>
       <h2>A little idea.<br><span>A lot of possibility.</span></h2>
       <p>Tell me what you need.<br>I'll gather the files, do the steps, and finish it. You don't pick the tools.</p>
       <div class="workspace-status"><a href="#/${HOSTED ? "account" : "settings"}" class="${ready ? "ready" : "needs-setup"}">${icon(ready ? "check" : "settings")}${ready ? `${ready} AI provider${ready === 1 ? "" : "s"} configured` : "Set up your first AI"}</a><a href="#/tasks">${icon("activity")}Follow your tasks</a><a href="#/files">${icon("folder")}Your files</a></div>
+      <div class="hero-suggest" role="group" aria-label="Suggestions"></div>
       <div class="ideas-heading"><h3>A good place to start</h3><span>Choose an idea, then make it your own</span></div>
       <div class="idea-filters" role="group" aria-label="Filter starting ideas"><button type="button" data-filter="all" aria-pressed="true">Explore all</button><button type="button" data-filter="create" aria-pressed="false">Create</button><button type="button" data-filter="analyse" aria-pressed="false">Analyse</button><button type="button" data-filter="automate" aria-pressed="false">Automate</button></div>
       <div class="chips" aria-label="Starting ideas"></div></div>`;
@@ -477,7 +552,9 @@ function renderChat(conv) {
       $$(".idea-filters button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
       drawHeroIdeas();
     });
-    drawHeroIdeas(); loadIdeas();
+    drawHeroIdeas(); loadIdeas(); drawHeroSuggest();
+    $(".chat")?.classList.add("chat--hero");
+    if ($("#workbenchRail")) drawWorkbenchRail();
     $("#infoBody").innerHTML = '<p class="muted">Send a request to see progress here, in plain language.</p>';
   } else {
     let userCreated = null;
@@ -535,7 +612,13 @@ function openWorkspaceFile(path) {
   if (location.hash === "#/files") PAGES.files();
   else location.hash = "#/files";
 }
+function clearHero() {
+  $(".hero")?.remove();
+  $("#workbenchRail")?.remove();
+  $(".chat")?.classList.remove("chat--hero");
+}
 function ensureThread() {
+  clearHero();
   if (!$("#thread")) $("#msgs").innerHTML = '<div class="thread" id="thread"></div>';
   return $("#thread");
 }
@@ -967,7 +1050,7 @@ async function send() {
     ta.value = draftText; state.attachments.unshift(...images); state.files.unshift(...attached);
     autosize(); renderAttachments(); drawFileIdeas(); toast(e.message, "bad"); return;
   }
-  $(".hero")?.remove();
+  clearHero();
   addUser(message);
   const el = addBot();
   if (state.mode === "agent") {
@@ -1591,11 +1674,13 @@ PAGES.settings = async () => {
   const s = state.settings || {
     approval_mode: "", default_mode: state.mode || "agent", effective_approval_mode: "ask",
     theme: localStorage.getItem("mewlith_theme") || "midnight",
+    layout: localStorage.getItem("mewlith_layout") || "centred",
     accent: localStorage.getItem("mewlith_accent") || "#8B5CF6",
     allowed_roots: [], provider_order: [], offline: false,
   };
   const st = { providers: state.providers || [] };
   const theme = localStorage.getItem("mewlith_theme") || s.theme || "midnight";
+  const layout = localStorage.getItem("mewlith_layout") || s.layout || "centred";
   const accent = localStorage.getItem("mewlith_accent") || s.accent;
   const k = keys();
   const mod = isMac ? "⌘" : "Ctrl";
@@ -1629,9 +1714,11 @@ PAGES.settings = async () => {
         </section>`}
         <section class="set-panel" data-set-panel="look" tabindex="-1" hidden>
           <h3>Appearance</h3>
-          <p class="set-lead">Theme and accent for this computer.</p>
+          <p class="set-lead">Theme, layout and accent for this computer.</p>
           <div class="field" data-help="theme" title="Midnight, Cloud, Electric Violet, or the same theme as your system."><span>Theme</span><div class="seg" role="radiogroup" aria-label="Theme" id="themeSeg">
             ${[["midnight", "moon", "Midnight"], ["cloud", "sun", "Cloud"], ["violet", "sparkle", "Electric Violet"], ["system", "monitor", "System"]].map(([v, i, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${theme === v}">${icon(i)}<span class="lbl">${l}</span></button>`).join("")}</div></div>
+          <div class="field" data-help="layout" title="Centred keeps the single-column home. Workbench adds a right rail with your tasks and approvals."><span>Layout</span><div class="seg" role="radiogroup" aria-label="Layout" id="layoutSeg">
+            ${[["centred", "Centred"], ["workbench", "Workbench"]].map(([v, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${layout === v}">${l}</button>`).join("")}</div></div>
           <div class="field" data-help="accent" title="Highlight colour for buttons and the open chat."><span>Accent</span><div class="swatches" id="swatches">${ACCENTS.map((c) => `<button type="button" class="swatch" style="background:${c}" data-c="${c}" aria-label="Accent ${c}" aria-pressed="${c === accent}"></button>`).join("")}
             <input type="color" id="accentPick" value="${esc(accent)}" aria-label="Custom accent colour"></div></div>
         </section>
@@ -1704,6 +1791,11 @@ PAGES.settings = async () => {
     const b = e.target.closest("button"); if (!b) return;
     $$("#themeSeg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
     applyTheme(b.dataset.v); saveSetting({ theme: b.dataset.v });
+  };
+  $("#layoutSeg").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $$("#layoutSeg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+    applyLayout(b.dataset.v);
   };
   const setAccent = (c) => { applyTheme(localStorage.getItem("mewlith_theme") || "midnight", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
   $("#swatches").onclick = (e) => { const b = e.target.closest(".swatch"); if (b) { setAccent(b.dataset.c); saveSetting({ accent: b.dataset.c }); } };
@@ -1957,6 +2049,8 @@ const COMMANDS = [
   { t: "Theme: cloud", i: "sun", run: () => { applyTheme("cloud"); saveSetting({ theme: "cloud" }); } },
   { t: "Theme: violet", i: "sparkle", run: () => { applyTheme("violet"); saveSetting({ theme: "violet" }); } },
   { t: "Theme: system", i: "monitor", run: () => { applyTheme("system"); saveSetting({ theme: "system" }); } },
+  { t: "Layout: centred", i: "chat", run: () => applyLayout("centred") },
+  { t: "Layout: workbench", i: "panel", run: () => applyLayout("workbench") },
   { t: "Toggle sidebar", i: "menu", k: "mod+B", run: () => toggleSidebar() },
   { t: "Toggle info panel", i: "panel", run: () => $("#toggleInfo").click() },
   { t: "Help / Guide", i: "info", run: () => (location.hash = "#/help") },
@@ -2109,6 +2203,7 @@ async function refreshBadge() {
   const b = $("#taskBadge");
   b.hidden = !live.length; b.textContent = live.length; b.classList.toggle("warn", waiting > 0);
   b.title = waiting ? `${waiting} waiting for approval` : `${live.length} running`;
+  if ($("#workbenchRail")) drawWorkbenchRail(tasks);
   const before = [...state.running.keys()].join();
   state.running = new Map(live.filter((t) => t.conversation_id).map((t) => [t.conversation_id, t.id]));
   if ([...state.running.keys()].join() !== before) renderConvs();
@@ -2138,8 +2233,10 @@ async function boot() {
     state.settings = s;
     if (!localStorage.getItem("mewlith_theme")) applyTheme(s.theme, s.accent);
     else applyTheme(localStorage.getItem("mewlith_theme"), localStorage.getItem("mewlith_accent") || s.accent);
+    if (!localStorage.getItem("mewlith_layout")) applyLayout(s.layout || "centred", false);
+    else applyLayout(localStorage.getItem("mewlith_layout"), false);
     if (!localStorage.getItem("mewlith_mode")) state.mode = s.default_mode || "agent";
-  } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); }
+  } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
   setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);
   if (localStorage.getItem("mewlith_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");
