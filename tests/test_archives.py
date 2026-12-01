@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from automoto import archives, sandbox
-from automoto.archives import ArchiveError
+from mewlith import archives, sandbox
+from mewlith.archives import ArchiveError
 
 
 @pytest.fixture
@@ -77,7 +77,7 @@ def test_zip_slip_refused_and_nothing_written(ws):
     with pytest.raises(ArchiveError, match="refusing"):
         archives.extract("evil.zip", "x")
     assert not (ws / "x").exists() and not (ws.parent / "evil.txt").exists()
-    assert not list(ws.glob(".automoto-extract-*"))
+    assert not list(ws.glob(".mewlith-extract-*"))
     make_zip(ws / "abs.zip", {"/tmp/abs.txt": "x"})
     with pytest.raises(ArchiveError, match="absolute"):
         archives.extract("abs.zip", "y")
@@ -122,11 +122,11 @@ def test_zip_bomb_limits(ws, monkeypatch):
     assert not rep["safe"] and "ratio" in " ".join(rep["problems"])
     with pytest.raises(ArchiveError, match="ratio"):
         archives.extract("bomb.zip", "b")
-    monkeypatch.setenv("AUTOMOTO_ARCHIVE_MAX_FILES", "3")
+    monkeypatch.setenv("MEWLITH_ARCHIVE_MAX_FILES", "3")
     make_zip(ws / "many.zip", {f"f{i}.txt": "x" for i in range(10)})
     assert "entries" in " ".join(archives.inspect("many.zip")["problems"])
-    monkeypatch.delenv("AUTOMOTO_ARCHIVE_MAX_FILES")
-    monkeypatch.setenv("AUTOMOTO_ARCHIVE_MAX_UNPACKED", "1000")
+    monkeypatch.delenv("MEWLITH_ARCHIVE_MAX_FILES")
+    monkeypatch.setenv("MEWLITH_ARCHIVE_MAX_UNPACKED", "1000")
     make_zip(ws / "big.zip", {"a.txt": "y" * 5000})
     with pytest.raises(ArchiveError, match="unpacks to"):
         archives.extract("big.zip", "g")
@@ -137,7 +137,7 @@ def test_lying_header_stopped_while_streaming(ws, monkeypatch):
     data = gzip.compress(b"A" * 300_000)
     (ws / "big.gz").write_bytes(data[:-4] + (10).to_bytes(4, "little"))  # ISIZE trailer lies: "10 bytes"
     assert archives.inspect("big.gz")["safe"]
-    monkeypatch.setenv("AUTOMOTO_ARCHIVE_MAX_UNPACKED", "100000")
+    monkeypatch.setenv("MEWLITH_ARCHIVE_MAX_UNPACKED", "100000")
     with pytest.raises(ArchiveError, match="size limit"):
         archives.extract("big.gz", "gz")
     assert not (ws / "gz").exists()
@@ -156,7 +156,7 @@ def test_nested_archives_depth_and_bomb(ws, monkeypatch):
     assert rep["safe"] and len(rep["nested"]) == 2
     r = archives.extract("outer.zip", "n", nested=True)
     assert (ws / "n" / "mid.zip.d" / "inner.zip.d" / "deep.txt").read_text() == "deep"
-    monkeypatch.setenv("AUTOMOTO_ARCHIVE_MAX_DEPTH", "1")
+    monkeypatch.setenv("MEWLITH_ARCHIVE_MAX_DEPTH", "1")
     assert not archives.inspect("outer.zip")["safe"]
     with pytest.raises(ArchiveError, match="nested"):
         archives.extract("outer.zip", "n2", nested=True)
@@ -310,7 +310,7 @@ def test_7z_read_and_extract(ws, monkeypatch):
 
 
 def test_tools_policy_and_masking(ws):
-    from automoto import loop, policy, tools
+    from mewlith import loop, policy, tools
 
     t = tools.build()
     for name in ("archive_list", "archive_inspect", "archive_read", "archive_extract", "archive_create",
@@ -342,7 +342,7 @@ def test_tools_policy_and_masking(ws):
 
 
 def test_download_file_saves_and_checks(ws, monkeypatch):
-    from automoto import archive_tools, netguard, tools
+    from mewlith import archive_tools, netguard, tools
 
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as zf:
@@ -362,9 +362,9 @@ def client():
     pytest.importorskip("httpx")
     from fastapi.testclient import TestClient
 
-    from automoto import server
+    from mewlith import server
 
-    return TestClient(server.app), {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    return TestClient(server.app), {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 def _b64(b: bytes) -> str:
@@ -416,13 +416,13 @@ def test_server_refuses_unsafe_archive_and_previews_csv(client, ws):
     assert v["info"]["delimiter"] == ";" and v["total_rows"] == 2
     (ws / "conf.yaml").write_text("a:\n  b: 1\n")
     assert "b: int" in " ".join(c.get("/api/files/inspect", params={"path": "conf.yaml"}, headers=H).json()["outline"])
-    assert c.get("/api/files/inspect", params={"path": "uploads/sales.csv"}, headers={"X-AutoMoto-Token": "x"}).status_code == 403
+    assert c.get("/api/files/inspect", params={"path": "uploads/sales.csv"}, headers={"X-Mewlith-Token": "x"}).status_code == 403
 
 
 def test_download_has_a_total_deadline(monkeypatch):
     """A server that trickles bytes must not hang the agent: the whole request has a deadline."""
     import time as _t
-    from automoto import netguard
+    from mewlith import netguard
 
     class Slow:
         status = 200
@@ -454,7 +454,7 @@ def test_download_has_a_total_deadline(monkeypatch):
 
 
 def test_slow_download_is_retried_on_a_fresh_connection(ws, monkeypatch):
-    from automoto import archive_tools, netguard
+    from mewlith import archive_tools, netguard
     calls = []
 
     def fake(url, **kw):

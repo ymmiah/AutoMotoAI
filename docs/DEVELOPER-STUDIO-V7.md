@@ -44,6 +44,6 @@ All four endpoints use the existing local-only session authorisation, are exclud
 
 ## Recovery
 
-V7 stores index state only in memory. Restarting the AutoMoto engine drops cached symbols without affecting source files or V1–V6 configuration. Revert the V7-only route, module and UI integration to return to V6. Maintain dependent PR merge order: V3 → V4/V5 → V6 → V7, with review and acceptance at each stage.
+V7 stores index state only in memory. Restarting the Mewlith engine drops cached symbols without affecting source files or V1–V6 configuration. Revert the V7-only route, module and UI integration to return to V6. Maintain dependent PR merge order: V3 → V4/V5 → V6 → V7, with review and acceptance at each stage.
 
 **Notion status:** Building/Review until exact-head regression evidence and manual acceptance; not Verified merely because source was pushed.

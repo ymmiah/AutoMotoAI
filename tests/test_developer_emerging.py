@@ -3,18 +3,18 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_emerging as emerging
-from automoto import sandbox, server
+from mewlith import developer_emerging as emerging
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 URL = "/api/developer/studio/emerging"
-REAL = os.environ.get("AUTOMOTO_V35_REAL_TOOL_TESTS") == "1"
+REAL = os.environ.get("MEWLITH_V35_REAL_TOOL_TESTS") == "1"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
     root = sandbox.default_root() / "v35-emerging"
     (root / "src").mkdir(parents=True)
     (root / "src" / "main.zig").write_text(
@@ -125,7 +125,7 @@ def test_check_requires_trust_and_pinned_compiler(project, tmp_path, monkeypatch
     data = result.json()
     assert data["passed"] is True and data["version"] == "0.17.1"
     assert data["project_code_executed"] is False
-    assert data["example_source"] == "bundled_with_automoto"
+    assert data["example_source"] == "bundled_with_mewlith"
 
 
 def test_check_without_marker_is_not_success(project, tmp_path, monkeypatch):

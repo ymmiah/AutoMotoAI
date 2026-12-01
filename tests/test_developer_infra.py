@@ -4,12 +4,12 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_infra as infra
-from automoto import sandbox, server
+from mewlith import developer_infra as infra
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 URL = "/api/developer/studio/infra"
-REAL = os.environ.get("AUTOMOTO_V36_REAL_TOOL_TESTS") == "1"
+REAL = os.environ.get("MEWLITH_V36_REAL_TOOL_TESTS") == "1"
 
 TF = '''terraform {
   required_version = ">= 1.6"
@@ -74,8 +74,8 @@ GLSL = "#version 450\nlayout(location = 0) out vec4 color;\nvoid main() {\n  col
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
     root = sandbox.default_root() / "v36-infra"
     (root / "k8s").mkdir(parents=True)
     (root / "shaders").mkdir()

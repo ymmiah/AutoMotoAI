@@ -9,9 +9,9 @@ import json
 import pytest
 from fastapi import HTTPException
 
-from automoto import netguard
-from automoto.research_arxiv import ArxivProvider
-from automoto.research_providers import (
+from mewlith import netguard
+from mewlith.research_arxiv import ArxivProvider
+from mewlith.research_providers import (
     PROVIDERS,
     CrossrefProvider,
     OpenAlexProvider,
@@ -20,7 +20,7 @@ from automoto.research_providers import (
     normalise_doi,
     register_provider,
 )
-from automoto.research_wikipedia import WikipediaProvider
+from mewlith.research_wikipedia import WikipediaProvider
 
 DOI = "10.5555/research-security.2026"
 

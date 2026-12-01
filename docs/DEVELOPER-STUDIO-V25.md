@@ -1,4 +1,4 @@
-# AutoMoto AI Developer Studio V25/64 — Flutter and React Native
+# Mewlith Developer Studio V25/64 — Flutter and React Native
 
 **Development-only milestone.** Based on the V24-merged cumulative Developer Studio branch. No production rollout, Apple/Google Store release, physical device access or main-branch merge.
 

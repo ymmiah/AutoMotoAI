@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V13: JavaScript & TypeScript
+# Mewlith — Developer Studio V13: JavaScript & TypeScript
 
 **Milestone:** Phase 4 V13/64 — JavaScript and TypeScript. [Notion](https://app.notion.com/p/4131cc3365d6817fbecffff219756ecc).
 

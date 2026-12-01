@@ -1,4 +1,4 @@
-namespace AutoMoto.V22;
+namespace Mewlith.V22;
 public static class Program
 {
     public static int Main()

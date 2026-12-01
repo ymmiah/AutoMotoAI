@@ -3,7 +3,7 @@
 import json
 from pathlib import Path
 
-from automoto import brand
+from mewlith import brand
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -22,18 +22,18 @@ def test_licence_files_and_metadata():
 
 
 def test_source_url(monkeypatch):
-    monkeypatch.delenv("AUTOMOTO_SOURCE_URL", raising=False)
+    monkeypatch.delenv("MEWLITH_SOURCE_URL", raising=False)
     assert brand.source_url() == brand.REPO_URL
-    monkeypatch.setenv("AUTOMOTO_SOURCE_URL", "https://git.example.org/me/automoto-fork")
-    assert brand.source_url() == "https://git.example.org/me/automoto-fork"
-    monkeypatch.setenv("AUTOMOTO_SOURCE_URL", "javascript:alert(1)")
+    monkeypatch.setenv("MEWLITH_SOURCE_URL", "https://git.example.org/me/mewlith-fork")
+    assert brand.source_url() == "https://git.example.org/me/mewlith-fork"
+    monkeypatch.setenv("MEWLITH_SOURCE_URL", "javascript:alert(1)")
     assert brand.source_url() == brand.REPO_URL
-    monkeypatch.setenv("AUTOMOTO_SOURCE_URL", 'https://x.example/"><script>')
+    monkeypatch.setenv("MEWLITH_SOURCE_URL", 'https://x.example/"><script>')
     assert '"><script>' not in brand.fill('<a href="__SOURCE_URL__">')
 
 
 def test_web_pages_link_to_source():
     for page in ("index.html", "login.html"):
-        html = (ROOT / "automoto/web" / page).read_text(encoding="utf-8")
+        html = (ROOT / "mewlith/web" / page).read_text(encoding="utf-8")
         assert '<a href="__SOURCE_URL__"' in html and "Source code" in html
         assert "__SOURCE_URL__" not in brand.fill(html)

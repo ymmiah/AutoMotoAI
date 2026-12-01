@@ -38,4 +38,4 @@ The existing native editable Markdown, structured Word export, paper controls, t
 
 This is not a factual verification service or a research web browser. Evidence checks verify that quotations came from the source, **not** the truth of claims. Imported documents over the bounded extracted-text limit cannot be summarised in v3: users should work from a shorter excerpt or native draft. Scanned PDFs require an independently configured OCR workflow. Very small local models can struggle with structured suggestions and may return an explicit validation error. The current interface supports one selected section at a time; multi-document citation synthesis is planned for the Research Assistant.
 
-**Next:** finish CI and usability review, then continue Document Assistant professional publishing and offline academic support. Do not publish the Windows application until the final AutoMoto AI release phase.
+**Next:** finish CI and usability review, then continue Document Assistant professional publishing and offline academic support. Do not publish the Windows application until the final Mewlith release phase.

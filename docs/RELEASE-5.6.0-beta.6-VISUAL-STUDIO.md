@@ -1,4 +1,4 @@
-# AutoMoto AI 5.6.0 Beta 6 — Visual Studio v1–v5 release candidate
+# Mewlith 5.6.0 Beta 6 — Visual Studio v1–v5 release candidate
 
 **Release status:** proposed; not tagged, uploaded to Partner Center, or published.
 
@@ -25,13 +25,13 @@ The tool **does not** separate a flattened image into independent editable objec
 2. Confirm all version strings and lockfiles match; check that the release tag does not exist and the Microsoft Store version `5.6.6.0` is unused for the existing product.
 3. Check `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER`, `MSSTORE_PUBLISHER_DISPLAY_NAME`, and `MSSTORE_DISPLAY_NAME` are the **real** values of the existing Store product. A placeholder identity is a hard stop.
 4. If approved, tag the merged commit as `v5.6.0-beta.6` and push the tag to trigger the Publish and Windows app workflows. Beta tags build artifacts; they do **not** automatically publish to marketplaces.
-5. Check release artifacts and SHA-256 checksums. The `automoto-ai-msstore` artifact should contain `AutoMoto-AI-5.6.0-beta.6-Windows-x64.msixupload` and `SHA256SUMS.txt`.
+5. Check release artifacts and SHA-256 checksums. The `mewlith-msstore` artifact should contain `Mewlith-5.6.0-beta.6-Windows-x64.msixupload` and `SHA256SUMS.txt`.
 6. Download and inspect the MSIX manifest identity, publisher and package version against the existing Partner Center product **before** submitting anything. Recheck the Store listing, dependency notices, privacy policy, screenshots, accessibility and AI disclosure.
 7. Submit the update through Partner Center only after the maintainer explicitly approves the release. Publishing and certification are external steps; a successful GitHub build is not a Store publication.
 
 ## User-facing release text
 
-**AutoMoto AI now includes Visual Studio:** create editable designs, adjust independent layers, animate GIF sequences and export your artwork. Inspect potential layout issues, compare proposed corrections against the original, select individual fixes and undo changes. Your original photos, logos and exact wording remain protected. Some advanced creative editing capabilities are still under development.
+**Mewlith now includes Visual Studio:** create editable designs, adjust independent layers, animate GIF sequences and export your artwork. Inspect potential layout issues, compare proposed corrections against the original, select individual fixes and undo changes. Your original photos, logos and exact wording remain protected. Some advanced creative editing capabilities are still under development.
 
 ## Rollback
 

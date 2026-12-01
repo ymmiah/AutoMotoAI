@@ -1,4 +1,4 @@
-//! Windows caption hit-testing for AutoMoto's own title bar.
+//! Windows caption hit-testing for Mewlith's own title bar.
 //!
 //! The web caption uses a fixed contract (also in `app.css` / `dist/app.css`):
 //! a 40px bar, a 64px Menu control on the left, and three 46px caption buttons

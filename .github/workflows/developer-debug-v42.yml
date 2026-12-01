@@ -4,19 +4,19 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_debug.py"
-      - "automoto/web/static/developer-debug.js"
+      - "mewlith/developer_debug.py"
+      - "mewlith/web/static/developer-debug.js"
       - "tests/test_developer_debug.py"
       - "tests/fixtures/v42_fake_dap.py"
       - "docs/DEVELOPER-STUDIO-V42.md"
       - ".github/workflows/developer-debug-v42.yml"
   pull_request:
     paths:
-      - "automoto/developer_debug.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-debug.js"
-      - "automoto/web/static/developer-studio.js"
-      - "automoto/web/static/developer-simple.js"
+      - "mewlith/developer_debug.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-debug.js"
+      - "mewlith/web/static/developer-studio.js"
+      - "mewlith/web/static/developer-simple.js"
       - "tests/test_developer_debug.py"
       - "tests/fixtures/v42_fake_dap.py"
       - "docs/DEVELOPER-STUDIO-V42.md"
@@ -42,8 +42,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_debug.py
-        automoto/web/static/developer-debug.js
+        mewlith/developer_debug.py
+        mewlith/web/static/developer-debug.js
         tests/test_developer_debug.py
         tests/fixtures/v42_fake_dap.py
         docs/DEVELOPER-STUDIO-V42.md
@@ -68,15 +68,15 @@ jobs:
       - run: python -m pip install -e ".[dev]" "debugpy==1.8.22"
       - name: Fake adapter crash/restart, refusals, crash explainer, profiler and real debugpy sessions
         env:
-          AUTOMOTO_V42_REAL_TOOL_TESTS: "1"
+          MEWLITH_V42_REAL_TOOL_TESTS: "1"
         run: |
-          python -m compileall -q automoto/developer_debug.py tests/test_developer_debug.py tests/fixtures/v42_fake_dap.py
+          python -m compileall -q mewlith/developer_debug.py tests/test_developer_debug.py tests/fixtures/v42_fake_dap.py
           python -m pytest -q -rs tests/test_developer_debug.py
       - name: Panel JavaScript syntax
         run: |
-          node --check automoto/web/static/developer-debug.js
-          node --check automoto/web/static/developer-studio.js
-          node --check automoto/web/static/developer-simple.js
+          node --check mewlith/web/static/developer-debug.js
+          node --check mewlith/web/static/developer-studio.js
+          node --check mewlith/web/static/developer-simple.js
 
   gdb-ubuntu:
     name: Real GDB native debugging (Ubuntu)
@@ -99,5 +99,5 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - name: Breakpoint, stack, variables and exit in a compiled C program through GDB's DAP
         env:
-          AUTOMOTO_V42_REAL_GDB: "1"
+          MEWLITH_V42_REAL_GDB: "1"
         run: python -m pytest -q -rs tests/test_developer_debug.py -k "gdb"

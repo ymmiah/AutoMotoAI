@@ -4,7 +4,7 @@ import Dependencies
 struct OmnisetteADIProvider: RawADIProvider {
     @Dependency(\.httpClient) private var client
 
-    // Provisioning data stays on this computer unless AUTOMOTO_ANISETTE_URL
+    // Provisioning data stays on this computer unless MEWLITH_ANISETTE_URL
     // points somewhere the owner runs. There is no third-party default.
     private let url: URL
     init(url: URL) {
@@ -12,14 +12,14 @@ struct OmnisetteADIProvider: RawADIProvider {
     }
 
     static func live() -> OmnisetteADIProvider {
-        let raw = ProcessInfo.processInfo.environment["AUTOMOTO_ANISETTE_URL"] ?? "http://127.0.0.1:6969"
+        let raw = ProcessInfo.processInfo.environment["MEWLITH_ANISETTE_URL"] ?? "http://127.0.0.1:6969"
         guard let url = URL(string: raw), let host = url.host?.lowercased(), !host.isEmpty else {
-            fatalError("AUTOMOTO_ANISETTE_URL is not a usable address.")
+            fatalError("MEWLITH_ANISETTE_URL is not a usable address.")
         }
         let loopback = host == "127.0.0.1" || host == "localhost" || host == "::1"
-        let allowed = ProcessInfo.processInfo.environment["AUTOMOTO_ANISETTE_ALLOW_REMOTE"] == "1"
+        let allowed = ProcessInfo.processInfo.environment["MEWLITH_ANISETTE_ALLOW_REMOTE"] == "1"
         guard loopback || allowed else {
-            fatalError("AUTOMOTO_ANISETTE_URL must be on this computer unless AUTOMOTO_ANISETTE_ALLOW_REMOTE=1.")
+            fatalError("MEWLITH_ANISETTE_URL must be on this computer unless MEWLITH_ANISETTE_ALLOW_REMOTE=1.")
         }
         return OmnisetteADIProvider(url: url)
     }

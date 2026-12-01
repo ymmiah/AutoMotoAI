@@ -1,9 +1,11 @@
-// AutoMoto AI for VS Code: a thin client for the local `python -m automoto serve` agent.
-// The agent runs in AutoMoto (with its sandbox, approvals and secret-path blocklist);
+// Mewlith for VS Code: a thin client for the local `python -m mewlith serve` agent.
+// The agent runs in Mewlith (with its sandbox, approvals and secret-path blocklist);
 // this extension sends prompts, shows tool steps, and asks you about every risky step.
+import { AGENT_NAME, LEGACY_SETTINGS_SECTION, SETTINGS_SECTION } from "./brand";
+import { pickSetting } from "./settings";
 import * as path from "path";
 import * as vscode from "vscode";
-import { AgentEvent, ApiError, AutoMotoClient, summariseArgs } from "./client";
+import { AgentEvent, ApiError, MewlithClient, summariseArgs } from "./client";
 import { ChatViewProvider } from "./chatView";
 import { askSelectionPrompt, explainFilePrompt, fixDiagnosticPrompt } from "./prompts";
 import { readSession, SessionError } from "./session";
@@ -13,18 +15,20 @@ let chat: ChatViewProvider;
 let running: { cancelled: boolean } | undefined;
 
 function cfg() {
-  const c = vscode.workspace.getConfiguration("automoto");
+  const c = vscode.workspace.getConfiguration(SETTINGS_SECTION);
+  const old = vscode.workspace.getConfiguration(LEGACY_SETTINGS_SECTION); // settings saved before the rename
+  const get = <T>(key: string, def: T): T => pickSetting(c.get<T>(key, def), c.inspect<T>(key), old.get<T>(key), old.inspect<T>(key));
   return {
-    serverUrl: c.get<string>("serverUrl", ""),
-    dataDir: c.get<string>("dataDir", ""),
-    provider: c.get<string>("provider", "auto"),
-    maxSteps: c.get<number>("maxSteps", 12),
+    serverUrl: get<string>("serverUrl", ""),
+    dataDir: get<string>("dataDir", ""),
+    provider: get<string>("provider", "auto"),
+    maxSteps: get<number>("maxSteps", 12),
   };
 }
 
-export function getClient(): AutoMotoClient {
+export function getClient(): MewlithClient {
   const c = cfg();
-  return new AutoMotoClient(readSession({ dataDir: c.dataDir, serverUrl: c.serverUrl }));
+  return new MewlithClient(readSession({ dataDir: c.dataDir, serverUrl: c.serverUrl }));
 }
 
 function folderFor(uri?: vscode.Uri): vscode.WorkspaceFolder | undefined {
@@ -37,10 +41,10 @@ function relPath(uri: vscode.Uri): string {
   return f ? path.relative(f.uri.fsPath, uri.fsPath).split(path.sep).join("/") : path.basename(uri.fsPath);
 }
 
-/** Make sure the agent may use ``folder`` (added to AutoMoto's allowed roots after you agree). */
-async function ensureAllowed(client: AutoMotoClient, folder: string): Promise<boolean> {
+/** Make sure the agent may use ``folder`` (added to Mewlith's allowed roots after you agree). */
+async function ensureAllowed(client: MewlithClient, folder: string): Promise<boolean> {
   if (!vscode.workspace.isTrusted) {
-    vscode.window.showWarningMessage("AutoMoto: trust this workspace first (agent tasks can run commands in it).");
+    vscode.window.showWarningMessage("Mewlith: trust this workspace first (agent tasks can run commands in it).");
     return false;
   }
   const info = await client.info();
@@ -48,8 +52,8 @@ async function ensureAllowed(client: AutoMotoClient, folder: string): Promise<bo
   const norm = (p: string) => path.resolve(p).toLowerCase();
   if (roots.some((r) => norm(folder) === norm(r) || norm(folder).startsWith(norm(r) + path.sep))) return true;
   const pick = await vscode.window.showWarningMessage(
-    `Let AutoMoto work in "${folder}"?`,
-    { modal: true, detail: "The folder is added to AutoMoto's allowed folders (Settings → Files). Every write, edit and command there still asks you first, and secrets like .env files and keys stay blocked." },
+    `Let ${AGENT_NAME} work in "${folder}"?`,
+    { modal: true, detail: "The folder is added to Mewlith's allowed folders (Settings → Files). Every write, edit and command there still asks you first, and secrets like .env files and keys stay blocked." },
     "Allow this folder",
   );
   if (pick !== "Allow this folder") return false;
@@ -59,7 +63,7 @@ async function ensureAllowed(client: AutoMotoClient, folder: string): Promise<bo
 
 async function approve(ev: AgentEvent): Promise<boolean> {
   const detail = `${ev.reason || "risky step"}\n\n${ev.name}(${summariseArgs(ev.args, 600)})`;
-  const pick = await vscode.window.showWarningMessage(`AutoMoto wants to: ${ev.label || ev.name}`, { modal: true, detail }, "Allow", "Deny");
+  const pick = await vscode.window.showWarningMessage(`${AGENT_NAME} wants to: ${ev.label || ev.name}`, { modal: true, detail }, "Allow", "Deny");
   return pick === "Allow";
 }
 
@@ -82,10 +86,10 @@ function describe(ev: AgentEvent): string | undefined {
 
 export async function runPrompt(prompt: string, opts: { workspaceUri?: vscode.Uri; title?: string } = {}): Promise<void> {
   if (running) {
-    vscode.window.showInformationMessage("AutoMoto is already working on something - stop it first.");
+    vscode.window.showInformationMessage(`${AGENT_NAME} is already working on something - stop it first.`);
     return;
   }
-  let client: AutoMotoClient;
+  let client: MewlithClient;
   try {
     client = getClient();
     await client.health();
@@ -111,7 +115,7 @@ export async function runPrompt(prompt: string, opts: { workspaceUri?: vscode.Ur
   const c = cfg();
   try {
     const res = await vscode.window.withProgress(
-      { location: vscode.ProgressLocation.Window, title: "AutoMoto is working…" },
+      { location: vscode.ProgressLocation.Window, title: `${AGENT_NAME} is working…` },
       () => client.runAgent([{ role: "user", content: prompt }], {
         workspace, prefer: c.provider, maxSteps: c.maxSteps, signal: running, approve,
         onEvent: (ev) => {
@@ -135,9 +139,9 @@ export async function runPrompt(prompt: string, opts: { workspaceUri?: vscode.Ur
 }
 
 function showError(e: unknown): void {
-  const msg = e instanceof SessionError || e instanceof ApiError ? e.message : `AutoMoto: ${(e as Error)?.message || e}`;
+  const msg = e instanceof SessionError || e instanceof ApiError ? e.message : `Mewlith: ${(e as Error)?.message || e}`;
   chat?.post({ type: "error", text: msg });
-  vscode.window.showErrorMessage(msg, "How to start AutoMoto").then((p) => {
+  vscode.window.showErrorMessage(msg, "How to start Mewlith").then((p) => {
     if (p) vscode.env.openExternal(vscode.Uri.parse("https://github.com/ymmiah/AutoMotoAI#vs-code-extension"));
   });
 }
@@ -146,8 +150,8 @@ class FixProvider implements vscode.CodeActionProvider {
   static readonly kinds = [vscode.CodeActionKind.QuickFix];
   provideCodeActions(doc: vscode.TextDocument, _r: vscode.Range, ctx: vscode.CodeActionContext): vscode.CodeAction[] {
     return ctx.diagnostics.slice(0, 3).map((d) => {
-      const a = new vscode.CodeAction(`Fix with AutoMoto: ${d.message.split("\n")[0].slice(0, 60)}`, vscode.CodeActionKind.QuickFix);
-      a.command = { command: "automoto.fixDiagnostic", title: "Fix with AutoMoto", arguments: [doc.uri, d] };
+      const a = new vscode.CodeAction(`Fix with Mewlith: ${d.message.split("\n")[0].slice(0, 60)}`, vscode.CodeActionKind.QuickFix);
+      a.command = { command: "mewlith.fixDiagnostic", title: "Fix with Mewlith", arguments: [doc.uri, d] };
       a.diagnostics = [d];
       return a;
     });
@@ -157,33 +161,39 @@ class FixProvider implements vscode.CodeActionProvider {
 const SEVERITY = ["error", "warning", "info", "hint"];
 
 export function activate(context: vscode.ExtensionContext): { getClient: typeof getClient } {
-  output = vscode.window.createOutputChannel("AutoMoto AI");
+  output = vscode.window.createOutputChannel("Mewlith");
   chat = new ChatViewProvider(context.extensionUri, async (text, useWs) => {
     await runPrompt(text, { workspaceUri: useWs ? vscode.workspace.workspaceFolders?.[0]?.uri : undefined, title: text });
   }, () => {
     if (running) running.cancelled = true;
   });
-  const reg = (id: string, fn: (...a: any[]) => unknown) => context.subscriptions.push(vscode.commands.registerCommand(id, fn));
+  // Each command is also registered under its pre-rename id (automoto.*), so old keybindings keep working.
+  const reg = (id: string, fn: (...a: any[]) => unknown) => {
+    context.subscriptions.push(vscode.commands.registerCommand(id, fn));
+    if (id.startsWith(SETTINGS_SECTION + ".")) {
+      context.subscriptions.push(vscode.commands.registerCommand(LEGACY_SETTINGS_SECTION + id.slice(SETTINGS_SECTION.length), fn));
+    }
+  };
   context.subscriptions.push(output, vscode.window.registerWebviewViewProvider(ChatViewProvider.viewId, chat, { webviewOptions: { retainContextWhenHidden: true } }));
   context.subscriptions.push(vscode.languages.registerCodeActionsProvider({ scheme: "file" }, new FixProvider(), { providedCodeActionKinds: FixProvider.kinds }));
 
-  reg("automoto.askSelection", async () => {
+  reg("mewlith.askSelection", async () => {
     const ed = vscode.window.activeTextEditor;
     if (!ed || ed.selection.isEmpty) return vscode.window.showInformationMessage("Select some code first.");
-    const q = await vscode.window.showInputBox({ prompt: "Ask AutoMoto about the selection", value: "Explain this code and point out any bugs." });
+    const q = await vscode.window.showInputBox({ prompt: `Ask ${AGENT_NAME} about the selection`, value: "Explain this code and point out any bugs." });
     if (!q) return;
     const code = ed.document.getText(ed.selection);
     await runPrompt(askSelectionPrompt(q, relPath(ed.document.uri), ed.document.languageId, ed.selection.start.line + 1, code), { title: q });
   });
 
-  reg("automoto.explainFile", async (uri?: vscode.Uri) => {
+  reg("mewlith.explainFile", async (uri?: vscode.Uri) => {
     const target = uri instanceof vscode.Uri ? uri : vscode.window.activeTextEditor?.document.uri;
     if (!target) return vscode.window.showInformationMessage("Open a file first.");
     const doc = await vscode.workspace.openTextDocument(target);
     await runPrompt(explainFilePrompt(relPath(target), doc.languageId, doc.getText()), { title: `Explain ${relPath(target)}` });
   });
 
-  reg("automoto.fixDiagnostic", async (uri?: vscode.Uri, diag?: vscode.Diagnostic) => {
+  reg("mewlith.fixDiagnostic", async (uri?: vscode.Uri, diag?: vscode.Diagnostic) => {
     let doc: vscode.TextDocument | undefined;
     if (uri instanceof vscode.Uri) doc = await vscode.workspace.openTextDocument(uri);
     else doc = vscode.window.activeTextEditor?.document;
@@ -193,7 +203,7 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
       const line = vscode.window.activeTextEditor?.selection.active.line;
       diag = all.find((d) => line !== undefined && d.range.start.line <= line && d.range.end.line >= line);
       if (!diag && all.length) {
-        const pick = await vscode.window.showQuickPick(all.map((d) => ({ label: d.message.split("\n")[0], description: `line ${d.range.start.line + 1}`, d })), { placeHolder: "Which problem should AutoMoto fix?" });
+        const pick = await vscode.window.showQuickPick(all.map((d) => ({ label: d.message.split("\n")[0], description: `line ${d.range.start.line + 1}`, d })), { placeHolder: "Which problem should Mewlith fix?" });
         diag = pick?.d;
       }
       if (!diag) return vscode.window.showInformationMessage("No problems found in this file.");
@@ -209,22 +219,22 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
     await runPrompt(prompt, { workspaceUri: folder?.uri, title: `Fix: ${diag.message.split("\n")[0].slice(0, 100)}` });
   });
 
-  reg("automoto.runTask", async () => {
+  reg("mewlith.runTask", async () => {
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) return vscode.window.showInformationMessage("Open a folder first.");
-    const goal = await vscode.window.showInputBox({ prompt: `What should AutoMoto do in ${folder.name}?`, placeHolder: "e.g. add input validation to the signup form and a test for it" });
+    const goal = await vscode.window.showInputBox({ prompt: `What should Mewlith do in ${folder.name}?`, placeHolder: "e.g. add input validation to the signup form and a test for it" });
     if (!goal) return;
     await runPrompt(`${goal}\n\n(You are working in the user's VS Code project "${folder.name}". Use the vscode and bug-fixing skills.)`, { workspaceUri: folder.uri, title: goal });
   });
 
-  reg("automoto.createOffice", async () => {
+  reg("mewlith.createOffice", async () => {
     type OfficeKind = vscode.QuickPickItem & { docKind: string; ext: string; skill: string; tool: string };
     const kinds: OfficeKind[] = [
       { label: "$(file-text) Word document (.docx)", docKind: "Word document", ext: "docx", skill: "word-documents", tool: "office_create_docx" },
       { label: "$(table) Excel spreadsheet (.xlsx)", docKind: "Excel spreadsheet", ext: "xlsx", skill: "excel-spreadsheets", tool: "office_create_xlsx" },
       { label: "$(preview) PowerPoint deck (.pptx)", docKind: "PowerPoint deck", ext: "pptx", skill: "powerpoint-decks", tool: "office_create_pptx" },
     ];
-    const pick = await vscode.window.showQuickPick<OfficeKind>(kinds, { placeHolder: "What should AutoMoto create?" });
+    const pick = await vscode.window.showQuickPick<OfficeKind>(kinds, { placeHolder: "What should Mewlith create?" });
     if (!pick) return;
     const what = await vscode.window.showInputBox({
       prompt: `Describe the ${pick.docKind}`,
@@ -240,7 +250,7 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
     await runPrompt(prompt, { workspaceUri: folder?.uri, title: `Create ${pick.docKind}: ${what}`.slice(0, 160) });
   });
 
-  reg("automoto.repackZip", async (uri?: vscode.Uri) => {
+  reg("mewlith.repackZip", async (uri?: vscode.Uri) => {
     const target = uri ?? (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: false, openLabel: "Zip this folder" }))?.[0];
     if (!target) return;
     const folder = folderFor(target);
@@ -254,7 +264,7 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
     await runPrompt(prompt, { workspaceUri: folder.uri, title: `Repack ${rel} as ZIP` });
   });
 
-  reg("automoto.validateWordPress", async (uri?: vscode.Uri) => {
+  reg("mewlith.validateWordPress", async (uri?: vscode.Uri) => {
     const target = uri ?? (await vscode.window.showOpenDialog({ canSelectFolders: true, canSelectFiles: true, filters: { "WordPress zip": ["zip"] }, openLabel: "Validate" }))?.[0];
     if (!target) return;
     const folder = folderFor(target);
@@ -266,17 +276,17 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
     await runPrompt(prompt, { workspaceUri: folder.uri, title: `Validate WordPress package ${rel}` });
   });
 
-  reg("automoto.allowWorkspace", async () => {
+  reg("mewlith.allowWorkspace", async () => {
     const folder = vscode.workspace.workspaceFolders?.[0];
     if (!folder) return vscode.window.showInformationMessage("Open a folder first.");
     try {
-      if (await ensureAllowed(getClient(), folder.uri.fsPath)) vscode.window.showInformationMessage(`AutoMoto can now work in ${folder.name} (with approvals).`);
+      if (await ensureAllowed(getClient(), folder.uri.fsPath)) vscode.window.showInformationMessage(`Mewlith can now work in ${folder.name} (with approvals).`);
     } catch (e) {
       showError(e);
     }
   });
 
-  reg("automoto.openWebUI", async () => {
+  reg("mewlith.openWebUI", async () => {
     try {
       vscode.env.openExternal(vscode.Uri.parse(await getClient().launchUrl()));
     } catch (e) {
@@ -284,11 +294,11 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
     }
   });
 
-  reg("automoto.status", async () => {
+  reg("mewlith.status", async () => {
     try {
       const c = getClient();
       const [h, info] = await Promise.all([c.health(), c.info()]);
-      const msg = `AutoMoto ${h.version} at ${c.url} · approvals: ${info.approval_mode} · ${info.tools.filter((t: { hidden?: boolean }) => !t.hidden).length} tools · ${info.skills.length} skills`;
+      const msg = `Mewlith ${h.version} at ${c.url} · approvals: ${info.approval_mode} · ${info.tools.filter((t: { hidden?: boolean }) => !t.hidden).length} tools · ${info.skills.length} skills`;
       output.appendLine(msg);
       vscode.window.showInformationMessage(msg);
     } catch (e) {

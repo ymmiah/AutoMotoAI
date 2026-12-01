@@ -1,10 +1,10 @@
-"""Per-provider model fallback, retries with backoff, clear errors and `automoto doctor` (all mocked)."""
+"""Per-provider model fallback, retries with backoff, clear errors and `mewlith doctor` (all mocked)."""
 
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import doctor, providers, router, server
-from automoto.providers import REGISTRY, ProviderError
+from mewlith import doctor, providers, router, server
+from mewlith.providers import REGISTRY, ProviderError
 
 ALL_KEYS = [k for p in REGISTRY.values() for k in p.env_keys]
 NIM = REGISTRY["nim"]
@@ -101,7 +101,7 @@ def test_all_nim_models_404_message_lists_models_and_hints(monkeypatch):
     assert "model not available to this key (404)" in msg
     for m in NIM.all_models("text")[:3]:
         assert m in msg
-    assert "NIM_MODEL" in msg and "automoto doctor" in msg
+    assert "NIM_MODEL" in msg and "mewlith doctor" in msg
     assert "GEMINI_API_KEY" in msg and "GROQ_API_KEY" in msg  # suggest a free backup key
     assert "test-n" not in msg
     # next request: everything is known-missing, so no network call at all
@@ -182,7 +182,7 @@ def test_timeouts_and_5xx_are_transient_in_classify():
 
 def test_no_retries_when_disabled(monkeypatch, fast_retries):
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
-    monkeypatch.setenv("AUTOMOTO_RETRIES", "0")
+    monkeypatch.setenv("MEWLITH_RETRIES", "0")
     first = GEM.all_models("text")[0]
     log = []
     router.ask("hello", transport=scripted({("gemini", first): ProviderError("gemini", "503", status=503)}, log))
@@ -191,7 +191,7 @@ def test_no_retries_when_disabled(monkeypatch, fast_retries):
 
 def test_retry_budget_caps_total_waiting(monkeypatch, fast_retries):
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
-    monkeypatch.setenv("AUTOMOTO_RETRY_BUDGET_S", "1")
+    monkeypatch.setenv("MEWLITH_RETRY_BUDGET_S", "1")
     with pytest.raises(router.AllProvidersFailed):
         router.ask("hello", transport=scripted({"gemini": ProviderError("gemini", "503", status=503)}, []))
     assert sum(fast_retries) <= 1
@@ -285,7 +285,7 @@ def test_doctor_rejected_key_probes_once(monkeypatch):
 def test_doctor_api_local_only(monkeypatch):
     monkeypatch.setattr(doctor, "run", lambda keys=None, **k: {"providers": [], "hints": [], "configured": 0})
     c = TestClient(server.app)
-    H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    H = {"X-Mewlith-Token": server.SESSION_TOKEN}
     assert c.post("/api/doctor", json={}).status_code == 403
     r = c.post("/api/doctor", json={}, headers=H)
     assert r.status_code == 200 and r.json()["configured"] == 0

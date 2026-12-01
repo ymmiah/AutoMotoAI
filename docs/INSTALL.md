@@ -1,4 +1,4 @@
-# Install, run and deploy AutoMoto AI — every OS
+# Install, run and deploy Mewlith — every OS
 
 This guide is for everyone, including first-timers. Copy the commands for **your** computer, top to bottom.
 Everything here is free. Latest **stable** release: **v5.6.0** ([downloads](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0)).
@@ -21,19 +21,19 @@ Everything here is free. Latest **stable** release: **v5.6.0** ([downloads](http
 
 | You want… | Use | Time |
 |---|---|---|
-| The **Windows app**: sign in to an AutoMoto account, or Local mode | [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8), or the advanced GitHub installer ([section 3](#windows-app)) | ~2 min |
-| AutoMoto for **yourself** on Windows / macOS / Linux | The **installer script** for your OS (sections 3–5) | ~5 min |
+| The **Windows app**: sign in to a Mewlith account, or Local mode | [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8), or the advanced GitHub installer ([section 3](#windows-app)) | ~2 min |
+| Mewlith for **yourself** on Windows / macOS / Linux | The **installer script** for your OS (sections 3–5) | ~5 min |
 | An isolated setup, or the same steps on every OS | **Docker Compose** (section 6) | ~10 min |
 | Friends / classmates use it, with a **1-hour daily limit** | **Hosted mode** (section 7) | ~20 min |
-| AutoMoto inside **VS Code** | Any of the above + the extension (section 8) | +2 min |
+| Mewlith inside **VS Code** | Any of the above + the extension (section 8) | +2 min |
 
 Good to know before you start:
 
-* AutoMoto is a Python app (Python **3.11 or newer**). The command is **`automoto`** (or `python -m automoto`).
+* Mewlith is a Python app (Python **3.11 or newer**). The command is **`mewlith`** (or `python -m mewlith`).
 * It runs a small web app on **http://127.0.0.1:8765** — only your own computer can reach it unless you choose hosted mode.
-* Your data (chats, memory, skills, files the agent makes) lives in **`~/.automoto`** —
-  `C:\Users\<you>\.automoto` on Windows. The agent's sandbox is `~/.automoto/workspace`.
-* Your keys go in **`~/.automoto/.env`** (the installers create it, readable only by you) or in environment variables.
+* Your data (chats, memory, skills, files the agent makes) lives in **`~/.mewlith`** —
+  `C:\Users\<you>\.mewlith` on Windows. The agent's sandbox is `~/.mewlith/workspace`.
+* Your keys go in **`~/.mewlith/.env`** (the installers create it, readable only by you) or in environment variables.
   The agent can never read that folder.
 
 ## 2. Get a free AI key
@@ -60,7 +60,7 @@ Never share a key or paste it into a chat, an issue or a Git commit.
 
 ### Windows app
 
-The easiest way on Windows 10/11 (64-bit). **No Python needed** to sign in to an AutoMoto account.
+The easiest way on Windows 10/11 (64-bit). **No Python needed** to sign in to a Mewlith account.
 
 **Recommended — Microsoft Store.** Open [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)
 and click **Get** / **Install**. Microsoft signs this copy, so Windows does not show an unknown-publisher
@@ -69,15 +69,15 @@ warning. The Store updates it for you.
 **Advanced — direct installer.** Only if you cannot use the Store. Download from the
 [v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0):
 
-* `AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` — installs for you only, no admin, or
-* `AutoMoto-AI-5.6.0-Windows-x64.msi` — installs for all users (admin; good for school/work PCs and silent installs).
+* `Mewlith-Setup-5.6.0-Windows-x64.exe` — installs for you only, no admin, or
+* `Mewlith-5.6.0-Windows-x64.msi` — installs for all users (admin; good for school/work PCs and silent installs).
 
 These files may show a SmartScreen warning until they are Authenticode-signed
 ([why](WINDOWS-DISTRIBUTION.md)). If they do: **More info → Run anyway**. Optional — check the download
 against `SHA256SUMS.txt` from the same release:
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
+(Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.0-Windows-x64.exe").Hash
 ```
 
 WebView2 is installed automatically if the PC doesn't have it (Windows 11 does). Then **Sign in** with the
@@ -86,18 +86,18 @@ server address, username and password from your admin — or click **Start local
 Silent installs (IT, scripts):
 
 ```powershell
-.\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe /S                                       # per-user, no admin
-msiexec /i AutoMoto-AI-5.6.0-Windows-x64.msi /qn /norestart                        # all users, admin PowerShell
+.\Mewlith-Setup-5.6.0-Windows-x64.exe /S                                       # per-user, no admin
+msiexec /i Mewlith-5.6.0-Windows-x64.msi /qn /norestart                        # all users, admin PowerShell
 ```
 
-**Local mode** runs AutoMoto on this PC without an account. It needs the engine from the next section; the app's
+**Local mode** runs Mewlith on this PC without an account. It needs the engine from the next section; the app's
 **Install the local engine** button runs the same official installer for you (it ships inside the app) and installs
 the matching engine (`-Version 5.6.0`). The app
 starts the engine when you pick Local mode and stops it when you close the window.
 
 **Updates:** the Store copy is updated by the Store. The GitHub-installer copy checks for signed updates and asks
-before installing. **Uninstall:** *Settings → Apps → AutoMoto AI → Uninstall* (your account and its chats stay on
-the server; Local mode data stays in `%USERPROFILE%\.automoto`).
+before installing. **Uninstall:** *Settings → Apps → Mewlith → Uninstall* (your account and its chats stay on
+the server; Local mode data stays in `%USERPROFILE%\.mewlith`).
 
 Step-by-step with screenshots: [GUI guide § 0](GUI-GUIDE.md#0-the-windows-app).
 The rest of this section installs the **engine** (the command line, the web GUI and Local mode).
@@ -116,7 +116,7 @@ winget install -e --id Git.Git
 Close PowerShell and open a **new** window, then check: `py --version` → `Python 3.12.x`.
 (No winget? Get Python from <https://www.python.org/downloads/> and tick **"Add python.exe to PATH"**.)
 
-**Step 2 — AutoMoto**
+**Step 2 — Mewlith**
 
 ```powershell
 cd $HOME
@@ -127,15 +127,15 @@ powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 
 The installer: finds Python, downloads the **v5.5.0 wheel** from GitHub Releases and refuses it unless its SHA-256
 matches the checksum pinned in the script, installs it into a private virtualenv in
-`%LOCALAPPDATA%\automoto-ai`, adds the `automoto` command to your user PATH and creates
-`%USERPROFILE%\.automoto\.env`. No admin rights. Options:
+`%LOCALAPPDATA%\mewlith`, adds the `mewlith` command to your user PATH and creates
+`%USERPROFILE%\.mewlith\.env`. No admin rights. Options:
 
 | Option | Does |
 |---|---|
 | `-FromSource` | install this checkout (newest code on `main`) instead of the release |
 | `-Full` | also Parquet, `.7z` without 7-Zip, TOML writing (`[office,data]` extras) |
 | `-SystemDeps` | also LibreOffice, 7-Zip, Poppler and PHP via winget (asks first) |
-| `-AutoStart` | start AutoMoto at log-on, without a window (Task Scheduler) |
+| `-AutoStart` | start Mewlith at log-on, without a window (Task Scheduler) |
 | `-Uninstall` (`-Purge`) | remove it (and your data) |
 
 No Git? Download **Source code (zip)** from the [release page](https://github.com/ymmiah/AutoMotoAI/releases/latest),
@@ -146,7 +146,7 @@ and run the same `powershell -ExecutionPolicy Bypass -File scripts\install.ps1` 
 **Step 3 — your key** (pick one)
 
 ```powershell
-notepad "$env:USERPROFILE\.automoto\.env"        # paste: NVIDIA_API_KEY=nvapi-...   then save
+notepad "$env:USERPROFILE\.mewlith\.env"        # paste: NVIDIA_API_KEY=nvapi-...   then save
 # or, as a user environment variable (open a NEW window afterwards):
 setx NVIDIA_API_KEY "nvapi-..."
 ```
@@ -154,11 +154,11 @@ setx NVIDIA_API_KEY "nvapi-..."
 **Step 4 — start it** (new PowerShell window)
 
 ```powershell
-automoto status      # ✅ next to the AI you added
-automoto serve       # opens the app in your browser
+mewlith status      # ✅ next to the AI you added
+mewlith serve       # opens the app in your browser
 ```
 
-`serve` prints a one-time sign-in link and opens it. Closed the tab? Run `automoto open` in another window.
+`serve` prints a one-time sign-in link and opens it. Closed the tab? Run `mewlith open` in another window.
 Stop the server with **Ctrl+C**.
 
 **Optional tools** (for PDF export, `.7z`/`.rar`, PDF text, WordPress `php -l` checks) — or use `-SystemDeps`:
@@ -170,7 +170,7 @@ winget install -e --id oschwartz10612.Poppler
 winget install -e --id PHP.PHP.8.4
 ```
 
-Open a new window and run `automoto apps` to see what AutoMoto found. (AutoMoto also finds LibreOffice and 7-Zip in
+Open a new window and run `mewlith apps` to see what Mewlith found. (Mewlith also finds LibreOffice and 7-Zip in
 `C:\Program Files` when they aren't on PATH.)
 
 **Windows notes**
@@ -186,11 +186,11 @@ Open a new window and run `automoto apps` to see what AutoMoto found. (AutoMoto 
 * **Manual install with pipx** (if you prefer):
   ```powershell
   py -m pip install --user pipx; py -m pipx ensurepath          # then open a new window
-  # download automoto_ai-5.5.0-py3-none-any.whl from the release page, then check it:
-  (Get-FileHash .\automoto_ai-5.5.0-py3-none-any.whl).Hash      # must be 755BC31B8F8B6F1ED5330C5356B05E9509F94F0EAFC3B6E9AA7EAB443F223107
-  pipx install ".\automoto_ai-5.5.0-py3-none-any.whl[office]"
+  # download mewlith-5.5.0-py3-none-any.whl from the release page, then check it:
+  (Get-FileHash .\mewlith-5.5.0-py3-none-any.whl).Hash      # must be 755BC31B8F8B6F1ED5330C5356B05E9509F94F0EAFC3B6E9AA7EAB443F223107
+  pipx install ".\mewlith-5.5.0-py3-none-any.whl[office]"
   ```
-  With pipx and v5.5.0, set keys with `setx` (the installer's `automoto` command and newer versions also read `~/.automoto/.env`).
+  With pipx and v5.5.0, set keys with `setx` (the installer's `mewlith` command and newer versions also read `~/.mewlith/.env`).
 
 ---
 
@@ -207,7 +207,7 @@ brew install python@3.12 git
 
 (If macOS asks to install the *command line developer tools*, click Install.)
 
-**Step 2 — AutoMoto**
+**Step 2 — Mewlith**
 
 ```bash
 cd ~
@@ -217,14 +217,14 @@ cd AutoMotoAI
 echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc
 ```
 
-`install.sh` checks the v5.5.0 wheel's SHA-256, installs into `~/.local/share/automoto-ai/venv`, puts the
-`automoto` command in `~/.local/bin` and creates `~/.automoto/.env` (mode 600). Options: `--from-source`,
+`install.sh` checks the v5.5.0 wheel's SHA-256, installs into `~/.local/share/mewlith/venv`, puts the
+`mewlith` command in `~/.local/bin` and creates `~/.mewlith/.env` (mode 600). Options: `--from-source`,
 `--full`, `--system-deps`, `--service`, `--uninstall [--purge]`, `--help`.
 
 **Step 3 — your key** (pick one)
 
 ```bash
-open -e ~/.automoto/.env                                       # paste NVIDIA_API_KEY=nvapi-...  and save
+open -e ~/.mewlith/.env                                       # paste NVIDIA_API_KEY=nvapi-...  and save
 # or for every terminal:
 echo 'export NVIDIA_API_KEY="nvapi-..."' >> ~/.zshrc && source ~/.zshrc
 ```
@@ -232,8 +232,8 @@ echo 'export NVIDIA_API_KEY="nvapi-..."' >> ~/.zshrc && source ~/.zshrc
 **Step 4 — start it**
 
 ```bash
-automoto status
-automoto serve          # opens Safari/Chrome with a one-time sign-in link; Ctrl+C stops it
+mewlith status
+mewlith serve          # opens Safari/Chrome with a one-time sign-in link; Ctrl+C stops it
 ```
 
 **Optional tools** — or `./scripts/install.sh --system-deps`:
@@ -245,12 +245,12 @@ brew install --cask libreoffice
 
 **macOS notes**
 
-* **Gatekeeper:** AutoMoto itself is a Python package, so there's nothing to approve. If macOS blocks LibreOffice the
-  first time, open it once from *Applications* (right-click → Open), then AutoMoto can use it headless.
+* **Gatekeeper:** Mewlith itself is a Python package, so there's nothing to approve. If macOS blocks LibreOffice the
+  first time, open it once from *Applications* (right-click → Open), then Mewlith can use it headless.
 * **Desktop control** (optional `--extras office,desktop`): macOS will ask you to allow Terminal/Python under
   *System Settings → Privacy & Security → Accessibility* and *Screen Recording*. Not needed for anything else.
-* **Start at login:** `./scripts/install.sh --service` adds a launchd agent (`~/Library/LaunchAgents/com.ymmiah.automoto.plist`,
-  log in `~/.automoto/automoto.log`). Then just run `automoto open`. Remove it with `./scripts/install.sh --uninstall`.
+* **Start at login:** `./scripts/install.sh --service` adds a launchd agent (`~/Library/LaunchAgents/com.ymmiah.mewlith.plist`,
+  log in `~/.mewlith/mewlith.log`). Then just run `mewlith open`. Remove it with `./scripts/install.sh --uninstall`.
 
 ---
 
@@ -271,7 +271,7 @@ sudo zypper install -y python3 git
 
 Older systems (Ubuntu 20.04, Debian 11) ship Python 3.8/3.9 — too old; use [Docker](#6-docker-and-docker-compose-any-os).
 
-**Step 2 — AutoMoto**
+**Step 2 — Mewlith**
 
 ```bash
 cd ~
@@ -282,9 +282,9 @@ cd AutoMotoAI
 
 If it says `~/.local/bin` isn't on your PATH: `echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.bashrc && source ~/.bashrc`.
 
-**Step 3 — key:** `nano ~/.automoto/.env` → `NVIDIA_API_KEY=nvapi-…` (or `export NVIDIA_API_KEY=…` in `~/.bashrc`).
+**Step 3 — key:** `nano ~/.mewlith/.env` → `NVIDIA_API_KEY=nvapi-…` (or `export NVIDIA_API_KEY=…` in `~/.bashrc`).
 
-**Step 4 — start:** `automoto status` then `automoto serve`.
+**Step 4 — start:** `mewlith status` then `mewlith serve`.
 
 **Optional tools** (`--system-deps` runs the right line for you, after asking):
 
@@ -297,21 +297,21 @@ sudo pacman -S --needed libreoffice-fresh poppler 7zip php                      
 **Run it as a service** (starts when you log in, restarts if it crashes):
 
 ```bash
-./scripts/install.sh --service            # writes ~/.config/systemd/user/automoto.service and enables it
-automoto open                              # sign-in link for the running service
-journalctl --user -u automoto -f           # logs
+./scripts/install.sh --service            # writes ~/.config/systemd/user/mewlith.service and enables it
+mewlith open                              # sign-in link for the running service
+journalctl --user -u mewlith -f           # logs
 sudo loginctl enable-linger "$USER"        # optional: keep it running after logout / start at boot
 ```
 
-Or by hand: create `~/.config/systemd/user/automoto.service` with
+Or by hand: create `~/.config/systemd/user/mewlith.service` with
 
 ```ini
 [Unit]
-Description=AutoMoto AI (local web app on http://127.0.0.1:8765)
+Description=Mewlith (local web app on http://127.0.0.1:8765)
 After=network-online.target
 
 [Service]
-ExecStart=%h/.local/bin/automoto serve --no-browser
+ExecStart=%h/.local/bin/mewlith serve --no-browser
 Restart=on-failure
 RestartSec=5
 
@@ -319,7 +319,7 @@ RestartSec=5
 WantedBy=default.target
 ```
 
-then `systemctl --user daemon-reload && systemctl --user enable --now automoto`.
+then `systemctl --user daemon-reload && systemctl --user enable --now mewlith`.
 
 **From source for developers:** `python3 -m venv .venv && . .venv/bin/activate && pip install -e ".[office,dev]"`
 (`./setup.sh` + `./run.sh` do the same with `requirements.txt` and a `.env` in the repo folder).
@@ -341,8 +341,8 @@ Create a file called **`.env`** in that folder (it's git-ignored):
 ```ini
 NVIDIA_API_KEY=nvapi-...
 # Optional. Leave these unset and use the setup code from the logs at /setup.
-# AUTOMOTO_ADMIN_USER=yourname
-# AUTOMOTO_ADMIN_PASSWORD=a-long-password-here
+# MEWLITH_ADMIN_USER=yourname
+# MEWLITH_ADMIN_PASSWORD=a-long-password-here
 ```
 
 ### Option A — hosted mode for yourself (Windows, macOS, Linux)
@@ -351,17 +351,17 @@ NVIDIA_API_KEY=nvapi-...
 docker compose up -d --build
 ```
 
-Open the logs (`docker compose logs automoto`), copy the setup code, and open <http://127.0.0.1:8765/setup>.
+Open the logs (`docker compose logs mewlith`), copy the setup code, and open <http://127.0.0.1:8765/setup>.
 If you set the admin env vars instead, sign in at <http://127.0.0.1:8765> and choose a new password.
 Admins have no usage limit. In Docker you get the
 **hosted tool set** (web research, Office, archives, data files — no shell or desktop control), which is the safe
-choice for a container. Manage it with `docker compose exec automoto python -m automoto admin list`.
+choice for a container. Manage it with `docker compose exec mewlith python -m mewlith admin list`.
 
 ### Option B — full single-user mode (Linux only)
 
 ```bash
-docker compose --profile local up -d --build automoto-local
-docker compose exec automoto-local python -m automoto open --print     # one-time sign-in link, open it in your browser
+docker compose --profile local up -d --build mewlith-local
+docker compose exec mewlith-local python -m mewlith open --print     # one-time sign-in link, open it in your browser
 ```
 
 This uses the host network so your browser counts as "this computer". Docker Desktop on Windows/macOS doesn't
@@ -369,12 +369,37 @@ give containers your `localhost` the same way — use option A there, or the nor
 
 ### Data, upgrades, extras
 
-* Everything is stored in the named volume **`automoto-data`** (mounted at `/data`). It survives `docker compose down`,
+* Everything is stored in the named volume **`mewlith-data`** (mounted at `/data`). It survives `docker compose down`,
   restarts and rebuilds. Only `docker compose down -v` deletes it.
-* Backup: `docker compose exec -T automoto tar czf - -C /data . > automoto-backup.tgz`
+* Backup: `docker compose exec -T mewlith tar czf - -C /data . > mewlith-backup.tgz`
 * Update: `git pull && docker compose up -d --build`
 * LibreOffice in the image (PDF export, ~600 MB more): `docker compose build --build-arg WITH_OFFICE=1 && docker compose up -d`
-* Different port: `AUTOMOTO_PORT=8766` in `.env`.
+* Different port: `MEWLITH_PORT=8766` in `.env`.
+
+### Upgrading from AutoMoto AI
+
+Mewlith used to be called **AutoMoto AI**. (AutoMoto is still the name of the AI agent inside Mewlith.) Upgrading
+keeps everything. You don't need to do anything for most of it:
+
+* **Data:** the first start copies `~/.automoto` to `~/.mewlith`. Chats, memory, keys, files and settings all
+  come across. The old folder is kept and gets a `MOVED-TO-MEWLITH.txt` note. Delete it when you're happy.
+* **Settings:** old `AUTOMOTO_*` variables, in your environment or a `.env` file, still work. They count as the
+  matching `MEWLITH_*` name, and a `MEWLITH_*` value wins if both are set.
+* **Sign-ins:** Git tokens and the Windows app's account key move to the new keychain name the first time
+  they're used. The old entry is deleted only after the new one is saved and checked.
+* **Commands and scripts:** `automoto ...`, `python -m automoto` and `import automoto` keep working. They print
+  a hint to switch to `mewlith`.
+* **Windows app:** its settings and window data are copied from `com.ymmiah.automoto` to `com.ymmiah.mewlith` on
+  first start. An engine installed before the rename keeps working until you accept the one-click update.
+* **VS Code:** the extension is now `ymmiah.mewlith`. Install it and remove the old `ymmiah.automoto-ai` one. Your
+  `automoto.*` settings and keybindings still work.
+* **Docker Compose:** the volume is now `mewlith-data`. Copy the old one once, **before** the first
+  `docker compose up` (the old volume is usually `<folder>_automoto-data`; `docker volume ls` shows it):
+
+  ```bash
+  docker volume create <folder>_mewlith-data
+  docker run --rm -v <folder>_automoto-data:/from -v <folder>_mewlith-data:/to alpine sh -c "cp -a /from/. /to/"
+  ```
 
 ---
 
@@ -396,38 +421,38 @@ This is the same on Render, Railway, Fly, Oracle, a VPS or Docker. There is no d
 
 The code works once. It lasts 60 minutes. Restart the server if you need a new one.
 
-A password set with `AUTOMOTO_ADMIN_USER` / `AUTOMOTO_ADMIN_PASSWORD` is temporary: sign in, then choose a new one.
+A password set with `MEWLITH_ADMIN_USER` / `MEWLITH_ADMIN_PASSWORD` is temporary: sign in, then choose a new one.
 If the disk is wiped on restart, that admin is created again. Use a disk that keeps data, or the setup code.
-Forgot the password and cannot open a shell? Set `AUTOMOTO_ADMIN_RESET=1`, restart, copy the new code from the logs,
-open `/setup`, then sign in and choose a different password. Remove `AUTOMOTO_ADMIN_RESET` afterwards.
+Forgot the password and cannot open a shell? Set `MEWLITH_ADMIN_RESET=1`, restart, copy the new code from the logs,
+open `/setup`, then sign in and choose a different password. Remove `MEWLITH_ADMIN_RESET` afterwards.
 
 ### Admin basics (any setup)
 
 ```bash
-automoto admin create yourname                 # first user = admin (prompts for a password)
-automoto admin invite --uses 10 --days 7       # invite code / link for friends (sign-up is invite-only by default)
-automoto admin list                            # everyone and their usage today
-automoto admin bonus ben 30                    # 30 extra minutes for ben today
-automoto admin quota ben --minutes 120         # ben's own daily limit (or --unlimited / --default)
-automoto admin settings --default-minutes 60   # default for everyone
-automoto admin suspend ben                     # or: unsuspend / delete ben --yes / reset ben
+mewlith admin create yourname                 # first user = admin (prompts for a password)
+mewlith admin invite --uses 10 --days 7       # invite code / link for friends (sign-up is invite-only by default)
+mewlith admin list                            # everyone and their usage today
+mewlith admin bonus ben 30                    # 30 extra minutes for ben today
+mewlith admin quota ben --minutes 120         # ben's own daily limit (or --unlimited / --default)
+mewlith admin settings --default-minutes 60   # default for everyone
+mewlith admin suspend ben                     # or: unsuspend / delete ben --yes / reset ben
 ```
 
-(In Docker: put `docker compose exec automoto python -m automoto` in front instead of `automoto`.)
+(In Docker: put `docker compose exec mewlith python -m mewlith` in front instead of `mewlith`.)
 Everything is also on the **Admin** page in the web app.
 
 ### A. Your own PC + Cloudflare Tunnel (free, keeps data, HTTPS)
 
 ```bash
 # after the normal install (sections 3-5):
-automoto admin create yourname                 # you become the admin (prompts for a password)
+mewlith admin create yourname                 # you become the admin (prompts for a password)
 cloudflared tunnel --url http://127.0.0.1:8765 # prints https://random-words.trycloudflare.com
 ```
 
 In another terminal (PowerShell: `$env:NAME="value"` instead of `NAME=value`):
 
 ```bash
-AUTOMOTO_MODE=multiuser AUTOMOTO_ALLOWED_HOSTS=random-words.trycloudflare.com AUTOMOTO_COOKIE_SECURE=1 automoto serve --hosted
+MEWLITH_MODE=multiuser MEWLITH_ALLOWED_HOSTS=random-words.trycloudflare.com MEWLITH_COOKIE_SECURE=1 mewlith serve --hosted
 ```
 
 Install `cloudflared`: `winget install -e --id Cloudflare.cloudflared` · `brew install cloudflared` · Linux:
@@ -449,34 +474,34 @@ Your PC must stay on while people use it.
    cat > .env <<'ENV'
    NVIDIA_API_KEY=nvapi-...
    # Optional. Leave unset and use the setup code from `docker compose logs` at /setup.
-   AUTOMOTO_ADMIN_USER=yourname
-   AUTOMOTO_ADMIN_PASSWORD=a-long-password-here
-   AUTOMOTO_ALLOWED_HOSTS=automoto.example.com
-   AUTOMOTO_COOKIE_SECURE=1
-   AUTOMOTO_FORWARDED_ALLOW_IPS=*
+   MEWLITH_ADMIN_USER=yourname
+   MEWLITH_ADMIN_PASSWORD=a-long-password-here
+   MEWLITH_ALLOWED_HOSTS=mewlith.example.com
+   MEWLITH_COOKIE_SECURE=1
+   MEWLITH_FORWARDED_ALLOW_IPS=*
    ENV
    chmod 600 .env
    sudo docker compose up -d --build
-   echo 'automoto.example.com {
+   echo 'mewlith.example.com {
        reverse_proxy 127.0.0.1:8765
    }' | sudo tee /etc/caddy/Caddyfile && sudo systemctl reload caddy
    ```
-   Caddy gets the HTTPS certificate automatically. `AUTOMOTO_FORWARDED_ALLOW_IPS=*` is right here because the
+   Caddy gets the HTTPS certificate automatically. `MEWLITH_FORWARDED_ALLOW_IPS=*` is right here because the
    container port is published on `127.0.0.1` only, so the only way in is through Caddy (it lets per-IP sign-in
    limits see real visitors).
-5. Open `https://automoto.example.com`, sign in, make invites on the Admin page.
+5. Open `https://mewlith.example.com`, sign in, make invites on the Admin page.
 
 ### C. Render free (demo only — data is wiped)
 
 Fork the repo → <https://render.com> → *New → Blueprint* → your fork (uses `render.yaml`) → set `NVIDIA_API_KEY`.
 Admin env vars are optional. Open the logs, copy the setup code, open `/setup`. Free services sleep after 15 minutes
-and have **no disk**: every sleep/redeploy deletes accounts and files. If you set `AUTOMOTO_ADMIN_PASSWORD`, that
+and have **no disk**: every sleep/redeploy deletes accounts and files. If you set `MEWLITH_ADMIN_PASSWORD`, that
 admin is created again after each wipe and must change the password again. Good for a demo, not for users.
 
 ### D. Phones and tablets on your home Wi-Fi
 
 ```bash
-AUTOMOTO_MODE=multiuser AUTOMOTO_ALLOWED_HOSTS=192.168.1.20 AUTOMOTO_COOKIE_SECURE=0 automoto serve --hosted --host 0.0.0.0
+MEWLITH_MODE=multiuser MEWLITH_ALLOWED_HOSTS=192.168.1.20 MEWLITH_COOKIE_SECURE=0 mewlith serve --hosted --host 0.0.0.0
 ```
 
 (use your PC's LAN address — `ipconfig` / `ip addr`). Phones open `http://192.168.1.20:8765` and sign in. Plain
@@ -488,15 +513,15 @@ HTTP is only OK on a network you trust; for anything else use option A or B.
 
 | Platform | How | Status |
 |---|---|---|
-| **VS Code extension** (any OS) | Download `automoto-ai-5.5.0.vsix` from the release → `code --install-extension automoto-ai-5.5.0.vsix` (or *Extensions → … → Install from VSIX*). Start `automoto serve` first; the extension finds it by itself. | ✅ tested in CI (real VS Code on Linux) |
-| **VS Code Remote-SSH / WSL / Dev Containers / Codespaces** | The extension runs on the **remote** side, so install and start AutoMoto **there** (Linux steps). VS Code's port forwarding keeps `localhost:8765` working for the web app over SSH. | 🟡 should work, not tested |
+| **VS Code extension** (any OS) | Download `mewlith-5.5.0.vsix` from the release → `code --install-extension mewlith-5.5.0.vsix` (or *Extensions → … → Install from VSIX*). Start `mewlith serve` first; the extension finds it by itself. | ✅ tested in CI (real VS Code on Linux) |
+| **VS Code Remote-SSH / WSL / Dev Containers / Codespaces** | The extension runs on the **remote** side, so install and start Mewlith **there** (Linux steps). VS Code's port forwarding keeps `localhost:8765` working for the web app over SSH. | 🟡 should work, not tested |
 | **Cursor / VSCodium** | Same `.vsix` (Open VSX listing coming once published). | 🟡 not tested |
 | **ChromeOS** | *Settings → About ChromeOS → Developers → Linux development environment → Turn on*, then the Debian steps in section 5 inside the Linux terminal. If Chrome can't open `127.0.0.1:8765`, enable it under *Linux → Port forwarding*, or install a browser inside Linux (`sudo apt install chromium`). | 🟡 not tested |
 | **Raspberry Pi / Arm boards** | 64-bit Raspberry Pi OS (Bookworm, Python 3.11) → Linux steps. 4 GB RAM or more if you add LibreOffice. The Docker image is multi-arch (`python:3.12-slim`) and builds on arm64. | 🟡 not tested on Pi hardware |
 | **Android / iPhone / iPad** | Use the **web app in the phone's browser** from a hosted server (section 7, A/B/D). It has a phone layout. | ✅ phone layout tested in a headless browser |
-| **Flutter mobile app** (`apps/mobile`) | Scaffold only: plain chat to your PC with `AUTOMOTO_API_TOKEN`, build it yourself with Flutter. Not in the app stores. | 🧱 not store-ready |
+| **Flutter mobile app** (`apps/mobile`) | Scaffold only: plain chat to your PC with `MEWLITH_API_TOKEN`, build it yourself with Flutter. Not in the app stores. | 🧱 not store-ready |
 | **Desktop app** (`apps/desktop`, Tauri) | Scaffold; build it yourself with Rust ≥ 1.90. | 🧱 not released |
-| **FreeBSD / OpenBSD** | `pkg install python311 git rust` then a venv + `pip install automoto_ai-5.5.0-py3-none-any.whl` may work — some dependencies (pydantic-core, uvloop) have no BSD wheels and build from source. Or use a Linux VM. | 🔴 untested |
+| **FreeBSD / OpenBSD** | `pkg install python311 git rust` then a venv + `pip install mewlith-5.5.0-py3-none-any.whl` may work — some dependencies (pydantic-core, uvloop) have no BSD wheels and build from source. Or use a Linux VM. | 🔴 untested |
 | **Android (Termux)** | Not supported (pandas/pydantic-core builds); use the web app from a hosted server instead. | 🔴 |
 
 ---
@@ -510,21 +535,21 @@ HTTP is only OK on a network you trust; for anything else use option A or B.
 | Docker Compose | `git pull && docker compose up -d --build` |
 | VS Code extension | install the new `.vsix` (or update from the Marketplace once published) |
 
-Your data in `~/.automoto` (or the Docker volume) is kept across updates.
+Your data in `~/.mewlith` (or the Docker volume) is kept across updates.
 
 ## 10. Uninstalling
 
 ```bash
-./scripts/install.sh --uninstall            # macOS / Linux  (add --purge to delete ~/.automoto too)
+./scripts/install.sh --uninstall            # macOS / Linux  (add --purge to delete ~/.mewlith too)
 ```
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -Uninstall      # Windows (-Purge deletes your data)
 [Environment]::SetEnvironmentVariable("NVIDIA_API_KEY", $null, "User")       # if you used setx
 ```
 ```bash
-pipx uninstall automoto-ai                  # pipx installs
+pipx uninstall mewlith                  # pipx installs
 docker compose down                         # Docker (add -v to delete the data volume)
-code --uninstall-extension ymmiah.automoto-ai
+code --uninstall-extension ymmiah.mewlith
 ```
 
 ---
@@ -533,24 +558,24 @@ code --uninstall-extension ymmiah.automoto-ai
 
 | Problem | Fix |
 |---|---|
-| `automoto: command not found` / not recognised | Open a **new** terminal. macOS/Linux: add `~/.local/bin` to PATH (see the installer's message). Windows: the installer adds `%LOCALAPPDATA%\automoto-ai\bin` to your user PATH. `python -m automoto …` always works inside the venv. |
-| `Port 8765 … is already in use` | AutoMoto is probably already running: `automoto open`. Or another app uses the port: `automoto serve --port 8766` (or `AUTOMOTO_PORT=8766`). |
-| "No keys yet" / the key isn't found | `automoto status` shows **"Settings read from: …"** — check your key is in that file (spelled exactly `NVIDIA_API_KEY=…`, no spaces around `=`). After `setx`/editing `~/.zshrc`, open a new terminal. Placeholder values like `your_key` are ignored. |
-| Answers time out / NIM is slow | Add `AI_TIMEOUT=120` to `~/.automoto/.env` (the installers already do). Add a second provider key so AutoMoto can fail over. |
-| `403` / *"the key was rejected"* from a provider | The key is wrong, expired or has no access: make a new one (NVIDIA: <https://build.nvidia.com>) and replace it in `~/.automoto/.env`. AutoMoto stops trying that provider's other models after a 403. |
-| `404` / `NotFoundError` / *"model not available to this key"* | The model isn't enabled for your key (NIM free keys differ). AutoMoto tries the provider's other models automatically and skips a 404 model for 1 hour. `automoto doctor` (or **Settings → Test keys**) sends a 1-token request to each model and prints the `NIM_MODEL=` / `NIM_AGENT_MODEL=` / `NIM_VISION_MODEL=` lines that work. |
-| `503` / `502` / `500` / `429` / timeouts | The provider is busy. AutoMoto retries the same model twice with backoff (honouring `Retry-After`), then tries other models, then other providers. Tune with `AUTOMOTO_RETRIES` (0–5, default 2) and `AUTOMOTO_RETRY_BUDGET_S` (default 20). A 429 moves straight to the next provider after the retries. |
-| `403 missing session token` | The one-time link was already used or is over 1 hour old. Run `automoto open` (or `automoto open --print` over SSH / Docker / services). |
-| `401 please sign in` (hosted) | Sign in again (sessions last 7 days). On plain `http://` (LAN, local Docker) set `AUTOMOTO_COOKIE_SECURE=0`, otherwise the browser drops the cookie. |
-| `421` / "host not allowed" | You opened it by a name AutoMoto doesn't know — add it: `AUTOMOTO_ALLOWED_HOSTS=your.domain` (comma-separated). |
-| "too many failed sign-ins" | 5 wrong passwords lock an account for 15 minutes. An admin can unlock it by setting a new password: `automoto admin passwd <name>`. |
-| PDF export / `.doc` / previews say LibreOffice is missing | Install it (section 3/4/5), open a new terminal, check `automoto apps`. Everything else works without it. |
+| `mewlith: command not found` / not recognised | Open a **new** terminal. macOS/Linux: add `~/.local/bin` to PATH (see the installer's message). Windows: the installer adds `%LOCALAPPDATA%\mewlith\bin` to your user PATH. `python -m mewlith …` always works inside the venv. |
+| `Port 8765 … is already in use` | Mewlith is probably already running: `mewlith open`. Or another app uses the port: `mewlith serve --port 8766` (or `MEWLITH_PORT=8766`). |
+| "No keys yet" / the key isn't found | `mewlith status` shows **"Settings read from: …"** — check your key is in that file (spelled exactly `NVIDIA_API_KEY=…`, no spaces around `=`). After `setx`/editing `~/.zshrc`, open a new terminal. Placeholder values like `your_key` are ignored. |
+| Answers time out / NIM is slow | Add `AI_TIMEOUT=120` to `~/.mewlith/.env` (the installers already do). Add a second provider key so Mewlith can fail over. |
+| `403` / *"the key was rejected"* from a provider | The key is wrong, expired or has no access: make a new one (NVIDIA: <https://build.nvidia.com>) and replace it in `~/.mewlith/.env`. Mewlith stops trying that provider's other models after a 403. |
+| `404` / `NotFoundError` / *"model not available to this key"* | The model isn't enabled for your key (NIM free keys differ). Mewlith tries the provider's other models automatically and skips a 404 model for 1 hour. `mewlith doctor` (or **Settings → Test keys**) sends a 1-token request to each model and prints the `NIM_MODEL=` / `NIM_AGENT_MODEL=` / `NIM_VISION_MODEL=` lines that work. |
+| `503` / `502` / `500` / `429` / timeouts | The provider is busy. Mewlith retries the same model twice with backoff (honouring `Retry-After`), then tries other models, then other providers. Tune with `MEWLITH_RETRIES` (0–5, default 2) and `MEWLITH_RETRY_BUDGET_S` (default 20). A 429 moves straight to the next provider after the retries. |
+| `403 missing session token` | The one-time link was already used or is over 1 hour old. Run `mewlith open` (or `mewlith open --print` over SSH / Docker / services). |
+| `401 please sign in` (hosted) | Sign in again (sessions last 7 days). On plain `http://` (LAN, local Docker) set `MEWLITH_COOKIE_SECURE=0`, otherwise the browser drops the cookie. |
+| `421` / "host not allowed" | You opened it by a name Mewlith doesn't know — add it: `MEWLITH_ALLOWED_HOSTS=your.domain` (comma-separated). |
+| "too many failed sign-ins" | 5 wrong passwords lock an account for 15 minutes. An admin can unlock it by setting a new password: `mewlith admin passwd <name>`. |
+| PDF export / `.doc` / previews say LibreOffice is missing | Install it (section 3/4/5), open a new terminal, check `mewlith apps`. Everything else works without it. |
 | `.7z` / `.rar` not supported | Install 7-Zip (and `unar` for rar), or `--full` for the pure-Python 7z reader. |
 | `ensurepip is not available` (Ubuntu/Debian) | `sudo apt install python3-venv`, run the installer again. |
 | Windows: "Python was not found…Microsoft Store" | Install Python (section 3) or turn off the *App execution alias* for python.exe. |
-| Behind a company proxy | Set `HTTPS_PROXY=http://proxy:port` (pip and the AI providers use it). The agent's own web tools (`web_search`, `fetch_url`) connect directly and **don't** use a proxy. If your DNS returns fake IPs (Clash/Surge `198.18.x.x`), set `AUTOMOTO_NET_ALLOW_CIDRS=198.18.0.0/15`. |
+| Behind a company proxy | Set `HTTPS_PROXY=http://proxy:port` (pip and the AI providers use it). The agent's own web tools (`web_search`, `fetch_url`) connect directly and **don't** use a proxy. If your DNS returns fake IPs (Clash/Surge `198.18.x.x`), set `MEWLITH_NET_ALLOW_CIDRS=198.18.0.0/15`. |
 | Checksum mismatch in the installer | Don't continue: download again or use `--from-source`. If it persists, open an issue. |
-| Hosted users see "limit reached" | That's the quota: give time with `automoto admin bonus <name> 30` or the Admin page. |
+| Hosted users see "limit reached" | That's the quota: give time with `mewlith admin bonus <name> 30` or the Admin page. |
 
 ## iPhone apps
 
@@ -561,15 +586,15 @@ You do not have to look at the code. The full child-simple version is [iPhone ap
 2. **Download Xcode.xip yourself**, once, from Apple's developer downloads. This app does not keep a copy of Xcode.
 3. On the iPhone: **Settings → Privacy & Security → Developer Mode**, turn it on, then plug the phone in and tap **Trust**.
 4. A **paid Apple Developer account** is needed for the App Store, and so a test copy does not expire after 7 days.
-5. In App Store Connect, create an **API key** once. Put the `.p8` file in `~/.automoto/secrets/` (on Windows, `C:\Users\<you>\.automoto\secrets\`). In the iPhone panel, store the path, the key id, and the issuer id. Do not paste the key into the chat.
+5. In App Store Connect, create an **API key** once. Put the `.p8` file in `~/.mewlith/secrets/` (on Windows, `C:\Users\<you>\.mewlith\secrets\`). In the iPhone panel, store the path, the key id, and the issuer id. Do not paste the key into the chat.
 6. **Windows:** install WSL, then build the iPhone tools inside it. The **Microsoft Store** copy cannot do this. Use the engine from this guide instead.
-7. **Mac or Linux:** build the `automoto-ios` command from `third_party/ios-toolchain` with Swift 6.2. Support files for that build are not published yet, so setup will say so and will not download them.
+7. **Mac or Linux:** build the `mewlith-ios` command from `third_party/ios-toolchain` with Swift 6.2. Support files for that build are not published yet, so setup will say so and will not download them.
 8. Ask for the app. Read the App Store page. Tick the box. Press **Send to Apple**. Nothing is uploaded before that button.
 9. The first time, create the app record yourself on the App Store Connect website. Apple does not let this step create that first record.
 
 Offline mode can still create the project from files you already have. Sending to Apple needs the internet.
 
-Still stuck? Run `automoto status` and open an issue at <https://github.com/ymmiah/AutoMotoAI/issues> (never paste keys).
+Still stuck? Run `mewlith status` and open an issue at <https://github.com/ymmiah/AutoMotoAI/issues> (never paste keys).
 
 ---
 

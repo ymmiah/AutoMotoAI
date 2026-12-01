@@ -24,7 +24,7 @@ It is roadmap batch **V37–V40 ("polyglot intelligence")**. The technical notes
    Laravel and JPA, and how they connect.
 4. **Rename safely.** Type the current name and the new name, then click **Preview changes**. You
    see every file and line that would change. Comments and text in quotes are left alone.
-   AutoMoto stops if:
+   Mewlith stops if:
    - the name is defined in more than one file (you pick the one you mean);
    - the new name is already used;
    - the change would break Python syntax;
@@ -36,7 +36,7 @@ It is roadmap batch **V37–V40 ("polyglot intelligence")**. The technical notes
 5. **Packages and bindings.** For big projects (monorepos) you see each part and its languages,
    which parts use which, where languages meet (for example Rust ↔ Python with PyO3), and generated
    files you shouldn't edit by hand. Each part lists its build and test commands with a copy
-   button. AutoMoto doesn't run them. Copy them into your terminal when you're ready, for example:
+   button. Mewlith doesn't run them. Copy them into your terminal when you're ready, for example:
 
    ```
    cd web && npm run build

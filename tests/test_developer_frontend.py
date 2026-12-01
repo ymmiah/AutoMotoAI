@@ -5,10 +5,10 @@ import json
 from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
-from automoto import developer_frontend as fe, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_frontend as fe, sandbox, server
+from mewlith.hosted import path_allowed
 
-HEADERS={"X-AutoMoto-Token":server.SESSION_TOKEN}
+HEADERS={"X-Mewlith-Token":server.SESSION_TOKEN}
 BASE="/api/developer/studio/frontend"
 
 HTML = """<!doctype html>
@@ -37,10 +37,10 @@ CSS = """
 """
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR",str(tmp_path/"home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE",str(tmp_path/"workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_DATA_DIR",str(tmp_path/"home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE",str(tmp_path/"workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
     root=sandbox.default_root()/"frontend-v14"
     (root/"src").mkdir(parents=True)
     (root/"dist").mkdir()

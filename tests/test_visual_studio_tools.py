@@ -2,9 +2,9 @@
 
 import json
 
-from automoto import hosted, sandbox, tools as tools_mod, visual_studio
-from automoto.tools import ToolContext
-from automoto.visual_studio_tools import PROMO_SPEC, visual_brand_save, visual_export, visual_repair
+from mewlith import hosted, sandbox, tools as tools_mod, visual_studio
+from mewlith.tools import ToolContext
+from mewlith.visual_studio_tools import PROMO_SPEC, visual_brand_save, visual_export, visual_repair
 
 CTX = ToolContext()
 PALETTE = {"background": "#F8F9F7", "ink": "#172638", "muted": "#526476", "accent": "#246D83",

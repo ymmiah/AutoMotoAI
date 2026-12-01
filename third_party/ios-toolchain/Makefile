@@ -58,7 +58,7 @@ linux-dist:
 
 .PHONY: docker
 docker:
-	docker build . -t automoto-ios:local
+	docker build . -t mewlith-ios:local
 
 .PHONY: mac
 # dev build for macOS

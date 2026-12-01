@@ -8,17 +8,17 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
-const data = mkdtempSync(path.join(tmpdir(), 'automoto-ui-'));
+const data = mkdtempSync(path.join(tmpdir(), 'mewlith-ui-'));
 const output = path.resolve(process.env.UI_SHOTS || path.join(data, 'screenshots'));
 mkdirSync(output, { recursive: true });
 const token = randomBytes(32).toString('hex');
 const base = 'http://127.0.0.1:8876';
-const server = spawn(process.env.PYTHON || 'python', ['-m', 'automoto', 'serve', '--no-browser', '--port', '8876'], {
+const server = spawn(process.env.PYTHON || 'python', ['-m', 'mewlith', 'serve', '--no-browser', '--port', '8876'], {
   cwd: root,
   // This smoke test exercises many renderer previews in one minute. Use a
   // higher limit only in its isolated ephemeral server, never in production.
-  env: { ...process.env, AUTOMOTO_DATA_DIR: data, AUTOMOTO_LAUNCH_TOKEN: token,
-    AUTOMOTO_SANDBOX: 'local', AUTOMOTO_RATE_LIMIT: '10000' },
+  env: { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token,
+    MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let log = '';
@@ -2071,7 +2071,7 @@ let browser;
   writeFileSync(bibSource,
     '@article{author2026,\n author={Doe, Jane},\n'+
     ' title={A Registered Study},\n year={2026},\n'+
-    ' journal={Example Journal},\n doi={10.1234/automoto.2026}\n}\n');
+    ' journal={Example Journal},\n doi={10.1234/mewlith.2026}\n}\n');
   const bibBefore=readFileSync(bibSource);
   await page.locator('#dsBibMain').fill('thesis/main.tex');
   let v10Lookups=0;
@@ -2081,7 +2081,7 @@ let browser;
     assert.equal(body.key,'author2026');
     assert.equal(body.main,'thesis/main.tex');
     const payload={
-      key:'author2026',doi:'10.1234/automoto.2026',
+      key:'author2026',doi:'10.1234/mewlith.2026',
       registry:{title:'Registry <img src=x onerror=alert(1)> title',
         year:2026,publisher:'Example Publisher',peer_review_verified:false,
         publication_authenticity_verified:false},
@@ -2247,7 +2247,7 @@ let browser;
       v12Exports++;
       assert.equal(posted.confirmed,true);
       assert.equal(posted.acknowledge_not_publication_ready,true);
-      result={filename:'automoto-research-quarto-review.zip',
+      result={filename:'mewlith-research-quarto-review.zip',
         zip_base64:Buffer.from('PK test-only archive fixture').toString('base64'),
         manifest:{review_only:true,publication_ready:false}};
     }
@@ -2276,7 +2276,7 @@ let browser;
 
   // V13: inspect an actual local Node project; never auto-run a script or tool.
   const v13Config=JSON.parse(readFileSync(path.join(devProject,'package.json'),'utf8'));
-  v13Config.name='automoto-v13-browser-real-node';
+  v13Config.name='mewlith-v13-browser-real-node';
   v13Config.private=true;
   v13Config.engines={node:'>=20'};
   v13Config.packageManager='npm@10.0.0';
@@ -2554,7 +2554,7 @@ let browser;
 
   // V22: inert .NET SDK, NuGet, ASP.NET/Blazor and shared central Agent review.
   const v22CSharpFile=path.join(devProject,'V22Browser.cs');
-  const v22CSharpSource='namespace AutoMoto.V22;\npublic class V22Browser { public static int Value() => 42; }\n';
+  const v22CSharpSource='namespace Mewlith.V22;\npublic class V22Browser { public static int Value() => 42; }\n';
   writeFileSync(v22CSharpFile,v22CSharpSource);
   writeFileSync(path.join(devProject,'V22.Browser.csproj'),
     '<Project Sdk="Microsoft.NET.Sdk.Web"><PropertyGroup>'+
@@ -2581,8 +2581,8 @@ let browser;
   await page.screenshot({path:path.join(output,'developer-studio-v22-dotnet-csharp.png')});
 
   // V23: static Kotlin/Android/Compose metadata and shared Agent hand-off.
-  const v23Kotlin=path.join(devProject,'app','src','main','java','com','automoto','v23','V23Screen.kt');
-  const v23Source='package com.automoto.v23\nimport androidx.compose.runtime.Composable\n@Composable fun V23Screen() { }\n';
+  const v23Kotlin=path.join(devProject,'app','src','main','java','com','mewlith','v23','V23Screen.kt');
+  const v23Source='package com.mewlith.v23\nimport androidx.compose.runtime.Composable\n@Composable fun V23Screen() { }\n';
   mkdirSync(path.dirname(v23Kotlin),{recursive:true});
   mkdirSync(path.join(devProject,'gradle','wrapper'),{recursive:true});
   writeFileSync(v23Kotlin,v23Source);
@@ -2591,7 +2591,7 @@ let browser;
   writeFileSync(path.join(devProject,'build.gradle.kts'),
     'plugins { id("com.android.application") version "8.13.2" apply false; id("org.jetbrains.kotlin.android") version "2.2.21" apply false }\n');
   writeFileSync(path.join(devProject,'app','build.gradle.kts'),
-    'plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }\nandroid { namespace = "com.automoto.v23"; compileSdk = 35 }\n');
+    'plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }\nandroid { namespace = "com.mewlith.v23"; compileSdk = 35 }\n');
   writeFileSync(path.join(devProject,'app','src','main','AndroidManifest.xml'),
     '<?xml version="1.0"?><manifest xmlns:android="http://schemas.android.com/apk/res/android"><application/></manifest>');
   writeFileSync(path.join(devProject,'gradle','wrapper','gradle-wrapper.properties'),
@@ -2644,9 +2644,9 @@ let browser;
   mkdirSync(path.dirname(v25Dart),{recursive:true});
   writeFileSync(v25Dart,v25DartSource);
   writeFileSync(path.join(devProject,'pubspec.yaml'),
-    'name: automoto_v25_browser\nenvironment:\n  sdk: ">=3.5.0 <4.0.0"\ndependencies:\n  flutter:\n    sdk: flutter\n');
+    'name: mewlith_v25_browser\nenvironment:\n  sdk: ">=3.5.0 <4.0.0"\ndependencies:\n  flutter:\n    sdk: flutter\n');
   writeFileSync(path.join(devProject,'package.json'),JSON.stringify({
-    name:'automoto-v25-rn-browser',version:'1.0.0',
+    name:'mewlith-v25-rn-browser',version:'1.0.0',
     dependencies:{'react-native':'0.88.1',react:'19.3.0'}
   }));
   writeFileSync(path.join(devProject,'index.js'),
@@ -2657,8 +2657,8 @@ let browser;
   await page.locator('#dsMobileInspect').click();
   await page.waitForFunction(()=>document.querySelector('#dsMobileStatus')?.textContent?.includes('inspection complete'));
   const v25Body=await page.locator('#dsMobileResults').innerText();
-  assert.match(v25Body,/automoto_v25_browser/);
-  assert.match(v25Body,/automoto-v25-rn-browser/);
+  assert.match(v25Body,/mewlith_v25_browser/);
+  assert.match(v25Body,/mewlith-v25-rn-browser/);
   assert.match(v25Body,/React Native components/);
   assert.match(v25Body,/Flutter widgets/);
   assert.match(v25Body,/Device targets: not_queried/);
@@ -3122,7 +3122,7 @@ let browser;
   page.once('dialog',dialog=>dialog.accept());
   await page.locator('#dsRemember').check();
   const navSaved=await page.evaluate(()=>
-    JSON.parse(localStorage.getItem('automoto.developer.navigation.v4')||'null'));
+    JSON.parse(localStorage.getItem('mewlith.developer.navigation.v4')||'null'));
   assert.equal(navSaved?.project,devProject);
   assert.equal(navSaved?.files?.includes('main.ts'),true);
   assert.equal(JSON.stringify(navSaved).includes('reviewed'),false,
@@ -3162,7 +3162,7 @@ let browser;
     'Explicit all-roots search must include matching files from approved roots');
   await page.locator('#dsClearSession').click();
   assert.equal(await page.evaluate(()=>
-    localStorage.getItem('automoto.developer.navigation.v4')),null);
+    localStorage.getItem('mewlith.developer.navigation.v4')),null);
   await page.locator('#newChat').click();
   await page.locator('.hero h2').waitFor();
   await page.locator('#quickTheme').click();
@@ -3180,7 +3180,7 @@ let browser;
     await page.getByRole('menuitem', { name: /Toggle preview panel/ }).waitFor();
     await page.keyboard.press('Escape');
   }
-  await page.evaluate(() => { document.documentElement.dataset.chrome = 'custom'; window.__automotoChromeBoot(); });
+  await page.evaluate(() => { document.documentElement.dataset.chrome = 'custom'; window.__mewlithChromeBoot(); });
   await page.locator('#amChrome').waitFor();
   assert.equal(await page.getByRole('button', { name: 'Minimize' }).isVisible(), true);
   assert.equal(await page.getByRole('button', { name: 'Maximize' }).isVisible(), true);
@@ -3286,7 +3286,7 @@ let browser;
   await page.locator('.nav [data-page="settings"]').click();
   await page.locator('.set-nav').waitFor({ timeout: 1000 });
   const wall = Date.now() - opened;
-  const shell = await page.evaluate(() => window.__automotoSettingsShellMs);
+  const shell = await page.evaluate(() => window.__mewlithSettingsShellMs);
   assert.ok(shell < 150, `settings shell render budget, measured ${shell} ms`);
   assert.ok(wall < 1000, `settings became visible in ${wall} ms while catalogue calls were delayed`);
   await page.screenshot({ path: path.join(output, 'settings-shell.png') });
@@ -3299,12 +3299,12 @@ let browser;
   await page.locator('.studio-drop').waitFor();
   await page.evaluate(() => {
     window.__queueHold = new Promise((resolve) => { window.__releaseQueue = resolve; });
-    return window.automotoQueue.enqueue({
+    return window.mewlithQueue.enqueue({
       studio: 'documents', title: 'Summarise the draft',
       run: () => window.__queueHold,
     });
   });
-  await page.evaluate(() => window.automotoQueue.enqueue({
+  await page.evaluate(() => window.mewlithQueue.enqueue({
     studio: 'research', title: 'Check the sources',
     run: async () => 'ok',
   }));
@@ -3361,7 +3361,7 @@ let browser;
   const localAction = await page.locator('#localBtn').boundingBox();
   await page.screenshot({ path: path.join(output, 'launcher-laptop.png') });
   assert.ok(localAction.y + localAction.height <= 670, `local mode must be visible on a short laptop window: ${JSON.stringify(localAction)}`);
-  await page.evaluate(() => { document.documentElement.dataset.chrome = 'custom'; window.__automotoChromeBoot(); });
+  await page.evaluate(() => { document.documentElement.dataset.chrome = 'custom'; window.__mewlithChromeBoot(); });
   await page.setViewportSize({ width: 1280, height: 820 });
   await page.locator('#amChrome').waitFor();
   const framed = await page.locator('#localBtn').boundingBox();

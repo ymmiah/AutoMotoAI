@@ -11,20 +11,20 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_science as science
-from automoto import sandbox, server
+from mewlith import developer_science as science
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/science"
 FIXTURE = Path(__file__).parent / "fixtures" / "v28-science"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v28-science"
     shutil.copytree(FIXTURE, root)
     return TestClient(server.app), root
@@ -166,7 +166,7 @@ def test_untrusted_hosted_and_missing_auth_refused(project, monkeypatch):
     assert client.get(BASE + "/inspect", params={"project": str(root)}).status_code in (401, 403)
     if shutil.which("Rscript"):
         assert run(client, root, "r", "version").status_code == 403
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401, 403, 404)
 
 
@@ -206,12 +206,12 @@ def test_fixed_experiment_cannot_execute_another_script(project):
 
 
 def test_real_installed_scientific_runtime_version_and_reproduced_computation(project):
-    if os.environ.get("AUTOMOTO_V28_REAL") != "1":
+    if os.environ.get("MEWLITH_V28_REAL") != "1":
         pytest.skip("Real scientific execution uses the dedicated installed-tool CI.")
     client, root = project
     trust(client, root)
     original = snapshot(root)
-    languages = set(filter(None, os.environ.get("AUTOMOTO_V28_LANGUAGES", "r,julia,octave").split(",")))
+    languages = set(filter(None, os.environ.get("MEWLITH_V28_LANGUAGES", "r,julia,octave").split(",")))
     for lang in sorted(languages):
         version = run(client, root, lang, "version")
         assert version.status_code == 200, (lang, version.text)

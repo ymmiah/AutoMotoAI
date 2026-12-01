@@ -26,7 +26,7 @@ The existing `developer_agent_patch` continues to handle changes to existing fil
 
 ### Scope boundaries
 
-All protections here apply **only to local, trusted, plan-bound bounded Developer Studio coding runs**. The wider AutoMoto application and independent manually approved test/share controls are separate workflows. This milestone does not make arbitrary test execution safe or introduce mandatory command-level process containment.
+All protections here apply **only to local, trusted, plan-bound bounded Developer Studio coding runs**. The wider Mewlith application and independent manually approved test/share controls are separate workflows. This milestone does not make arbitrary test execution safe or introduce mandatory command-level process containment.
 
 V54 remains explicitly **non-executing** inside the bounded agent. The assistant must not claim that a new source file was tested simply because its syntax was checked. JavaScript, PHP, C, and other extensions are not syntax-checked by this feature.
 

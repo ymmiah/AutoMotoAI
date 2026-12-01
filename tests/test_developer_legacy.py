@@ -8,19 +8,19 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_legacy as legacy
-from automoto import sandbox, server
+from mewlith import developer_legacy as legacy
+from mewlith import sandbox, server
 
 BASE="/api/developer/studio/legacy"
-AUTH={"X-AutoMoto-Token":server.SESSION_TOKEN}
+AUTH={"X-Mewlith-Token":server.SESSION_TOKEN}
 SAMPLES=Path(__file__).parent/"fixtures"/"v32-legacy"
 
 @pytest.fixture
 def project(tmp_path,monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME",str(tmp_path/"home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE",str(tmp_path/"workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_HOME",str(tmp_path/"home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE",str(tmp_path/"workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
     root=sandbox.default_root()/"v32-legacy"
     shutil.copytree(SAMPLES,root)
     return TestClient(server.app),root
@@ -103,7 +103,7 @@ def test_linked_control_files_denied(project,tmp_path,name):
 def test_auth_hosted_mode(project,monkeypatch):
     client,root=project
     assert client.get(BASE+"/inspect",params={"project":str(root)}).status_code in (401,403)
-    monkeypatch.setenv("AUTOMOTO_MODE","multiuser")
+    monkeypatch.setenv("MEWLITH_MODE","multiuser")
     assert inspect(client,root).status_code in (401,403,404)
 
 @pytest.mark.parametrize("task,tool,args",[
@@ -163,7 +163,7 @@ def test_approval_trust_drift_no_arbitrary_command(project,monkeypatch):
     ("ada_compile","gnatmake"),("pascal_compile","fpc"),
     ("assembly_compile","nasm")])
 def test_real_compiler_disposable_linux(project,task,tool):
-    if os.getenv("AUTOMOTO_V32_REAL_TOOL_TESTS")!="1":
+    if os.getenv("MEWLITH_V32_REAL_TOOL_TESTS")!="1":
         pytest.skip("Real compiler tests require disposable Linux CI")
     client,root=project
     trust(client,root)
