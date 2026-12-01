@@ -1277,10 +1277,15 @@ PAGES.tasks = async () => {
       <div class="row muted" style="font-size:12.5px"><span>${esc(t.source)}</span>·<span>${t.steps} step${t.steps === 1 ? "" : "s"}</span>·<span>${timeAgo(t.created)}</span>
       ${t.result?.provider ? `·<span>${esc(t.result.provider)}</span>` : ""}${t.pending ? `·<span class="pill waiting_approval">waiting on ${esc(t.pending.name)}</span>` : ""}
       <span style="flex:1"></span>${t.conversation_id ? `<a class="btn sm" href="#/c/${esc(t.conversation_id)}">Open chat</a>` : ""}
+      ${t.status === "done" && t.steps > 0 ? `<button class="btn sm" data-skill="${esc(t.id)}" title="Turn the steps of this task into a skill you review before saving">${icon("book")} Save as skill</button>` : ""}
       ${["running", "waiting_approval", "queued"].includes(t.status) ? `<button class="btn sm danger" data-stop="${esc(t.id)}">${icon("stop")} Stop</button>` : ""}</div>
       ${t.result?.text && t.status !== "running" ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Result</summary><div style="margin-top:6px" class="res"></div></details>` : ""}</div>`).join("");
     tasks.slice().reverse().forEach((t, i) => { const r = $$(".card", list)[i]?.querySelector(".res"); if (r) r.appendChild(renderMarkdown(t.result.text)); });
     $$("[data-stop]", list).forEach((b) => b.onclick = async () => { await api(`/api/tasks/${b.dataset.stop}/cancel`, {}).catch((e) => toast(e.message, "bad")); toast("Stop requested"); draw(); });
+    $$("[data-skill]", list).forEach((b) => b.onclick = async () => {
+      try { state.skillDraft = await api(`/api/tasks/${encodeURIComponent(b.dataset.skill)}/skill-draft`); location.hash = "#/skills"; }
+      catch (e) { toast(e.message, "bad"); }
+    });
   };
   await draw();
   state.pageTimer = setInterval(() => { if (!$("details[open]", $("#taskList") || document)) draw(); }, 2000);
@@ -1401,6 +1406,7 @@ PAGES.skills = async () => {
     `<div class="toolbar"><input class="input" id="skFilter" type="search" placeholder="Filter skills" aria-label="Filter skills" style="width:220px"><span class="spacer"></span><button class="btn primary" id="skNew">${icon("plus")} New skill</button></div><div class="grid" id="skList"></div>`);
   let skills = [];
   const draw = () => {
+    if (!$("#skFilter")) return; // the user already left the Skills page before the list arrived
     const q = $("#skFilter").value.toLowerCase();
     const f = skills.filter((s) => !q || (s.name + s.description + (s.category || "")).toLowerCase().includes(q));
     $("#skList").innerHTML = f.map((s) => `<div class="card" data-name="${esc(s.name)}"><h3>${icon("book")}${esc(s.name)} ${statusPill(s.bundled ? "bundled" : "yours")} ${s.status ? `<span class="pill st-${esc(s.status)}" title="${esc(STATUS_TITLE[s.status] || "")}">${esc(STATUS_LABEL[s.status] || s.status)}</span>` : ""}</h3>
@@ -1424,10 +1430,12 @@ PAGES.skills = async () => {
   const load = async () => { skills = (await api("/api/skills")).skills; draw(); };
   $("#skFilter").oninput = draw;
   $("#skNew").onclick = () => editSkill(null);
+  if (state.skillDraft) { const d = state.skillDraft; state.skillDraft = null; editSkill({ ...d, bundled: false, draft: true }); }
   function editSkill(s) {
     const body = s ? s.body : "# My skill\n\nWhen the user asks for …, do this:\n\n1. …\n2. …\n";
-    openModal(`<h3>${s ? (s.bundled ? "Customise " : "Edit ") + esc(s.name) : "New skill"}</h3><form>
-      <label class="field"><span>Name (lowercase, dashes)</span><input class="input" name="name" value="${esc(s?.name || "")}" ${s ? "readonly" : ""} required pattern="[a-z0-9][a-z0-9\\-]{0,59}"></label>
+    openModal(`<h3>${s?.draft ? "Save as a skill" : s ? (s.bundled ? "Customise " : "Edit ") + esc(s.name) : "New skill"}</h3><form>
+      ${s?.draft ? '<p class="muted" style="font-size:13px">Learned from a finished task. Check the steps, edit anything that should change next time, then save. Nothing is kept until you press Save skill.</p>' : ""}
+      <label class="field"><span>Name (lowercase, dashes)</span><input class="input" name="name" value="${esc(s?.name || "")}" ${s && !s.draft ? "readonly" : ""} required pattern="[a-z0-9][a-z0-9\\-]{0,59}"></label>
       <label class="field"><span>Description: when should the agent use it?</span><input class="input" name="description" value="${esc(s?.description || "")}" required maxlength="300"></label>
       <label class="field"><span>SKILL.md body (markdown)</span><textarea class="input mono" name="body" rows="14" required>${esc(body)}</textarea></label>
       <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save skill</button></div></form>`, {
