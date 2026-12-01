@@ -86,7 +86,7 @@
         <button type="button" class="btn" id="installBtn" hidden>Install the local engine</button></div>
       <ul class="local-features"><li>Documents, spreadsheets & presentations</li><li>Code, research & everyday tasks</li><li>Visible steps and approval controls</li></ul>
       <div id="installHelp" hidden class="small">
-        <p>First time? <b>Install the local engine</b> opens the bundled installer in PowerShell. Python 3.10+ and internet access are needed to install dependencies. Return here when it finishes, then start local mode. Offline AI also needs Ollama and a downloaded model.</p>
+        <p>First time? <b>Install the local engine</b> opens the bundled installer in PowerShell. It needs internet access once. If this PC has no Python 3.11 or newer, it offers to install Python from python.org for your user only, checked and with no admin rights. Return here when it finishes, then start local mode. For offline AI, open Settings, then Offline AI, and download a model: you don't need Ollama.</p>
         <p class="dim" id="cmdHint">Or run it yourself in PowerShell (from the AutoMotoAI folder):</p>
         <pre><code id="cmd">powershell -ExecutionPolicy Bypass -File scripts\install.ps1</code></pre>
       </div>

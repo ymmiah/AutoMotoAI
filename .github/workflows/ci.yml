@@ -318,6 +318,9 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          # The no-Python path: the pinned python.org installer downloads and passes the SHA-256 and signature checks.
+          powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -CheckPythonDownload
+          if ($LASTEXITCODE) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -Yes
           if ($LASTEXITCODE) { exit 1 }
           $am = Join-Path $env:LOCALAPPDATA "automoto-ai\bin\automoto.cmd"
