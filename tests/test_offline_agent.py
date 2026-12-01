@@ -2,7 +2,7 @@
 
 import pytest
 
-from mewlith import sandbox
+from mewlith import sandbox, settings
 from mewlith.loop import Agent
 from mewlith.memory import Memory
 from mewlith.providers import REGISTRY, ProviderError
@@ -91,6 +91,8 @@ def test_local_model_cannot_claim_the_work_is_done_before_a_tool_runs():
 def test_cloud_runs_do_not_get_the_local_rules(monkeypatch):
     monkeypatch.delenv("MEWLITH_OFFLINE", raising=False)
     monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+    # A cloud run needs an existing install with Offline off: a fresh install starts offline.
+    settings.update({"offline": False})
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
     log = []
     res = Agent(memory=Memory(), skills={}, transport=scripted(("hello", []), log=log)).run("hi")

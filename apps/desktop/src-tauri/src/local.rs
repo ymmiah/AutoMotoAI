@@ -207,7 +207,8 @@ fn data_dirs(mut dirs: Vec<PathBuf>, home: Option<PathBuf>) -> Vec<PathBuf> {
 /// Offline mode as the engine sees it (mewlith/local_llm.py `offline()`): the MEWLITH_OFFLINE env
 /// var (AUTOMOTO_OFFLINE as the legacy alias, only when the new name is absent), else the `offline`
 /// switch in the engine's settings.json in the first data folder that has one. A missing file, bad
-/// JSON or a non-boolean value means "not offline" - same as the engine's default.
+/// JSON or a non-boolean value means "not offline" - same as the engine's default. When no
+/// settings.json exists anywhere, that is a first install, and a first install starts offline.
 // Only the release build calls this (the automatic update check is release-only), so debug and
 // test builds would flag it as dead code.
 #[cfg_attr(debug_assertions, allow(dead_code))]
@@ -251,7 +252,8 @@ fn offline_env_value(v: &str) -> Option<bool> {
 
 /// The `offline` switch in the first `settings.json` found in `dirs` (in order). Only the first
 /// file that exists counts: if it has no `offline` key the answer is false, it does not fall
-/// through to an older folder's file.
+/// through to an older folder's file. When no folder has a settings file at all, that is a first
+/// install, which starts offline, so the answer is true.
 // Only the release build calls this (the automatic update check is release-only), so debug and
 // test builds would flag it as dead code.
 #[cfg_attr(debug_assertions, allow(dead_code))]
@@ -266,7 +268,7 @@ fn offline_from_settings(dirs: &[PathBuf]) -> bool {
                 .unwrap_or(false);
         }
     }
-    false
+    true
 }
 
 /// A server is already running (started from a terminal or at login): ask it for a one-time link using
@@ -374,8 +376,8 @@ mod tests {
         let first = root.join("first");
         let second = root.join("second");
         std::fs::create_dir_all(&second).unwrap();
-        // No file anywhere: not offline.
-        assert!(!super::offline_from_settings(&[first.clone(), second.clone()]));
+        // No file anywhere: a first install, which starts offline.
+        assert!(super::offline_from_settings(&[first.clone(), second.clone()]));
         // Second dir's file counts while the first has none.
         std::fs::write(second.join("settings.json"), r#"{"offline": true}"#).unwrap();
         assert!(super::offline_from_settings(&[first.clone(), second.clone()]));
