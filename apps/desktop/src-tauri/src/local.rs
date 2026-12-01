@@ -186,16 +186,78 @@ pub fn session_file() -> Option<PathBuf> {
 }
 
 pub fn session_file_in(explicit: Vec<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
-    let mut dirs = explicit;
-    if let Some(h) = home {
-        dirs.push(h.join(".mewlith"));
-        dirs.push(h.join(".automoto"));
-    }
-    dirs.into_iter()
+    data_dirs(explicit, home)
+        .into_iter()
         .map(|d| d.join("session.json"))
         .filter_map(|p| std::fs::metadata(&p).and_then(|m| m.modified()).ok().map(|t| (t, p)))
         .max_by_key(|(t, _)| *t)
         .map(|(_, p)| p)
+}
+
+/// Candidate engine data folders, in priority order: the explicit ones first, then ~/.mewlith,
+/// then ~/.automoto (an engine from before the rename).
+fn data_dirs(mut dirs: Vec<PathBuf>, home: Option<PathBuf>) -> Vec<PathBuf> {
+    if let Some(h) = home {
+        dirs.push(h.join(".mewlith"));
+        dirs.push(h.join(".automoto"));
+    }
+    dirs
+}
+
+/// Offline mode as the engine sees it (mewlith/local_llm.py `offline()`): the MEWLITH_OFFLINE env
+/// var (AUTOMOTO_OFFLINE as the legacy alias, only when the new name is absent), else the `offline`
+/// switch in the engine's settings.json in the first data folder that has one. A missing file, bad
+/// JSON or a non-boolean value means "not offline" - same as the engine's default.
+pub fn offline_mode() -> bool {
+    if let Some(b) = std::env::var("MEWLITH_OFFLINE")
+        .ok()
+        .and_then(|v| offline_env_value(&v))
+    {
+        return b;
+    }
+    if std::env::var_os("MEWLITH_OFFLINE").is_none() {
+        if let Some(b) = std::env::var("AUTOMOTO_OFFLINE")
+            .ok()
+            .and_then(|v| offline_env_value(&v))
+        {
+            return b;
+        }
+    }
+    offline_from_settings(&data_dirs(
+        ["MEWLITH_DATA_DIR", "AUTOMOTO_DATA_DIR"]
+            .iter()
+            .filter_map(|v| std::env::var(v).ok())
+            .map(PathBuf::from)
+            .collect(),
+        dirs_home(),
+    ))
+}
+
+/// "1"/"true"/"yes"/"on" -> Some(true); "0"/"false"/"no"/"off" -> Some(false); anything else -> None
+/// (an unrecognised value falls through to the settings file, as on the Python side).
+fn offline_env_value(v: &str) -> Option<bool> {
+    match v.trim().to_ascii_lowercase().as_str() {
+        "1" | "true" | "yes" | "on" => Some(true),
+        "0" | "false" | "no" | "off" => Some(false),
+        _ => None,
+    }
+}
+
+/// The `offline` switch in the first `settings.json` found in `dirs` (in order). Only the first
+/// file that exists counts: if it has no `offline` key the answer is false, it does not fall
+/// through to an older folder's file.
+fn offline_from_settings(dirs: &[PathBuf]) -> bool {
+    for d in dirs {
+        let p = d.join("settings.json");
+        if p.is_file() {
+            return std::fs::read_to_string(&p)
+                .ok()
+                .and_then(|text| serde_json::from_str::<Value>(&text).ok())
+                .and_then(|v| v.get("offline").and_then(Value::as_bool))
+                .unwrap_or(false);
+        }
+    }
+    false
 }
 
 /// A server is already running (started from a terminal or at login): ask it for a one-time link using
@@ -281,5 +343,44 @@ mod tests {
         std::fs::write(home.join(".mewlith/session.json"), "{}").unwrap();
         assert_eq!(super::session_file_in(vec![], Some(home.clone())), Some(home.join(".mewlith/session.json")));
         let _ = std::fs::remove_dir_all(home);
+    }
+
+    #[test]
+    fn offline_env_values_match_the_python_side() {
+        for v in ["1", "true", "yes", "on", "TRUE", " On "] {
+            assert_eq!(super::offline_env_value(v), Some(true), "{v}");
+        }
+        for v in ["0", "false", "no", "off", "FALSE"] {
+            assert_eq!(super::offline_env_value(v), Some(false), "{v}");
+        }
+        for v in ["", "maybe", "2"] {
+            assert_eq!(super::offline_env_value(v), None, "{v}");
+        }
+    }
+
+    #[test]
+    fn offline_from_settings_reads_the_first_settings_file() {
+        let root = std::env::temp_dir().join(format!("mewlith-offline-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let first = root.join("first");
+        let second = root.join("second");
+        std::fs::create_dir_all(&second).unwrap();
+        // No file anywhere: not offline.
+        assert!(!super::offline_from_settings(&[first.clone(), second.clone()]));
+        // Second dir's file counts while the first has none.
+        std::fs::write(second.join("settings.json"), r#"{"offline": true}"#).unwrap();
+        assert!(super::offline_from_settings(&[first.clone(), second.clone()]));
+        // Once the first dir has a file, it wins - even when it says false.
+        std::fs::create_dir_all(&first).unwrap();
+        std::fs::write(first.join("settings.json"), r#"{"offline": false}"#).unwrap();
+        assert!(!super::offline_from_settings(&[first.clone(), second.clone()]));
+        // Missing key, bad JSON and a non-boolean value all mean "not offline".
+        std::fs::write(first.join("settings.json"), r#"{"theme": "midnight"}"#).unwrap();
+        assert!(!super::offline_from_settings(&[first.clone(), second.clone()]));
+        std::fs::write(first.join("settings.json"), "not json").unwrap();
+        assert!(!super::offline_from_settings(&[first.clone(), second.clone()]));
+        std::fs::write(first.join("settings.json"), r#"{"offline": "yes"}"#).unwrap();
+        assert!(!super::offline_from_settings(&[first.clone(), second.clone()]));
+        let _ = std::fs::remove_dir_all(root);
     }
 }

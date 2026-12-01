@@ -1,7 +1,7 @@
 name: mewlith_mobile
-description: Mewlith v4 "Cousin" mobile client (Android + iOS). Talks to your Mewlith server.
+description: Mewlith v5 "Agent" mobile client (Android + iOS). Talks to your Mewlith server.
 publish_to: "none"
-version: 5.6.0+1
+version: 5.6.1
 
 environment:
   sdk: ">=3.13.0 <4.0.0"

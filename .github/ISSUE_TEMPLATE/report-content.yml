@@ -29,4 +29,4 @@ body:
     id: version
     attributes:
       label: App version and edition
-      placeholder: "5.6.0-beta.3, Microsoft Store / Windows installer / web / VS Code"
+      placeholder: "5.6.1, Microsoft Store / Windows installer / web / VS Code"

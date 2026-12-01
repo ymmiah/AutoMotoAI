@@ -58,7 +58,7 @@ function draw(fillForm = true) {
   $("#installHelp").hidden = !(missing || old);
   if (!info.windows) {
     $("#cmd").textContent = "bash scripts/install.sh";
-    $("#cmdHint").textContent = "Run the installer in a terminal (from the AutoMotoAI folder):";
+    $("#cmdHint").textContent = "Run the installer in a terminal (from the folder you cloned the repo into):";
     $("#store").textContent = info.mac ? "the macOS Keychain" : "your login keyring";
   }
 }

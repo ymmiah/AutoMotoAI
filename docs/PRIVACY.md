@@ -8,35 +8,47 @@ does **not** receive your chats, files or keys. The app only sends data to servi
 you add a key for, the web pages a task opens, the connectors you set up, and the account server you sign in to.
 
 This program will not transfer any information to other networked systems unless specifically requested by the
-user or the person installing or operating it.
+user or the person installing or operating it. One exception: the desktop app checks for updates automatically
+a few seconds after it starts, contacting raw.githubusercontent.com (which sees your IP address and the app
+version). Turn on offline mode, or set MEWLITH_NO_UPDATE_CHECK=1, to stop it.
 
 ## What the app handles
 
 | Information | Where it's kept | Who receives it |
 |---|---|---|
 | Your messages, the files you attach or let a task use, and the results | on your computer (`~/.mewlith`), or on the account server you sign in to | the AI provider you chose, when you send a message or run a task |
-| AI provider keys and connector tokens you type in | on your computer (a local settings file; the Windows app keeps its sign-in token in the Windows Credential Manager) or in the browser tab | only the service the key belongs to |
+| AI provider keys and connector tokens you type in | in browser-tab session storage, or in a plaintext `.env` file (`~/.mewlith/.env` or a project `.env` in the current folder). The Windows app keeps its sign-in token in the Windows Credential Manager | only the service the key belongs to |
 | Account name and password (only if you use a Mewlith account server) | on that server; passwords are stored as salted scrypt hashes | the server operator (your admin, teacher or yourself) |
+| Session IP address (only if you use a Mewlith account server) | on that server, stored with each signed-in session and kept until the session expires (7 days by default) | the server operator (your admin, teacher or yourself) |
 | Memory, routines and settings | on your computer or your account server | nobody else |
 
 The app doesn't ask for your location, contacts, health or payment information.
+
+Memory facts are also picked out of your messages automatically by default and stored with your memory on your
+computer (`~/.mewlith/memory.db`); turn this off with the `auto_memory` setting.
 
 ## What it connects to, and when
 
 | Connection | When | What is sent |
 |---|---|---|
-| The AI providers **you** add a key for (NVIDIA NIM, Google Gemini, Groq, OpenRouter, OpenAI, Anthropic) | when you chat or run a task | your messages and the files or tool results the task uses. **Their** privacy policies apply. |
+| The AI providers **you** add a key for (NVIDIA NIM, Google Gemini, Groq, OpenRouter, OpenAI, Anthropic, Z.ai GLM, Moonshot Kimi) | when you chat or run a task | your messages and the files or tool results the task uses. **Their** privacy policies apply. |
+| Z.ai GLM (`https://api.z.ai/api/paas/v4`, key `ZAI_API_KEY`) | when you add the key and chat or run a task | your messages and the files or tool results the task uses. **Their** privacy policy applies. |
+| Moonshot Kimi (`https://api.moonshot.ai/v1`, key `KIMI_API_KEY` or `MOONSHOT_API_KEY`) | when you add the key and chat or run a task | your messages and the files or tool results the task uses. **Their** privacy policy applies. |
 | A local AI (Ollama, llama.cpp, LM Studio…) on your computer or home network | when you pick it | the same, but it never leaves your network |
 | Web search (DuckDuckGo) and the web pages, feeds and developer sites (GitHub, Stack Exchange, Hacker News, Bluesky) a task opens | only when you ask for research or give a link | the search words or the page address |
 | Connectors you set up (GitHub, Notion, Google Drive…) | only when you connect them and a task uses them | the request for that service, with the token you gave |
 | Your Mewlith account server | while signed in | your chats and files, to the server address **you** entered |
-| Update check (Windows app from GitHub only): `raw.githubusercontent.com`, `github.com` | a few seconds after start, and when you click *Check for updates* | a normal web request (IP address, app version). `MEWLITH_NO_UPDATE_CHECK=1` turns it off. **The Microsoft Store edition doesn't do this**: the Store updates it. |
+| Update check (Windows app only): `raw.githubusercontent.com` | a few seconds after start, and when you click *Check for updates* | a normal web request (IP address, app version). `MEWLITH_NO_UPDATE_CHECK=1` turns it off. **The Microsoft Store edition doesn't do this**: the Store updates it. `github.com` is only contacted if you open the releases link yourself from the app. |
 | Microsoft WebView2 download (installer from GitHub only) | during installation, only if WebView2 is missing | Microsoft's own installer |
 | Apple (App Store Connect) | only after you press **Send to Apple** on an iPhone app you approved | the app file, the store text you approved, and your API key, which goes only to Apple |
 | A provisioning helper on this computer (`127.0.0.1`) | only while signing in to Apple for a device install, if you use that step | the helper runs on your machine. A remote one is used only if you turn that on yourself |
 | Python, Python packages (python.org, PyPI, winget) | only when you click *Install the local engine* and agree | the package downloads |
 | Offline AI downloads: the pinned llama.cpp engine from `github.com/ggml-org/llama.cpp` releases, and the model file from `huggingface.co` | only when you click *Download* in Settings → Offline AI | the download request. The engine's SHA-256 is checked against a pinned value, and the model arrives over HTTPS and must be a GGUF file. After that, offline chat sends nothing |
 | A phone you connect for phone control (Android over `adb`, or an iPhone through a WebDriverAgent you started) | only after you turn phone control on for that phone | taps, typing and screen reads go to that phone only. Each action is written to `phone-audit.jsonl` in your data folder; typed text is logged only as its length. Hosted servers can't use phone control |
+
+**If an AI provider fails**, Mewlith automatically re-sends the same messages to the next provider you have a key
+for, until one answers — so a failed request can send your messages and attached files to a second provider's API
+without asking you again.
 
 **Offline mode** (Settings) switches all web and connector traffic off. Data in transit to providers and servers uses
 HTTPS where the service supports it (local AIs on your own network may use plain HTTP).

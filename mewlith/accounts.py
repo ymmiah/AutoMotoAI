@@ -424,13 +424,18 @@ def delete_user(uid: str, actor: str) -> User:
     with _db() as con:
         for t in ("sessions", "devices", "usage", "bonuses"):
             con.execute(f"DELETE FROM {t} WHERE user_id=?", (uid,))  # nosec B608 - fixed table names
+        # The audit log names the user in its actor/target columns: deleting the account must
+        # not leave those rows behind (M-12). Delete them before writing the deletion record.
+        con.execute("DELETE FROM audit WHERE actor=? OR target=?", (u.username, u.username))
         con.execute("DELETE FROM users WHERE id=?", (uid,))
     import shutil
 
     d = user_home(uid)
     if d.is_dir() and d.parent == (home.base() / "users").resolve():
         shutil.rmtree(d, ignore_errors=True)
-    audit(actor, "delete_user", u.username)
+    # Record the deletion without naming the deleted user: no target, and the actor is only
+    # kept when it is someone else (a self-deletion must not re-introduce their name either).
+    audit(actor if actor != u.username else "system", "delete_user", "")
     return u
 
 
@@ -833,11 +838,14 @@ def usage_log(uid: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
 
 
 def prune(days: float = 90) -> None:
+    """Drop stale rows older than ``days`` (default 90), including audit rows: the audit log
+    used to grow unboundedly and survive account deletion (M-12)."""
     cut = time.time() - days * 86400
     with _db() as con:
         con.execute("DELETE FROM usage WHERE ts < ?", (cut,))
         con.execute("DELETE FROM sessions WHERE expires < ?", (time.time(),))
         con.execute("DELETE FROM bonuses WHERE expires < ?", (cut,))
+        con.execute("DELETE FROM audit WHERE ts < ?", (cut,))
 
 
 # -- audit -----------------------------------------------------------------------------------------

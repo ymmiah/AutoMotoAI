@@ -7,8 +7,8 @@
 **Build. Automate. Evolve.**
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/automoto-agent-logo-dark.svg">
-  <img src="docs/assets/brand/automoto-agent-logo-light.svg" alt="AutoMoto, the AI agent" width="240">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/mewlith-agent-logo-dark.svg">
+  <img src="docs/assets/brand/mewlith-agent-logo-light.svg" alt="AutoMoto, the AI agent" width="240">
 </picture>
 
 AutoMoto, the AI agent by Mewlith, does the work — and asks before anything risky.
@@ -90,7 +90,7 @@ New here? **[Start here: pick your device](docs/START.md)**
   [Research Studio](docs/RESEARCH-STUDIO-V8.md),
   [Visual Studio](docs/VISUAL-STUDIO.md),
   and [Developer Studio](docs/DEVELOPER-STUDIO-V1.md) through
-  [V54](docs/DEVELOPER-STUDIO-V54.md). An overview is in
+  [V54](docs/DEVELOPER-STUDIO-V54.md) (V41–V54 are on `main`, in the next release). An overview is in
   [Studios the assistant can use](docs/STUDIO-ASSISTANT.md), and every
   version is listed in [Studio version notes](docs/STUDIO-VERSIONS.md).
 - **Privacy, local-first.** No telemetry, no analytics, no ads. The app only talks
@@ -102,8 +102,8 @@ New here? **[Start here: pick your device](docs/START.md)**
 | Chat-first layout | Settings → Offline AI |
 |:---:|:---:|
 | <img src="docs/assets/screenshots/01-chat-dark.png" alt="Mewlith 5.6.1: chat-first layout in dark theme, with studios in the sidebar and idea cards in the main column" width="560"> | <img src="docs/assets/screenshots/02-settings-offline-ai.png" alt="Settings → Offline AI: built-in engine and a catalogue of Kimi, Qwen and other GGUF models, with sizes and a Won't fit warning where needed" width="560"> |
-| **In-app Help** | **Phone layout** |
-| <img src="docs/assets/screenshots/03-help-guide.png" alt="In-app Help guide explaining Chat, Tasks, Memory, Routines, Files and Settings in plain language" width="560"> | <img src="docs/assets/screenshots/04-mobile.png" alt="Mewlith on a phone: the same chat-first home, with idea cards and a compact composer" width="280"> |
+| **In-app Help** | **Web UI on a phone-sized screen** |
+| <img src="docs/assets/screenshots/03-help-guide.png" alt="In-app Help guide explaining Chat, Tasks, Memory, Routines, Files and Settings in plain language" width="560"> | <img src="docs/assets/screenshots/04-mobile.png" alt="Web UI on a phone-sized screen: the same chat-first home, with idea cards and a compact composer" width="280"> |
 
 ## Install
 

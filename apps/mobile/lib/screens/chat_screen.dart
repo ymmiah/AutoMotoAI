@@ -101,7 +101,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Column(children: [
       ListTile(
-        title: const Text('Mewlith · Cousin', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Mewlith · Agent', style: TextStyle(fontWeight: FontWeight.bold)),
         subtitle: const Text('Multi-AI · auto-failover · vision for photos'),
         trailing: IconButton(
           tooltip: 'New chat',
@@ -116,7 +116,7 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       Expanded(
         child: _view.isEmpty
-            ? const Center(child: Text('Hey cousin 👋  Ask anything or snap a photo.'))
+            ? const Center(child: Text('Hey, I\'m AutoMoto 👋  Ask anything or snap a photo.'))
             : ListView.builder(
                 controller: _scroll,
                 padding: const EdgeInsets.all(12),
