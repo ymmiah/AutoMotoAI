@@ -261,10 +261,13 @@ jobs:
         run: ./scripts/ci/release-windows.ps1 -Dir out -Tag $env:GITHUB_REF_NAME -Repo $env:GITHUB_REPOSITORY
 
   store-upload:
-    # manual only: upload the MSIX to Partner Center and leave the submission as a DRAFT (you review and submit it
-    # there). Works once the app's first submission was published by hand (Microsoft's rule for the API).
+    # Upload the MSIX to Partner Center and leave the submission as a DRAFT (you review and submit it
+    # there). Runs automatically on a stable version tag (vX.Y.Z, no "-"), and on a manual run with
+    # store_upload ticked (use that for a beta flight or a re-run). Works once the app's first
+    # submission was published by hand (Microsoft's rule for the API). Skips with a notice when the
+    # Store secrets are not set.
     needs: windows
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.store_upload }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && inputs.store_upload) || (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-')) }}
     runs-on: windows-latest
     timeout-minutes: 30
     env:
