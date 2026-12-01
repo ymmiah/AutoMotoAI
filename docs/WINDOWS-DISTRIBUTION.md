@@ -99,8 +99,9 @@ SignPath steps were removed from the workflow. GitHub-installer signing uses Azu
 ## winget (Windows Package Manager)
 
 Manifests for the beta are in [`packaging/winget/manifests/y/ymmiah/AutoMotoAI/Beta/5.6.0-beta.3/`](https://github.com/ymmiah/AutoMotoAI/tree/main/packaging/winget/manifests/y/ymmiah/AutoMotoAI/Beta/5.6.0-beta.3)
-as the package **`ymmiah.AutoMotoAI.Beta`** (winget-pkgs keeps pre-releases under their own identifier, so the stable
-`ymmiah.AutoMotoAI` can come later) (schema 1.12, NSIS per-user installer, URL and SHA-256 of the release file). A submission is a pull request to
+as the package **`ymmiah.AutoMotoAI.Beta`** (winget-pkgs keeps pre-releases under their own identifier). The stable
+manifests are in [`packaging/winget/manifests/y/ymmiah/Mewlith/5.6.1/`](https://github.com/ymmiah/AutoMotoAI/tree/main/packaging/winget/manifests/y/ymmiah/Mewlith/5.6.1)
+as the package **`ymmiah.Mewlith`** (schema 1.12, NSIS per-user installer, URL and SHA-256 of the release file). A submission is a pull request to
 `microsoft/winget-pkgs`; an automated process validates the manifest, checks the package against the winget
 policies and checks it isn't known to be malicious (false positives can be sent to Microsoft Defender).
 — [Submit packages to Windows Package Manager](https://learn.microsoft.com/en-us/windows/package-manager/package/repository)

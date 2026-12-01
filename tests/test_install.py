@@ -96,6 +96,13 @@ def test_install_scripts_pin_the_5_6_0_wheel():
         assert pin in (ROOT / "scripts" / name).read_text(encoding="utf-8"), name
 
 
+def test_install_scripts_pin_the_5_6_1_wheel():
+    # The GitHub 5.6.1 app runs install.ps1 -Version 5.6.1; without this pin local mode can't install.
+    pin = "05c912fb57f3499d7a62c566e4c29f9937f93e09e09d2e47979b2b73d3301be3"  # mewlith-5.6.1 wheel
+    for name in ("install.sh", "install.ps1"):
+        assert pin in (ROOT / "scripts" / name).read_text(encoding="utf-8"), name
+
+
 def test_windows_installer_can_install_python_safely():
     ps = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
     assert 'Url     = "https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.exe"' in ps

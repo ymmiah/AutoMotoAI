@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.12.0.schema.json
+# DRAFT - NOT submitted. InstallerSha256 and ReleaseDate are filled in from the
+# v5.6.1 release (published 2026-12-01). See SUBMIT-CHECKLIST.md.
+
+PackageIdentifier: ymmiah.Mewlith
+PackageVersion: 5.6.1
+Platform:
+- Windows.Desktop
+MinimumOSVersion: 10.0.17763.0
+InstallerType: nullsoft
+Scope: user
+InstallModes:
+- interactive
+- silent
+UpgradeBehavior: install
+# v5.6.1 release published 2026-12-01.
+ReleaseDate: 2026-12-01
+Dependencies:
+  PackageDependencies:
+  - PackageIdentifier: Microsoft.EdgeWebView2Runtime
+Installers:
+- Architecture: x64
+  InstallerUrl: https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-Setup-5.6.1-Windows-x64.exe
+  InstallerSha256: D742DBC2EF6C5C4FDA65A35881564213D07981E7D452CD28B4E7DAD6A1B83645
+ManifestType: installer
+ManifestVersion: 1.12.0
