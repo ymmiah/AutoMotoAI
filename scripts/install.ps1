@@ -224,10 +224,11 @@ if ($FromSource) {
     Say "Installing from https://github.com/$Repo @ $FromGit"
     & $VPy -m pip install --quiet --upgrade "mewlith$ExtraSpec @ git+https://github.com/$Repo.git@$FromGit"
 } else {
-    $PreRename = $Pinned.ContainsKey($Version)   # every pinned release so far shipped as automoto_ai (the old name)
+    # Releases through 5.6.0 shipped as automoto_ai-*.whl; 5.6.1 and later ship as mewlith-*.whl.
+    $PreRename = @("5.5.0", "5.6.0b1", "5.6.0b2", "5.6.0b3", "5.6.0") -contains $Version
     if (-not $Sha256) { $Sha256 = $Pinned[$Version] }
     if (-not $Sha256) { throw "No pinned checksum for $Version - pass -Sha256 <hash from the release page> or use -FromSource" }
-    # pip needs the wheel's own file name: releases before the Mewlith rename are automoto_ai-<version>-...
+    # pip needs the wheel's own file name (automoto_ai-* before the rename, mewlith-* from 5.6.1).
     $Name = if ($Wheel) { Split-Path -Leaf $Wheel } elseif ($PreRename) { "automoto_ai-$Version-py3-none-any.whl" } else { "mewlith-$Version-py3-none-any.whl" }
     $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("mewlith-" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $Tmp | Out-Null

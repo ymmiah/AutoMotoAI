@@ -27,6 +27,14 @@ sha_for() {
   esac
 }
 
+# Releases through 5.6.0 shipped as automoto_ai-*.whl; 5.6.1 and later ship as mewlith-*.whl.
+wheel_name_for() {
+  case "$1" in
+    5.5.0|5.6.0b1|5.6.0b2|5.6.0b3|5.6.0) echo "automoto_ai-$1-py3-none-any.whl" ;;
+    *) echo "mewlith-$1-py3-none-any.whl" ;;
+  esac
+}
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 DATA_DIR="${MEWLITH_DATA_DIR:-${AUTOMOTO_DATA_DIR:-$HOME/.mewlith}}"  # AUTOMOTO_*: the names before the rename
@@ -181,13 +189,12 @@ EXTRA_SPEC=""
 [ -n "$EXTRAS" ] && EXTRA_SPEC="[$EXTRAS]"
 case "$SOURCE" in
   release)
-    PRE_RENAME="$(sha_for "$VERSION")"  # every pinned release so far shipped as automoto_ai (the old name)
-    [ -n "$SHA" ] || SHA="$PRE_RENAME"
+    PINNED="$(sha_for "$VERSION")"
+    [ -n "$SHA" ] || SHA="$PINNED"
     [ -n "$SHA" ] || die "No pinned checksum for $VERSION - pass --sha256 <hash from the release page> or use --from-source"
-    # pip needs the wheel's own file name: releases before the Mewlith rename are automoto_ai-<version>-...
+    # pip needs the wheel's own file name (automoto_ai-* before the rename, mewlith-* from 5.6.1).
     if [ -n "$WHEEL" ]; then NAME="$(basename "$WHEEL")"
-    elif [ -n "$PRE_RENAME" ]; then NAME="automoto_ai-$VERSION-py3-none-any.whl"
-    else NAME="mewlith-$VERSION-py3-none-any.whl"; fi
+    else NAME="$(wheel_name_for "$VERSION")"; fi
     TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
     if [ -n "$WHEEL" ]; then
       cp "$WHEEL" "$TMP/$NAME"
