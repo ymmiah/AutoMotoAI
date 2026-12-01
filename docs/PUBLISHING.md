@@ -86,6 +86,21 @@ cd apps/vscode && npm ci && npm run lint && npm run test:unit && npm run package
 python -m build && twine check dist/*
 ```
 
+Then check the wheel carries the web assets (the Mewlith brand SVGs included) and the Developer Studio modules:
+
+```bash
+python -m pytest -q tests/test_package_contents.py
+python -c "import zipfile,glob; n=zipfile.ZipFile(glob.glob('dist/*.whl')[0]).namelist(); print(sum('static/brand/' in x for x in n), 'brand files')"
+```
+
+### What the next release ships
+
+The next tag after 5.6.0 is the first release with everything under *Unreleased* in `CHANGELOG.md`:
+Developer Studio V32–V54 (run and test, local Git, share to GitHub or GitLab, review and checks, safe patches and
+safe file creation, the task planner, debugger and device tools), Android and iPhone phone control, offline tuning
+and the studio queue, and the Mewlith brand. Until it's published, the website and README should describe those as
+"on `main`" or "coming in the next release", not as released.
+
 ## Notes
 
 * Store listings use `apps/vscode/README.md`, `CHANGELOG.md`, `LICENSE` and `media/icon.png`.
