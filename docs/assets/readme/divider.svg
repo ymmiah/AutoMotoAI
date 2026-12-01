@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="28" viewBox="0 0 1200 28" role="img" aria-label="">
+  <defs>
+    <linearGradient id="beam" x1="0" x2="1" y1="0" y2="0">
+      <stop offset="0" stop-color="#8B5CF6" stop-opacity="0"/>
+      <stop offset=".75" stop-color="#C4B5FD" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="1"/>
+    </linearGradient>
+  </defs>
+  <style>
+    .beam { animation: run 3.6s cubic-bezier(.65,0,.35,1) infinite; }
+    .node { animation: glow 3.6s ease-in-out infinite; }
+    .n2 { animation-delay: 1.8s; }
+    @keyframes run { from { transform: translateX(-260px); } to { transform: translateX(1200px); } }
+    @keyframes glow { 0%, 100% { fill: #1D2433; } 45%, 55% { fill: #8B5CF6; } }
+    @media (prefers-reduced-motion: reduce) { .beam, .node { animation: none; } }
+  </style>
+  <rect x="28" y="13" width="1144" height="2" rx="1" fill="#2A2F45"/>
+  <g style="clip-path: inset(0 28px 0 28px)"><rect class="beam" x="0" y="12" width="240" height="4" rx="2" fill="url(#beam)"/></g>
+  <polygon class="node" points="14,4 22,8.6 22,19.4 14,24 6,19.4 6,8.6" stroke="#A78BFA" stroke-width="1.6" fill="#1D2433"/>
+  <polygon class="node n2" points="1186,4 1194,8.6 1194,19.4 1186,24 1178,19.4 1178,8.6" stroke="#A78BFA" stroke-width="1.6" fill="#1D2433"/>
+</svg>
