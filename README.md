@@ -1,28 +1,26 @@
 <div align="center">
 
-<img src="docs/assets/brand/mewlith-logo-violet.svg" alt="Mewlith" width="128" height="128">
+<a href="https://github.com/ymmiah/AutoMotoAI">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/hero-static.webp">
+    <img src="docs/assets/readme/hero.webp" alt="Mewlith. Build. Automate. Evolve. AutoMoto, the AI agent by Mewlith. Mew, the Mewlith cat, walks across a glowing hexagon floor beside the black cat with violet eyes." width="100%">
+  </picture>
+</a>
 
-# Mewlith
+<br>
 
-**Build. Automate. Evolve.**
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/mewlith-agent-logo-dark.svg">
-  <img src="docs/assets/brand/mewlith-agent-logo-light.svg" alt="AutoMoto, the AI agent" width="240">
-</picture>
-
-AutoMoto, the AI agent by Mewlith, does the work — and asks before anything risky.
+**AutoMoto, the AI agent by Mewlith, does the work — and asks before anything risky.**
 
 Give it a goal. It chooses the steps, works on your files in a sandbox, and
 asks before anything risky. After you download a model, it can run fully offline
 on this computer — no extra installs.
 
 <p>
-  <a href="https://github.com/ymmiah/AutoMotoAI/releases/latest"><img src="https://img.shields.io/github/v/release/ymmiah/AutoMotoAI?style=for-the-badge" alt="Release"></a>
-  <a href="https://github.com/ymmiah/AutoMotoAI/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ymmiah/AutoMotoAI/ci.yml?branch=main&style=for-the-badge&label=tests" alt="CI"></a>
-  <a href="#licence"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue?style=for-the-badge" alt="Licence AGPL-3.0-only"></a>
-  <a href="https://apps.microsoft.com/detail/9N9J7FLSSFG8"><img src="https://img.shields.io/badge/Microsoft_Store-Get_it-0078D4?style=for-the-badge&logo=microsoft&logoColor=white" alt="Microsoft Store"></a>
-  <a href="#platforms-and-roadmap"><img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 / 11"></a>
+  <a href="https://github.com/ymmiah/AutoMotoAI/releases/latest"><img src="https://img.shields.io/github/v/release/ymmiah/AutoMotoAI?style=for-the-badge&labelColor=0D1117&color=8B5CF6" alt="Release"></a>
+  <a href="https://github.com/ymmiah/AutoMotoAI/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/ymmiah/AutoMotoAI/ci.yml?branch=main&style=for-the-badge&label=tests&labelColor=0D1117" alt="CI"></a>
+  <a href="#licence"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-8B5CF6?style=for-the-badge&labelColor=0D1117" alt="Licence AGPL-3.0-only"></a>
+  <a href="https://apps.microsoft.com/detail/9N9J7FLSSFG8"><img src="https://img.shields.io/badge/Microsoft_Store-Get_it-8B5CF6?style=for-the-badge&logo=microsoft&logoColor=white&labelColor=0D1117" alt="Microsoft Store"></a>
+  <a href="#platforms-and-roadmap"><img src="https://img.shields.io/badge/Windows-10%20%2F%2011-8B5CF6?style=for-the-badge&logo=windows&logoColor=white&labelColor=0D1117" alt="Windows 10 / 11"></a>
 </p>
 
 <a href="https://apps.microsoft.com/detail/9N9J7FLSSFG8" title="Get it from Microsoft">
@@ -42,6 +40,8 @@ on this computer — no extra installs.
     See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0">v5.6.0 release</a>.
   </sub>
 </p>
+
+<img src="docs/assets/readme/divider.svg" alt="" width="100%">
 
 </div>
 
@@ -74,27 +74,57 @@ New here? **[Start here: pick your device](docs/START.md)**
 
 ## Key features
 
-- **One smart assistant.** Say what you need or attach a file. Mewlith works out
-  the steps, picks the tools, and shows progress in plain words.
-- **Offline AI, no extra installs.** [Settings → Offline AI](docs/OFFLINE.md)
-  downloads a GGUF model and a built-in llama.cpp engine. No Ollama, no Python,
-  no separate runtime. After the download, chat works with the network off.
-  The catalogue includes smaller **Kimi**, **Qwen**, **Llama**, **Mistral**,
-  **Gemma**, **DeepSeek** and **Phi** models, and you can import any `.gguf` file.
-  Full Kimi K2 (about 624 GB) is listed so the size is visible, and is not offered
-  as a download. A model that will not fit this computer says why.
-- **Studios** for the work you actually do, with in-app help for each one:
-  [Document Assistant](docs/DOCUMENT-ASSISTANT-V7.md),
-  [Spreadsheet & Invoice](docs/INVOICE-SPREADSHEET-V8.md),
-  [Research Studio](docs/RESEARCH-STUDIO-V8.md),
-  [Visual Studio](docs/VISUAL-STUDIO.md),
-  and [Developer Studio](docs/DEVELOPER-STUDIO-V1.md) through
-  [V54](docs/DEVELOPER-STUDIO-V54.md) (V41–V54 are on `main`, in the next release). An overview is in
-  [Studios the assistant can use](docs/STUDIO-ASSISTANT.md), and every
-  version is listed in [Studio version notes](docs/STUDIO-VERSIONS.md).
-- **Privacy, local-first.** No telemetry, no analytics, no ads. The app only talks
-  to the providers, pages, connectors and account server you choose. Risky steps
-  wait for your approval. Full list: **[Privacy policy](docs/PRIVACY.md)**.
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/feature-assistant.svg" alt="" width="48" height="48">
+
+**One smart assistant.** Say what you need or attach a file. Mewlith works out
+the steps, picks the tools, and shows progress in plain words.
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/feature-offline.svg" alt="" width="48" height="48">
+
+**Offline AI, no extra installs.** [Settings → Offline AI](docs/OFFLINE.md)
+downloads a GGUF model and a built-in llama.cpp engine. No Ollama, no Python,
+no separate runtime. After the download, chat works with the network off.
+The catalogue includes smaller **Kimi**, **Qwen**, **Llama**, **Mistral**,
+**Gemma**, **DeepSeek** and **Phi** models, and you can import any `.gguf` file.
+Full Kimi K2 (about 624 GB) is listed so the size is visible, and is not offered
+as a download. A model that will not fit this computer says why.
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/feature-studios.svg" alt="" width="48" height="48">
+
+**Studios** for the work you actually do, with in-app help for each one:
+[Document Assistant](docs/DOCUMENT-ASSISTANT-V8.md),
+[Spreadsheet & Invoice](docs/INVOICE-SPREADSHEET-V8.md),
+[Research Studio](docs/RESEARCH-STUDIO-V10.md),
+[Visual Studio](docs/VISUAL-STUDIO.md),
+and [Developer Studio](docs/DEVELOPER-STUDIO-V1.md) through
+[V54](docs/DEVELOPER-STUDIO-V54.md) (V41–V54 are on `main`, in the next release). An overview is in
+[Studios the assistant can use](docs/STUDIO-ASSISTANT.md), and every
+version is listed in [Studio version notes](docs/STUDIO-VERSIONS.md).
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/feature-privacy.svg" alt="" width="48" height="48">
+
+**Privacy, local-first.** No telemetry, no analytics, no ads. The app only talks
+to the providers, pages, connectors and account server you choose. Risky steps
+wait for your approval. Full list: **[Privacy policy](docs/PRIVACY.md)**.
+
+</td>
+</tr>
+</table>
 
 ## Screenshots
 
@@ -103,6 +133,8 @@ New here? **[Start here: pick your device](docs/START.md)**
 | <img src="docs/assets/screenshots/01-chat-dark.png" alt="Mewlith 5.6.1: chat-first layout in dark theme, with studios in the sidebar and idea cards in the main column" width="560"> | <img src="docs/assets/screenshots/02-settings-offline-ai.png" alt="Settings → Offline AI: built-in engine and a catalogue of Kimi, Qwen and other GGUF models, with sizes and a Won't fit warning where needed" width="560"> |
 | **In-app Help** | **Web UI on a phone-sized screen** |
 | <img src="docs/assets/screenshots/03-help-guide.png" alt="In-app Help guide explaining Chat, Tasks, Memory, Routines, Files and Settings in plain language" width="560"> | <img src="docs/assets/screenshots/04-mobile.png" alt="Web UI on a phone-sized screen: the same chat-first home, with idea cards and a compact composer" width="280"> |
+
+<div align="center"><img src="docs/assets/readme/divider.svg" alt="" width="100%"></div>
 
 ## Install
 
@@ -241,3 +273,12 @@ licensing ([CONTRIBUTING.md](CONTRIBUTING.md#licence-of-contributions)).
 Built by **Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)**.
 
 [GitHub](https://github.com/ymmiah) · [LinkedIn](https://linkedin.com/in/ymmiah) · [ymmiah.com](https://ymmiah.com)
+
+<br>
+
+<div align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/footer-static.webp">
+    <img src="docs/assets/readme/footer.webp" alt="Mew, the Mewlith cat, walks across a glowing hexagon floor under the words Build. Automate. Evolve." width="100%">
+  </picture>
+</div>
