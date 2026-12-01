@@ -1,5 +1,7 @@
 # Privacy
 
+> **Draft — not yet published.** This page is a draft for the mewlith.com privacy page; it is not live yet.
+
 *mewlith.com. Last updated: 1 December 2026.*
 
 This page covers the **website**. The Mewlith app has its own

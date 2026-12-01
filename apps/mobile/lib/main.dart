@@ -1,4 +1,4 @@
-// Mewlith v4 "Cousin" - mobile client.
+// Mewlith v5 "Agent" - mobile client.
 // Built by Yasin Mohammed Miah (ymmiah), Student of BCU, BSc Computing Top-Up (Hons).
 //
 // Phones don't get desktop automation. This app does chat, provider status,

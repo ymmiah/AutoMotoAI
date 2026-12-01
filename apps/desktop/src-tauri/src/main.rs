@@ -550,10 +550,14 @@ fn main() {
             handle.on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()));
             // automatic update check a few seconds after start; MEWLITH_NO_UPDATE_CHECK=1 turns it off
             // (the menu's "Check for updates" still works). Never in the Microsoft Store build: the Store updates it.
+            // Offline mode turns it off too: an offline app must not phone home (B-2 / M-9).
             #[cfg(all(desktop, not(debug_assertions)))]
-            if !store_package() && std::env::var_os("MEWLITH_NO_UPDATE_CHECK")
-                .or_else(|| std::env::var_os("AUTOMOTO_NO_UPDATE_CHECK"))
-                .is_none_or(|v| v.is_empty() || v == "0") {
+            if !store_package()
+                && !local::offline_mode()
+                && std::env::var_os("MEWLITH_NO_UPDATE_CHECK")
+                    .or_else(|| std::env::var_os("AUTOMOTO_NO_UPDATE_CHECK"))
+                    .is_none_or(|v| v.is_empty() || v == "0")
+            {
                 let h = handle.clone();
                 tauri::async_runtime::spawn(async move {
                     std::thread::sleep(std::time::Duration::from_secs(4));

@@ -33,7 +33,7 @@ from fastapi.responses import HTMLResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from mewlith import APP_NAME, CODENAME, __version__, accounts, config, hosted, legacy, policy, sandbox, tenancy
+from mewlith import CODENAME, __version__, accounts, config, hosted, legacy, policy, sandbox, tenancy
 from mewlith import mcp as mcp_mod
 from mewlith import routines as routines_mod
 from mewlith import settings as settings_mod
@@ -139,7 +139,7 @@ def routine_runner(prompt: str) -> dict[str, Any]:
 
 # Swagger UI loads scripts from a CDN, so it is off unless you opt in (MEWLITH_API_DOCS=1).
 _DOCS = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
-app = FastAPI(title=f"{APP_NAME} {CODENAME}", version=__version__, docs_url="/api/docs" if _DOCS else None,
+app = FastAPI(title=f"{brand.name()} {CODENAME}", version=__version__, docs_url="/api/docs" if _DOCS else None,
               redoc_url=None, openapi_url="/api/openapi.json" if _DOCS else None)
 app.include_router(hosted.router)  # hosted-mode auth/admin API (only reachable when MEWLITH_MODE=multiuser)
 from mewlith import visual_studio
@@ -785,7 +785,7 @@ app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "app": APP_NAME, "brand": brand.name(), "codename": CODENAME, "version": __version__, "os": OS_LABEL}
+    return {"ok": True, "app": brand.name(), "brand": brand.name(), "codename": CODENAME, "version": __version__, "os": OS_LABEL}
 
 
 @app.get("/api/status")

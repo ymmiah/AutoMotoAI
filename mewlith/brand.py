@@ -14,6 +14,12 @@ from __future__ import annotations
 import html
 import os
 
+from mewlith import legacy
+
+# The old AUTOMOTO_BRAND_* names work for direct brand consumers too, not only when
+# mewlith.config was imported first (config.py does the same call at its import).
+legacy.alias_env()
+
 DEFAULT_NAME = "Mewlith"
 AGENT_NAME = "AutoMoto"  # the AI agent (user decision: the agent keeps the AutoMoto name)
 DEFAULT_SHORT = AGENT_NAME

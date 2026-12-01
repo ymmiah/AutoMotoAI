@@ -10,7 +10,17 @@ ACTIONS = sorted(policy.ALWAYS_ASK)
 
 def test_every_risky_phone_tool_is_in_always_ask():
     risky = {t.name for t in phone_studio_tools.STUDIO.tools if t.level == "risky"}
-    assert risky == set(policy.ALWAYS_ASK)
+    assert risky <= set(policy.ALWAYS_ASK)
+
+
+def test_ios_install_is_in_always_ask():
+    # Installing an app on the plugged-in iPhone is a phone action too (M-14): it must ask
+    # even in auto-approve mode, and it is registered as a risky tool.
+    from mewlith import developer_ios_studio_tools
+
+    assert "ios_install" in policy.ALWAYS_ASK
+    tool = next(t for t in developer_ios_studio_tools.STUDIO.tools if t.name == "ios_install")
+    assert tool.level == "risky"
 
 
 @pytest.mark.parametrize("tool", ACTIONS)

@@ -33,6 +33,11 @@ window.MEWLITH = {
 The SHA-256 comes from the release's `SHA256SUMS.txt`. When a newer release with Mewlith-named installers is published,
 update `url` and `sha256` from that release's `SHA256SUMS.txt`.
 
+Note: the v5.6.0 release itself still ships the pre-rename file name
+`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` — checked live against the release's `SHA256SUMS.txt` on
+1 December 2026, and the hash above matches it. The `Mewlith-Setup-…` name applies from the next release, so do
+not change the v5.6.0 URL to it: that file does not exist in the v5.6.0 release and the link would 404.
+
 Check it after deploying:
 
 ```bash
@@ -121,6 +126,7 @@ this version adds what people also need to know.
 
 > **In development.** Let AutoMoto test apps on Android phones and iPhones. You turn it on for one phone at a time,
 > access ends after 30 minutes, AutoMoto asks before every tap or typed word, and every action is logged.
+> On iPhone, you start WebDriverAgent yourself first.
 
 ### Control from anywhere
 
