@@ -1,4 +1,4 @@
-# AutoMoto AI — Invoice & Spreadsheet Intelligence v2
+# Mewlith — Invoice & Spreadsheet Intelligence v2
 
 **Second of eight planned milestones. Development only — no store publication.**
 

@@ -6,19 +6,19 @@ AI Receptionist (Phase 5) remains on hold and is not implemented here.
 
 ## What already existed (verified by reading the code, not by name)
 
-- **Manual draft invoices** (`automoto/commercial_documents.py`, V4): user-typed
+- **Manual draft invoices** (`mewlith/commercial_documents.py`, V4): user-typed
   seller/buyer, number, dates, GBP/EUR/USD, up to 40 lines, Decimal totals
   with ROUND_HALF_UP, create-only JSON records, branded PDF export via
   `commercial_pdf.py` (ReportLab, multipage, DRAFT-marked). No extraction,
   no OCR, no duplicate detection, no review queue.
-- **Manual cash ledger** (`automoto/financial_intelligence.py`, V5): user-entered
+- **Manual cash ledger** (`mewlith/financial_intelligence.py`, V5): user-entered
   entries, CSV/PDF export, formula-safe CSV escaping. Draft invoices are never
   revenue. No invoice ingestion.
-- **Review workflow** (`automoto/business_workflows.py`, V7): hash-chained
+- **Review workflow** (`mewlith/business_workflows.py`, V7): hash-chained
   approve/reject audit for two linked records. The approve/reject pattern and
   hash-chain idea were reused in spirit; invoice review needed its own queue,
   so it is not built on top of V7.
-- **Text extraction** (`automoto/document_research.py`): pypdf per-page text
+- **Text extraction** (`mewlith/document_research.py`): pypdf per-page text
   (200 pages, 180,000 chars), DOCX via `office.read_docx`, plain text. Reused
   as the extraction pattern for PDF/DOCX/TXT.
 - **Spreadsheet workspace**: openpyxl XLSX read/write, SHA-256 checks,
@@ -27,7 +27,7 @@ AI Receptionist (Phase 5) remains on hold and is not implemented here.
   was found, and `tesseract` is not installed on this machine. Scanned images
   therefore cannot be read locally by default (see limitations).
 
-## What Phase 2 adds (`automoto/invoice_processing.py`)
+## What Phase 2 adds (`mewlith/invoice_processing.py`)
 
 - **Ingest:** source must be in `uploads/` (same confinement as Document
   Assistant), SHA-256 checked before and after copy; the original is copied
@@ -58,7 +58,7 @@ AI Receptionist (Phase 5) remains on hold and is not implemented here.
 - **Exports:** `POST /api/invoices/export` as CSV, XLSX (Invoice + Evidence +
   Issues sheets), JSON, or a printable audit PDF (fields with confidence,
   issues, corrections, decisions, "EXTRACTED RECORD ONLY" notice).
-- **Agent tools** (`automoto/invoice_studio_tools.py`): `invoice_extract`,
+- **Agent tools** (`mewlith/invoice_studio_tools.py`): `invoice_extract`,
   `invoice_list`, `invoice_detail`, `invoice_decide`, `invoice_export`,
   auto-registered by the studio registry; no change to `tools.py`.
 - **Routes:** `server.py` includes the router; `hosted.py` allowlists
@@ -107,7 +107,7 @@ deterministic with no committed binaries:
 ## Fixes after V1 merge (PR #120)
 
 A reproduced bug hunt after the V1 merge found 9 defects, all fixed in
-`automoto/invoice_processing.py` with a regression test each (25 invoice
+`mewlith/invoice_processing.py` with a regression test each (25 invoice
 tests, all passing):
 
 1. Whole thousands amounts (`1,000`, `1.000`, `12,345`) failed to parse and

@@ -39,4 +39,4 @@ The next iteration may explore richer multi-layer layout assistance, semantic re
 - `cd apps/desktop && npm run test:ui` (a stubbed local model response is used for the browser review path; actual model quality must still be manually checked with a downloaded vision model)
 - Verify offline failure path, exact text and asset hashes, protected layers, and Windows packaging in CI.
 
-**Microsoft Store publication remains paused** until all agreed AutoMoto AI milestones are complete. Internal branches, tests and development previews are allowed.
+**Microsoft Store publication remains paused** until all agreed Mewlith milestones are complete. Internal branches, tests and development previews are allowed.

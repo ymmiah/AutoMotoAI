@@ -1,4 +1,4 @@
-# AutoMoto AI — Invoice & Spreadsheet Intelligence V7
+# Mewlith — Invoice & Spreadsheet Intelligence V7
 
 **Milestone 7 of the approved eight-version roadmap.** V7 is a permission-controlled, review-only workflow and evidence-linking system. It is not a payment engine, accounting journal, invoice issuance system or externally notarised audit service.
 

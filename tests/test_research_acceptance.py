@@ -9,10 +9,10 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import research_acceptance, research_ai, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import research_acceptance, research_ai, sandbox, server
+from mewlith.hosted import path_allowed
 
-H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/research/studio/acceptance"
 QUESTION = "What did the independent system audits report about deployment security?"
 A = ("The independent security audit observed lower deployment exposure after "
@@ -27,10 +27,10 @@ def sha(raw: bytes) -> str:
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "v7-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "v7-workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "v7-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "v7-workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     # The app's rate limiter is process-global. Prevent this module's large
     # integration matrix from exhausting limits in unrelated later test files.
     with server._HITS_LOCK:
@@ -241,7 +241,7 @@ def test_recovery_path_guards_and_workspace_separation(client, tmp_path, monkeyp
             "path": path, "sha256": snapshot["sha256"]})
         assert rejected.status_code in (403, 422), rejected.text
     root = sandbox.default_root()
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "other-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "other-workspace"))
     assert client.get(BASE + "/list", headers=H).json()["snapshots"] == []
     assert client.post(BASE + "/verify", headers=H, json={
         "path": snapshot["path"], "sha256": snapshot["sha256"]}).status_code == 404

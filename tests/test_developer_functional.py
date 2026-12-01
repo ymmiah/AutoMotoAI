@@ -10,19 +10,19 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_functional as functional
-from automoto import sandbox, server
+from mewlith import developer_functional as functional
+from mewlith import sandbox, server
 
 BASE = "/api/developer/studio/functional"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 FIXTURE = Path(__file__).parent / "fixtures" / "v29-functional"
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v29-functional"
     shutil.copytree(FIXTURE, root)
     return TestClient(server.app), root
@@ -105,7 +105,7 @@ def test_symlink_files_cannot_be_accepted_for_stage(project, tmp_path, filename)
 def test_missing_auth_and_hosted_mode_denied(project, monkeypatch):
     client, root = project
     assert client.get(BASE + "/inspect", params={"project": str(root)}).status_code in (401,403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401,403,404)
 
 def test_run_requires_project_trust_exact_fingerprints_and_no_free_args(project, monkeypatch):
@@ -185,7 +185,7 @@ def test_commands_are_fixed_and_cannot_select_any_other_file(project):
 ])
 def test_real_installed_interpreters_only_on_ephemeral_ci(project, task, tool):
     import os
-    if os.getenv("AUTOMOTO_V29_REAL_TOOL_TESTS") != "1":
+    if os.getenv("MEWLITH_V29_REAL_TOOL_TESTS") != "1":
         pytest.skip("Real external execution is opt-in and restricted to controlled CI.")
     client, root = project
     trust(client, root)

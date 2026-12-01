@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_go.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-go.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_go.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-go.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_go.py"
       - ".github/workflows/developer-go-v18.yml"
       - "scripts/ci/apt-install.sh"
@@ -15,10 +15,10 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_go.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-go.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_go.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-go.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_go.py"
       - ".github/workflows/developer-go-v18.yml"
       - "scripts/ci/apt-install.sh"
@@ -43,8 +43,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_go.py
-        automoto/web/static/developer-go.js
+        mewlith/developer_go.py
+        mewlith/web/static/developer-go.js
         tests/test_developer_go.py
         .github/workflows/developer-go-v18.yml
 
@@ -70,9 +70,9 @@ jobs:
           cache: false
       - name: Verify pinned Go installation
         run: go version
-      - name: Install AutoMoto and test dependencies
+      - name: Install Mewlith and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Multi-module Go service tests and explicit-tool security regression
         env:
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q tests/test_developer_go.py

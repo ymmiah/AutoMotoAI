@@ -1,6 +1,6 @@
-# AutoMoto AI — Invoice & Spreadsheet Intelligence v1
+# Mewlith — Invoice & Spreadsheet Intelligence v1
 
-**Development milestone 1 of 8.** Integrated into the existing AutoMoto AI application. This does not publish an app, send an invoice, change payment status, or start Microsoft Store submission.
+**Development milestone 1 of 8.** Integrated into the existing Mewlith application. This does not publish an app, send an invoice, change payment status, or start Microsoft Store submission.
 
 ## Workbook workspace
 

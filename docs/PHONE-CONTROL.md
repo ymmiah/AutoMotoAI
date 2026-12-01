@@ -6,14 +6,14 @@ Developer Studio → Extensions & tools → **Phone control** lets the assistant
 
 Nothing is installed on the phone, and no root is needed.
 
-1. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) so `adb` is on your PATH. AutoMoto also finds it in `ANDROID_HOME` or `ANDROID_SDK_ROOT`, or you can set `AUTOMOTO_ADB` to its full path. A project `.env` can't change this setting.
+1. Install [Android SDK Platform-Tools](https://developer.android.com/tools/releases/platform-tools) so `adb` is on your PATH. Mewlith also finds it in `ANDROID_HOME` or `ANDROID_SDK_ROOT`, or you can set `MEWLITH_ADB` to its full path. A project `.env` can't change this setting.
 2. On the phone, open **Settings → About phone** and tap **Build number** 7 times.
 3. Open **Developer options** and turn on **USB debugging**.
 4. Plug the phone in, unlock it and tap **Allow** on the USB debugging prompt.
 
 ## iPhone and iOS Simulator (for testing your app)
 
-iPhone mode uses [WebDriverAgent](https://github.com/appium/WebDriverAgent), the helper app that iPhone test tools such as Appium use. You start it, and AutoMoto connects to it on this computer at `127.0.0.1:8100`. To use another port, set `AUTOMOTO_WDA_PORT` in your real environment.
+iPhone mode uses [WebDriverAgent](https://github.com/appium/WebDriverAgent), the helper app that iPhone test tools such as Appium use. You start it, and Mewlith connects to it on this computer at `127.0.0.1:8100`. To use another port, set `MEWLITH_WDA_PORT` in your real environment.
 
 **Simulator (easiest, no signing):** on a Mac with Xcode, open `WebDriverAgent.xcodeproj` and run the `WebDriverAgentRunner` scheme on a Simulator (**Product → Test**). Or run:
 
@@ -63,7 +63,7 @@ If you build your app in the **iPhone apps** studio, ask the assistant to test i
 - **It stays on this computer.** Hosted servers expose no phone routes or tools. iPhone mode only ever connects to `127.0.0.1`.
 - **Each action asks first, always.** Every tap, typed word, scroll, key press and app launch waits for your approval, even when Settings is on Auto-approve or `AUTOMOTO_AUTO_APPROVE` lists a phone tool. Read-only mode and `AUTOMOTO_BLOCK_TOOLS` still refuse them. Screen text is fenced as untrusted, so a message on the screen can't tell the assistant what to do. It also turns off auto-approval for the rest of that run.
 - **It won't type passwords.** Typing into a password box (Android) or secure text field (iPhone) is refused. On Android, text is quoted for the phone's shell, and adb runs with a fixed argument list and a minimal environment.
-- **Every action is logged.** Each one is written to `phone-audit.jsonl` in AutoMoto's data folder. Typed text is recorded only as its length.
+- **Every action is logged.** Each one is written to `phone-audit.jsonl` in Mewlith's data folder. Typed text is recorded only as its length.
 - **Stop WebDriverAgent when you've finished.** WebDriverAgent has no password of its own, so while it runs, any program on this computer can control that iPhone or Simulator.
 
 ## Limits

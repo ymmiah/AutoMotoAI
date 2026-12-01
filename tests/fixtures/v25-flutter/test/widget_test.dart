@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:automoto_v25_flutter/main.dart';
+import 'package:mewlith_v25_flutter/main.dart';
 
 void main() {
   testWidgets('V25 app displays the required marker', (WidgetTester tester) async {

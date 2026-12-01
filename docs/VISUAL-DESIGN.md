@@ -7,7 +7,7 @@ For the newer shared architecture and GIF tools, see [Visual Foundation and GIF]
 
 ## What's changed
 
-AutoMoto's PowerPoint builder now uses native **editable PowerPoint vector shapes**
+Mewlith's PowerPoint builder now uses native **editable PowerPoint vector shapes**
 for icons, cards, visual metrics, timelines and custom-positioned elements. No
 font downloads, subscription, remote icon set or screenshot-flattened decks.
 
@@ -55,7 +55,7 @@ instance. It uses the official local ComfyUI HTTP API: `/models/checkpoints`,
 `/prompt`, `/history/{prompt_id}`, `/view`.
 Install ComfyUI and a compatible, locally available **SD/SDXL checkpoint**
 first. Its default URL is `http://127.0.0.1:8188`, configurable via
-`AUTOMOTO_COMFYUI_URL` to another **loopback address only**. No external
+`MEWLITH_COMFYUI_URL` to another **loopback address only**. No external
 cloud image provider or API key is involved.
 
 The tool intentionally refuses cloud/remote backends, redirects and unsafe

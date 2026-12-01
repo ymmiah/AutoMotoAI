@@ -1,5 +1,5 @@
 """Auto-memory never stores short numeric codes (door/safe/gate codes)."""
-from automoto import automemory
+from mewlith import automemory
 
 
 class FakeMemory:

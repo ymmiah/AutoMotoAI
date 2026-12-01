@@ -297,15 +297,15 @@ public struct ADIError: Error, CustomStringConvertible {
         switch code {
         case -45061:
             return """
-            You were logged out. Please log in again with `automoto-ios auth`.
+            You were logged out. Please log in again with `mewlith-ios auth`.
 
-            If you see this repeatedly, please file an issue at the project issues for the app that ships automoto-ios
+            If you see this repeatedly, please file an issue at the project issues for the app that ships mewlith-ios
             """
         default:
             return """
-            Apple Anisette library returned error \(code). Please try logging in again with `automoto-ios auth`.
+            Apple Anisette library returned error \(code). Please try logging in again with `mewlith-ios auth`.
 
-            If this problem persists, file an issue at the project issues for the app that ships automoto-ios
+            If this problem persists, file an issue at the project issues for the app that ships mewlith-ios
             """
         }
     }

@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V21/64: Java and JVM Engineering
+# Mewlith — Developer Studio V21/64: Java and JVM Engineering
 
 Status: development pull request based on the V20-merged aggregate development branch. This is not a main-branch or production release.
 
@@ -18,7 +18,7 @@ Status: development pull request based on the V20-merged aggregate development b
 - tests/test_developer_jvm.py verifies unexecuted source/manifest inventory, JDK 21/25 javac compilation, a real example Java smoke runner, deliberate compiler syntax error, SHA and trust/consent enforcement, malformed or unsafe Maven XML, Gradle/JDK wrapper advisory, offline Maven JUnit 5 tests, Gradle Java build/test and unchanged original files.
 - Real Maven JUnit 5 fixture in tests/fixtures/v21-junit with fixed compiler and test-plugin versions and an assertion-based JUnit service test.
 - Real Gradle Java fixture in tests/fixtures/v21-gradle using only Gradle's built-in Java plugin for a zero-external-dependency build/test baseline.
-- .github/workflows/developer-jvm-v21.yml runs installed JDK 21 on Windows/macOS/Ubuntu and JDK 25 on Ubuntu. It prewarms Maven/JUnit test dependencies **in isolated GitHub CI infrastructure**, prior to running AutoMoto's *offline* Maven acceptance test. It installs Gradle 9.2.1 only in CI, never in users' projects.
+- .github/workflows/developer-jvm-v21.yml runs installed JDK 21 on Windows/macOS/Ubuntu and JDK 25 on Ubuntu. It prewarms Maven/JUnit test dependencies **in isolated GitHub CI infrastructure**, prior to running Mewlith's *offline* Maven acceptance test. It installs Gradle 9.2.1 only in CI, never in users' projects.
 - apps/desktop/test/ui-smoke.cjs verifies inert Maven/Java/JUnit/Spring discovery and centrally linked Agent review. Existing platform, Office, security, Docker, docs, Windows app, and prior Go/Rust/C++ acceptance checks remain mandatory.
 
 ## Limitations and security boundaries

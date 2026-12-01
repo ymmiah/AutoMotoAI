@@ -6,9 +6,9 @@ from pathlib import Path
 
 from PIL import Image,ImageDraw
 
-from automoto import sandbox
-from automoto.visual_foundation import compile_scene
-from automoto.visual_renderer import render,quality
+from mewlith import sandbox
+from mewlith.visual_foundation import compile_scene
+from mewlith.visual_renderer import render,quality
 
 def make_samples(folder:Path):
     folder=folder.resolve()  # make reference asset paths unambiguous within the workspace
@@ -36,7 +36,7 @@ def make_samples(folder:Path):
         "subtitle":"Illustrated processing • source fidelity • validation",
         "nodes":nodes,
         "notes":"This is a deterministic, original design-engine demonstration.",
-        "footer":"AutoMoto AI · Visual Design Foundation",
+        "footer":"Mewlith · Visual Design Foundation",
     }
     cards={
         "theme":"editorial-light","layout":"cards","width":1280,"height":720,
@@ -118,7 +118,7 @@ def make_samples(folder:Path):
                   {"group":"deliver","start":0.7}]
     })
     scenes=[compile_scene(s) for s in [hero,cards,flow,canvas]]
-    render(scenes[0],folder/"AutoMoto-visual-showcase.pptx",scenes=scenes)
+    render(scenes[0],folder/"Mewlith-visual-showcase.pptx",scenes=scenes)
     for f in sorted(folder.iterdir()):print(f.name, f.stat().st_size)
 
 if __name__=="__main__":

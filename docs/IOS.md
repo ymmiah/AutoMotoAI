@@ -2,7 +2,7 @@
 
 You tell the assistant what the app should do, or you give it a ZIP. It writes the app, builds it, and can put it on your iPhone. You do not have to read the code. You press one button before anything goes to Apple.
 
-The name on the screen comes from one setting (`AUTOMOTO_BRAND_NAME`). These steps say "the assistant" so they stay right if that name changes.
+The name on the screen comes from one setting (`MEWLITH_BRAND_NAME`). These steps say "the assistant" so they stay right if that name changes.
 
 ## What you need
 
@@ -35,11 +35,11 @@ The Store app cannot do this. Use the engine from the [install guide](INSTALL.md
 3. In the project folder, inside Ubuntu, build the iPhone command:
 
    ```bash
-   swift build --package-path third_party/ios-toolchain --product automoto-ios
+   swift build --package-path third_party/ios-toolchain --product mewlith-ios
    ```
 
    If it says the support files are not published yet, stop. Nothing was downloaded. Those files are added later by the person who ships the app. You can still write the project.
-4. Put the `automoto-ios` program where the assistant can run it inside WSL.
+4. Put the `mewlith-ios` program where the assistant can run it inside WSL.
 
 USB from Windows into WSL is fiddly. If the phone does not show up, the assistant will say no iPhone is connected. That is a WSL limit, not a hidden success.
 
@@ -50,7 +50,7 @@ USB from Windows into WSL is fiddly. If the phone does not show up, the assistan
 3. Build the command:
 
    ```bash
-   swift build --package-path third_party/ios-toolchain --product automoto-ios
+   swift build --package-path third_party/ios-toolchain --product mewlith-ios
    ```
 
 4. Plug in the iPhone and trust the computer (step 1).
@@ -66,12 +66,12 @@ Do this once. Do not paste the key into the chat, an issue, or a screenshot.
 1. Sign in at [App Store Connect](https://appstoreconnect.apple.com) → **Users and Access** → **Integrations** → **App Store Connect API**.
 2. Create a key. Download the `.p8` file. You can download it only once.
 3. Move that file into the secrets folder:
-   * Mac or Linux: `~/.automoto/secrets/`
-   * Windows: `C:\Users\<you>\.automoto\secrets\`
+   * Mac or Linux: `~/.mewlith/secrets/`
+   * Windows: `C:\Users\<you>\.mewlith\secrets\`
 4. Make it private. On Mac or Linux:
 
    ```bash
-   chmod 600 ~/.automoto/secrets/*.p8
+   chmod 600 ~/.mewlith/secrets/*.p8
    ```
 
 5. In Developer Studio, on the **iPhone app** panel, store three things: the **key id**, the **issuer id**, and the **path** to the `.p8` file. The page stores them in the same private `.env` as your other keys. It does not show the key back.

@@ -8,17 +8,17 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from automoto import sandbox, server, visual_tools
-from automoto.tools import ToolContext, ToolFailed
-from automoto.visual_art_tools import visual_create
+from mewlith import sandbox, server, visual_tools
+from mewlith.tools import ToolContext, ToolFailed
+from mewlith.visual_art_tools import visual_create
 
-AUTH={"X-AutoMoto-Token":server.SESSION_TOKEN}
+AUTH={"X-Mewlith-Token":server.SESSION_TOKEN}
 
 @pytest.fixture
 def home(tmp_path,monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME",str(tmp_path/"home"))
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
+    monkeypatch.setenv("MEWLITH_HOME",str(tmp_path/"home"))
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
     base=sandbox.default_root()
     base.mkdir(parents=True,exist_ok=True)
     return base
@@ -84,7 +84,7 @@ def test_visual_studio_export_mode_and_format_are_independent(home,format,layere
 
 
 def test_square_and_portrait_images_keep_artboard_aspect(home):
-    from automoto.visual_projects import image_project
+    from mewlith.visual_projects import image_project
     directory=home/"uploads"
     directory.mkdir(parents=True,exist_ok=True)
     for size in ((512,512),(700,980),(1600,900)):
@@ -159,7 +159,7 @@ def test_import_cannot_read_private_host_paths_and_rejects_unsupported_files(hom
 
 
 def test_generated_ai_raster_layer_mode_from_local_model(home,monkeypatch):
-    from automoto import visual_tools
+    from mewlith import visual_tools
     out=home/"artifacts"/"real-model-output.png"
     image=io.BytesIO()
     Image.new("RGB",(640,640),(210,80,120)).save(image,format="PNG")
@@ -170,7 +170,7 @@ def test_generated_ai_raster_layer_mode_from_local_model(home,monkeypatch):
         if route=="/prompt":return {"prompt_id":run_id}
         if route=="/history/"+run_id:
             return {run_id:{"outputs":{"9":{"images":[
-               {"filename":"AutoMoto_01.png","subfolder":"","type":"output"}
+               {"filename":"Mewlith_01.png","subfolder":"","type":"output"}
             ]}}}}
         raise AssertionError(route)
     monkeypatch.setattr(visual_tools,"_json",fake_json)

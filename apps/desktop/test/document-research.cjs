@@ -4,7 +4,7 @@ const {readFileSync}=require("node:fs");
 const path=require("node:path");
 (async()=>{
  const src=readFileSync(path.resolve(__dirname,
-   "../../../automoto/web/static/document-research-model.js"),"utf8");
+   "../../../mewlith/web/static/document-research-model.js"),"utf8");
  const mod=await import("data:text/javascript;base64,"+Buffer.from(src).toString("base64"));
  const paths=[
    {path:"uploads/report.pdf",name:"report.pdf",kind:"pdf"},

@@ -10,13 +10,13 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
-const data = mkdtempSync(path.join(tmpdir(), 'automoto-e2e-'));
+const data = mkdtempSync(path.join(tmpdir(), 'mewlith-e2e-'));
 const out = process.env.UI_SHOTS || path.join(data, 'screenshots');
 mkdirSync(out, { recursive: true });
 const token = randomBytes(32).toString('hex');
 const base = 'http://127.0.0.1:8877';
-const server = spawn(process.env.PYTHON || 'python', ['-m', 'automoto', 'serve', '--no-browser', '--port', '8877'], {
-  cwd: root, env: { ...process.env, AUTOMOTO_DATA_DIR: data, AUTOMOTO_LAUNCH_TOKEN: token, AUTOMOTO_SANDBOX: 'local', AUTOMOTO_RATE_LIMIT: '10000' },
+const server = spawn(process.env.PYTHON || 'python', ['-m', 'mewlith', 'serve', '--no-browser', '--port', '8877'], {
+  cwd: root, env: { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000' },
   stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; server.stdout.on('data', d => log += d); server.stderr.on('data', d => log += d);
 const delay = ms => new Promise(r => setTimeout(r, ms));

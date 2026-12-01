@@ -1,9 +1,9 @@
 # Copy the Tauri installers to one folder with clear, URL-friendly release names and write SHA256SUMS.txt:
-#   AutoMoto-AI-Setup-5.6.0-beta.4-Windows-x64.exe (+ .sig)   the NSIS installer, for most people
-#   AutoMoto-AI-5.6.0-beta.4-Windows-x64.msi (+ .sig)         the MSI, for IT / all users
+#   Mewlith-Setup-5.6.0-beta.4-Windows-x64.exe (+ .sig)   the NSIS installer, for most people
+#   Mewlith-5.6.0-beta.4-Windows-x64.msi (+ .sig)         the MSI, for IT / all users
 # The names use the app version, so a beta is called a beta even where Windows needs a plain number (the MSI
-# product version is 5.6.0 for 5.6.0-beta.4). Releases up to 5.6.0-beta.3 used AutoMoto-AI_<ver>_x64-setup.exe
-# and AutoMoto-AI_<ver>_x64_en-US.msi; those stay as they are. The names come from scripts/ci/release_notes.py.
+# product version is 5.6.0 for 5.6.0-beta.4). Releases up to 5.6.0-beta.3 used Mewlith_<ver>_x64-setup.exe
+# and Mewlith_<ver>_x64_en-US.msi; those stay as they are. The names come from scripts/ci/release_notes.py.
 #   -HashOnly   only rewrite SHA256SUMS.txt (after Authenticode signing and/or updater .sig files)
 param([string]$Out = "out", [switch]$HashOnly)
 $ErrorActionPreference = "Stop"

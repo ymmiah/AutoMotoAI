@@ -1,6 +1,6 @@
 # Document Assistant v7 — Final Reliability and Acceptance Milestone
 
-**Scope:** This is the seventh and final planned Document Assistant development milestone. AutoMoto AI's broader modules remain independent. **Microsoft Store publication is expressly deferred.**
+**Scope:** This is the seventh and final planned Document Assistant development milestone. Mewlith's broader modules remain independent. **Microsoft Store publication is expressly deferred.**
 
 ## What is added
 

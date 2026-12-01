@@ -6,18 +6,18 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from automoto import developer_index as index, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_index as index, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/developer/studio/index"
-HEADERS = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+HEADERS = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v7-project"
     root.mkdir(parents=True)
     with index.LOCK:
@@ -138,7 +138,7 @@ def test_unsaved_buffer_outline_is_never_written_or_persisted(workspace):
     assert response.json()["symbols"][0]["name"] == "unsaved"
     assert source.read_bytes() == raw
     assert {x["name"] for x in request(client, "symbols", root).json()["items"]} == {"saved"}
-    assert not (root / ".automoto-index").exists()
+    assert not (root / ".mewlith-index").exists()
 
 
 def test_secret_generated_folders_binary_and_symlinks_are_excluded(workspace):

@@ -6,8 +6,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import datafiles, local_llm, providers, server, tenancy
-from automoto.providers import REGISTRY
+from mewlith import datafiles, local_llm, providers, server, tenancy
+from mewlith.providers import REGISTRY
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -26,7 +26,7 @@ def test_sqlite_names_with_quotes_are_quoted_not_injected(tmp_path):
 
 def test_launch_link_ignores_a_spoofed_host_header():
     c = TestClient(server.app)
-    r = c.post("/api/session/launch", headers={"X-AutoMoto-Token": server.SESSION_TOKEN, "Host": "testserver"})
+    r = c.post("/api/session/launch", headers={"X-Mewlith-Token": server.SESSION_TOKEN, "Host": "testserver"})
     assert r.status_code == 200
     url = r.json()["url"]
     assert url.startswith("http://127.0.0.1:") and "testserver" not in url and "?launch=" in url

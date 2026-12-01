@@ -1,4 +1,4 @@
-# AutoMoto AI - Invoice & Spreadsheet Intelligence V4
+# Mewlith - Invoice & Spreadsheet Intelligence V4
 
 **Fourth of eight planned development milestones. Not a public release or Microsoft Store publication.**
 

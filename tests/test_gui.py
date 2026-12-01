@@ -6,12 +6,12 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import policy, router, server, settings, tasks
-from automoto.conversations import Conversations, make_title
-from automoto.loop import AgentResult
-from automoto.providers import REGISTRY
+from mewlith import policy, router, server, settings, tasks
+from mewlith.conversations import Conversations, make_title
+from mewlith.loop import AgentResult
+from mewlith.providers import REGISTRY
 
-H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
@@ -140,7 +140,7 @@ def test_settings_validation_and_never_keys():
 
 
 def test_settings_api_and_approval_override(c, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_APPROVAL", "ask")
+    monkeypatch.setenv("MEWLITH_APPROVAL", "ask")
     assert c.get("/api/settings", headers=H).json()["effective_approval_mode"] == "ask"
     r = c.put("/api/settings", headers=H, json={"approval_mode": "readonly"})
     assert r.status_code == 200 and r.json()["effective_approval_mode"] == "readonly"
@@ -207,7 +207,7 @@ def test_gui_assets_and_csp(c):
                  "/static/vendor/hljs-dark.css", "/static/vendor/hljs-light.css"):
         assert c.get(path).status_code == 200, path
     js = c.get("/static/app.js").text
-    assert "sessionStorage" in js and "localStorage.setItem(\"automoto_keys\"" not in js
+    assert "sessionStorage" in js and "localStorage.setItem(\"mewlith_keys\"" not in js
     assert "Student of BCU, BSc Computing Top-Up (Hons)" in js
 
 

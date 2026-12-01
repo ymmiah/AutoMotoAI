@@ -2,8 +2,8 @@
 
 import pytest
 
-from automoto import providers, router
-from automoto.providers import REGISTRY, ProviderError
+from mewlith import providers, router
+from mewlith.providers import REGISTRY, ProviderError
 
 ALL_KEYS = [k for p in REGISTRY.values() for k in p.env_keys]
 IMG = {"type": "image_url", "image_url": {"url": "data:image/png;base64,iVBORw0KGgo="}}
@@ -179,7 +179,7 @@ def test_anthropic_image_conversion():
 
 
 def test_recommended_provider_flags_come_from_the_registry():
-    from automoto.providers import REGISTRY
+    from mewlith.providers import REGISTRY
 
     picks = {p.id for p in REGISTRY.values() if p.recommended}
     assert picks == {"nim", "local"}  # one cloud, one offline; change in providers.py only
