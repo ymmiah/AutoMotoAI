@@ -10,19 +10,19 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_logic as logic
-from automoto import sandbox, server
+from mewlith import developer_logic as logic
+from mewlith import sandbox, server
 
 BASE = "/api/developer/studio/logic"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 FIXTURE = Path(__file__).parent / "fixtures" / "v31-logic"
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v31-logic"
     shutil.copytree(FIXTURE, root)
     return TestClient(server.app), root
@@ -115,7 +115,7 @@ def test_symlink_manifests_or_fixtures_refused(project, tmp_path, name):
 def test_auth_and_hosted_denied(project, monkeypatch):
     client, root = project
     assert client.get(BASE + "/inspect", params={"project": str(root)}).status_code in (401, 403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401, 403, 404)
 
 @pytest.mark.parametrize("task,tool,args", [
@@ -197,7 +197,7 @@ def test_wrong_marker_is_failure(project, monkeypatch):
     ("lisp_test", "sbcl"), ("scheme_test", "guile"),
     ("prolog_test", "swipl")])
 def test_real_interpreter_on_disposable_ci(project, task, tool):
-    if os.getenv("AUTOMOTO_V31_REAL_TOOL_TESTS") != "1":
+    if os.getenv("MEWLITH_V31_REAL_TOOL_TESTS") != "1":
         pytest.skip("Real V31 toolchains are opt-in on disposable CI runners")
     client, root = project
     trust(client, root)

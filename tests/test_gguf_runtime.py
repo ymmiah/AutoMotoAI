@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import gguf_runtime, server, settings
+from mewlith import gguf_runtime, server, settings
 
 
 @pytest.fixture(autouse=True)
@@ -128,7 +128,7 @@ def test_pull_refuses_a_model_the_machine_cannot_run(monkeypatch):
 
 def test_help_and_import_endpoints():
     client = TestClient(server.app)
-    headers = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    headers = {"X-Mewlith-Token": server.SESSION_TOKEN}
     guide = client.get("/api/help", headers=headers).json()
     ids = {item["id"] for item in guide["settings"]}
     assert {"approval", "offline-only", "folders", "provider-order", "theme"} <= ids

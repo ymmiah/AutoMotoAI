@@ -99,7 +99,7 @@ struct NewCommand: AsyncParsableCommand {
             ),
 
             (
-                "automoto-ios.yml",
+                "mewlith-ios.yml",
                 """
                 version: 1
                 bundleID: com.example.\(name)

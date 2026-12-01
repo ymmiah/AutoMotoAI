@@ -54,9 +54,9 @@ cd AutoMotoAI
 Then add a free key ([GUI guide, step 2](GUI-GUIDE.md#2-add-a-free-ai-key)) and start it:
 
 ```bash
-automoto serve
+mewlith serve
 ```
 
-![The AutoMoto home screen](gui-guide/02-home.png)
+![The Mewlith home screen](gui-guide/02-home.png)
 
 Source code, releases and issues: [github.com/ymmiah/AutoMotoAI](https://github.com/ymmiah/AutoMotoAI).

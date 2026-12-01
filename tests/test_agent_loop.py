@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from automoto import router, sandbox
-from automoto.loop import Agent
-from automoto.memory import Memory
-from automoto.providers import REGISTRY, ProviderError
+from mewlith import router, sandbox
+from mewlith.loop import Agent
+from mewlith.memory import Memory
+from mewlith.providers import REGISTRY, ProviderError
 
 
 @pytest.fixture(autouse=True)
@@ -58,7 +58,7 @@ def test_native_tool_loop_runs_tools_and_feeds_results_back():
 
 
 def test_text_fallback_parses_json_tool_blocks(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_TOOL_MODE", "text")
+    monkeypatch.setenv("MEWLITH_TOOL_MODE", "text")
     block = '```tool\n{"name": "list_dir", "arguments": {"path": "."}}\n```'
     log = []
     res = agent(scripted((block, []), ("done", []), log=log)).run("list files")
@@ -78,7 +78,7 @@ def test_native_rejection_retries_same_model_in_text_mode():
 
 def test_failover_mid_loop_keeps_history(monkeypatch):
     monkeypatch.setenv("GROQ_API_KEY", "test-q")
-    monkeypatch.setenv("AUTOMOTO_RETRIES", "0")  # a 429 (rate-limited key) then fails over to the next provider
+    monkeypatch.setenv("MEWLITH_RETRIES", "0")  # a 429 (rate-limited key) then fails over to the next provider
     log = []
     replies = [("", [call("remember", fact="likes tea")]),
                ProviderError("x", "429", status=429),  # rate-limited key: straight to the next provider
@@ -157,7 +157,7 @@ def test_memory_and_skills_are_in_system_prompt(tmp_path):
     m = Memory()
     m.remember("Yasin studies at BCU")
     log = []
-    from automoto import skills
+    from mewlith import skills
     sk = skills.discover()
     Agent(memory=m, skills=sk, transport=scripted(("hi", []), log=log)).run("hello")
     system = log[0]["messages"][0]["content"]
@@ -165,7 +165,7 @@ def test_memory_and_skills_are_in_system_prompt(tmp_path):
 
 
 def test_render_roundtrip_formats():
-    from automoto import providers, toolcalls
+    from mewlith import providers, toolcalls
 
     hist = [{"role": "system", "content": "s"}, {"role": "user", "content": "u"},
             {"role": "assistant", "content": "", "tool_calls": [call("list_dir", path=".")]},
@@ -214,7 +214,7 @@ def test_nudge_is_limited_and_plain_answers_are_final():
 
 
 def test_final_answer_with_a_list_after_a_colon_is_not_nudged():
-    from automoto.loop import _announces_action
+    from mewlith.loop import _announces_action
     assert not _announces_action("Saved 3 tips to `notes/tips.md`:\n\n1. Plan\n2. Practise\n3. Rest\n\nOpen Files to download it.")
     assert _announces_action("The plan is ready. Here is what I'll do next:")
     assert _announces_action("Now I'll create the document.")

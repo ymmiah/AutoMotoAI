@@ -42,9 +42,11 @@ struct PackOperation {
         d.out.print("Planning...")
 
         let schema: PackSchema
-        let preferred = URL(fileURLWithPath: "automoto-ios.yml")
+        let preferred = URL(fileURLWithPath: "mewlith-ios.yml")
+        let legacy = URL(fileURLWithPath: "automoto-ios.yml")
         let fallback = URL(fileURLWithPath: "xtool.yml")
-        let configPath = FileManager.default.fileExists(atPath: preferred.path) ? preferred : fallback
+        let configPath = FileManager.default.fileExists(atPath: preferred.path) ? preferred
+            : FileManager.default.fileExists(atPath: legacy.path) ? legacy : fallback
         if FileManager.default.fileExists(atPath: configPath.path) {
             schema = try await PackSchema(url: configPath)
         } else {

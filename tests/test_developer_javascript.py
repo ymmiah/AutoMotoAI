@@ -11,21 +11,21 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from automoto import developer_adapters as adapters
-from automoto import developer_javascript as js
-from automoto import sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_adapters as adapters
+from mewlith import developer_javascript as js
+from mewlith import sandbox, server
+from mewlith.hosted import path_allowed
 
-H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/javascript"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "v13-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "v13-workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "v13-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "v13-workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v13-javascript"
     (root/"src").mkdir(parents=True)
     (root/"package.json").write_text(json.dumps({

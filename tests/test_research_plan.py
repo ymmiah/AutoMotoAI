@@ -8,10 +8,10 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from automoto import research_plan, research_studio, sandbox, server
+from mewlith import research_plan, research_studio, sandbox, server
 
 BASE = "/api/research/studio/plan"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 QUESTION = "What does the audited release process report about deployment security risk?"
 TEXT = ("The audited release process reported that deployment security risk was "
         "reduced through an independent evidence review. ") * 6
@@ -19,9 +19,9 @@ TEXT = ("The audited release process reported that deployment security risk was 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "research-plan-home"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "research-plan-home"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     # The plan router is new in V1; the main agent wires it into server.py.
     # Tests mount it here so the plan module is verified on its own.
     app = FastAPI()
@@ -170,7 +170,7 @@ def test_plan_is_tenant_isolated(client, tmp_path, monkeypatch):
     assert response.status_code == 200, response.text
     rel = response.json()["path"]
     saved = sandbox.default_root() / rel
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "second-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "second-workspace"))
     assert client.get(BASE + "/list", headers=AUTH).json()["plans"] == []
     assert client.get(BASE + "/open", headers=AUTH,
                       params={"path": rel}).status_code == 404

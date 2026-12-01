@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V11: TeX Build & PDF Preview
+# Mewlith — Developer Studio V11: TeX Build & PDF Preview
 
 **Milestone:** Phase 3, V11/64 · [V11 Notion milestone](https://app.notion.com/p/4131cc3365d681ed8456ce2462e2ac9d).
 
@@ -18,7 +18,7 @@ V11 adds a consent-controlled local TeX compiler lifecycle, ephemeral PDF previe
 6. Capture bounded output and derive basic compiler diagnostics, including file/line errors and common warnings. A successful output must be a bounded ordinary PDF file with PDF header and EOF marker. Invalid PDFs are rejected. Sources stay in their original folders; temporary build files are deleted after execution.
 7. Keep the PDF bytes and available SyncTeX pins **only in memory** for a short time. The preview is returned through a separately authenticated POST request and displayed using a local Blob URL. The UI can open it in a separate viewer or save a copy when explicitly requested.
 
-**No source files are rewritten by the AutoMoto build manager.** However, the approved TeX engine still runs with the current OS-user permissions and could directly read, write or send other host files through engine bugs, supported TeX features or subprocesses. V11 does not prove that all host files remain unchanged. Compile only trusted, reviewed source and dependencies.
+**No source files are rewritten by the Mewlith build manager.** However, the approved TeX engine still runs with the current OS-user permissions and could directly read, write or send other host files through engine bugs, supported TeX features or subprocesses. V11 does not prove that all host files remain unchanged. Compile only trusted, reviewed source and dependencies.
 
 ### Fixed compiler options
 

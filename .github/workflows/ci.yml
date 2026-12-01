@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      AUTOMOTO_WORKSPACE: ${{ github.workspace }}/visual-workspace
+      MEWLITH_WORKSPACE: ${{ github.workspace }}/visual-workspace
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: success()
         with:
-          name: automoto-visual-showcase
+          name: mewlith-visual-showcase
           path: visual-workspace/showcase/*
           if-no-files-found: error
 
@@ -59,12 +59,12 @@ jobs:
         run: python -m pytest -q
       - name: CLI smoke
         run: |
-          python -m automoto --version
-          python -m automoto tools
-          python -m automoto skills
-          python -m automoto routines list
-          python -m automoto apps
-          python -m automoto mcp
+          python -m mewlith --version
+          python -m mewlith tools
+          python -m mewlith skills
+          python -m mewlith routines list
+          python -m mewlith apps
+          python -m mewlith mcp
 
   ui:
     runs-on: ubuntu-latest
@@ -84,7 +84,7 @@ jobs:
           python -m pip install .
           # Check the installed wheel from outside the repository, so source
           # checkout files cannot mask missing Monaco package-data assets.
-          (cd "$RUNNER_TEMP" && python -c "from importlib.resources import files; import json; root=files('automoto').joinpath('web/static/vendor/monaco'); m=json.loads(root.joinpath('manifest.json').read_text()); assert m['version']=='0.57.0'; assert all(root.joinpath(n).is_file() for n in ('monaco.js','monaco.css','editor.worker.js','ts.worker.js','json.worker.js','css.worker.js','html.worker.js','MONACO-LICENSE.txt','DOMPURIFY-LICENSE.txt'))")
+          (cd "$RUNNER_TEMP" && python -c "from importlib.resources import files; import json; root=files('mewlith').joinpath('web/static/vendor/monaco'); m=json.loads(root.joinpath('manifest.json').read_text()); assert m['version']=='0.57.0'; assert all(root.joinpath(n).is_file() for n in ('monaco.js','monaco.css','editor.worker.js','ts.worker.js','json.worker.js','css.worker.js','html.worker.js','MONACO-LICENSE.txt','DOMPURIFY-LICENSE.txt'))")
           cd apps/desktop
           npm ci --no-fund --no-audit
           # GitHub's runner already provides Chromium's core shared libraries.
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: automoto-ui-screenshots
+          name: mewlith-ui-screenshots
           path: ui-screenshots/*.png
           if-no-files-found: ignore
 
@@ -131,21 +131,21 @@ jobs:
           pip install -r requirements.lock
       - name: Office tests (no skips allowed)
         run: |
-          python -c "from automoto import office; assert office.lo_available(), 'LibreOffice not detected'"
+          python -c "from mewlith import office; assert office.lo_available(), 'LibreOffice not detected'"
           python -m pytest -q -rs tests/test_office.py
       - name: Build and render a premium visual PowerPoint sample
         run: |
           python -m pytest -q --basetemp "$RUNNER_TEMP/visual-tests" tests/test_visual_design.py::test_editable_premium_deck_and_dark_theme_contrast
           mkdir -p visual-preview
           # Tests isolate the workspace under pytest's temp directory, never under the runner's home.
-          python -c "import os, shutil; from pathlib import Path; root = Path(os.environ['RUNNER_TEMP']) / 'visual-tests'; matches = list(root.rglob('premium-regression.pptx')); assert len(matches) == 1, 'expected one premium-regression.pptx under %s, found %s' % (root, matches); shutil.copyfile(matches[0], 'visual-preview/AutoMoto-premium-visual-demo.pptx')"
-          libreoffice -env:UserInstallation=file:///tmp/automoto-visual-preview --headless --convert-to pdf --outdir visual-preview visual-preview/AutoMoto-premium-visual-demo.pptx
-          test -s visual-preview/AutoMoto-premium-visual-demo.pdf
-          pdftoppm -f 1 -l 5 -png -r 70 visual-preview/AutoMoto-premium-visual-demo.pdf visual-preview/slide
+          python -c "import os, shutil; from pathlib import Path; root = Path(os.environ['RUNNER_TEMP']) / 'visual-tests'; matches = list(root.rglob('premium-regression.pptx')); assert len(matches) == 1, 'expected one premium-regression.pptx under %s, found %s' % (root, matches); shutil.copyfile(matches[0], 'visual-preview/Mewlith-premium-visual-demo.pptx')"
+          libreoffice -env:UserInstallation=file:///tmp/mewlith-visual-preview --headless --convert-to pdf --outdir visual-preview visual-preview/Mewlith-premium-visual-demo.pptx
+          test -s visual-preview/Mewlith-premium-visual-demo.pdf
+          pdftoppm -f 1 -l 5 -png -r 70 visual-preview/Mewlith-premium-visual-demo.pdf visual-preview/slide
           test -s visual-preview/slide-1.png
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: automoto-premium-visual-demo
+          name: mewlith-premium-visual-demo
           path: visual-preview/*
           if-no-files-found: error
       - name: Archives, WordPress and data files (real php -l, 7-Zip, Parquet)
@@ -175,7 +175,7 @@ jobs:
           pip-audit -r requirements.lock
           pip-audit -r requirements.txt
       - name: bandit (medium+ severity)
-        run: bandit -q -r automoto -ll
+        run: bandit -q -r mewlith -ll
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "20"
@@ -224,7 +224,7 @@ jobs:
         run: npm run package
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: automoto-ai-vsix
+          name: mewlith-vsix
           path: apps/vscode/*.vsix
 
   docker:
@@ -236,33 +236,33 @@ jobs:
         with:
           persist-credentials: false
       - name: Build image
-        run: docker build -t automoto:ci .
+        run: docker build -t mewlith:ci .
       - name: Run and smoke-test hosted mode
         run: |
-          docker run -d --name am -p 8765:8765 -e AUTOMOTO_ADMIN_USER=owner -e AUTOMOTO_ADMIN_PASSWORD=ci-only-pass-123 -e AUTOMOTO_COOKIE_SECURE=0 automoto:ci
+          docker run -d --name am -p 8765:8765 -e MEWLITH_ADMIN_USER=owner -e MEWLITH_ADMIN_PASSWORD=ci-only-pass-123 -e MEWLITH_COOKIE_SECURE=0 mewlith:ci
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
           curl -fs http://127.0.0.1:8765/api/auth/info | grep -q '"signup":"invite"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/settings)" = "401"
           test "$(docker exec am id -u)" = "10001"
           docker logs am | grep -q "Created the first admin 'owner'"
-          docker exec am python -m automoto admin list | grep -q owner
+          docker exec am python -m mewlith admin list | grep -q owner
           docker exec am sh -c 'command -v pdftotext && command -v php && command -v 7z'
       - name: Single-user mode in Docker (host network) and Docker Compose
         run: |
-          docker run -d --name solo --network host -e AUTOMOTO_MODE=local -e AUTOMOTO_HOST=127.0.0.1 -e PORT=8766 automoto:ci
+          docker run -d --name solo --network host -e MEWLITH_MODE=local -e MEWLITH_HOST=127.0.0.1 -e PORT=8766 mewlith:ci
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:8766/api/health && break; sleep 1; done
-          link=$(docker exec solo python -m automoto open --print)
+          link=$(docker exec solo python -m mewlith open --print)
           test "$(curl -s -o /dev/null -c jar -w '%{http_code}' "$link")" = "303"
           test "$(curl -s -o /dev/null -b jar -w '%{http_code}' http://127.0.0.1:8766/api/agent/info)" = "200"
           docker rm -f solo am
-          printf 'AUTOMOTO_ADMIN_USER=owner\nAUTOMOTO_ADMIN_PASSWORD=ci-only-pass-123\n' > .env
+          printf 'MEWLITH_ADMIN_USER=owner\nMEWLITH_ADMIN_PASSWORD=ci-only-pass-123\n' > .env
           docker compose up -d --build
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://127.0.0.1:8765' -H 'Content-Type: application/json' -d '{"username":"owner","password":"ci-only-pass-123"}' http://127.0.0.1:8765/api/auth/login)" = "200"
           docker compose down
           docker compose up -d
           for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
-          docker compose exec -T automoto python -m automoto admin list | grep -q owner
+          docker compose exec -T mewlith python -m mewlith admin list | grep -q owner
           docker compose down -v
 
   install:
@@ -297,23 +297,23 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           bash scripts/install.sh --yes
-          ~/.local/bin/automoto --version | grep -x "5.5.0"
+          ~/.local/bin/mewlith --version | grep -x "5.5.0"
           bash scripts/install.sh --from-source --yes
-          ~/.local/bin/automoto status | tee status.txt || true
-          grep -q "^Settings read from: .*/\.automoto/\.env$" status.txt
-          test "$(stat -c %a ~/.automoto/.env 2>/dev/null || stat -f %Lp ~/.automoto/.env)" = "600"
+          ~/.local/bin/mewlith status | tee status.txt || true
+          grep -q "^Settings read from: .*/\.mewlith/\.env$" status.txt
+          test "$(stat -c %a ~/.mewlith/.env 2>/dev/null || stat -f %Lp ~/.mewlith/.env)" = "600"
       - name: install.sh - run the server and sign in
         if: runner.os != 'Windows'
         run: |
-          ~/.local/bin/automoto serve --no-browser --port 8799 > serve.log 2>&1 &
+          ~/.local/bin/mewlith serve --no-browser --port 8799 > serve.log 2>&1 &
           for i in $(seq 1 40); do curl -fs http://127.0.0.1:8799/api/health && break; sleep 1; done
-          link=$(~/.local/bin/automoto open --print)
+          link=$(~/.local/bin/mewlith open --print)
           test "$(curl -s -o /dev/null -c jar -w '%{http_code}' "$link")" = "303"
           test "$(curl -s -o /dev/null -b jar -w '%{http_code}' http://127.0.0.1:8799/api/status)" = "200"
-          ~/.local/bin/automoto serve --no-browser --port 8799 2>&1 | grep -q "already in use"
+          ~/.local/bin/mewlith serve --no-browser --port 8799 2>&1 | grep -q "already in use"
           kill %1
           bash scripts/install.sh --uninstall
-          test ! -e ~/.local/bin/automoto && test -f ~/.automoto/.env
+          test ! -e ~/.local/bin/mewlith && test -f ~/.mewlith/.env
       - name: install.ps1 - release wheel (Windows PowerShell 5.1), then this source (PowerShell 7)
         if: runner.os == 'Windows'
         shell: pwsh
@@ -323,18 +323,18 @@ jobs:
           if ($LASTEXITCODE) { exit 1 }
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -Yes
           if ($LASTEXITCODE) { exit 1 }
-          $am = Join-Path $env:LOCALAPPDATA "automoto-ai\bin\automoto.cmd"
+          $am = Join-Path $env:LOCALAPPDATA "mewlith\bin\mewlith.cmd"
           $v = & $am --version; if ($v -ne "5.5.0") { throw "version $v" }
           ./scripts/install.ps1 -FromSource -Yes
           $s = (& $am status) -join "`n"; $s
-          if ($s -notmatch "Settings read from: .*\.automoto\\\.env") { throw "the .env in the data folder was not read" }
+          if ($s -notmatch "Settings read from: .*\.mewlith\\\.env") { throw "the .env in the data folder was not read" }
           if (-not ([Environment]::GetEnvironmentVariable("Path", "User") -split ";" -contains (Split-Path $am))) { throw "not on PATH" }
-          exit 0   # `automoto status` exits 1 when no AI key is set, which is expected here
+          exit 0   # `mewlith status` exits 1 when no AI key is set, which is expected here
       - name: install.ps1 - run the server and sign in
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $am = Join-Path $env:LOCALAPPDATA "automoto-ai\bin\automoto.cmd"
+          $am = Join-Path $env:LOCALAPPDATA "mewlith\bin\mewlith.cmd"
           $p = Start-Process -FilePath $am -ArgumentList "serve","--no-browser","--port","8799" -PassThru -WindowStyle Hidden
           $ok = $false
           foreach ($i in 1..40) { try { Invoke-RestMethod http://127.0.0.1:8799/api/health | Out-Null; $ok = $true; break } catch { Start-Sleep 1 } }
@@ -348,7 +348,7 @@ jobs:
           $busy = (& $am serve --no-browser --port 8799 2>&1 | ForEach-Object { "$_" }) -join "`n"
           $ErrorActionPreference = "Stop"
           if ($busy -notmatch "already in use") { throw "no port-in-use message: $busy" }
-          Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "automoto" -and $_.CommandLine -match "8799" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+          Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "mewlith" -and $_.CommandLine -match "8799" } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
           ./scripts/install.ps1 -Uninstall
           if (Test-Path $am) { throw "still installed" }
           exit 0   # the deliberate port-in-use run above left $LASTEXITCODE = 1
@@ -361,7 +361,7 @@ jobs:
           if ($ok) { "autostart verified: the server answered on 8765" }
           else {
             "::warning::autostart registered but the server did not start on this runner (no interactive session / user bus)"
-            if ($IsWindows) { Get-ScheduledTask -TaskName "AutoMoto AI" | Get-ScheduledTaskInfo | Format-List | Out-String }
+            if ($IsWindows) { Get-ScheduledTask -TaskName "Mewlith" | Get-ScheduledTaskInfo | Format-List | Out-String }
           }
           if ($IsWindows) { ./scripts/install.ps1 -Uninstall } else { bash scripts/install.sh --uninstall }
-          if ($IsWindows -and (Get-ScheduledTask -TaskName "AutoMoto AI" -ErrorAction SilentlyContinue)) { throw "task not removed" }
+          if ($IsWindows -and (Get-ScheduledTask -TaskName "Mewlith" -ErrorAction SilentlyContinue)) { throw "task not removed" }

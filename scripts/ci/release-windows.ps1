@@ -19,7 +19,7 @@ foreach ($pair in @(@("nsis", $nsis[0]), @("msi", $msi[0]))) {
 $plat["windows-x86_64"] = $plat["windows-x86_64-nsis"]
 $manifest = [ordered]@{
   version = $ver
-  notes = "AutoMoto AI $ver - see https://github.com/$Repo/blob/main/CHANGELOG.md"
+  notes = "Mewlith $ver - see https://github.com/$Repo/blob/main/CHANGELOG.md"
   pub_date = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
   platforms = $plat
 }

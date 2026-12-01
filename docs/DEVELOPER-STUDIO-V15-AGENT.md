@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V15: SQL, Data, GraphQL & Central Agent Integration
+# Mewlith — Developer Studio V15: SQL, Data, GraphQL & Central Agent Integration
 
 **Milestone:** Phase 4, V15 of 64: https://app.notion.com/p/4131cc3365d681d480eaef9944de042d
 

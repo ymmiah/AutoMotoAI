@@ -1,4 +1,4 @@
-# AutoMoto AI — Invoice & Spreadsheet Intelligence v3
+# Mewlith — Invoice & Spreadsheet Intelligence v3
 
 **Milestone 3 of the approved eight-version development roadmap**. This is development, not a Microsoft Store release.
 

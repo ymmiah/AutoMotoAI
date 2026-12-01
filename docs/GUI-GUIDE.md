@@ -1,6 +1,6 @@
-# AutoMoto AI — step-by-step GUI guide
+# Mewlith — step-by-step GUI guide
 
-This guide takes you from nothing to using every page of the AutoMoto web app, the VS Code panel and the
+This guide takes you from nothing to using every page of the Mewlith web app, the VS Code panel and the
 hosted (multi-user) mode. Every command sits in its own box. On GitHub and on the
 [docs site](https://ymmiah.github.io/AutoMotoAI/GUI-GUIDE.html), hover over a box and click the **copy icon** in its
 top-right corner, then paste it into your terminal.
@@ -9,7 +9,7 @@ top-right corner, then paste it into your terminal.
 > This guide is the long version, page by page. **5.6.0** is the current stable release. On Windows,
 > [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
 
-**Contents:** [0 The Windows app](#0-the-windows-app) · [1 Install](#1-install) · [2 Add a free AI key](#2-add-a-free-ai-key) · [3 Start AutoMoto](#3-start-automoto) ·
+**Contents:** [0 The Windows app](#0-the-windows-app) · [1 Install](#1-install) · [2 Add a free AI key](#2-add-a-free-ai-key) · [3 Start Mewlith](#3-start-mewlith) ·
 [4 Open the app](#4-open-the-app-one-time-sign-in-link) · [5 The screen](#5-a-quick-tour-of-the-screen) ·
 [6 Agent tasks and approvals](#6-give-the-agent-a-task-and-approve-its-steps) · [7 Chat mode](#7-chat-mode-quick-answers-no-tools) ·
 [8 Tasks](#8-tasks-page) · [9 Files](#9-files-upload-preview-csv-archives) · [10 Office documents](#10-word-excel-powerpoint-and-pdf) ·
@@ -27,8 +27,8 @@ top-right corner, then paste it into your terminal.
 
 ## 0. The Windows app
 
-The **AutoMoto AI app for Windows** installs like any other program and opens in **its own window frame**: Menu, the AutoMoto name, and minimize, maximize and close. It is not the standard Windows title bar. Drag that bar to move the window; **Win+Z** snaps it. The same three-pane layout and **File / Edit / View / Help** menus also appear in the browser and in the macOS and Linux apps, which keep their native window buttons. It opens
-on a sign-in screen with two choices: **your AutoMoto account** (the same chats, files and usage time on every
+The **Mewlith app for Windows** installs like any other program and opens in **its own window frame**: Menu, the Mewlith name, and minimize, maximize and close. It is not the standard Windows title bar. Drag that bar to move the window; **Win+Z** snaps it. The same three-pane layout and **File / Edit / View / Help** menus also appear in the browser and in the macOS and Linux apps, which keep their native window buttons. It opens
+on a sign-in screen with two choices: **your Mewlith account** (the same chats, files and usage time on every
 device) or **Local mode** (just this PC, no account). Please report problems at <https://github.com/ymmiah/AutoMotoAI/issues>.
 
 **Step 0.1 (recommended)** — install from the Microsoft Store: [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
@@ -37,18 +37,18 @@ and the Store updates the app for you.
 
 **Step 0.1b (advanced)** — if you cannot use the Store, download the direct installer from the
 [v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0):
-`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` (installs just for you, no admin) or
-`AutoMoto-AI-5.6.0-Windows-x64.msi` (for all users; needs admin). These files may show a SmartScreen
+`Mewlith-Setup-5.6.0-Windows-x64.exe` (installs just for you, no admin) or
+`Mewlith-5.6.0-Windows-x64.msi` (for all users; needs admin). These files may show a SmartScreen
 warning until they are signed. If they do, click **More info → Run anyway**.
 (Why: [WINDOWS-DISTRIBUTION.md](WINDOWS-DISTRIBUTION.md).) You can check the download first against
 `SHA256SUMS.txt` on the release page:
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
+(Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.0-Windows-x64.exe").Hash
 ```
 
-**Step 0.2** — open **AutoMoto AI** from the Start menu, then **sign in**. Type the **server address** your admin gave you (for example
-`https://automoto.example.org`; it must start with `https://` unless it's on this PC), your **username** and
+**Step 0.2** — open **Mewlith** from the Start menu, then **sign in**. Type the **server address** your admin gave you (for example
+`https://mewlith.example.org`; it must start with `https://` unless it's on this PC), your **username** and
 **password**. Open *This device's name* to call it something you'll recognise, like *Amira's Windows PC*, then
 click **Sign in**.
 
@@ -57,7 +57,7 @@ click **Sign in**.
 Your password goes once to the server and is never saved. The app keeps a **device key** in Windows Credential
 Manager instead, so next time it opens straight into your account.
 
-**Step 0.4** — you're in. It's the same AutoMoto you know from the browser, with your chats in the sidebar.
+**Step 0.4** — you're in. It's the same Mewlith you know from the browser, with your chats in the sidebar.
 
 ![Signed in: the account's chats in the app](gui-guide/61-app-signed-in.png)
 
@@ -80,12 +80,12 @@ shared PC):
 
 ![Admin → Signed-in apps](gui-guide/64-admin-signed-in-apps.png)
 
-**Step 0.7** — Local mode (no account). Click **Start local mode** on the sign-in screen. It needs the AutoMoto
+**Step 0.7** — Local mode (no account). Click **Start local mode** on the sign-in screen. It needs the Mewlith
 engine on this PC; if it isn't installed, click **Install the local engine** (it opens PowerShell and runs the
 official installer that ships inside the app), add a free AI key when it asks, then click **Start local mode** again.
 The app starts the engine for you and stops it when you close the window.
 
-**Useful menu items** (**Menu** on the window bar, and the AutoMoto menu): *Switch Local / Cloud / Server* (`Ctrl+Shift+H`), *Reload* (`Ctrl+R`),
+**Useful menu items** (**Menu** on the window bar, and the Mewlith menu): *Switch Local / Cloud / Server* (`Ctrl+Shift+H`), *Reload* (`Ctrl+R`),
 *Check for updates…*, *Sign out of this device*. **Help** has this guide (`F1`) and the local engine's log.
 
 **Updates** — the beta app follows the **beta channel**: it checks for new beta builds when it starts and asks before installing a new version. Every update
@@ -106,7 +106,7 @@ The full guide for every system is **[INSTALL.md](INSTALL.md)**. These are the s
 cd $HOME
 ```
 
-**Step 1.2** — download AutoMoto:
+**Step 1.2** — download Mewlith:
 
 ```powershell
 git clone https://github.com/ymmiah/AutoMotoAI
@@ -124,7 +124,7 @@ cd AutoMotoAI
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1
 ```
 
-Close PowerShell and open a **new** window so the `automoto` command is found.
+Close PowerShell and open a **new** window so the `mewlith` command is found.
 
 ### macOS and Linux (Terminal)
 
@@ -134,7 +134,7 @@ Close PowerShell and open a **new** window so the `automoto` command is found.
 cd ~
 ```
 
-**Step 1.2** — download AutoMoto:
+**Step 1.2** — download Mewlith:
 
 ```bash
 git clone https://github.com/ymmiah/AutoMotoAI
@@ -170,28 +170,28 @@ Prefer Docker? See [INSTALL.md → Docker](INSTALL.md#6-docker-and-docker-compos
 
 ## 2. Add a free AI key
 
-AutoMoto needs at least one AI key. **NVIDIA NIM** is free: go to <https://build.nvidia.com>, sign in and click
+Mewlith needs at least one AI key. **NVIDIA NIM** is free: go to <https://build.nvidia.com>, sign in and click
 **Get API Key**. (Google Gemini, Groq and OpenRouter also have free tiers — see
 [INSTALL.md → Get a free AI key](INSTALL.md#2-get-a-free-ai-key).)
 
-The installer created a private settings file, `~/.automoto/.env`. Open it:
+The installer created a private settings file, `~/.mewlith/.env`. Open it:
 
 Windows (PowerShell):
 
 ```powershell
-notepad "$env:USERPROFILE\.automoto\.env"
+notepad "$env:USERPROFILE\.mewlith\.env"
 ```
 
 macOS:
 
 ```bash
-open -e ~/.automoto/.env
+open -e ~/.mewlith/.env
 ```
 
 Linux:
 
 ```bash
-nano ~/.automoto/.env
+nano ~/.mewlith/.env
 ```
 
 Add this line with **your** key, save and close the file:
@@ -200,39 +200,39 @@ Add this line with **your** key, save and close the file:
 NVIDIA_API_KEY=nvapi-paste-your-key-here
 ```
 
-Check that AutoMoto found it (you should see ✅ next to *NVIDIA NIM*):
+Check that Mewlith found it (you should see ✅ next to *NVIDIA NIM*):
 
 ```bash
-automoto status
+mewlith status
 ```
 
-> **Keep keys secret.** Never paste a key into a chat, an issue, a screenshot or a Git commit. AutoMoto's agent
-> can never read the `.automoto` folder.
+> **Keep keys secret.** Never paste a key into a chat, an issue, a screenshot or a Git commit. Mewlith's agent
+> can never read the `.mewlith` folder.
 
 ---
 
-## 3. Start AutoMoto
+## 3. Start Mewlith
 
 Start the server:
 
 ```bash
-automoto serve
+mewlith serve
 ```
 
 It prints something like this and opens your browser:
 
 ```text
-AutoMoto AI v5.6.0b3 "Agent" -> http://127.0.0.1:8765/
+Mewlith v5.6.0b3 "Agent" -> http://127.0.0.1:8765/
 Open (one-time link): http://127.0.0.1:8765/?launch=…
-Workspace: ~/.automoto/workspace  ·  sandbox: local  ·  approvals: ask  ·  routines: on
+Workspace: ~/.mewlith/workspace  ·  sandbox: local  ·  approvals: ask  ·  routines: on
 ```
 
-Leave this window open while you use AutoMoto. Press **Ctrl+C** in it to stop the server.
+Leave this window open while you use Mewlith. Press **Ctrl+C** in it to stop the server.
 
 Port 8765 already in use? Start on another port:
 
 ```bash
-automoto serve --port 8766
+mewlith serve --port 8766
 ```
 
 ---
@@ -249,13 +249,13 @@ it for you. If you closed the tab, or you see this *locked* page:
 **Step 4.2** — open the app with a fresh link:
 
 ```bash
-automoto open
+mewlith open
 ```
 
 No browser on that machine (SSH, Docker, a server)? Print the link instead and paste it into your browser:
 
 ```bash
-automoto open --print
+mewlith open --print
 ```
 
 ---
@@ -268,7 +268,7 @@ automoto open --print
 |---|---|
 | **New chat** (top left) | Starts a fresh conversation (`Ctrl+N`, or `Ctrl+Shift+O` in Chrome). |
 | **Search chats** | Finds old chats by title (`Ctrl+K` opens the command palette). |
-| **Tasks · Memory · Routines · Files · Settings** | The pages, explained below. (Tools and Skills are under **Settings → Advanced**: you never need to pick them, AutoMoto does.) |
+| **Tasks · Memory · Routines · Files · Settings** | The pages, explained below. (Tools and Skills are under **Settings → Advanced**: you never need to pick them, Mewlith does.) |
 | **Help / Guide** | Opens this guide in a new tab. |
 | **Chats** | Your saved conversations. Hover one to rename ✎ or delete 🗑. |
 | **Agent / Chat** (top) | *Agent* uses tools step by step; *Chat* gives a plain answer with no tools. |
@@ -291,7 +291,7 @@ Create a file notes/study-tips.md with 3 short study tips for a computing studen
 
 ![Typing a goal in Agent mode](gui-guide/03-type-a-goal.png)
 
-**Step 6.3** — press **Enter**. AutoMoto works out what kind of task it is (a Word report, a spreadsheet, a zip,
+**Step 6.3** — press **Enter**. Mewlith works out what kind of task it is (a Word report, a spreadsheet, a zip,
 code…), picks only the tools it needs and shows each step in plain words, like *Writing your Word document* or
 *Reading your slides*. Click a step to see the details (the tool name and its arguments).
 
@@ -400,13 +400,13 @@ Turn reports/week6.docx into a 5-slide PowerPoint deck in reports/week6.pptx.
 ```
 
 Free **LibreOffice** adds page previews on the Files page, PDF export and old `.doc/.xls/.ppt` files. Without it,
-everything else still works (check with `automoto apps`).
+everything else still works (check with `mewlith apps`).
 
 ---
 
 ## 11. Skills
 
-You don't need this page: AutoMoto loads the right skill by itself. For a look under the hood, open
+You don't need this page: Mewlith loads the right skill by itself. For a look under the hood, open
 **Settings → Advanced → Skills**. Skills are `SKILL.md` playbooks the agent reads when a task matches (for example *data-files*,
 *zip-archives*, *wordpress-plugins-themes*). Each card shows whether this computer has what the skill needs.
 
@@ -419,7 +419,7 @@ You don't need this page: AutoMoto loads the right skill by itself. For a look u
 
 ## 12. Tools
 
-You don't pick tools either: for each task AutoMoto offers the AI only the few it needs (about 10-18 of 41).
+You don't pick tools either: for each task Mewlith offers the AI only the few it needs (about 10-18 of 41).
 Developers can see them all in **Settings → Advanced → Tools**, grouped, with a safety level:
 **safe** runs by itself, **risky** asks you first, **blocked** never runs. Below the tools you'll see
 **Services** (GitHub, GitLab… with token status) and **Local apps** found on this computer.
@@ -446,9 +446,9 @@ Remember that I prefer short answers with bullet points.
 
 ## 14. Routines (scheduled prompts)
 
-Click **Routines** to run a prompt on a schedule while `automoto serve` is running.
+Click **Routines** to run a prompt on a schedule while `mewlith serve` is running.
 
-Or just ask in the chat, for example *"every morning at 8 give me the top 3 tech headlines"*: AutoMoto sets the
+Or just ask in the chat, for example *"every morning at 8 give me the top 3 tech headlines"*: Mewlith sets the
 routine up for you (it asks first).
 
 **Step 14.1** — fill in **Name** (letters, numbers, `-`), **Schedule** and **Prompt**, then **Create routine**.
@@ -475,7 +475,7 @@ routines, so they stay read-only.
 The same from the terminal:
 
 ```bash
-automoto routines add news --cron "0 8 * * 1-5" --prompt "Search the web for AI news and give me 5 bullets with links"
+mewlith routines add news --cron "0 8 * * 1-5" --prompt "Search the web for AI news and give me 5 bullets with links"
 ```
 
 ---
@@ -488,7 +488,7 @@ Click **Settings**.
 
 | Section | What you can do |
 |---|---|
-| **Assistant** | How new chats start, and **Approval**: *Ask* (recommended), *Read-only*, or *Auto* (no questions — only in a throwaway sandbox). You write the request; AutoMoto does the steps. |
+| **Assistant** | How new chats start, and **Approval**: *Ask* (recommended), *Read-only*, or *Auto* (no questions — only in a throwaway sandbox). You write the request; Mewlith does the steps. |
 | **Offline AI** | Built-in models on this PC: download, switch, test, delete, import a GGUF file, disk and memory needs, and **Offline only**. Ollama is optional and tucked away. |
 | **Appearance** | Dark / Light / System theme and an accent colour. |
 | **Folders** | Add project folders the assistant may also use (it still asks before touching them). |
@@ -504,7 +504,7 @@ Click **Settings**.
 Enable a connector from the terminal instead (then restart `serve`):
 
 ```bash
-automoto mcp enable notion
+mewlith mcp enable notion
 ```
 
 ---
@@ -543,12 +543,12 @@ checkpoints online in four steps: connect, pick the repository, check, share. Th
 checkpoint and file, and blocks passwords, keys, `.env` files, CI files and huge files. Nothing is
 sent until you click, and force-push is never used. **Get latest** brings in other people's
 checkpoints. If sharing fails for any reason, your work is saved as a `.patch` in
-`Documents/AutoMoto/patches` with step-by-step commands for Windows, Mac or Linux, each with a copy
+`Documents/Mewlith/patches` with step-by-step commands for Windows, Mac or Linux, each with a copy
 button. See [SHARE-TO-GITHUB.md](SHARE-TO-GITHUB.md).
 
 **Ask for a review.** Developer Studio → Tools → **Ask for a review** opens a draft pull request
 (GitHub) or merge request (GitLab) from a shared branch. The title and description are written from
-your checkpoints, and you can change them. A confirm dialog shows exactly what is sent, and AutoMoto
+your checkpoints, and you can change them. A confirm dialog shows exactly what is sent, and Mewlith
 never merges. **Checks on GitHub** shows the website's checks in the same small ring card as Run my
 app ("5/6", failing names, Check again). It only reads. If anything fails, you get step-by-step
 instructions with a copy button on every link and command. See
@@ -621,41 +621,41 @@ Repack uploads/hello-plugin.zip as a clean zip with hello-plugin/ as the top fol
 
 ## 18. VS Code panel and commands
 
-**Step 18.1** — download `automoto-ai-5.5.0.vsix` from the
+**Step 18.1** — download `mewlith-5.5.0.vsix` from the
 [latest release](https://github.com/ymmiah/AutoMotoAI/releases/latest), then install it:
 
 ```bash
-code --install-extension automoto-ai-5.5.0.vsix
+code --install-extension mewlith-5.5.0.vsix
 ```
 
 (or **Extensions → … → Install from VSIX…**).
 
-**Step 18.2** — start AutoMoto in a terminal (the extension finds it by itself, nothing to configure):
+**Step 18.2** — start Mewlith in a terminal (the extension finds it by itself, nothing to configure):
 
 ```bash
-automoto serve --no-browser
+mewlith serve --no-browser
 ```
 
-**Step 18.3** — click the **AutoMoto AI** icon in the activity bar to open the **Chat** panel. Type a question and
+**Step 18.3** — click the **Mewlith** icon in the activity bar to open the **Chat** panel. Type a question and
 press Enter. Tick **work in this folder** to let the agent use your open project (it still asks before every edit).
 
-![The AutoMoto chat panel in VS Code](gui-guide/50-vscode-chat-panel.png)
+![The Mewlith chat panel in VS Code](gui-guide/50-vscode-chat-panel.png)
 
-**Step 18.4** — press **F1** (or `Ctrl+Shift+P`) and type **AutoMoto** to see every command:
+**Step 18.4** — press **F1** (or `Ctrl+Shift+P`) and type **Mewlith** to see every command:
 
-![AutoMoto commands in the VS Code command palette](gui-guide/51-vscode-commands.png)
+![Mewlith commands in the VS Code command palette](gui-guide/51-vscode-commands.png)
 
 | Command | What it does |
 |---|---|
-| **AutoMoto: Ask about selection** (`Ctrl+Alt+A` / `⌘⌥A`) | Sends the selected code with your question. |
-| **AutoMoto: Fix this error** | Also a 💡 quick fix on any problem; makes the smallest fix and asks before editing. |
-| **AutoMoto: Explain this file** | From the editor or Explorer right-click menu. |
-| **AutoMoto: Run agent task on workspace…** | Any goal, e.g. "add a test for the parser". |
-| **AutoMoto: Create document/spreadsheet/deck from prompt…** | Makes a Word, Excel or PowerPoint file. |
-| **AutoMoto: Repack folder as ZIP** / **Validate WordPress plugin/theme** | Archive and WordPress helpers. |
-| **AutoMoto: Let the agent work in this folder** | Adds the folder to AutoMoto's allowed folders. |
-| **AutoMoto: Open the AutoMoto web UI** | Opens the full web app with a one-time link. |
-| **AutoMoto: Show connection status** | Checks the connection to the local server. |
+| **Mewlith: Ask about selection** (`Ctrl+Alt+A` / `⌘⌥A`) | Sends the selected code with your question. |
+| **Mewlith: Fix this error** | Also a 💡 quick fix on any problem; makes the smallest fix and asks before editing. |
+| **Mewlith: Explain this file** | From the editor or Explorer right-click menu. |
+| **Mewlith: Run agent task on workspace…** | Any goal, e.g. "add a test for the parser". |
+| **Mewlith: Create document/spreadsheet/deck from prompt…** | Makes a Word, Excel or PowerPoint file. |
+| **Mewlith: Repack folder as ZIP** / **Validate WordPress plugin/theme** | Archive and WordPress helpers. |
+| **Mewlith: Let the agent work in this folder** | Adds the folder to Mewlith's allowed folders. |
+| **Mewlith: Open the Mewlith web UI** | Opens the full web app with a one-time link. |
+| **Mewlith: Show connection status** | Checks the connection to the local server. |
 
 The extension talks only to your **local** server (`127.0.0.1`); it doesn't sign in to hosted servers — use the
 web page for those.
@@ -664,7 +664,7 @@ web page for those.
 
 ## 19. Hosted (multi-user) mode: sign in and usage meter
 
-Hosted mode lets friends or classmates use your AutoMoto with their own private workspace and a daily limit
+Hosted mode lets friends or classmates use your Mewlith with their own private workspace and a daily limit
 (**60 minutes of active AI time per day** by default). Where to host it for free: [HOSTING.md](HOSTING.md) and
 [INSTALL.md → Host it for other people](INSTALL.md#7-host-it-for-other-people).
 
@@ -674,13 +674,13 @@ Hosted mode lets friends or classmates use your AutoMoto with their own private 
 characters that doesn't contain your username:
 
 ```bash
-automoto admin create yourname
+mewlith admin create yourname
 ```
 
 **Step 19.2** — start in hosted mode:
 
 ```bash
-automoto serve --hosted
+mewlith serve --hosted
 ```
 
 **Step 19.3** — open <http://127.0.0.1:8765> and sign in with your admin account. To let other people reach it,
@@ -762,46 +762,46 @@ The table updates straight away (amira got +30 minutes, ben is now unlimited):
 The same from the terminal (on the server):
 
 ```bash
-automoto admin list
+mewlith admin list
 ```
 
 ```bash
-automoto admin bonus ben 30
+mewlith admin bonus ben 30
 ```
 
 ```bash
-automoto admin quota ben --unlimited
+mewlith admin quota ben --unlimited
 ```
 
 ```bash
-automoto admin quota ben --minutes 120
+mewlith admin quota ben --minutes 120
 ```
 
 ```bash
-automoto admin reset ben
+mewlith admin reset ben
 ```
 
 ```bash
-automoto admin suspend ben
+mewlith admin suspend ben
 ```
 
 ```bash
-automoto admin unsuspend ben
+mewlith admin unsuspend ben
 ```
 
 ```bash
-automoto admin settings --default-minutes 60
+mewlith admin settings --default-minutes 60
 ```
 
 ```bash
-automoto admin invite --uses 10 --days 7
+mewlith admin invite --uses 10 --days 7
 ```
 
 ```bash
-automoto admin passwd ben
+mewlith admin passwd ben
 ```
 
-(In Docker, put `docker compose exec automoto python -m automoto` in front instead of `automoto`.)
+(In Docker, put `docker compose exec mewlith python -m mewlith` in front instead of `mewlith`.)
 
 ---
 
@@ -813,20 +813,20 @@ There's no phone app in a store yet.
 
 The web app has a phone layout. Tap ☰ (top left) for the menu.
 
-<img src="gui-guide/20-phone-home.png" width="260" alt="AutoMoto on a phone"> <img src="gui-guide/21-phone-menu.png" width="260" alt="The phone menu">
+<img src="gui-guide/20-phone-home.png" width="260" alt="Mewlith on a phone"> <img src="gui-guide/21-phone-menu.png" width="260" alt="The phone menu">
 
 Your phone can't reach `127.0.0.1` on your PC, so use **hosted mode** (accounts, HTTPS — see
 [INSTALL.md section 7](INSTALL.md#7-host-it-for-other-people)). On a home Wi-Fi you trust, find your PC's address
 (`ipconfig` on Windows, `ip addr` on Linux), then start hosted mode on it — replace `192.168.1.20` with your address:
 
 ```bash
-AUTOMOTO_MODE=multiuser AUTOMOTO_ALLOWED_HOSTS=192.168.1.20 AUTOMOTO_COOKIE_SECURE=0 automoto serve --hosted --host 0.0.0.0
+MEWLITH_MODE=multiuser MEWLITH_ALLOWED_HOSTS=192.168.1.20 MEWLITH_COOKIE_SECURE=0 mewlith serve --hosted --host 0.0.0.0
 ```
 
 The same on Windows (PowerShell):
 
 ```powershell
-$env:AUTOMOTO_MODE="multiuser"; $env:AUTOMOTO_ALLOWED_HOSTS="192.168.1.20"; $env:AUTOMOTO_COOKIE_SECURE="0"; automoto serve --hosted --host 0.0.0.0
+$env:MEWLITH_MODE="multiuser"; $env:MEWLITH_ALLOWED_HOSTS="192.168.1.20"; $env:MEWLITH_COOKIE_SECURE="0"; mewlith serve --hosted --host 0.0.0.0
 ```
 
 Then open `http://192.168.1.20:8765` on the phone and sign in. Plain `http://` is only OK on a network you trust.
@@ -837,24 +837,24 @@ Then open `http://192.168.1.20:8765` on the phone and sign in. Plain `http://` i
 
 | You see | Do this |
 |---|---|
-| **"AutoMoto is locked"** | The one-time link was used or is over 1 hour old. Run `automoto open` (or `automoto open --print`). |
-| `automoto: command not found` | Open a **new** terminal. macOS/Linux: add `~/.local/bin` to PATH (section 1). |
-| `Port 8765 … is already in use` | AutoMoto is probably already running: `automoto open`. Or use `automoto serve --port 8766`. |
-| *All AI providers failed* / no answer | Run `automoto status`: is there a ✅? Check the key in `~/.automoto/.env` (exactly `NVIDIA_API_KEY=…`, no spaces). Add a second free provider so AutoMoto can fail over. |
-| Slow or timed-out answers | Add `AI_TIMEOUT=120` to `~/.automoto/.env` and restart `serve`. |
+| **"Mewlith is locked"** | The one-time link was used or is over 1 hour old. Run `mewlith open` (or `mewlith open --print`). |
+| `mewlith: command not found` | Open a **new** terminal. macOS/Linux: add `~/.local/bin` to PATH (section 1). |
+| `Port 8765 … is already in use` | Mewlith is probably already running: `mewlith open`. Or use `mewlith serve --port 8766`. |
+| *All AI providers failed* / no answer | Run `mewlith status`: is there a ✅? Check the key in `~/.mewlith/.env` (exactly `NVIDIA_API_KEY=…`, no spaces). Add a second free provider so Mewlith can fail over. |
+| Slow or timed-out answers | Add `AI_TIMEOUT=120` to `~/.mewlith/.env` and restart `serve`. |
 | An approval card is waiting | The run pauses until you click **Approve** or **Deny** (or press A / D). |
-| No document previews on Files | Install LibreOffice (free), open a new terminal, check `automoto apps`. |
-| Hosted: `401 please sign in` | Sign in again (sessions last 7 days). On plain `http://` set `AUTOMOTO_COOKIE_SECURE=0`. |
-| Hosted: `421` / host not allowed | Add the address you use: `AUTOMOTO_ALLOWED_HOSTS=your.domain` (comma-separated). |
-| Hosted: "too many failed sign-ins" | Wait 15 minutes, or the admin sets a new password: `automoto admin passwd <name>`. |
-| Hosted: "limit reached" | The admin gives bonus time (**+ Bonus** or `automoto admin bonus <name> 30`). |
+| No document previews on Files | Install LibreOffice (free), open a new terminal, check `mewlith apps`. |
+| Hosted: `401 please sign in` | Sign in again (sessions last 7 days). On plain `http://` set `MEWLITH_COOKIE_SECURE=0`. |
+| Hosted: `421` / host not allowed | Add the address you use: `MEWLITH_ALLOWED_HOSTS=your.domain` (comma-separated). |
+| Hosted: "too many failed sign-ins" | Wait 15 minutes, or the admin sets a new password: `mewlith admin passwd <name>`. |
+| Hosted: "limit reached" | The admin gives bonus time (**+ Bonus** or `mewlith admin bonus <name> 30`). |
 
 More fixes: [INSTALL.md → Troubleshooting](INSTALL.md#11-troubleshooting). Still stuck? Open an issue at
-<https://github.com/ymmiah/AutoMotoAI/issues> with the output of `automoto status` (never paste keys).
+<https://github.com/ymmiah/AutoMotoAI/issues> with the output of `mewlith status` (never paste keys).
 
 ---
 
-<sub>Screenshots: AutoMoto AI 5.5.0 on Linux in Chromium and VS Code 1.143, 30 October 2026. Section 0: the 5.6.0 Beta 3
+<sub>Screenshots: Mewlith 5.5.0 on Linux in Chromium and VS Code 1.143, 30 October 2026. Section 0: the 5.6.0 Beta 3
 app built from this repository on Linux (the Windows build looks the same; CI saves a Windows screenshot of every build). The example AI
 replies in the chat screenshots came from a scripted stand-in model so they stay the same every time; with a real
 key the wording will differ.</sub>

@@ -35,7 +35,7 @@ The desktop main screen is unchanged. V43 lives in **Tools → Devices & emulato
    - **Android:** asks the device for its model, Android version, API level and processor. It also has to echo back a random code, so a stale or fake entry can't pass.
    - **Unauthorized phones:** you're told to tap *Allow USB debugging*.
    - **Offline devices:** you get a copyable `adb kill-server`.
-   - **Simulator:** verified only when it's actually booted. Otherwise you get a copyable `xcrun simctl boot … && open -a Simulator`, because AutoMoto doesn't start it.
+   - **Simulator:** verified only when it's actually booted. Otherwise you get a copyable `xcrun simctl boot … && open -a Simulator`, because Mewlith doesn't start it.
    - A verification lasts one hour.
 
 ## Safety

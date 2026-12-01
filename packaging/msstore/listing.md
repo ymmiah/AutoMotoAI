@@ -2,23 +2,23 @@
 
 ## Product name
 
-Reserve **AutoMoto AI (Beta)** (or **AutoMoto AI** and keep "Beta" in the descriptions). "AutoMoto" is a temporary
+Reserve **Mewlith (Beta)** (or **Mewlith** and keep "Beta" in the descriptions). "Mewlith" is a temporary
 name: you can reserve another name later and change the package's display name (`MSSTORE_DISPLAY_NAME`).
 The name in the package must match a name reserved for the product.
 
 ## Short description (shown at the top on some layouts)
 
-AutoMoto AI (Beta) is an AI assistant that does the work: it researches, writes Word, Excel and PowerPoint files,
-works with your data, and asks before anything risky. Needs your own AI key, a local AI model, or an AutoMoto account.
+Mewlith (Beta) is an AI assistant that does the work: it researches, writes Word, Excel and PowerPoint files,
+works with your data, and asks before anything risky. Needs your own AI key, a local AI model, or a Mewlith account.
 
 ## Description
 
 ```
-Requires: an AI service to talk to. Add your own key for an AI provider (free keys are available from NVIDIA NIM, Google Gemini, Groq or OpenRouter), run a local AI model on your PC (Ollama, LM Studio, llama.cpp), or sign in to an AutoMoto account server someone runs for you. Local mode also installs the free AutoMoto engine (Python) on first use, after asking you.
+Requires: an AI service to talk to. Add your own key for an AI provider (free keys are available from NVIDIA NIM, Google Gemini, Groq or OpenRouter), run a local AI model on your PC (Ollama, LM Studio, llama.cpp), or sign in to a Mewlith account server someone runs for you. Local mode also installs the free Mewlith engine (Python) on first use, after asking you.
 
 BETA: this is a test version. Things may change or break. Please report problems.
 
-AutoMoto AI is an AI assistant that does real work for you, and asks before anything risky.
+Mewlith is an AI assistant that does real work for you, and asks before anything risky.
 
 Say what you need, or attach a file:
 - "Make a Word report about the benefits of exercise, with headings and a table of contents"
@@ -43,7 +43,7 @@ Write Word documents, Excel spreadsheets and PowerPoint slides from a sentence
 Read and summarise PDFs, Office files, CSV and data files you attach
 Web research with sources
 Asks for your approval before writing files, running commands or contacting services
-Works with your own AI key, a free local AI model, or an AutoMoto account
+Works with your own AI key, a free local AI model, or a Mewlith account
 Same chats and files on every device when you sign in to an account
 Routines: "every morning at 8, give me the top 3 headlines"
 Memory that remembers what you tell it to
@@ -89,5 +89,5 @@ productivity
 ## Additional license terms
 
 ```
-AutoMoto AI is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License version 3 (AGPL-3.0-only). Source code: https://github.com/ymmiah/AutoMotoAI. It comes with no warranty. Licence text: https://github.com/ymmiah/AutoMotoAI/blob/main/LICENSE. Using it in a closed-source or commercial product or service without the AGPL obligations needs a commercial licence: https://github.com/ymmiah/AutoMotoAI/blob/main/COMMERCIAL-LICENSE.md
+Mewlith is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License version 3 (AGPL-3.0-only). Source code: https://github.com/ymmiah/AutoMotoAI. It comes with no warranty. Licence text: https://github.com/ymmiah/AutoMotoAI/blob/main/LICENSE. Using it in a closed-source or commercial product or service without the AGPL obligations needs a commercial licence: https://github.com/ymmiah/AutoMotoAI/blob/main/COMMERCIAL-LICENSE.md
 ```

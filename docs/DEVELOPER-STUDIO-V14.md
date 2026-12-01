@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V14: Web UI & Frontend Frameworks
+# Mewlith — Developer Studio V14: Web UI & Frontend Frameworks
 
 **Milestone:** Phase 4, V14 of 64. [Notion V14](https://app.notion.com/p/4131cc3365d681f1a6a6f78ea2492a4b).
 

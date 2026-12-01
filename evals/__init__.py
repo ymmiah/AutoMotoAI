@@ -1,4 +1,4 @@
-"""AutoMoto end-to-end scenario evaluation.
+"""Mewlith end-to-end scenario evaluation.
 
 ``python -m evals`` runs every scenario in ``scenarios.py`` through the real agent loop (planner, tool
 subset, policy/approvals, sandbox, real tools, real sample files) with a scripted model, and checks the

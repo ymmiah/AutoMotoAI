@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# AutoMoto AI installer for Linux, macOS, ChromeOS (Linux) and Raspberry Pi.
+# Mewlith installer for Linux, macOS, ChromeOS (Linux) and Raspberry Pi.
 #
 #   ./scripts/install.sh                     # release wheel (SHA-256 checked) into its own virtualenv
 #   ./scripts/install.sh --from-source       # this checkout instead (developers, newest code)
 #   ./scripts/install.sh --system-deps       # also install LibreOffice, poppler, 7-Zip, PHP (asks first, uses sudo)
-#   ./scripts/install.sh --service           # also start AutoMoto when you log in (systemd user service / launchd)
-#   ./scripts/install.sh --uninstall         # remove the program (keeps your data in ~/.automoto)
+#   ./scripts/install.sh --service           # also start Mewlith when you log in (systemd user service / launchd)
+#   ./scripts/install.sh --uninstall         # remove the program (keeps your data in ~/.mewlith)
 #
 # Safe by design: nothing is piped into a shell, the release wheel is checked against a pinned SHA-256,
 # nothing runs as root except the optional --system-deps package install (shown and confirmed first),
-# and your keys go into ~/.automoto/.env (mode 600), never into this folder.
+# and your keys go into ~/.mewlith/.env (mode 600), never into this folder.
 set -euo pipefail
 
 VERSION="5.5.0"
@@ -28,9 +28,9 @@ sha_for() {
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-DATA_DIR="${AUTOMOTO_DATA_DIR:-$HOME/.automoto}"
-VENV="${AUTOMOTO_VENV:-${XDG_DATA_HOME:-$HOME/.local/share}/automoto-ai/venv}"
-BIN_DIR="${AUTOMOTO_BIN_DIR:-$HOME/.local/bin}"
+DATA_DIR="${MEWLITH_DATA_DIR:-${AUTOMOTO_DATA_DIR:-$HOME/.mewlith}}"  # AUTOMOTO_*: the names before the rename
+VENV="${MEWLITH_VENV:-${AUTOMOTO_VENV:-${XDG_DATA_HOME:-$HOME/.local/share}/mewlith/venv}}"
+BIN_DIR="${MEWLITH_BIN_DIR:-${AUTOMOTO_BIN_DIR:-$HOME/.local/bin}}"
 SOURCE="release"   # release | source | git
 SRC_DIR="$REPO_DIR"
 GIT_REF="main"
@@ -40,8 +40,8 @@ WHEEL=""
 SYSTEM_DEPS=0
 SERVICE=0
 YES=0
-UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/automoto.service"
-PLIST="$HOME/Library/LaunchAgents/com.ymmiah.automoto.plist"
+UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/mewlith.service"
+PLIST="$HOME/Library/LaunchAgents/com.ymmiah.mewlith.plist"
 ACTION="install"
 
 say()  { printf '\033[1;32m==>\033[0m %s\n' "$*"; }
@@ -62,8 +62,8 @@ Options:
   --full             same as --extras office,data
   --system-deps      install LibreOffice, poppler, 7-Zip and PHP with your package manager (sudo, asks first)
   --venv DIR         virtualenv location (default $VENV)
-  --bin-dir DIR      where the \`automoto\` command goes (default $BIN_DIR)
-  --service          start AutoMoto automatically at login (Linux: systemd user service, macOS: launchd agent)
+  --bin-dir DIR      where the \`mewlith\` command goes (default $BIN_DIR)
+  --service          start Mewlith automatically at login (Linux: systemd user service, macOS: launchd agent)
   --yes              don't ask before --system-deps / --uninstall --purge
   --uninstall        remove the virtualenv and the command (keeps $DATA_DIR)
   --purge            with --uninstall: also delete $DATA_DIR (chats, memory, files, keys)
@@ -102,7 +102,7 @@ have_user_systemd() { command -v systemctl >/dev/null 2>&1 && systemctl --user s
 
 remove_service() {
   if [ -f "$UNIT" ]; then
-    have_user_systemd && systemctl --user disable --now automoto.service >/dev/null 2>&1 || true
+    have_user_systemd && systemctl --user disable --now mewlith.service >/dev/null 2>&1 || true
     rm -f "$UNIT"; have_user_systemd && systemctl --user daemon-reload || true
     say "Removed the systemd user service"
   fi
@@ -114,8 +114,9 @@ remove_service() {
 
 if [ "$ACTION" = "uninstall" ]; then
   remove_service
-  say "Removing $VENV and $BIN_DIR/automoto"
-  rm -rf "$VENV"; rm -f "$BIN_DIR/automoto"
+  say "Removing $VENV and $BIN_DIR/mewlith"
+  rm -rf "$VENV"; rm -f "$BIN_DIR/mewlith"
+  if [ -f "$BIN_DIR/automoto" ] && grep -q "made by scripts/install.sh" "$BIN_DIR/automoto" 2>/dev/null; then rm -f "$BIN_DIR/automoto"; fi
   if [ "$PURGE" = 1 ]; then
     if confirm "Also delete $DATA_DIR (chats, memory, workspace files, keys)?"; then rm -rf "$DATA_DIR"; say "Deleted $DATA_DIR"; fi
   else
@@ -166,22 +167,26 @@ fi
 if [ ! -x "$VENV/bin/python" ]; then
   say "Creating a private virtualenv in $VENV"
   mkdir -p "$(dirname "$VENV")"
-  if ! "$PY" -m venv "$VENV" 2>/tmp/automoto-venv.err; then
-    cat /tmp/automoto-venv.err >&2
+  if ! "$PY" -m venv "$VENV" 2>/tmp/mewlith-venv.err; then
+    cat /tmp/mewlith-venv.err >&2
     die "Couldn't create a virtualenv. On Ubuntu/Debian run: sudo apt install python3-venv"
   fi
 fi
 VPY="$VENV/bin/python"
 "$VPY" -m pip install --quiet --upgrade pip
 
-# ---- 4. get and install AutoMoto -------------------------------------------------------------------
+# ---- 4. get and install Mewlith -------------------------------------------------------------------
 EXTRA_SPEC=""
 [ -n "$EXTRAS" ] && EXTRA_SPEC="[$EXTRAS]"
 case "$SOURCE" in
   release)
-    [ -n "$SHA" ] || SHA="$(sha_for "$VERSION")"
+    PRE_RENAME="$(sha_for "$VERSION")"  # every pinned release so far shipped as automoto_ai (the old name)
+    [ -n "$SHA" ] || SHA="$PRE_RENAME"
     [ -n "$SHA" ] || die "No pinned checksum for $VERSION - pass --sha256 <hash from the release page> or use --from-source"
-    NAME="automoto_ai-$VERSION-py3-none-any.whl"
+    # pip needs the wheel's own file name: releases before the Mewlith rename are automoto_ai-<version>-...
+    if [ -n "$WHEEL" ]; then NAME="$(basename "$WHEEL")"
+    elif [ -n "$PRE_RENAME" ]; then NAME="automoto_ai-$VERSION-py3-none-any.whl"
+    else NAME="mewlith-$VERSION-py3-none-any.whl"; fi
     TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
     if [ -n "$WHEEL" ]; then
       cp "$WHEEL" "$TMP/$NAME"
@@ -205,39 +210,68 @@ PYDL
     "$VPY" -m pip install --quiet --upgrade "$TMP/$NAME$EXTRA_SPEC"
     ;;
   source)
-    [ -f "$SRC_DIR/pyproject.toml" ] || die "$SRC_DIR is not an AutoMoto source folder (no pyproject.toml)"
+    [ -f "$SRC_DIR/pyproject.toml" ] || die "$SRC_DIR is not a Mewlith source folder (no pyproject.toml)"
     say "Installing from source: $SRC_DIR"
     "$VPY" -m pip install --quiet --upgrade "$SRC_DIR$EXTRA_SPEC"
     ;;
   git)
     command -v git >/dev/null 2>&1 || die "git is needed for --from-git"
     say "Installing from https://github.com/$REPO @ $GIT_REF"
-    "$VPY" -m pip install --quiet --upgrade "automoto-ai$EXTRA_SPEC @ git+https://github.com/$REPO.git@$GIT_REF"
+    "$VPY" -m pip install --quiet --upgrade "mewlith$EXTRA_SPEC @ git+https://github.com/$REPO.git@$GIT_REF"
     ;;
 esac
 
-# ---- 5. the `automoto` command (reads ~/.automoto/.env) -------------------------------------------
+# ---- 4b. upgrading from AutoMoto AI (Mewlith's old name) -------------------------------------------
+# Copy (never move) ~/.automoto to ~/.mewlith once, so chats, memory, keys and files come along; swap the old
+# login service for the new one; and keep the old `automoto` command working as a pointer to `mewlith`.
+OLD_DATA="$HOME/.automoto"
+if [ -z "${MEWLITH_DATA_DIR:-}${AUTOMOTO_DATA_DIR:-}" ] && [ ! -e "$DATA_DIR" ] && [ -d "$OLD_DATA" ] && [ ! -L "$OLD_DATA" ]; then
+  if cp -Rp "$OLD_DATA" "$DATA_DIR.migrating.$$" && mv "$DATA_DIR.migrating.$$" "$DATA_DIR"; then
+    printf 'Mewlith (formerly AutoMoto AI) now keeps its data in %s.\nThis folder was copied there and is no longer used.\n' "$DATA_DIR" > "$OLD_DATA/MOVED-TO-MEWLITH.txt" 2>/dev/null || true
+    say "Copied your AutoMoto data from $OLD_DATA to $DATA_DIR (the old folder is kept; delete it when you're happy)"
+  else
+    rm -rf "$DATA_DIR.migrating.$$"; warn "couldn't copy $OLD_DATA - Mewlith will try again when it starts"
+  fi
+fi
+OLD_UNIT="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user/automoto.service"
+OLD_PLIST="$HOME/Library/LaunchAgents/com.ymmiah.automoto.plist"
+if [ -f "$OLD_UNIT" ]; then
+  have_user_systemd && systemctl --user disable --now automoto.service >/dev/null 2>&1 || true
+  rm -f "$OLD_UNIT"; have_user_systemd && systemctl --user daemon-reload || true
+  SERVICE=1; say "Replaced the old AutoMoto login service with the Mewlith one"
+fi
+if [ -f "$OLD_PLIST" ]; then
+  launchctl bootout "gui/$(id -u)" "$OLD_PLIST" >/dev/null 2>&1 || true
+  rm -f "$OLD_PLIST"; SERVICE=1; say "Replaced the old AutoMoto launchd agent with the Mewlith one"
+fi
+if [ -f "$BIN_DIR/automoto" ] && grep -q "made by scripts/install.sh" "$BIN_DIR/automoto" 2>/dev/null; then
+  printf '#!/bin/sh\n# Old name, made by scripts/install.sh: AutoMoto AI is now Mewlith.\nexec "%s" "$@"\n' "$BIN_DIR/mewlith" > "$BIN_DIR/automoto"
+  chmod 755 "$BIN_DIR/automoto"
+fi
+
+# ---- 5. the `mewlith` command (reads ~/.mewlith/.env) -------------------------------------------
 mkdir -p "$BIN_DIR"
-cat > "$BIN_DIR/automoto" <<WRAP
+cat > "$BIN_DIR/mewlith" <<WRAP
 #!/bin/sh
-# AutoMoto AI launcher made by scripts/install.sh - loads keys from \$AUTOMOTO_DATA_DIR/.env (default ~/.automoto/.env)
+# Mewlith launcher made by scripts/install.sh - loads keys from \$MEWLITH_DATA_DIR/.env (default ~/.mewlith/.env)
 exec "$VPY" -c 'import os, sys
-sys.path[:] = [p for p in sys.path if p not in ("", ".")]  # never pick up an automoto/ folder in the current directory
+sys.path[:] = [p for p in sys.path if p not in ("", ".")]  # never pick up an mewlith/ folder in the current directory
 from dotenv import load_dotenv
-d = os.environ.get("AUTOMOTO_DATA_DIR") or os.path.join(os.path.expanduser("~"), ".automoto")
+d = os.environ.get("MEWLITH_DATA_DIR") or os.environ.get("AUTOMOTO_DATA_DIR") or os.path.join(os.path.expanduser("~"), ".mewlith")
 load_dotenv(os.path.join(os.path.expanduser(d), ".env"), override=False)
-sys.argv[0] = "automoto"
-from automoto.cli import main
-sys.exit(main())' "\$@"
+sys.argv[0] = "mewlith"
+import importlib.util
+m = "mewlith" if importlib.util.find_spec("mewlith") else "automoto"  # releases before the rename
+sys.exit(__import__(m + ".cli", fromlist=["main"]).main())' "\$@"
 WRAP
-chmod 755 "$BIN_DIR/automoto"
+chmod 755 "$BIN_DIR/mewlith"
 
 # ---- 6. settings file for keys -----------------------------------------------------------------------
 mkdir -p "$DATA_DIR"; chmod 700 "$DATA_DIR" 2>/dev/null || true
 if [ ! -f "$DATA_DIR/.env" ]; then
   umask 077
   cat > "$DATA_DIR/.env" <<'ENV'
-# AutoMoto AI settings. Add at least ONE key (free: NVIDIA NIM at https://build.nvidia.com,
+# Mewlith settings. Add at least ONE key (free: NVIDIA NIM at https://build.nvidia.com,
 # Gemini at https://aistudio.google.com/apikey, Groq at https://console.groq.com/keys,
 # OpenRouter at https://openrouter.ai/keys). Environment variables override this file.
 NVIDIA_API_KEY=
@@ -253,7 +287,7 @@ else
 fi
 
 # ---- 7. check ------------------------------------------------------------------------------------------
-"$BIN_DIR/automoto" --version
+"$BIN_DIR/mewlith" --version
 
 # ---- 8. optional: start at login ----------------------------------------------------------------------
 if [ "$SERVICE" = 1 ]; then
@@ -265,20 +299,20 @@ if [ "$SERVICE" = 1 ]; then
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>Label</key><string>com.ymmiah.automoto</string>
+  <key>Label</key><string>com.ymmiah.mewlith</string>
   <key>ProgramArguments</key>
-  <array><string>$BIN_DIR/automoto</string><string>serve</string><string>--no-browser</string></array>
+  <array><string>$BIN_DIR/mewlith</string><string>serve</string><string>--no-browser</string></array>
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$SVC_PATH</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
-  <key>StandardOutPath</key><string>$DATA_DIR/automoto.log</string>
-  <key>StandardErrorPath</key><string>$DATA_DIR/automoto.log</string>
+  <key>StandardOutPath</key><string>$DATA_DIR/mewlith.log</string>
+  <key>StandardErrorPath</key><string>$DATA_DIR/mewlith.log</string>
 </dict>
 </plist>
 PL
     launchctl bootout "gui/$(id -u)" "$PLIST" >/dev/null 2>&1 || true
     if launchctl bootstrap "gui/$(id -u)" "$PLIST"; then
-      say "AutoMoto now starts when you log in (launchd agent $PLIST). Open it with: automoto open"
+      say "Mewlith now starts when you log in (launchd agent $PLIST). Open it with: mewlith open"
     else
       warn "Couldn't load the launchd agent; it will load at your next login ($PLIST)"
     fi
@@ -286,11 +320,11 @@ PL
     mkdir -p "$(dirname "$UNIT")"
     cat > "$UNIT" <<UN
 [Unit]
-Description=AutoMoto AI (local web app on http://127.0.0.1:8765)
+Description=Mewlith (local web app on http://127.0.0.1:8765)
 After=network-online.target
 
 [Service]
-ExecStart=$BIN_DIR/automoto serve --no-browser
+ExecStart=$BIN_DIR/mewlith serve --no-browser
 Environment=PATH=$SVC_PATH
 Restart=on-failure
 RestartSec=5
@@ -300,18 +334,18 @@ WantedBy=default.target
 UN
     if have_user_systemd; then
       systemctl --user daemon-reload
-      systemctl --user enable --now automoto.service
-      say "AutoMoto now runs as a systemd user service. Open it with: automoto open   (logs: journalctl --user -u automoto)"
+      systemctl --user enable --now mewlith.service
+      say "Mewlith now runs as a systemd user service. Open it with: mewlith open   (logs: journalctl --user -u mewlith)"
       say "To keep it running after you log out / at boot: sudo loginctl enable-linger $USER"
     else
       warn "No systemd user session here (containers, WSL without systemd, ChromeOS). Wrote $UNIT anyway;"
-      warn "start AutoMoto yourself with: automoto serve"
+      warn "start Mewlith yourself with: mewlith serve"
     fi
   fi
 fi
 case ":$PATH:" in
-  *":$BIN_DIR:"*) RUN="automoto" ;;
-  *) RUN="$BIN_DIR/automoto"
+  *":$BIN_DIR:"*) RUN="mewlith" ;;
+  *) RUN="$BIN_DIR/mewlith"
      warn "$BIN_DIR is not on your PATH. Add it:  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.$(basename "${SHELL:-bash}")rc  (then open a new terminal)" ;;
 esac
 cat <<DONE

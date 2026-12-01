@@ -8,10 +8,10 @@ from pathlib import Path
 import pytest
 from PIL import Image, ImageChops
 
-from automoto import planner,sandbox,tools
-from automoto.visual_foundation import THEMES,VisualError,compile_scene
-from automoto.visual_renderer import raster,render,svg_string,quality
-from automoto.visual_art_tools import visual_create,visual_check,visual_presets
+from mewlith import planner,sandbox,tools
+from mewlith.visual_foundation import THEMES,VisualError,compile_scene
+from mewlith.visual_renderer import raster,render,svg_string,quality
+from mewlith.visual_art_tools import visual_create,visual_check,visual_presets
 
 
 @pytest.fixture()
@@ -29,7 +29,7 @@ def flow(**kwargs):
               {"id":"extract","title":"Extract text","text":"OCR or embedded text","icon":"image"},
               {"id":"verify","title":"Validate","text":"Check the values","icon":"shield"},
               {"id":"export","title":"Produce output","text":"Export after review","icon":"check"}
-            ],"footer":"AutoMoto AI • Design verification"}
+            ],"footer":"Mewlith • Design verification"}
     result.update(kwargs)
     return result
 
@@ -180,7 +180,7 @@ def test_brand_logo_original_bytes_are_kept_and_embedded(work):
 
 
 def test_surgical_autofit_preserves_exact_text(work):
-    from automoto.visual_renderer import repair_text_fitting
+    from mewlith.visual_renderer import repair_text_fitting
     source=flow(width=800,height=500)
     source["nodes"][0]["title"]="Document processing and checking"
     scene=compile_scene(source)

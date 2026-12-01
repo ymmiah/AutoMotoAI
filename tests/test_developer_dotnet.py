@@ -9,19 +9,19 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_dotnet as dotnet, sandbox, server
+from mewlith import developer_dotnet as dotnet, sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/dotnet"
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v22-dotnet"
     shutil.copytree(FIXTURES / "v22-console", root)
     return TestClient(server.app), root
@@ -205,7 +205,7 @@ def test_windows_nuget_receives_only_approved_program_directory_roots(workspace,
 
 
 def test_real_dotnet_sdk_msbuild_build_and_smoke(workspace):
-    if os.environ.get("AUTOMOTO_V22_TEST_PACKAGES_READY") != "1":
+    if os.environ.get("MEWLITH_V22_TEST_PACKAGES_READY") != "1":
         pytest.skip("Real dotnet CLI execution requires dedicated installed-SDK CI environment.")
     client, root = workspace
     trust(client, root)
@@ -228,7 +228,7 @@ def test_real_dotnet_sdk_msbuild_build_and_smoke(workspace):
 
 
 def test_dotnet_compiler_error_is_not_misreported_as_success(workspace):
-    if os.environ.get("AUTOMOTO_V22_TEST_PACKAGES_READY") != "1":
+    if os.environ.get("MEWLITH_V22_TEST_PACKAGES_READY") != "1":
         pytest.skip("Real compiler error tests require dedicated installed-SDK CI environment.")
     client, root = workspace
     trust(client, root)
@@ -251,7 +251,7 @@ def test_real_offline_framework_tests_and_original_source_unchanged(workspace, f
     assert data["safe_to_offer_builds"], data["warnings"]
     assert framework in data["framework_hints"]
     assert data["projects"][0]["is_test_project"]
-    if os.environ.get("AUTOMOTO_V22_TEST_PACKAGES_READY") != "1":
+    if os.environ.get("MEWLITH_V22_TEST_PACKAGES_READY") != "1":
         pytest.skip("Real xUnit/NUnit tests require prewarmed local NuGet cache.")
     trust(client, root)
     before = snapshot(root)
@@ -276,5 +276,5 @@ def test_non_test_projects_cannot_claim_successful_suite(workspace):
 def test_hosted_and_unauthorised_access_denied(workspace, monkeypatch):
     client, root = workspace
     assert client.get(BASE + "/inspect", params={"project": str(root)}).status_code in (401,403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401,403,404)

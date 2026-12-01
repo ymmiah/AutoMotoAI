@@ -1,8 +1,8 @@
-# AutoMoto AI — Document Assistant v1
+# Mewlith — Document Assistant v1
 
 **Status:** development milestone only. No Microsoft Store publication or public release.
 
-Document Assistant is a dedicated, responsive workspace integrated into AutoMoto AI's desktop navigation, command palette and Files page. It reuses the pre-existing security-checked Office processing engines instead of rebuilding them.
+Document Assistant is a dedicated, responsive workspace integrated into Mewlith's desktop navigation, command palette and Files page. It reuses the pre-existing security-checked Office processing engines instead of rebuilding them.
 
 ## Included in v1
 
@@ -40,4 +40,4 @@ Exact copy replacement on DOCX may affect text spans crossing multiple runs; it 
 - Browser smoke: create and edit source, save/reopen a draft, generate a true OOXML DOCX, re-import and inspect it, and create a new DOCX revision after confirmation.
 - Check visual screenshots, tablet/mobile layouts and output documents before merging.
 
-**Next stages:** richer Word editing and document structure, offline local AI assistance, citations and publishing templates, then Document Assistant integration/security acceptance. Microsoft Store publication remains the final AutoMoto AI milestone.
+**Next stages:** richer Word editing and document structure, offline local AI assistance, citations and publishing templates, then Document Assistant integration/security acceptance. Microsoft Store publication remains the final Mewlith milestone.

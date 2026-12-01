@@ -11,11 +11,11 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from automoto import developer_adapters as adapters, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_adapters as adapters, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/developer/studio/adapters"
-HEADERS = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+HEADERS = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 FAKE_DAP = r'''
 import json
@@ -58,10 +58,10 @@ else:
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "automoto-private"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "mewlith-private"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     workspace_root = sandbox.default_root()
     root = workspace_root / "v8"
     root.mkdir(parents=True)
@@ -150,7 +150,7 @@ def test_registration_needs_trust_exact_pinned_sha_and_never_runs(workspace):
                         params={"project": str(root)}).json()["registered"]
     assert len(listed) == 1
     assert listed[0]["sha256"] == info["sha256"]
-    assert (tmp / "automoto-private" / "developer-studio" / "external-adapters.json").is_file()
+    assert (tmp / "mewlith-private" / "developer-studio" / "external-adapters.json").is_file()
 
 
 def test_real_execution_requires_fresh_confirmation_and_scrubs_secret_environment(workspace, monkeypatch):

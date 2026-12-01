@@ -1,10 +1,10 @@
 // Mewlith desktop app (Windows first; macOS and Linux build from the same code).
 //
 // The window opens on a small sign-in screen that ships inside the app (dist/). From there:
-//   * AutoMoto account: sign in to an AutoMoto account server (hosted mode). Chats, files, memory and
+//   * Mewlith account: sign in to a Mewlith account server (hosted mode). Chats, files, memory and
 //     usage time live on that server, so every device signed in to the account sees the same things.
-//   * Local mode: no account; start (or open) the AutoMoto engine installed on this computer.
-// Either way the window then shows the normal AutoMoto page. Those pages get no access to the app's
+//   * Local mode: no account; start (or open) the Mewlith engine installed on this computer.
+// Either way the window then shows the normal Mewlith page. Those pages get no access to the app's
 // native commands: only the bundled sign-in screen can call them (capabilities/default.json, and every
 // command checks the caller again).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -12,6 +12,7 @@
 mod account;
 mod chrome;
 mod local;
+mod migrate;
 mod settings;
 
 use std::process::Child;
@@ -24,8 +25,11 @@ use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
 
-/// Default account server baked in at build time (repository variable AUTOMOTO_DEFAULT_SERVER in CI).
-const DEFAULT_SERVER: Option<&str> = option_env!("AUTOMOTO_DEFAULT_SERVER");
+/// Default account server baked in at build time (repository variable MEWLITH_DEFAULT_SERVER in CI).
+const DEFAULT_SERVER: Option<&str> = match option_env!("MEWLITH_DEFAULT_SERVER") {
+    Some(v) => Some(v),
+    None => option_env!("AUTOMOTO_DEFAULT_SERVER"), // the CI variable's name before the rename
+};
 const CHANNEL: &str = "Release";
 const TITLE: &str = "Mewlith";
 const GUIDE: &str = "https://ymmiah.github.io/AutoMotoAI/GUI-GUIDE.html";
@@ -62,7 +66,7 @@ fn same_origin(a: &Url, b: &Url) -> bool {
 
 /// Where the window may go. Everything else opens in the normal web browser.
 fn navigation_allowed(app: &AppHandle, u: &Url) -> bool {
-    if u.scheme() == "automoto" && u.host_str() == Some("switch-mode") {
+    if u.scheme() == "mewlith" && u.host_str() == Some("switch-mode") {
         let handle = app.clone();
         tauri::async_runtime::spawn(async move { go_home(&handle, ""); });
         return false;
@@ -133,9 +137,11 @@ fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<Value, String> {
         "signed_in": signed_in,
         "engine": engine.as_ref().map(|(p, how)| {
             // An engine installed by an older app (e.g. from the Store) doesn't update itself when the app does,
-            // and so lacks newer features such as Offline AI: offer to update it. A custom AUTOMOTO_PYTHON is left alone.
+            // and so lacks newer features such as Offline AI: offer to update it. A custom MEWLITH_PYTHON (or AUTOMOTO_PYTHON) is left alone.
             let version = local::installed_version(p);
-            let outdated = *how != "AUTOMOTO_PYTHON" && version.as_deref().is_some_and(|v| v != wanted);
+            let custom = matches!(*how, "MEWLITH_PYTHON" | "AUTOMOTO_PYTHON");
+            // an engine from before the rename is offered the same one-click update (it installs as Mewlith)
+            let outdated = !custom && (*how == local::LEGACY_HOW || version.as_deref().is_some_and(|v| v != wanted));
             json!({"path": p.display().to_string(), "how": how, "version": version, "wanted": wanted, "outdated": outdated})
         }),
         "engine_running": local::port_busy(),
@@ -269,7 +275,7 @@ fn install_engine(app: AppHandle, webview: tauri::Webview) -> Result<Value, Stri
             .arg(script)
             .args(["-Version", &engine_ver]);
         let wheel = app.path()
-            .resolve(format!("resources/automoto_ai-{engine_ver}-py3-none-any.whl"), tauri::path::BaseDirectory::Resource)
+            .resolve(format!("resources/mewlith-{engine_ver}-py3-none-any.whl"), tauri::path::BaseDirectory::Resource)
             .map_err(|e| e.to_string())?;
         if store_package() || wheel.is_file() {
             if !wheel.is_file() {
@@ -499,6 +505,8 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![app_info, sign_in, open_account, sign_out, start_local, install_engine, open_link, chrome_action])
         .setup(move |app| {
+            // AutoMoto-era folders (com.ymmiah.automoto) -> com.ymmiah.mewlith, before any window/WebView exists
+            migrate::migrate_app_dirs(app.handle());
             #[cfg(desktop)]
             app.handle().plugin(tauri_plugin_updater::Builder::new().build())?;
             let handle = app.handle().clone();
@@ -506,7 +514,7 @@ fn main() {
             let newwin = handle.clone();
             let start = if local_flag { "index.html?auto=local" } else { "index.html" };
             let menu = build_menu(&handle)?;
-            // Windows drops the system caption (decorations: false) and draws AutoMoto's own bar
+            // Windows drops the system caption (decorations: false) and draws Mewlith's own bar
             // in the page. macOS and Linux keep the native frame (traffic lights stay native); the page
             // shows the same three-pane layout with its in-page menu bar and no window controls there.
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App(start.into()))
@@ -528,7 +536,7 @@ fn main() {
                 .shadow(true)
                 .background_color(tauri::window::Color(12, 16, 23, 255))
                 .initialization_script(concat!(
-                    "window.__AUTOMOTO_FORCE_CHROME__=true;\n",
+                    "window.__MEWLITH_FORCE_CHROME__=true;\n",
                     include_str!("chrome.js")
                 ));
             let w = window.build()?;
@@ -540,10 +548,12 @@ fn main() {
                 *handle.state::<AppState>().home.lock().unwrap() = Some(u);
             }
             handle.on_menu_event(|app, ev| on_menu(app, ev.id().as_ref()));
-            // automatic update check a few seconds after start; AUTOMOTO_NO_UPDATE_CHECK=1 turns it off
+            // automatic update check a few seconds after start; MEWLITH_NO_UPDATE_CHECK=1 turns it off
             // (the menu's "Check for updates" still works). Never in the Microsoft Store build: the Store updates it.
             #[cfg(all(desktop, not(debug_assertions)))]
-            if !store_package() && std::env::var_os("AUTOMOTO_NO_UPDATE_CHECK").is_none_or(|v| v.is_empty() || v == "0") {
+            if !store_package() && std::env::var_os("MEWLITH_NO_UPDATE_CHECK")
+                .or_else(|| std::env::var_os("AUTOMOTO_NO_UPDATE_CHECK"))
+                .is_none_or(|v| v.is_empty() || v == "0") {
                 let h = handle.clone();
                 tauri::async_runtime::spawn(async move {
                     std::thread::sleep(std::time::Duration::from_secs(4));
@@ -553,7 +563,7 @@ fn main() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("failed to build the AutoMoto app");
+        .expect("failed to build the Mewlith app");
 
     app.run(|handle, event| {
         if let RunEvent::Exit = event {

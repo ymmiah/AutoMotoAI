@@ -1,4 +1,4 @@
-# AutoMoto Visual Studio v8 — multi-page documents and slide decks
+# Mewlith Visual Studio v8 — multi-page documents and slide decks
 
 **Development status:** feature branch `feature/visual-studio-v8-multipage-editor`, not a public or Microsoft Store release.
 
@@ -36,4 +36,4 @@ Run `python -m pytest -q tests/test_visual_documents.py tests/test_visual_studio
 
 Tests verify a real four-page PDF, native editable three-slide PowerPoint, all-page draft reopen, stable page order, original-image hashes, hidden/locked metadata, unauthorised requests, invalid secondary pages, forbidden paths and compatibility with legacy single-page draft files. Playwright exercises the real editor page tabs and multi-page export flow.
 
-**Release policy:** This increment is a GitHub development pull request only. Microsoft Store submission and public application publication remain deferred until the remaining AutoMoto AI milestones are completed and accepted.
+**Release policy:** This increment is a GitHub development pull request only. Microsoft Store submission and public application publication remain deferred until the remaining Mewlith milestones are completed and accepted.

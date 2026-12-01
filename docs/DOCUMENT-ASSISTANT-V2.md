@@ -29,4 +29,4 @@ Untrusted options are rejected server-side with explicit allowed values, finite 
 
 ## Next planned milestone
 
-Document Assistant v3 will integrate optional local AI proofreading, rewriting, source-grounded summaries and controlled insertion, without external calls by default. **Microsoft Store publication remains the final AutoMoto AI milestone.**
+Document Assistant v3 will integrate optional local AI proofreading, rewriting, source-grounded summaries and controlled insertion, without external calls by default. **Microsoft Store publication remains the final Mewlith milestone.**

@@ -7,7 +7,7 @@ use tauri::{AppHandle, Manager};
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Settings {
-    /// Account server origin, e.g. https://automoto.example.org
+    /// Account server origin, e.g. https://mewlith.example.org
     pub server: String,
     pub username: String,
     pub device_name: String,

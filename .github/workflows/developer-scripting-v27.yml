@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_scripting.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-scripting.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_scripting.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-scripting.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_scripting.py"
       - "tests/fixtures/v27-scripting/**"
       - "apps/desktop/test/ui-smoke.cjs"
@@ -17,10 +17,10 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_scripting.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-scripting.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_scripting.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-scripting.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_scripting.py"
       - "tests/fixtures/v27-scripting/**"
       - "apps/desktop/test/ui-smoke.cjs"
@@ -47,8 +47,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_scripting.py
-        automoto/web/static/developer-scripting.js
+        mewlith/developer_scripting.py
+        mewlith/web/static/developer-scripting.js
         tests/test_developer_scripting.py
         tests/fixtures/v27-scripting/**
         .github/workflows/developer-scripting-v27.yml
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Install AutoMoto tests
+      - name: Install Mewlith tests
         run: python -m pip install -e ".[dev]"
       - name: Inert Ruby Lua Perl Groovy package inventory, consent and security regression
         run: python -m pytest -q -rs tests/test_developer_scripting.py
@@ -106,13 +106,13 @@ jobs:
           mkdir -p "$RUNNER_TEMP/v27-groovy-classes"
           groovyc -d "$RUNNER_TEMP/v27-groovy-classes" tests/fixtures/v27-scripting/src/V27Sample.groovy
           (cd tests/fixtures/v27-scripting && ruby test/fixture_test.rb && lua test/fixture_test.lua && perl test/fixture_test.t && groovy test/FixtureTest.groovy)
-      - name: Install AutoMoto tests
+      - name: Install Mewlith tests
         run: python -m pip install -e ".[dev]"
       - name: Real SHA-pinned approval-gated Ruby Lua Perl Groovy tests and security checks
         env:
-          AUTOMOTO_V27_REAL: "1"
-          AUTOMOTO_V27_TOOLS: "ruby,lua,perl,groovy"
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_V27_REAL: "1"
+          MEWLITH_V27_TOOLS: "ruby,lua,perl,groovy"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q -rs tests/test_developer_scripting.py
 
   scripting-macos:
@@ -138,13 +138,13 @@ jobs:
           lua -v
           luac -v
           perl -v
-      - name: Install AutoMoto tests
+      - name: Install Mewlith tests
         run: python -m pip install -e ".[dev]"
       - name: Approved Ruby Lua Perl compiler/test and static security
         env:
-          AUTOMOTO_V27_REAL: "1"
-          AUTOMOTO_V27_TOOLS: "ruby,lua,perl"
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_V27_REAL: "1"
+          MEWLITH_V27_TOOLS: "ruby,lua,perl"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q -rs tests/test_developer_scripting.py
 
   scripting-windows:
@@ -163,11 +163,11 @@ jobs:
           ruby-version: "3.4"
       - name: Confirm installed Ruby binary
         run: ruby --version
-      - name: Install AutoMoto tests
+      - name: Install Mewlith tests
         run: python -m pip install -e ".[dev]"
       - name: Ruby on Windows exact tool fingerprint, parser, fixture test and guards
         env:
-          AUTOMOTO_V27_REAL: "1"
-          AUTOMOTO_V27_TOOLS: "ruby"
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_V27_REAL: "1"
+          MEWLITH_V27_TOOLS: "ruby"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q -rs tests/test_developer_scripting.py

@@ -14,19 +14,19 @@ def test_names_beta_and_stable():
     assert n["setup"] == "Mewlith-Setup-5.6.0-beta.4-Windows-x64.exe"
     assert n["msi"] == "Mewlith-5.6.0-beta.4-Windows-x64.msi"
     assert n["vsix"] == "Mewlith-5.6.0-beta.4-VSCode.vsix"
-    assert n["wheel"] == "automoto_ai-5.6.0b4-py3-none-any.whl"
-    assert rn.names("5.7.0")["sdist"] == "automoto_ai-5.7.0.tar.gz"
+    assert n["wheel"] == "mewlith-5.6.0b4-py3-none-any.whl"
+    assert rn.names("5.7.0")["sdist"] == "mewlith-5.7.0.tar.gz"
     for v in n.values():
         assert " " not in v  # GitHub would turn spaces into dots
 
 
 def test_kind_old_and_new_names():
-    assert rn.kind("AutoMoto-AI_5.6.0-beta.3_x64-setup.exe") == "setup"
-    assert rn.kind("AutoMoto-AI-Setup-5.6.0-beta.4-Windows-x64.exe") == "setup"
-    assert rn.kind("AutoMoto-AI-Setup-5.6.0-beta.4-Windows-x64.exe.sig") == "updater"
+    assert rn.kind("Mewlith_5.6.0-beta.3_x64-setup.exe") == "setup"
+    assert rn.kind("Mewlith-Setup-5.6.0-beta.4-Windows-x64.exe") == "setup"
+    assert rn.kind("Mewlith-Setup-5.6.0-beta.4-Windows-x64.exe.sig") == "updater"
     assert rn.kind("latest.json") == "updater"
-    assert rn.kind("automoto-ai-5.5.0.vsix") == "vsix"
-    assert rn.kind("automoto_ai-5.5.0.tar.gz") == "sdist"
+    assert rn.kind("mewlith-5.5.0.vsix") == "vsix"
+    assert rn.kind("mewlith-5.5.0.tar.gz") == "sdist"
     assert rn.kind("SHA256SUMS.txt") == "sums"
 
 
@@ -46,7 +46,7 @@ def test_table_and_checksums():
 
 
 def test_table_without_windows_app():
-    t = rn.table("o/r", "v5.5.0", [{"name": "automoto_ai-5.5.0-py3-none-any.whl", "size": 1, "digest": ""}])
+    t = rn.table("o/r", "v5.5.0", [{"name": "mewlith-5.5.0-py3-none-any.whl", "size": 1, "digest": ""}])
     assert "[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)" in t
     assert "no Windows app in this version" in t
     assert "Advanced" not in t

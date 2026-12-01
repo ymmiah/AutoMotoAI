@@ -1,8 +1,8 @@
-# AutoMoto AI Research Studio — Seven-Version Development Roadmap
+# Mewlith Research Studio — Seven-Version Development Roadmap
 
-**Overall objective:** a dedicated evidence-first research workspace integrated with AutoMoto AI. A research claim is never treated as verified solely because an AI generated it or a quoted passage exists. All source identities, retrieval dates, citations and limitations must be explicit. Research work must preserve its original sources.
+**Overall objective:** a dedicated evidence-first research workspace integrated with Mewlith. A research claim is never treated as verified solely because an AI generated it or a quoted passage exists. All source identities, retrieval dates, citations and limitations must be explicit. Research work must preserve its original sources.
 
-The existing \`automoto/research.py\` library and Document Assistant v6 already provide guarded public retrieval, local document extraction, passage ranking and an optional bounded offline model. Research Studio will reuse these components rather than duplicate them.
+The existing \`mewlith/research.py\` library and Document Assistant v6 already provide guarded public retrieval, local document extraction, passage ranking and an optional bounded offline model. Research Studio will reuse these components rather than duplicate them.
 
 | Version | Scope | Acceptance outcome |
 |---|---|---|
@@ -20,7 +20,7 @@ The existing \`automoto/research.py\` library and Document Assistant v6 already 
 
 ### What it adds
 
-- A new **Research Studio** entry in the AutoMoto sidebar and quick-command palette, using the same authenticated session and dark/light theme.
+- A new **Research Studio** entry in the Mewlith sidebar and quick-command palette, using the same authenticated session and dark/light theme.
 - A research source browser for *existing uploaded files and saved Document Assistant drafts*; supported formats are PDF, DOCX, TXT, Markdown and the native Document Assistant draft format.
 - Explicit source selection of **1–5** documents. Each selected file is verified via the existing Document Assistant \`source-info\` API and pinned by its **SHA-256 digest**.
 - Title, question, notes, deterministic **evidence** retrieval and evidence-backed **outline** mode. Both work offline and do not contact cloud models. V1 does not include a new LLM synthesis, remote search or web crawler.

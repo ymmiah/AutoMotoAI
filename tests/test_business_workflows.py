@@ -7,18 +7,18 @@ import sqlite3
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import sandbox, server, business_workflows
-from automoto.hosted import path_allowed
+from mewlith import sandbox, server, business_workflows
+from mewlith.hosted import path_allowed
 
 API = "/api/spreadsheets/workflows"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "workflows-home"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "workflows-home"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 
@@ -228,7 +228,7 @@ def test_database_root_is_private_and_not_cross_tenant(client, tmp_path, monkeyp
     root_a = sandbox.default_root()
     db_path = root_a / "artifacts/workflows/workflow-events-v7.sqlite3"
     assert db_path.is_file()
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "different-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "different-workspace"))
     result = client.get(API + "/list", headers=AUTH)
     assert result.status_code == 200
     assert result.json()["workflows"] == []
@@ -249,7 +249,7 @@ def test_immutable_request_metadata_is_audited(client):
 
 
 def test_tenant_paths_not_shared_with_owner_workspace(client, tmp_path):
-    from automoto import tenancy
+    from mewlith import tenancy
     files = seed(client)
     create(client, files)
     local_db = business_workflows._store()

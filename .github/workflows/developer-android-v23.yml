@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_android.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-android.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_android.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-android.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_android.py"
       - "tests/fixtures/v23-*/**"
       - "tests/scripts/v23_android_emulator.sh"
@@ -17,10 +17,10 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_android.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-android.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_android.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-android.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_android.py"
       - "tests/fixtures/v23-*/**"
       - "tests/scripts/v23_android_emulator.sh"
@@ -47,8 +47,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_android.py
-        automoto/web/static/developer-android.js
+        mewlith/developer_android.py
+        mewlith/web/static/developer-android.js
         tests/test_developer_android.py
         tests/fixtures/v23-*/**
         tests/scripts/v23_android_emulator.sh
@@ -79,12 +79,12 @@ jobs:
           gradle-version: "8.13"
       - name: Real Kotlin/JVM compile and test (prewarm CI cache)
         run: gradle -p tests/fixtures/v23-kotlin --no-daemon --console=plain test
-      - name: Install AutoMoto and pytest
+      - name: Install Mewlith and pytest
         run: python -m pip install -e ".[dev]"
       - name: Run Kotlin/JVM real Gradle and security acceptance
         env:
-          AUTOMOTO_RATE_LIMIT: "10000"
-          AUTOMOTO_V23_REAL_KOTLIN: "${{ runner.os != 'Windows' && '1' || '0' }}"
+          MEWLITH_RATE_LIMIT: "10000"
+          MEWLITH_V23_REAL_KOTLIN: "${{ runner.os != 'Windows' && '1' || '0' }}"
         run: python -m pytest -q tests/test_developer_android.py
 
   android-emulator:
@@ -114,12 +114,12 @@ jobs:
       - name: Build real sample Android APK and run unit tests
         run: |
           gradle -p tests/fixtures/v23-android --no-daemon --console=plain :app:assembleDebug :app:testDebugUnitTest
-      - name: Install AutoMoto and pytest
+      - name: Install Mewlith and pytest
         run: python -m pip install -e ".[dev]"
       - name: Run offline Android Gradle API acceptance and security tests
         env:
-          AUTOMOTO_RATE_LIMIT: "10000"
-          AUTOMOTO_V23_REAL_ANDROID: "1"
+          MEWLITH_RATE_LIMIT: "10000"
+          MEWLITH_V23_REAL_ANDROID: "1"
         run: python -m pytest -q tests/test_developer_android.py
       - name: Enable hardware acceleration for emulator
         run: |

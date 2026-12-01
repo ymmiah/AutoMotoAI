@@ -3,10 +3,10 @@ name: Developer Studio V34 guided workbench
 on:
   pull_request:
     paths:
-      - "automoto/server.py"
-      - "automoto/web/static/developer-workbench.js"
-      - "automoto/web/static/developer-studio.js"
-      - "automoto/web/static/developer-studio.css"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-workbench.js"
+      - "mewlith/web/static/developer-studio.js"
+      - "mewlith/web/static/developer-studio.css"
       - "apps/desktop/test/ui-smoke.cjs"
       - "apps/desktop/test/developer-studio-e2e.cjs"
       - "docs/DEVELOPER-STUDIO-V34.md"
@@ -14,7 +14,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/web/static/developer-workbench.js"
+      - "mewlith/web/static/developer-workbench.js"
       - ".github/workflows/developer-workbench-v34.yml"
   schedule:
     # Weekly cross-platform syntax coverage, staggered.
@@ -34,7 +34,7 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/web/static/developer-workbench.js
+        mewlith/web/static/developer-workbench.js
         docs/DEVELOPER-STUDIO-V34.md
         .github/workflows/developer-workbench-v34.yml
 
@@ -56,7 +56,7 @@ jobs:
           node-version: "22"
       - name: Check workbench and smoke syntax
         run: |
-          node --check automoto/web/static/developer-workbench.js
-          node --check automoto/web/static/developer-studio.js
+          node --check mewlith/web/static/developer-workbench.js
+          node --check mewlith/web/static/developer-studio.js
           node --check apps/desktop/test/ui-smoke.cjs
           node --check apps/desktop/test/developer-studio-e2e.cjs

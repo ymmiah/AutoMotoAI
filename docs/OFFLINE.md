@@ -1,13 +1,13 @@
 # Offline AI: a model on this computer, with nothing else to install
 
-Open **Settings → Offline AI** at any time. AutoMoto downloads a model and a small inference
+Open **Settings → Offline AI** at any time. Mewlith downloads a model and a small inference
 engine (llama.cpp) into its own folder. You do not install Ollama, Python, or llama.cpp yourself.
 
 The first download needs the internet. After the model and the engine are on the computer,
 chat works with the network off. Prompts and files for that chat stay on the PC.
 
 Phones can open the app, but they do not run these models. The model runs on the computer
-where AutoMoto is installed.
+where Mewlith is installed.
 
 ## What you do
 
@@ -21,7 +21,7 @@ where AutoMoto is installed.
    or click **Use cloud providers**.
 
 You can **Delete** a downloaded model. **Import** copies a `.gguf` file you already have, or
-you can upload one. AutoMoto checks that the file starts with the GGUF marker. It does not
+you can upload one. Mewlith checks that the file starts with the GGUF marker. It does not
 promise that a custom file will fit in memory.
 
 ## Which model
@@ -53,7 +53,7 @@ If Ollama is already installed, **Settings → Offline AI → Already using Olla
 and keep using an Ollama model. New setups do not need it.
 
 A separate OpenAI-compatible server on this computer still works with `LOCAL_LLM_URL`
-(for example `http://127.0.0.1:8080/v1`). AutoMoto will not call a server on the public internet.
+(for example `http://127.0.0.1:8080/v1`). Mewlith will not call a server on the public internet.
 
 ## Something's not working
 

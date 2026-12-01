@@ -1,4 +1,4 @@
-# AutoMoto AI — Invoice & Spreadsheet Intelligence V6
+# Mewlith — Invoice & Spreadsheet Intelligence V6
 
 **Milestone 6 of 8.** Development-only feature. V6 is stacked on V5 until V5 is merged; there is no Microsoft Store publication.
 

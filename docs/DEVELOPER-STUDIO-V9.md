@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V9: Academic LaTeX Authoring
+# Mewlith — Developer Studio V9: Academic LaTeX Authoring
 
 **Milestone:** Phase 3, version 9 of 64 · [V9 Notion milestone](https://app.notion.com/p/4131cc3365d68101a6d0c783a0d95310)
 

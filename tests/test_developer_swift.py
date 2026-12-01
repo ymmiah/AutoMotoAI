@@ -10,20 +10,20 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_swift as swift
-from automoto import sandbox, server
+from mewlith import developer_swift as swift
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/swift"
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v24-swift"
     shutil.copytree(FIXTURES / "v24-swiftpm", root)
     return TestClient(server.app), root
@@ -118,7 +118,7 @@ def test_xcode_shared_scheme_and_swiftui_are_detected_without_build(project):
     assert result["project_type"] == "xcode_ios"
     assert result["ios"]["project"] == "V24iOS.xcodeproj"
     assert result["ios"]["scheme"] == "V24iOS"
-    assert result["ios"]["bundle_ids"] == ["org.automoto.v24fixture"]
+    assert result["ios"]["bundle_ids"] == ["org.mewlith.v24fixture"]
     assert result["ios"]["deployment_targets"] == ["17.0"]
     assert result["safe_to_offer_builds"], result["warnings"]
     assert "SwiftUI" in result["framework_hints"]
@@ -236,7 +236,7 @@ def test_untrusted_and_hosted_access_denied(project, monkeypatch):
     if shutil.which("swift"):
         result = run(client, root, "swift_version")
         assert result.status_code == 403
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401, 403, 404)
 
 
@@ -251,7 +251,7 @@ def test_apple_toolchain_requires_macos(project):
 
 
 def test_real_swiftpm_build_test_and_executable_smoke(project):
-    if os.environ.get("AUTOMOTO_V24_REAL_SWIFT") != "1":
+    if os.environ.get("MEWLITH_V24_REAL_SWIFT") != "1":
         pytest.skip("Real SwiftPM execution runs in installed Swift/Xcode CI only.")
     client, root = project
     trust(client, root)
@@ -273,7 +273,7 @@ def test_real_swiftpm_build_test_and_executable_smoke(project):
 
 
 def test_real_xcode_simulator_build_without_installing_device(project):
-    if os.environ.get("AUTOMOTO_V24_REAL_XCODE") != "1":
+    if os.environ.get("MEWLITH_V24_REAL_XCODE") != "1":
         pytest.skip("Real unsigned iOS simulator compilation requires dedicated macOS/Xcode CI.")
     client, root = project
     replace(root, "v24-ios")

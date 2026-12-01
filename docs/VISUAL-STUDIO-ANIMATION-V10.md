@@ -1,6 +1,6 @@
-# AutoMoto Visual Studio v10 — Advanced keyframe motion
+# Mewlith Visual Studio v10 — Advanced keyframe motion
 
-**Development-only milestone.** Microsoft Store publication remains paused until the wider AutoMoto AI roadmap is completed and approved.
+**Development-only milestone.** Microsoft Store publication remains paused until the wider Mewlith roadmap is completed and approved.
 
 ## What v10 delivers
 
