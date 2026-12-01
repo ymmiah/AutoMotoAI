@@ -69,15 +69,15 @@ warning. The Store updates it for you.
 **Advanced — direct installer.** Only if you cannot use the Store. Download from the
 [v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0):
 
-* `Mewlith-Setup-5.6.0-Windows-x64.exe` — installs for you only, no admin, or
-* `Mewlith-5.6.0-Windows-x64.msi` — installs for all users (admin; good for school/work PCs and silent installs).
+* `AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` — installs for you only, no admin, or
+* `AutoMoto-AI-5.6.0-Windows-x64.msi` — installs for all users (admin; good for school/work PCs and silent installs).
 
 These files may show a SmartScreen warning until they are Authenticode-signed
 ([why](WINDOWS-DISTRIBUTION.md)). If they do: **More info → Run anyway**. Optional — check the download
 against `SHA256SUMS.txt` from the same release:
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.0-Windows-x64.exe").Hash
+(Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
 ```
 
 WebView2 is installed automatically if the PC doesn't have it (Windows 11 does). Then **Sign in** with the
@@ -86,8 +86,8 @@ server address, username and password from your admin — or click **Start local
 Silent installs (IT, scripts):
 
 ```powershell
-.\Mewlith-Setup-5.6.0-Windows-x64.exe /S                                       # per-user, no admin
-msiexec /i Mewlith-5.6.0-Windows-x64.msi /qn /norestart                        # all users, admin PowerShell
+.\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe /S                                       # per-user, no admin
+msiexec /i AutoMoto-AI-5.6.0-Windows-x64.msi /qn /norestart                        # all users, admin PowerShell
 ```
 
 **Local mode** runs Mewlith on this PC without an account. It needs the engine from the next section; the app's
@@ -186,11 +186,10 @@ Open a new window and run `mewlith apps` to see what Mewlith found. (Mewlith als
 * **Manual install with pipx** (if you prefer):
   ```powershell
   py -m pip install --user pipx; py -m pipx ensurepath          # then open a new window
-  # download mewlith-5.5.0-py3-none-any.whl from the release page, then check it:
-  (Get-FileHash .\mewlith-5.5.0-py3-none-any.whl).Hash      # must be 755BC31B8F8B6F1ED5330C5356B05E9509F94F0EAFC3B6E9AA7EAB443F223107
-  pipx install ".\mewlith-5.5.0-py3-none-any.whl[office]"
+  # download automoto_ai-5.6.0-py3-none-any.whl from the release page, then install it:
+  pipx install ".\automoto_ai-5.6.0-py3-none-any.whl[office]"
   ```
-  With pipx and v5.5.0, set keys with `setx` (the installer's `mewlith` command and newer versions also read `~/.mewlith/.env`).
+  The 5.6.0 wheel ships without a published checksum (one arrives with v5.6.1). With pipx and v5.6.0, set keys with `setx` (the installer's `mewlith` command and newer versions also read `~/.mewlith/.env`).
 
 ---
 
@@ -513,7 +512,7 @@ HTTP is only OK on a network you trust; for anything else use option A or B.
 
 | Platform | How | Status |
 |---|---|---|
-| **VS Code extension** (any OS) | Download `mewlith-5.5.0.vsix` from the release → `code --install-extension mewlith-5.5.0.vsix` (or *Extensions → … → Install from VSIX*). Start `mewlith serve` first; the extension finds it by itself. | ✅ tested in CI (real VS Code on Linux) |
+| **VS Code extension** (any OS) | Download `AutoMoto-AI-5.6.0-VSCode.vsix` from the release → `code --install-extension AutoMoto-AI-5.6.0-VSCode.vsix` (or *Extensions → … → Install from VSIX*). Start `mewlith serve` first; the extension finds it by itself. | ✅ tested in CI (real VS Code on Linux) |
 | **VS Code Remote-SSH / WSL / Dev Containers / Codespaces** | The extension runs on the **remote** side, so install and start Mewlith **there** (Linux steps). VS Code's port forwarding keeps `localhost:8765` working for the web app over SSH. | 🟡 should work, not tested |
 | **Cursor / VSCodium** | Same `.vsix` (Open VSX listing coming once published). | 🟡 not tested |
 | **ChromeOS** | *Settings → About ChromeOS → Developers → Linux development environment → Turn on*, then the Debian steps in section 5 inside the Linux terminal. If Chrome can't open `127.0.0.1:8765`, enable it under *Linux → Port forwarding*, or install a browser inside Linux (`sudo apt install chromium`). | 🟡 not tested |
@@ -521,7 +520,7 @@ HTTP is only OK on a network you trust; for anything else use option A or B.
 | **Android / iPhone / iPad** | Use the **web app in the phone's browser** from a hosted server (section 7, A/B/D). It has a phone layout. | ✅ phone layout tested in a headless browser |
 | **Flutter mobile app** (`apps/mobile`) | Scaffold only: plain chat to your PC with `MEWLITH_API_TOKEN`, build it yourself with Flutter. Not in the app stores. | 🧱 not store-ready |
 | **Desktop app** (`apps/desktop`, Tauri) | Scaffold; build it yourself with Rust ≥ 1.90. | 🧱 not released |
-| **FreeBSD / OpenBSD** | `pkg install python311 git rust` then a venv + `pip install mewlith-5.5.0-py3-none-any.whl` may work — some dependencies (pydantic-core, uvloop) have no BSD wheels and build from source. Or use a Linux VM. | 🔴 untested |
+| **FreeBSD / OpenBSD** | `pkg install python311 git rust` then a venv + `pip install automoto_ai-5.6.0-py3-none-any.whl` may work — some dependencies (pydantic-core, uvloop) have no BSD wheels and build from source. Or use a Linux VM. | 🔴 untested |
 | **Android (Termux)** | Not supported (pandas/pydantic-core builds); use the web app from a hosted server instead. | 🔴 |
 
 ---

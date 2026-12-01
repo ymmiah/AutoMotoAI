@@ -23,7 +23,6 @@ on this computer — no extra installs.
   <a href="#licence"><img src="https://img.shields.io/badge/license-AGPL--3.0--only-blue?style=for-the-badge" alt="Licence AGPL-3.0-only"></a>
   <a href="https://apps.microsoft.com/detail/9N9J7FLSSFG8"><img src="https://img.shields.io/badge/Microsoft_Store-Get_it-0078D4?style=for-the-badge&logo=microsoft&logoColor=white" alt="Microsoft Store"></a>
   <a href="#platforms-and-roadmap"><img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4?style=for-the-badge&logo=windows&logoColor=white" alt="Windows 10 / 11"></a>
-  <a href="https://github.com/ymmiah/AutoMotoAI/releases"><img src="https://img.shields.io/github/downloads/ymmiah/AutoMotoAI/total?style=for-the-badge" alt="Downloads"></a>
 </p>
 
 <a href="https://apps.microsoft.com/detail/9N9J7FLSSFG8" title="Get it from Microsoft">
@@ -36,9 +35,9 @@ on this computer — no extra installs.
 <p>
   <sub>
     <strong>Advanced:</strong>
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-Setup-5.6.0-Windows-x64.exe">direct installer (.exe)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe">direct installer (.exe)</a>
     ·
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-5.6.0-Windows-x64.msi">direct installer (.msi)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-Windows-x64.msi">direct installer (.msi)</a>
     — may show a SmartScreen warning until signed.
     See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0">v5.6.0 release</a>.
   </sub>
@@ -112,15 +111,16 @@ New here? **[Start here: pick your device](docs/START.md)**
 unknown-publisher warning, and the Store updates the app for you.
 
 **Advanced — direct installers** from the [v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0).
-These may show a SmartScreen warning until they are Authenticode-signed.
+These may show a SmartScreen warning until they are Authenticode-signed. The v5.6.0 files still carry
+the pre-rename AutoMoto-AI names; the Mewlith-named installers arrive with v5.6.1.
 
 | You have | Get | Notes |
 |---|---|---|
 | **Windows 10/11** | **[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)** | Recommended |
-| **Advanced — exe** | [`Mewlith-Setup-5.6.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-Setup-5.6.0-Windows-x64.exe) | Per-user, no admin |
-| **Advanced — msi** | [`Mewlith-5.6.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-5.6.0-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
-| **VS Code** | [`Mewlith-5.6.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-5.6.0-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
-| **Python 3.11+** (any OS) | [`mewlith-5.6.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/mewlith-5.6.0-py3-none-any.whl) | Command-line engine and web UI |
+| **Advanced — exe** | [`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe) | Per-user, no admin |
+| **Advanced — msi** | [`AutoMoto-AI-5.6.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
+| **VS Code** | [`AutoMoto-AI-5.6.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
+| **Python 3.11+** (any OS) | [`automoto_ai-5.6.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/automoto_ai-5.6.0-py3-none-any.whl) | Command-line engine and web UI |
 | **Mac, Linux, phone or tablet** | [Start here: pick your device](docs/START.md) | Phones sign in from the browser; no store app yet |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:

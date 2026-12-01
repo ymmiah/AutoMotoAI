@@ -37,14 +37,14 @@ and the Store updates the app for you.
 
 **Step 0.1b (advanced)** — if you cannot use the Store, download the direct installer from the
 [v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0):
-`Mewlith-Setup-5.6.0-Windows-x64.exe` (installs just for you, no admin) or
-`Mewlith-5.6.0-Windows-x64.msi` (for all users; needs admin). These files may show a SmartScreen
+`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` (installs just for you, no admin) or
+`AutoMoto-AI-5.6.0-Windows-x64.msi` (for all users; needs admin). These files may show a SmartScreen
 warning until they are signed. If they do, click **More info → Run anyway**.
 (Why: [WINDOWS-DISTRIBUTION.md](WINDOWS-DISTRIBUTION.md).) You can check the download first against
 `SHA256SUMS.txt` on the release page:
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.0-Windows-x64.exe").Hash
+(Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
 ```
 
 **Step 0.2** — open **Mewlith** from the Start menu, then **sign in**. Type the **server address** your admin gave you (for example
@@ -621,11 +621,11 @@ Repack uploads/hello-plugin.zip as a clean zip with hello-plugin/ as the top fol
 
 ## 18. VS Code panel and commands
 
-**Step 18.1** — download `mewlith-5.5.0.vsix` from the
+**Step 18.1** — download `AutoMoto-AI-5.6.0-VSCode.vsix` from the
 [latest release](https://github.com/ymmiah/AutoMotoAI/releases/latest), then install it:
 
 ```bash
-code --install-extension mewlith-5.5.0.vsix
+code --install-extension AutoMoto-AI-5.6.0-VSCode.vsix
 ```
 
 (or **Extensions → … → Install from VSIX…**).

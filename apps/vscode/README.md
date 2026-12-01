@@ -9,9 +9,9 @@ a thin, token-protected client for it.
 1. Install Mewlith (see the [main README](https://github.com/ymmiah/AutoMotoAI#quick-start)) and add at least one AI key to `.env`.
 2. Start it: `python -m mewlith serve --no-browser`.
 3. Install the extension: search **Mewlith** in the Extensions view (VS Code Marketplace, or Open VSX in
-   VSCodium / Cursor), or download `mewlith-5.5.0.vsix` (or the `mewlith-5.6.0-beta.3.vsix` pre-release) from
+   VSCodium / Cursor), or download `automoto-ai-5.5.0.vsix` (or the `automoto-ai-5.6.0-beta.3.vsix` pre-release) from
    [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases) and use **Extensions → … → Install from VSIX…**
-   (or `code --install-extension mewlith-5.5.0.vsix`).
+   (or `code --install-extension automoto-ai-5.5.0.vsix`).
 4. Open the **Mewlith** view in the activity bar.
 
 The extension finds the server through Mewlith's private session file (`~/.mewlith/session.json`,

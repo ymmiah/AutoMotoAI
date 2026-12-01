@@ -23,11 +23,10 @@ Every code box has a **copy button** in its top-right corner. Click it, then pas
 * **Account**: a username and password on an **Mewlith server** that someone runs (often your admin, teacher or
   Yasin). Your chats and files are saved **on that server**, so you see them on every device. You don't need your own
   AI key.
-* **Local mode**: Mewlith runs **only on your own computer**, with no account. A first install starts in
-  **Offline mode**: no internet, no AI key needed, and nothing leaves your computer. To get answers, either
-  add your own free AI key (which turns online use on) or download a free AI model that runs on your computer
-  with no key and no internet: see [Offline AI](OFFLINE.md). Until you do one of those, it has no AI to answer
-  with. An existing install keeps the Offline setting it already has. Phones can't use Local mode.
+* **Local mode**: Mewlith runs **only on your own computer**, with no account. Local mode is available without an
+  account once you add your own free AI key, or download a free AI model that runs on your computer with no key
+  and no internet: see [Offline AI](OFFLINE.md). Until you do one of those, it has no AI to answer with.
+  Phones can't use Local mode.
 
 ---
 
@@ -51,10 +50,10 @@ Use this only if you cannot use the Microsoft Store.
 
 1. Open the **[v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0)**.
 2. Scroll down to **Assets**.
-3. Click **`Mewlith-Setup-5.6.0-Windows-x64.exe`** to download it. It installs just for you and doesn't
+3. Click **`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`** to download it. It installs just for you and doesn't
    need an admin password.
 
-   *(The other installer, `Mewlith-5.6.0-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
+   *(The other installer, `AutoMoto-AI-5.6.0-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
 
    If **Edge** says the file *isn't commonly downloaded*, click **⋯ → Keep → Show more → Keep anyway**.
 
@@ -62,7 +61,7 @@ Use this only if you cannot use the Microsoft Store.
    *PowerShell* → open it) and paste:
 
    ```powershell
-   (Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.0-Windows-x64.exe").Hash
+   (Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
    ```
 
    Compare the result with the line for that file in `SHA256SUMS.txt` on the same release page.
@@ -123,9 +122,7 @@ runs Mewlith's official installer, which comes inside the app:
 * It creates your private settings file `%USERPROFILE%\.mewlith\.env`.
 * When it says **Done**, close that PowerShell window.
 
-**Step 3: add a free AI key.** A first install starts in Offline mode, so Mewlith needs one AI key in Local mode
-before it can answer online, or skip the key and download a model in **Settings → Offline AI** to work with no key
-and no internet.
+**Step 3: add a free AI key.** Mewlith needs one AI key in Local mode, or skip the key and download a model in **Settings → Offline AI** to work with no key and no internet.
 
 1. Go to <https://build.nvidia.com>, sign in (it's free) and click **Get API Key**. Copy the key (it starts with
    `nvapi-`). *Kids: ask an adult to help with this step.*
@@ -312,12 +309,12 @@ sign in to a shared account server.
 
 1. Install Mewlith on the computer first: Windows → [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–3 (or
    [INSTALL.md](INSTALL.md#3-windows-1011)), Mac/Linux → [C](#c-mac-or-linux).
-2. Download **`Mewlith-5.6.0-VSCode.vsix`** from the
+2. Download **`AutoMoto-AI-5.6.0-VSCode.vsix`** from the
    [v5.6.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0) (Assets).
 3. Install it. In a terminal, in your **Downloads** folder:
 
    ```bash
-   code --install-extension Mewlith-5.6.0-VSCode.vsix
+   code --install-extension AutoMoto-AI-5.6.0-VSCode.vsix
    ```
 
    (Or in VS Code: **Extensions → ⋯ → Install from VSIX…** and pick the file.)
