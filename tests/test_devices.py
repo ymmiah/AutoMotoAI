@@ -7,8 +7,8 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import accounts, hosted, server
-from automoto.providers import REGISTRY
+from mewlith import accounts, hosted, server
+from mewlith.providers import REGISTRY
 
 PW = "correct-horse-77"
 HTTPS = "https://testserver"
@@ -21,7 +21,7 @@ def hosted_env(monkeypatch):
         for k in p.env_keys:
             monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     hosted._AUTH_HITS.clear()
     accounts._LAUNCH_CODES.clear()
     yield
@@ -55,7 +55,7 @@ def open_window(tok):
     ck = page.headers["set-cookie"].lower()
     assert "httponly" in ck and "samesite=strict" in ck and "secure" in ck
     home = w.get("/")
-    m = re.search(r'name="automoto-csrf" content="([^"]+)"', home.text)
+    m = re.search(r'name="mewlith-csrf" content="([^"]+)"', home.text)
     assert m, "the window is not signed in"
     return w, m.group(1), path
 
@@ -89,7 +89,7 @@ def test_device_tokens_need_https_except_on_this_computer(monkeypatch):
     assert plain.get("/?device_launch=whatever").status_code == 403
     local = TestClient(server.app, base_url="http://127.0.0.1:8765")  # the same computer: fine
     assert device_login(c=local).status_code == 200
-    monkeypatch.setenv("AUTOMOTO_ALLOW_HTTP_DEVICES", "1")  # home-network testing only (documented)
+    monkeypatch.setenv("MEWLITH_ALLOW_HTTP_DEVICES", "1")  # home-network testing only (documented)
     assert device_login(c=plain).status_code == 200
 
 
@@ -104,16 +104,16 @@ def test_device_window_session_and_one_time_launch_codes():
     # a launch code works once
     again = TestClient(server.app, base_url=HTTPS)
     again.get(path)
-    assert 'name="automoto-csrf"' not in again.get("/").text
+    assert 'name="mewlith-csrf"' not in again.get("/").text
     # and only for 60 seconds
     code = accounts.device_launch_code(accounts.list_devices()[0]["id"], accounts.find_user("alice").id, ttl=-1)
     late = TestClient(server.app, base_url=HTTPS)
     late.get("/?device_launch=" + code)
-    assert 'name="automoto-csrf"' not in late.get("/").text
+    assert 'name="mewlith-csrf"' not in late.get("/").text
     # opening a new window ends the device's previous window session
     w2, _, _ = open_window(tok)
-    assert 'name="automoto-csrf"' not in w.get("/").text
-    assert 'name="automoto-csrf"' in w2.get("/").text
+    assert 'name="mewlith-csrf"' not in w.get("/").text
+    assert 'name="mewlith-csrf"' in w2.get("/").text
 
 
 def test_same_account_sees_the_same_chats_and_files_on_every_device():
@@ -240,7 +240,7 @@ def test_cors_only_for_app_origins_and_sign_in_paths():
 
 
 def test_device_routes_do_not_exist_in_local_mode(monkeypatch):
-    monkeypatch.delenv("AUTOMOTO_MODE")
+    monkeypatch.delenv("MEWLITH_MODE")
     c = TestClient(server.app)
     for path in ("/api/auth/device/login", "/api/auth/device/launch"):
         assert c.post(path, json={}).status_code == 404
@@ -250,7 +250,7 @@ def test_device_routes_do_not_exist_in_local_mode(monkeypatch):
 def test_old_database_gets_the_device_column(tmp_path, monkeypatch):
     import sqlite3
 
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path))
     con = sqlite3.connect(str(tmp_path / "accounts.db"))
     con.execute("CREATE TABLE sessions (token TEXT PRIMARY KEY, user_id TEXT NOT NULL, csrf TEXT NOT NULL, "
                 "created REAL NOT NULL, expires REAL NOT NULL, ip TEXT NOT NULL DEFAULT '')")
@@ -265,13 +265,13 @@ def test_old_database_gets_the_device_column(tmp_path, monkeypatch):
 def test_local_launch_from_the_app_uses_a_page_not_a_redirect(monkeypatch):
     """The desktop app's local mode: a 303 started from the app's own page would not carry the
     SameSite=Strict cookie on WebKit, so `app=1` (or a cross-site start) gets a refresh page."""
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     plain = TestClient(server.app)
     assert plain.get("/?launch=" + server.new_launch_token(), follow_redirects=False).status_code == 303
     app = TestClient(server.app)
     r = app.get("/?launch=" + server.new_launch_token() + "&app=1", follow_redirects=False)
     assert r.status_code == 200 and 'http-equiv="refresh"' in r.text
-    assert "automoto_session" in r.headers.get("set-cookie", "")
+    assert "mewlith_session" in r.headers.get("set-cookie", "")
     assert app.get("/api/status").status_code == 200
     cross = TestClient(server.app)
     r = cross.get("/?launch=" + server.new_launch_token(), headers={"Sec-Fetch-Site": "cross-site"},

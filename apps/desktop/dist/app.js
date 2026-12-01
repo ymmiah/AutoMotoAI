@@ -50,7 +50,7 @@ function draw(fillForm = true) {
   const old = !!(e && e.outdated);
   $("#engineState").textContent = old
     ? `Engine ${e.version} found, but this app uses ${e.wanted}. Update it to get Offline AI and the latest fixes.`
-    : info.engine_running ? "An AutoMoto engine is already running on this PC."
+    : info.engine_running ? "A Mewlith engine is already running on this PC."
     : e ? `Engine found (${e.how}${e.version ? ", " + e.version : ""}).` : "The local engine is not installed yet.";
   const missing = !e && !info.engine_running;
   $("#installBtn").hidden = !(missing || old) || !info.windows;

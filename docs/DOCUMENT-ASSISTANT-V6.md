@@ -1,6 +1,6 @@
 # Document Assistant v6 — Offline Academic Evidence and Research
 
-**Development milestone.** This does not publish AutoMoto AI to the Microsoft Store.
+**Development milestone.** This does not publish Mewlith to the Microsoft Store.
 
 ## What v6 adds
 

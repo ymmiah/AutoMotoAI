@@ -12,8 +12,8 @@ pytest.importorskip("docx")
 pytest.importorskip("openpyxl")
 pytest.importorskip("pptx")
 
-from automoto import office, office_build, office_check, policy, sandbox, tools  # noqa: E402
-from automoto.office import OfficeError  # noqa: E402
+from mewlith import office, office_build, office_check, policy, sandbox, tools  # noqa: E402
+from mewlith.office import OfficeError  # noqa: E402
 
 HAS_LO = office.lo_available()
 HAS_POPPLER = bool(shutil.which("pdftoppm")) and bool(shutil.which("pdfinfo"))
@@ -407,12 +407,12 @@ def test_office_policy(ws, tmp_path, monkeypatch):
     assert policy.classify("office_convert", "risky", {"path": "a.docx", "to": "pdf", "out": "scratch/a.pdf"})[0] == "safe"
     assert policy.classify("office_recalc", "safe", {"path": "a.xlsx"})[0] == "safe"
     assert policy.classify("office_recalc", "safe", {"path": "a.xlsx", "save": True})[0] == "risky"
-    monkeypatch.setenv("AUTOMOTO_ALLOWED_ROOTS", str(tmp_path))
+    monkeypatch.setenv("MEWLITH_ALLOWED_ROOTS", str(tmp_path))
     assert policy.classify("office_read", "safe", {"path": str(tmp_path / "x.docx")})[0] == "risky"
 
 
 def test_untrusted_office_outputs():
-    from automoto import loop
+    from mewlith import loop
 
     t = tools.build()
     for n in ("office_read", "office_check", "office_review"):
@@ -433,7 +433,7 @@ def test_tool_call_via_registry(ws):
 
 
 def test_review_uses_vision(ws, monkeypatch):
-    from automoto import office_tools, router
+    from mewlith import office_tools, router
 
     img = ws / "scratch" / "renders" / "x" / "page-1.png"
     img.parent.mkdir(parents=True, exist_ok=True)
@@ -460,7 +460,7 @@ def test_review_uses_vision(ws, monkeypatch):
 
 # ------------------------------------------------------------------ services
 def test_cloud_office_services():
-    from automoto import services
+    from mewlith import services
 
     for sid in ("google-docs", "google-sheets", "google-slides", "msgraph"):
         assert sid in services.SERVICES
@@ -482,9 +482,9 @@ def test_cloud_office_services():
 def client():
     from fastapi.testclient import TestClient
 
-    from automoto import server
+    from mewlith import server
 
-    return TestClient(server.app), {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    return TestClient(server.app), {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 def _b64(data: bytes) -> str:
@@ -505,7 +505,7 @@ def test_files_upload_list_download(client, ws):
     dl = c.get("/api/files/download", params={"path": "uploads/My Report.docx"}, headers=H)
     assert dl.status_code == 200 and dl.content == d.read_bytes()
     assert dl.headers["content-type"] == "application/octet-stream" and "attachment" in dl.headers["content-disposition"]
-    assert c.get("/api/files", headers={"X-AutoMoto-Token": "bad"}).status_code == 403
+    assert c.get("/api/files", headers={"X-Mewlith-Token": "bad"}).status_code == 403
 
 
 def test_files_refuses_bad_input(client, ws):

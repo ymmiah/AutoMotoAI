@@ -9,18 +9,18 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
-const data = mkdtempSync(path.join(tmpdir(), 'automoto-taskskill-'));
+const data = mkdtempSync(path.join(tmpdir(), 'mewlith-taskskill-'));
 const token = randomBytes(32).toString('hex');
 const port = 8879, base = `http://127.0.0.1:${port}`;
 const py = process.env.PYTHON || 'python';
-const env = { ...process.env, AUTOMOTO_DATA_DIR: data, AUTOMOTO_LAUNCH_TOKEN: token, AUTOMOTO_SANDBOX: 'local', AUTOMOTO_RATE_LIMIT: '10000' };
-const server = spawn(py, ['-m', 'automoto', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000' };
+const server = spawn(py, ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const DRAFT = execFileSync(py, ['-c', `
 import json
-from automoto import task_skills
-from automoto.tasks import Task
+from mewlith import task_skills
+from mewlith.tasks import Task
 ev = [{"type": "tool_call", "id": "a", "name": "web_search", "label": "Searching the web for solar panels"},
       {"type": "tool_result", "id": "a", "ok": True},
       {"type": "tool_call", "id": "b", "name": "write_file", "label": "Writing brief.md"},
@@ -40,7 +40,7 @@ let browser;
     if (i === 149) throw new Error(`server never started: ${log}`);
     await delay(100);
   }
-  const H = { 'X-AutoMoto-Token': JSON.parse(readFileSync(path.join(data, 'session.json'), 'utf8')).token };
+  const H = { 'X-Mewlith-Token': JSON.parse(readFileSync(path.join(data, 'session.json'), 'utf8')).token };
   const mine = async () => (await (await fetch(`${base}/api/skills`, { headers: H })).json()).skills.filter(s => !s.bundled).map(s => s.name);
   browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--no-sandbox'] });
   for (const [name, vp] of [['desktop', { width: 1280, height: 800 }], ['phone', { width: 390, height: 844 }]]) {

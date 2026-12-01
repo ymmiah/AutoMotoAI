@@ -7,12 +7,12 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 import pytest
 
-from automoto import developer_bibliography as bib
-from automoto import sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_bibliography as bib
+from mewlith import sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/developer/studio/bibliography"
-H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 CROSSREF_FIXTURE = {
     "DOI": "10.1234/real.2026",
     "title": ["A Safe Study"],
@@ -27,10 +27,10 @@ CROSSREF_FIXTURE = {
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "private"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "private"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "citation-study"
     root.mkdir(parents=True)
     (root / "main.tex").write_text(

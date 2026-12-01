@@ -7,11 +7,11 @@ import json
 import zipfile
 from fastapi.testclient import TestClient
 import pytest
-from automoto import (developer_manuscripts as man, developer_research_transfer as transfer,
+from mewlith import (developer_manuscripts as man, developer_research_transfer as transfer,
                       research_publishing, sandbox, server)
-from automoto.hosted import path_allowed
+from mewlith.hosted import path_allowed
 
-AUTH={"X-AutoMoto-Token":server.SESSION_TOKEN}
+AUTH={"X-Mewlith-Token":server.SESSION_TOKEN}
 BASE="/api/developer/studio/manuscripts"
 HANDOFF="/api/developer/studio/research-transfer"
 QUESTION="What do two independent reports say about deployment security?"
@@ -23,10 +23,10 @@ B=("A separate evidence review found limitations in system monitoring, "
 
 @pytest.fixture
 def project(tmp_path,monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME",str(tmp_path/"home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE",str(tmp_path/"workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_HOME",str(tmp_path/"home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE",str(tmp_path/"workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
     root=sandbox.default_root()/"v12"
     (root/"chapters").mkdir(parents=True)
     (root/"sources.bib").write_text(

@@ -9,9 +9,9 @@ GitLab, and brings in new ones from there. It works with the account you connect
 1. **Connect your account.** If you aren't signed in yet, the button opens Connect GitHub or GitLab.
 2. **Pick where to share.** Type the repository as `owner/name`, or paste its web address. If the
    project already points at a GitHub or GitLab repository, it's filled in for you. You can also
-   change the branch name on the website. This choice is saved in AutoMoto's own data folder, never
+   change the branch name on the website. This choice is saved in Mewlith's own data folder, never
    in the project's `.git/config`.
-3. **Check what will be shared.** AutoMoto lists every checkpoint (short ID, message, author) and every
+3. **Check what will be shared.** Mewlith lists every checkpoint (short ID, message, author) and every
    file that would be sent, and checks them all (see below). If something is wrong, it says exactly what
    and where, in plain words.
 4. **Share.** One click, after a final confirmation that repeats exactly what will happen. When it's
@@ -37,10 +37,10 @@ and deleted in the next is still caught, because it would still be on the websit
 | Files over 95 MB | **Blocked** (websites refuse files over 100 MB). Over 50 MB gets a warning. |
 | Submodules | **Blocked.** |
 | Sharing to the main (default) branch or a protected branch | **Amber warning**, with a one-click "Share as a new branch" instead. |
-| The website has checkpoints you don't have | **Blocked** until you press Get latest. AutoMoto never force-pushes. |
+| The website has checkpoints you don't have | **Blocked** until you press Get latest. Mewlith never force-pushes. |
 
 GitHub push protection and GitLab secret push protection stay on as a second check on the website.
-AutoMoto never offers a way around them.
+Mewlith never offers a way around them.
 
 ### Which tokens can share
 
@@ -56,7 +56,7 @@ website found a secret, or anything else) shows a card with:
 
 - a plain-words headline and what to do next, with a button for the easy fix where there is one (Connect
   again, Get latest, Share as a new branch, Try again);
-- your checkpoints saved as a **`.patch` file** in `Documents/AutoMoto/patches/` (and a **`.bundle`**
+- your checkpoints saved as a **`.patch` file** in `Documents/Mewlith/patches/` (and a **`.bundle`**
   too when there are pictures or other binary files, or the patch would be very large);
 - numbered steps for **Windows (PowerShell), Mac or Linux (Terminal)**. Each command has a copy button,
   and paths are quoted correctly for that system. Pick another system if you'll share from a different
@@ -70,7 +70,7 @@ You can also press **Share it myself (save a .patch file)** at any time.
 
 ## Why the token can't leak through Git
 
-- AutoMoto never writes the token to `.git/config`, a remote address, a file, a command line, or the
+- Mewlith never writes the token to `.git/config`, a remote address, a file, a command line, or the
   environment of any long-running program.
 - For each push, fetch or branch lookup, Git gets a **single-use credential helper** for that one
   command (`-c credential.helper=…`, which is never saved). The helper asks a small server on
@@ -86,7 +86,7 @@ You can also press **Share it myself (save a .patch file)** at any time.
 - Your branch is pushed as `<exact commit>:refs/heads/<branch>`, without `+`, `--force` or tags.
   If anything changed between the check and your click (a new checkpoint, another branch, the website
   moved on), the click is refused and the check runs again.
-- Get latest fetches into AutoMoto's own reference (`refs/automoto/remotes/<branch>`), not into your
+- Get latest fetches into Mewlith's own reference (`refs/mewlith/remotes/<branch>`), not into your
   branches or remote settings.
 - Text from the website and from other people's checkpoints (repository names, commit messages, Git's
   `remote:` lines) is treated as untrusted: control and escape characters are stripped, secrets are
@@ -95,23 +95,23 @@ You can also press **Share it myself (save a .patch file)** at any time.
 ## Audit log
 
 Every remote action (pick a repository, check, share, get latest, bring in, fallback) is written to
-`remote-audit.jsonl` in AutoMoto's data folder: the time, action, result, host, repository, branch
+`remote-audit.jsonl` in Mewlith's data folder: the time, action, result, host, repository, branch
 and counts. It never contains a token. `GET /api/developer/studio/remote/audit` returns the latest
 entries.
 
 ## For developers
 
-- Engine: `automoto/developer_remote.py` (API under `/api/developer/studio/remote/`: `status`, `target`,
+- Engine: `mewlith/developer_remote.py` (API under `/api/developer/studio/remote/`: `status`, `target`,
   `plan`, `share`, `fetch`, `pull`, `fallback`, `audit`). All endpoints are local-only and need the
   session token. The project must be trusted.
-- Credential helper: `automoto/git_credential.py`. It imports nothing from AutoMoto and only talks to
+- Credential helper: `mewlith/git_credential.py`. It imports nothing from Mewlith and only talks to
   `http://127.0.0.1:<port>/credential`.
-- Secret scanner: `automoto/secretscan.py`, which is shared.
-- UI: `automoto/web/static/developer-share.js`. It doesn't use `innerHTML` or browser storage.
+- Secret scanner: `mewlith/secretscan.py`, which is shared.
+- UI: `mewlith/web/static/developer-share.js`. It doesn't use `innerHTML` or browser storage.
 - Tests: `tests/test_developer_remote.py` runs a real `git http-backend` behind Basic auth on
   127.0.0.1 and injects failures for every fallback path (401, 403, protected branch, push protection,
   refused connection, dropped connection, server garbage, non-fast-forward, expired and classic
   tokens). It checks that the token never appears in `.git` (config, reflog, objects), the server repository,
   logs, the audit file, the patch or API answers. `apps/desktop/test/share.cjs` is the browser test.
-- `AUTOMOTO_PATCH_DIR` (real environment only, never a project `.env`) moves the patches folder.
+- `MEWLITH_PATCH_DIR` (real environment only, never a project `.env`) moves the patches folder.
 - Not in this version: opening pull or merge requests, CI status and merging. Those are later PRs.

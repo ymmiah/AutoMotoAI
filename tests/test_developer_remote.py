@@ -24,12 +24,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_remote as remote
-from automoto import git_auth, redaction, sandbox, secretscan, server
+from mewlith import developer_remote as remote
+from mewlith import git_auth, redaction, sandbox, secretscan, server
 from tests.gitutil import run_git
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 API = "/api/developer/studio/remote"
 GH_FINE = "github_pat_11CCCCCCC0" + "Rt5nQ8wE2rT6yU9iO3pA7sD1fG4hJ8kL2zX6cV0bN3mQ7wE1rT5yU8iO2pA6sD9fG3hJ7kL1zX4cV8"
 GH_CLASSIC = "ghp_" + "Mn8Bv7Cx6Za5Sd4Fg3Hj2Kl1Qw9Er8Ty7Ui6"
@@ -233,8 +233,8 @@ class GitServer:
 @pytest.fixture
 def world(tmp_path, monkeypatch, caplog):
     caplog.set_level(logging.DEBUG)
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     # An empty home: a developer's own ~/.gitconfig (name, email, signing) must not change the results.
     home = tmp_path / "home"
     home.mkdir()
@@ -249,7 +249,7 @@ def world(tmp_path, monkeypatch, caplog):
     gs.bare("octo/app")
     monkeypatch.setattr(remote, "_allow_http_loopback", True)
     monkeypatch.setattr(remote, "transport_url", lambda p, h, r: f"http://127.0.0.1:{gs.port}/{r}.git")
-    patches = tmp_path / "Documents" / "AutoMoto" / "patches"
+    patches = tmp_path / "Documents" / "Mewlith" / "patches"
     patches.mkdir(parents=True)
     monkeypatch.setattr(remote, "patch_dir", lambda: patches)
     client = TestClient(server.app)
@@ -317,7 +317,7 @@ def do_share(w, root, p, **kw):
 
 def everything_text(w, root) -> str:
     out = []
-    for base in (root / ".git", w.gs.root, w.patches, Path(os.environ["AUTOMOTO_DATA_DIR"])):
+    for base in (root / ".git", w.gs.root, w.patches, Path(os.environ["MEWLITH_DATA_DIR"])):
         for p in base.rglob("*"):
             if p.is_file():
                 try:
@@ -433,7 +433,7 @@ def test_protected_branch_warning_and_suggestion(world):
     pick(w, root)
     p = do_plan(w, root)
     assert any(x["rule"] == "protected_branch" and x["amber"] for x in p["warnings"])
-    assert p["suggest_branch"].startswith("automoto/")
+    assert p["suggest_branch"].startswith("mewlith/")
 
 
 def test_stale_approval_is_rejected(world):
@@ -633,11 +633,11 @@ def test_broker_is_single_use_exact_repo_and_expires(monkeypatch):
 
 
 def test_helper_script_ignores_store_and_needs_loopback(monkeypatch, capsys):
-    from automoto import git_credential
+    from mewlith import git_credential
 
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO("protocol=https\nhost=github.com\n"))
-    monkeypatch.setenv("AUTOMOTO_CRED_BROKER", "http://evil.example/credential")
-    monkeypatch.setenv("AUTOMOTO_CRED_NONCE", "x")
+    monkeypatch.setenv("MEWLITH_CRED_BROKER", "http://evil.example/credential")
+    monkeypatch.setenv("MEWLITH_CRED_NONCE", "x")
     assert git_credential.main(["h", "get"]) == 0 and capsys.readouterr().out == ""
     monkeypatch.setattr("sys.stdin", __import__("io").StringIO("password=abc\n"))
     assert git_credential.main(["h", "store"]) == 0 and capsys.readouterr().out == ""
@@ -835,7 +835,7 @@ def test_fallback_403(world):
 def test_forbidden_steps_for_someone_elses_repo_suggest_a_fork():
     ctx = {"provider": "github", "provider_name": "GitHub", "host": "github.com", "repo": "acme/tool",
            "url": "https://github.com/acme/tool.git", "web": "https://github.com/acme/tool", "branch": "fix",
-           "base": "main", "patch": "C:\\Users\\Yasin\\Documents\\AutoMoto\\patches\\tool-fix.patch",
+           "base": "main", "patch": "C:\\Users\\Yasin\\Documents\\Mewlith\\patches\\tool-fix.patch",
            "login": "octo", "project": "C:\\Users\\Yasin\\proj $x"}
     steps = remote.steps_for("forbidden", "windows", ctx)
     links = [s["link"]["url"] for s in steps if s.get("link")]
@@ -982,7 +982,7 @@ def test_api_needs_session(world):
 
 
 def test_ui_shows_remote_text_as_plain_text():
-    js = (Path(__file__).resolve().parents[1] / "automoto" / "web" / "static" / "developer-share.js").read_text()
+    js = (Path(__file__).resolve().parents[1] / "mewlith" / "web" / "static" / "developer-share.js").read_text()
     code = "\n".join(l for l in js.splitlines() if not l.strip().startswith("//"))
     assert "innerHTML" not in code and "insertAdjacentHTML" not in code
     assert "localStorage" not in code and "sessionStorage" not in code

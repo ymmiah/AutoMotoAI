@@ -9,9 +9,9 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_go as go, sandbox, server
+from mewlith import developer_go as go, sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/go"
 WORK = """go 1.22
 use (
@@ -65,10 +65,10 @@ func TestHandler(t *testing.T) {
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v18-go-services"
     for folder in ("service/api", "shared"):
         (root / folder).mkdir(parents=True, exist_ok=True)
@@ -259,6 +259,6 @@ def test_hosted_mode_and_token_fail_before_project_access(project, monkeypatch):
     client, root = project
     unauthenticated = client.get(BASE + "/inspect", params={"project": str(root)})
     assert unauthenticated.status_code in (401, 403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     blocked = inspect(client, root)
     assert blocked.status_code in (401, 403, 404)

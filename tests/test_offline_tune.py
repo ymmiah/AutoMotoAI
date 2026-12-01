@@ -2,8 +2,8 @@
 
 import time
 
-from automoto import gguf_runtime
-from automoto.offline_tune import choose_asset_key, command_flags, physical_threads, tune
+from mewlith import gguf_runtime
+from mewlith.offline_tune import choose_asset_key, command_flags, physical_threads, tune
 
 
 def test_threads_follow_physical_cores_and_a_16gb_cpu_stays_responsive():
@@ -73,7 +73,7 @@ def test_sse_tokens_and_idle_unload(monkeypatch):
 
         stopped = False
 
-    monkeypatch.setenv("AUTOMOTO_LLAMA_IDLE_S", "30")
+    monkeypatch.setenv("MEWLITH_LLAMA_IDLE_S", "30")
     proc = Proc()
     gguf_runtime._PROC = proc
     gguf_runtime._LAST_USED = time.monotonic()

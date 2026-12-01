@@ -5,18 +5,18 @@ import hashlib
 from fastapi.testclient import TestClient
 import pytest
 
-from automoto import sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE="/api/developer/studio"
-HEADERS={"X-AutoMoto-Token":server.SESSION_TOKEN}
+HEADERS={"X-Mewlith-Token":server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def workspace(tmp_path,monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE",str(tmp_path/"workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE",str(tmp_path/"workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
     root=sandbox.default_root()/"v4-project"
     (root/"src").mkdir(parents=True)
     (root/"src"/"main.py").write_bytes("hello world\nHELLO again\n".encode())

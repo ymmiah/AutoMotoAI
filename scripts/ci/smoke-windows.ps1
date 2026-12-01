@@ -20,11 +20,11 @@ function Shot([string]$name) {
   } catch { "::warning::screenshot failed: $_" }
 }
 function Healthy { try { Invoke-RestMethod http://127.0.0.1:8765/api/health -TimeoutSec 3 | Out-Null; $true } catch { $false } }
-function Engine { Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "automoto" -and $_.CommandLine -match "8765" } }
+function Engine { Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "mewlith" -and $_.CommandLine -match "8765" } }
 
 if (Healthy) { throw "something already answers on 8765" }
 # start from a first run: the app reopens the last mode, and a previous run used Local mode
-Remove-Item -Recurse -Force "$env:APPDATA\com.ymmiah.automoto" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force "$env:APPDATA\com.ymmiah.mewlith" -ErrorAction SilentlyContinue
 
 # 1. install silently
 if ($Kind -eq "nsis") {
@@ -62,7 +62,7 @@ $app = Start-Process $exe -ArgumentList "--local" -PassThru
 $ok = $false
 foreach ($i in 1..90) { if (Healthy) { $ok = $true; break }; Start-Sleep 1 }
 if (-not $ok) {
-  Get-ChildItem -Recurse "$env:LOCALAPPDATA\com.ymmiah.automoto" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName $Shots; Get-Content $_.FullName -Tail 40 }
+  Get-ChildItem -Recurse "$env:LOCALAPPDATA\com.ymmiah.mewlith" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName $Shots; Get-Content $_.FullName -Tail 40 }
   throw "the local engine did not answer on 8765"
 }
 "local engine healthy: $(Invoke-RestMethod http://127.0.0.1:8765/api/health | ConvertTo-Json -Compress)"

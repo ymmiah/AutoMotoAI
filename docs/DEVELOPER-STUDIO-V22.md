@@ -16,7 +16,7 @@ Development-only milestone based on V21 merged into the aggregate development br
 
 - tests/test_developer_dotnet.py: real .NET SDK executable version, MSBuild, offline restore/build, console smoke and deliberate compiler defect, security/access/manifest checks, xUnit and NUnit executable tests, linked manifests, untrusted/hosted denial and source-preservation checks.
 - tests/fixtures/v22-console: self-contained .NET 8 console; tests/fixtures/v22-xunit and tests/fixtures/v22-nunit: pinned, real assertion-based test suites.
-- .github/workflows/developer-dotnet-v22.yml: cross-platform installed SDK 8/10 matrix on Ubuntu, macOS and Windows. Only GitHub CI prewarms fixed NuGet dependencies with a standard networked restore. AutoMoto itself uses an empty package source list when executing tests.
+- .github/workflows/developer-dotnet-v22.yml: cross-platform installed SDK 8/10 matrix on Ubuntu, macOS and Windows. Only GitHub CI prewarms fixed NuGet dependencies with a standard networked restore. Mewlith itself uses an empty package source list when executing tests.
 - apps/desktop/test/ui-smoke.cjs: static C#/ASP.NET/Blazor/NuGet discovery, source integrity and shared Agent review.
 - Existing core CI, security, browser, Docker, Office, VS Code, Windows packaging, docs and all prior language acceptance checks must also pass.
 

@@ -8,8 +8,8 @@ import pytest
 
 pytest.importorskip("pandas")
 
-from automoto import datafiles as dfm  # noqa: E402
-from automoto import policy, sandbox, tools  # noqa: E402
+from mewlith import datafiles as dfm  # noqa: E402
+from mewlith import policy, sandbox, tools  # noqa: E402
 
 CSV = "Region;Product;Units;Price\nNorth;Widget;10;2.5\nSouth;Widget;4;2.5\nNorth;Gadget;3;10\nEast;Gadget;;10\nSouth;Gizmo;7;1.25\n"
 
@@ -191,10 +191,10 @@ def test_pdf_text_and_markdown(ws, t):
 
 def test_limits_and_policy(ws, monkeypatch, t):
     (ws / "s.csv").write_text(CSV)
-    monkeypatch.setenv("AUTOMOTO_DATA_MAX_ROWS", "2")
+    monkeypatch.setenv("MEWLITH_DATA_MAX_ROWS", "2")
     df, info = dfm.load_table("s.csv")
     assert len(df) == 2 and info["truncated_at_rows"] == 2
-    monkeypatch.setenv("AUTOMOTO_DATA_MAX_BYTES", "10")
+    monkeypatch.setenv("MEWLITH_DATA_MAX_BYTES", "10")
     with pytest.raises(dfm.DataError, match="larger than"):
         dfm.load_table("s.csv")
     assert policy.classify("data_query", "safe", {"path": "s.csv"})[0] == "safe"

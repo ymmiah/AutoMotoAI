@@ -3,7 +3,7 @@
   "productName": "Mewlith",
   "mainBinaryName": "Mewlith",
   "version": "5.6.1",
-  "identifier": "com.ymmiah.automoto",
+  "identifier": "com.ymmiah.mewlith",
   "build": {
     "frontendDist": "../dist"
   },

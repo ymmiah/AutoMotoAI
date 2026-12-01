@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-STATIC = Path(__file__).resolve().parents[1] / "automoto" / "web" / "static"
+STATIC = Path(__file__).resolve().parents[1] / "mewlith" / "web" / "static"
 
 
 def _read(name: str) -> str:

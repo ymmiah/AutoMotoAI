@@ -4,7 +4,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-from automoto.ios_toolchain_scan import ROOT, hits
+from mewlith.ios_toolchain_scan import ROOT, hits
 
 NOTICE_MARKERS = (
     "xtool-org",
@@ -33,11 +33,11 @@ def test_support_files_are_not_downloaded_until_published():
     for name in ("darwin-tools-aarch64", "darwin-tools-x86_64",
                  "open-apple-macros-aarch64", "open-apple-macros-x86_64"):
         assert lock["artifacts"][name]["sha256"] == ""
-    swift = (ROOT / "Sources" / "XToolSupport" / "AutomotoArtifacts.swift").read_text(encoding="utf-8")
+    swift = (ROOT / "Sources" / "XToolSupport" / "MewlithArtifacts.swift").read_text(encoding="utf-8")
     assert "will not download" in swift or "not published" in swift
     package = (ROOT / "Package.swift").read_text(encoding="utf-8")
     assert 'path: "Vendor/xtool-core"' in package
-    assert 'name: "automoto-ios"' in package
+    assert 'name: "mewlith-ios"' in package
 
 
 def test_upstream_sync_is_disabled_and_does_not_merge():

@@ -15,11 +15,11 @@
 # Packages are still installed for real and checked with dpkg. Signatures stay on.
 set -euo pipefail
 
-APT_MIRRORS_FILE="${AUTOMOTO_APT_MIRRORS_FILE:-/etc/apt/apt-mirrors.txt}"
-HOSTS_FILE="${AUTOMOTO_APT_HOSTS_FILE:-/etc/hosts}"
+APT_MIRRORS_FILE="${MEWLITH_APT_MIRRORS_FILE:-/etc/apt/apt-mirrors.txt}"
+HOSTS_FILE="${MEWLITH_APT_HOSTS_FILE:-/etc/hosts}"
 # Seconds. A stalled official mirror must not consume the whole job.
-APT_UPDATE_TIMEOUT="${AUTOMOTO_APT_UPDATE_TIMEOUT:-90}"
-APT_INSTALL_TIMEOUT="${AUTOMOTO_APT_INSTALL_TIMEOUT:-360}"
+APT_UPDATE_TIMEOUT="${MEWLITH_APT_UPDATE_TIMEOUT:-90}"
+APT_INSTALL_TIMEOUT="${MEWLITH_APT_INSTALL_TIMEOUT:-360}"
 
 run_root() {
   if [[ "$(id -u)" -eq 0 ]]; then
@@ -45,7 +45,7 @@ log() {
 }
 
 write_apt_timeouts() {
-  run_root tee /etc/apt/apt.conf.d/99-automoto-ci-apt >/dev/null <<'EOF'
+  run_root tee /etc/apt/apt.conf.d/99-mewlith-ci-apt >/dev/null <<'EOF'
 APT::Get::Assume-Yes "true";
 Acquire::Retries "1";
 Acquire::http::Timeout "15";
@@ -134,11 +134,11 @@ pin_host_from_doh() {
   [[ -n "${ips}" ]] || return 1
   if [[ -f "$HOSTS_FILE" ]]; then
     escaped="$(printf '%s' "$host" | sed 's/[.[\*^$]/\\&/g')"
-    run_root sed -i "/# automoto-ci-apt ${escaped}\$/d" "$HOSTS_FILE"
+    run_root sed -i "/# mewlith-ci-apt ${escaped}\$/d" "$HOSTS_FILE"
   fi
   while IFS= read -r ip; do
     [[ -z "$ip" ]] && continue
-    printf '%s %s # automoto-ci-apt %s\n' "$ip" "$host" "$host" | run_root tee -a "$HOSTS_FILE" >/dev/null
+    printf '%s %s # mewlith-ci-apt %s\n' "$ip" "$host" "$host" | run_root tee -a "$HOSTS_FILE" >/dev/null
   done <<<"$ips"
 }
 
@@ -202,7 +202,7 @@ deduped_candidates() {
 signing_key() {
   local f line key
   shopt -s nullglob
-  for f in /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.sources.disabled-by-automoto; do
+  for f in /etc/apt/sources.list.d/*.sources /etc/apt/sources.list.d/*.sources.disabled-by-mewlith; do
     line="$(grep -m1 -E '^Signed-By:.*ubuntu-archive-keyring\.gpg' "$f" 2>/dev/null || true)"
     if [[ -n "$line" ]]; then
       key="${line#Signed-By:}"
@@ -227,10 +227,10 @@ disable_ubuntu_archive_sources() {
   shopt -s nullglob
   for f in /etc/apt/sources.list /etc/apt/sources.list.d/*; do
     [[ -f "$f" ]] || continue
-    [[ "$f" == *.disabled-by-automoto ]] && continue
-    [[ "$(basename "$f")" == "automoto-ci-ubuntu.sources" ]] && continue
+    [[ "$f" == *.disabled-by-mewlith ]] && continue
+    [[ "$(basename "$f")" == "mewlith-ci-ubuntu.sources" ]] && continue
     if grep -Eq '(archive|security|azure\.archive|ports)\.ubuntu\.com|apt-mirrors\.txt|mirror\+file:' "$f"; then
-      run_root mv "$f" "${f}.disabled-by-automoto"
+      run_root mv "$f" "${f}.disabled-by-mewlith"
     fi
   done
   shopt -u nullglob
@@ -238,7 +238,7 @@ disable_ubuntu_archive_sources() {
 
 write_sources() {
   local base="$1" suite="$2" key="$3"
-  run_root tee /etc/apt/sources.list.d/automoto-ci-ubuntu.sources >/dev/null <<EOF
+  run_root tee /etc/apt/sources.list.d/mewlith-ci-ubuntu.sources >/dev/null <<EOF
 Types: deb
 URIs: ${base}/
 Suites: ${suite} ${suite}-updates ${suite}-security

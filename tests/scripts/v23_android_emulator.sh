@@ -33,7 +33,7 @@ v23_dismiss_system_anr() {
   else
     adb shell input keyevent KEYCODE_ENTER >/dev/null 2>&1 || true
   fi
-  adb shell am start -n com.automoto.v23/.MainActivity >/dev/null 2>&1 || true
+  adb shell am start -n com.mewlith.v23/.MainActivity >/dev/null 2>&1 || true
   return 0
 }
 
@@ -75,10 +75,10 @@ v23_wait_for_ui_marker() {
   printf '%s\n' "V23_ANDROID_RUNNING missing from UI hierarchy after ${attempts} dumps" >&2
   printf '%s\n' "last dump bytes=${bytes}" >&2
   if [[ -s "$dest" ]]; then
-    if grep -F -q -- "com.automoto.v23" "$dest"; then
-      printf '%s\n' "dump contains package com.automoto.v23 but not the visible marker" >&2
+    if grep -F -q -- "com.mewlith.v23" "$dest"; then
+      printf '%s\n' "dump contains package com.mewlith.v23 but not the visible marker" >&2
     else
-      printf '%s\n' "dump does not contain package com.automoto.v23" >&2
+      printf '%s\n' "dump does not contain package com.mewlith.v23" >&2
     fi
     grep -o -E 'package="[^"]+"' "$dest" | sort -u | head -n 30 >&2 || true
     grep -o -E 'text="[^"]*"' "$dest" | head -n 30 >&2 || true
@@ -90,7 +90,7 @@ v23_wait_for_ui_marker() {
   fi
   adb logcat -d -t 80 >"$logcat" 2>&1 || true
   if [[ -s "$logcat" ]]; then
-    grep -E 'com\.automoto\.v23|AndroidRuntime|FATAL EXCEPTION' "$logcat" | head -n 40 >&2 || true
+    grep -E 'com\.mewlith\.v23|AndroidRuntime|FATAL EXCEPTION' "$logcat" | head -n 40 >&2 || true
   fi
   return 1
 }
@@ -107,7 +107,7 @@ main() {
   # V23_ANDROID_RUNNING UI marker remains the actual acceptance check.
   result=""
   for try in 1 2 3 4 5 6; do
-    result="$(adb shell am start -W -n com.automoto.v23/.MainActivity || true)"
+    result="$(adb shell am start -W -n com.mewlith.v23/.MainActivity || true)"
     printf '%s\n' "$result"
     if grep -q "Status: ok" <<<"$result"; then
       break

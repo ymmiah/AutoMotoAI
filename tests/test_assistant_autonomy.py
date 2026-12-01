@@ -2,10 +2,10 @@
 
 import pytest
 
-from automoto import planner, sandbox, tools
-from automoto.loop import Agent
-from automoto.memory import Memory
-from automoto.providers import REGISTRY
+from mewlith import planner, sandbox, tools
+from mewlith.loop import Agent
+from mewlith.memory import Memory
+from mewlith.providers import REGISTRY
 
 
 def scripted(*replies, log=None):
@@ -39,7 +39,7 @@ def cloud(monkeypatch):
     for p in REGISTRY.values():
         for k in p.env_keys:
             monkeypatch.delenv(k, raising=False)
-    monkeypatch.delenv("AUTOMOTO_OFFLINE", raising=False)
+    monkeypatch.delenv("MEWLITH_OFFLINE", raising=False)
     monkeypatch.delenv("OLLAMA_MODEL", raising=False)
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
 
@@ -75,7 +75,7 @@ def test_offline_one_request_uses_only_the_local_model(monkeypatch):
         for k in p.env_keys:
             monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
     monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:9")
     log = []

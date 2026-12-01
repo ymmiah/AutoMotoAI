@@ -1,4 +1,4 @@
-"""Shared, accessible copy button used across the whole app (automoto/web/static/copy.js)."""
+"""Shared, accessible copy button used across the whole app (mewlith/web/static/copy.js)."""
 from __future__ import annotations
 
 import json
@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-WEB = Path(__file__).resolve().parents[1] / "automoto" / "web"
+WEB = Path(__file__).resolve().parents[1] / "mewlith" / "web"
 STATIC = WEB / "static"
 
 

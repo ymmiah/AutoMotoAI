@@ -14,9 +14,9 @@ public enum XTool {
 
 private struct XToolCommand: AsyncParsableCommand {
     static let configuration = CommandConfiguration(
-        commandName: "automoto-ios",
+        commandName: "mewlith-ios",
         abstract: "Cross-platform Xcode replacement",
-        version: "automoto-ios \(XTool.version)",
+        version: "mewlith-ios \(XTool.version)",
         groupedSubcommands: [
             CommandGroup(
                 name: "Configuration",

@@ -1,8 +1,8 @@
-# AutoMoto AI Research Studio V10 — Versioned History and the Disagreement View
+# Mewlith Research Studio V10 — Versioned History and the Disagreement View
 
 **Phase 3 V2 (history + disagreement workstream).** V10 is a development
 change stacked on the V1–V9 Research Studio. It does **not** merge any
-earlier version, publish AutoMoto, approve academic claims or submit a
+earlier version, publish Mewlith, approve academic claims or submit a
 Microsoft Store package.
 
 ## Purpose
@@ -135,5 +135,5 @@ python -m pytest -q tests/test_research_discovery.py tests/test_research_publish
   tests/test_research_portable.py tests/test_research_providers.py \
   tests/test_research_bibliography.py tests/test_research_studio_tools.py \
   tests/test_document_research.py
-bandit automoto/research_studio.py automoto/research_plan.py automoto/research_comparison.py
+bandit mewlith/research_studio.py mewlith/research_plan.py mewlith/research_comparison.py
 ```

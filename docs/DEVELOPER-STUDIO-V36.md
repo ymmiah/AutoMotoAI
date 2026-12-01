@@ -9,7 +9,7 @@ The desktop main screen is unchanged. V36 lives in **Tools → Infrastructure & 
 1. **Check my config files.** Reads files only. A summary card with the shared health ring shows how many files have no problems, then one card per file, problems first. Each finding has a label (**Problem**, **Worth fixing** or **Tip**), the line, what's wrong and how to fix it.
 2. **Double-check with …** (optional). When a matching validator is installed, a button runs it on a copy of that one file after you confirm. The exact command is shown with a copy button. When it isn't installed, the card shows the install command (with a copy button) or the official install link.
 
-Advanced details lists every validator, whether it's installed, and its exact command (each with a copy button), plus the list of commands AutoMoto never runs.
+Advanced details lists every validator, whether it's installed, and its exact command (each with a copy button), plus the list of commands Mewlith never runs.
 
 ## Built-in checks (no tools needed)
 
@@ -64,12 +64,12 @@ The **Developer Studio V36 Infrastructure and configuration acceptance** workflo
 
 - Built-in checks are careful pattern and structure checks, not the real tools. A clean result doesn't prove a plan will apply or a pod will start.
 - Helm templates, Kustomize overlays and HCL expressions aren't rendered.
-- Real validators are proved in CI for Terraform and glslang only. Nix, Bicep, CUE, Hadolint and naga run if you install them, but AutoMoto hasn't verified them in CI.
-- Validators are not OS-sandboxed. They're offline by design, but AutoMoto can't prove a third-party tool makes no network calls.
+- Real validators are proved in CI for Terraform and glslang only. Nix, Bicep, CUE, Hadolint and naga run if you install them, but Mewlith hasn't verified them in CI.
+- Validators are not OS-sandboxed. They're offline by design, but Mewlith can't prove a third-party tool makes no network calls.
 
 ## Recovery
 
 - **"The file changed since you looked":** press Check again, then retry.
-- **A validator shows Not installed after you installed it:** restart AutoMoto so it sees the new PATH.
+- **A validator shows Not installed after you installed it:** restart Mewlith so it sees the new PATH.
 - **A Terraform state file was flagged:** move state to a remote backend, add `*.tfstate*` to `.gitignore`, and rotate any secrets it held.
 - **Undo:** V36 never writes to your project, so there's nothing to undo. To remove the feature, revert the V36 PR.

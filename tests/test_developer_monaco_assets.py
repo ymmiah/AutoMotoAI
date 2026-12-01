@@ -11,9 +11,9 @@ from importlib.resources import files
 
 import pytest
 
-from automoto import developer_studio
+from mewlith import developer_studio
 
-MONACO = files("automoto").joinpath("web/static/vendor/monaco")
+MONACO = files("mewlith").joinpath("web/static/vendor/monaco")
 REQUIRED = (
     "monaco.js", "monaco.css", "editor.worker.js", "ts.worker.js",
     "json.worker.js", "css.worker.js", "html.worker.js", "MONACO-LICENSE.txt", "DOMPURIFY-LICENSE.txt",
@@ -43,7 +43,7 @@ def test_vendor_manifest_integrity():
 
 
 def test_monaco_only_served_as_local_static_assets():
-    web = files("automoto").joinpath("web")
+    web = files("mewlith").joinpath("web")
     wrapper = web.joinpath("static/developer-monaco.js").read_text(encoding="utf-8")
     boot = web.joinpath("index.html").read_text(encoding="utf-8")
     entry = web.joinpath("static/developer-editor.js").read_text(encoding="utf-8")
@@ -56,7 +56,7 @@ def test_monaco_only_served_as_local_static_assets():
 
 
 def test_monaco_worker_entries_are_bundled_locally():
-    source = files("automoto").joinpath("web/static/vendor/monaco/monaco.js").read_text(encoding="utf-8")
+    source = files("mewlith").joinpath("web/static/vendor/monaco/monaco.js").read_text(encoding="utf-8")
     # Minified ESM must use the same-origin worker directory.
     assert "/static/vendor/monaco/" in source
     assert "ts.worker.js" in source and "editor.worker.js" in source

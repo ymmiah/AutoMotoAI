@@ -7,7 +7,7 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import accounts, hosted, server
+from mewlith import accounts, hosted, server
 
 ORIGIN = {"Origin": "http://testserver"}
 PW = "correct-horse-77"
@@ -17,11 +17,11 @@ ENV_PW = "env-only-secret-99"
 
 @pytest.fixture(autouse=True)
 def hosted_mode(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
-    monkeypatch.delenv("AUTOMOTO_ADMIN_USER", raising=False)
-    monkeypatch.delenv("AUTOMOTO_ADMIN_PASSWORD", raising=False)
-    monkeypatch.delenv("AUTOMOTO_SETUP_CODE", raising=False)
-    monkeypatch.delenv("AUTOMOTO_ADMIN_RESET", raising=False)
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
+    monkeypatch.delenv("MEWLITH_ADMIN_USER", raising=False)
+    monkeypatch.delenv("MEWLITH_ADMIN_PASSWORD", raising=False)
+    monkeypatch.delenv("MEWLITH_SETUP_CODE", raising=False)
+    monkeypatch.delenv("MEWLITH_ADMIN_RESET", raising=False)
     hosted._AUTH_HITS.clear()
     yield
     hosted._AUTH_HITS.clear()
@@ -47,7 +47,7 @@ def _login(c: TestClient, username: str, password: str):
 
 def _csrf(c: TestClient) -> str:
     page = c.get("/")
-    return re.search(r'name="automoto-csrf" content="([^"]+)"', page.text).group(1)
+    return re.search(r'name="mewlith-csrf" content="([^"]+)"', page.text).group(1)
 
 
 def _stored_setup() -> dict:
@@ -134,7 +134,7 @@ def test_setup_is_refused_once_any_admin_exists():
 
 def test_owner_supplied_setup_code_is_not_logged(monkeypatch):
     secret = "owner-picked-setup-code"
-    monkeypatch.setenv("AUTOMOTO_SETUP_CODE", secret)
+    monkeypatch.setenv("MEWLITH_SETUP_CODE", secret)
     lines = accounts.startup_admin_access()
     text = "\n".join(lines)
     assert secret not in text and "not printed" in text
@@ -144,7 +144,7 @@ def test_owner_supplied_setup_code_is_not_logged(monkeypatch):
 
 
 def test_local_mode_has_no_setup_page(monkeypatch):
-    monkeypatch.delenv("AUTOMOTO_MODE")
+    monkeypatch.delenv("MEWLITH_MODE")
     c = _client()
     assert c.get("/setup").status_code == 404
     assert c.post("/api/setup", json={"code": "x", "username": "a", "password": NEW}, headers=ORIGIN).status_code == 404
@@ -197,8 +197,8 @@ def test_clearing_the_flag_revokes_other_sessions():
 
 
 def test_env_bootstrap_flags_must_change_and_does_not_overwrite(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_ADMIN_USER", "Owner")
-    monkeypatch.setenv("AUTOMOTO_ADMIN_PASSWORD", ENV_PW)
+    monkeypatch.setenv("MEWLITH_ADMIN_USER", "Owner")
+    monkeypatch.setenv("MEWLITH_ADMIN_PASSWORD", ENV_PW)
     lines = accounts.startup_admin_access()
     text = "\n".join(lines)
     assert "Created the first admin 'owner'" in text
@@ -206,7 +206,7 @@ def test_env_bootstrap_flags_must_change_and_does_not_overwrite(monkeypatch):
     user = accounts.find_user("owner")
     assert user and user.is_admin and user.must_change_password is True
     assert accounts.bootstrap_admin_from_env() is None
-    monkeypatch.setenv("AUTOMOTO_ADMIN_PASSWORD", NEW)
+    monkeypatch.setenv("MEWLITH_ADMIN_PASSWORD", NEW)
     assert accounts.bootstrap_admin_from_env() is None
     c = _client()
     assert c.post("/api/auth/login", json={"username": "owner", "password": NEW}, headers=ORIGIN).status_code == 401
@@ -216,7 +216,7 @@ def test_env_bootstrap_flags_must_change_and_does_not_overwrite(monkeypatch):
     assert c.post("/api/auth/password", json={"current": ENV_PW, "new": NEW},
                   headers={"X-CSRF-Token": csrf, **ORIGIN}).status_code == 200
     assert accounts.find_user("owner").must_change_password is False
-    monkeypatch.setenv("AUTOMOTO_ADMIN_PASSWORD", ENV_PW)
+    monkeypatch.setenv("MEWLITH_ADMIN_PASSWORD", ENV_PW)
     again = "\n".join(accounts.startup_admin_access())
     assert "were not applied" in again and ENV_PW not in again
     assert accounts.find_user("owner").must_change_password is False
@@ -240,7 +240,7 @@ def test_admin_set_password_flags_must_change():
 
 
 def test_cli_temp_password_and_reset_password(monkeypatch):
-    from automoto import cli
+    from mewlith import cli
     monkeypatch.setenv("PWVAR", PW)
     assert cli.main(["admin", "create", "yasin", "--temporary", "--password-env", "PWVAR"]) == 0
     assert accounts.find_user("yasin").must_change_password is True
@@ -255,10 +255,10 @@ def test_cli_temp_password_and_reset_password(monkeypatch):
 
 def test_admin_reset_env_prints_a_code_and_forces_a_change(monkeypatch):
     accounts.create_user("owner", PW, role="admin")
-    monkeypatch.setenv("AUTOMOTO_ADMIN_RESET", "1")
+    monkeypatch.setenv("MEWLITH_ADMIN_RESET", "1")
     lines = accounts.startup_admin_access("http://127.0.0.1:8765/setup")
     text = "\n".join(lines)
-    assert "AUTOMOTO_ADMIN_RESET=1" in text and "/setup" in text
+    assert "MEWLITH_ADMIN_RESET=1" in text and "/setup" in text
     assert PW not in text
     code = _code_from(lines)
     assert _stored_setup()["purpose"] == "reset"

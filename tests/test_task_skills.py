@@ -4,10 +4,10 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import help_guide, server, skills, task_skills
-from automoto.tasks import Task
+from mewlith import help_guide, server, skills, task_skills
+from mewlith.tasks import Task
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 def _events(*calls):

@@ -1,4 +1,4 @@
-# AutoMoto AI Developer Studio V26/64 — Shell and Automation
+# Mewlith Developer Studio V26/64 — Shell and Automation
 
 **Development-only milestone.** Based on the V25-merged cumulative development branch. Never run these features as a privileged daemon or production deployment mechanism.
 

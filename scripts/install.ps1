@@ -1,10 +1,10 @@
 <#
 .SYNOPSIS
-  AutoMoto AI installer for Windows 10/11 (PowerShell 5.1 or 7+).
+  Mewlith installer for Windows 10/11 (PowerShell 5.1 or 7+).
 
 .DESCRIPTION
-  Installs AutoMoto AI into its own virtualenv under %LOCALAPPDATA%\automoto-ai, adds an `automoto`
-  command to your user PATH and creates %USERPROFILE%\.automoto\.env for your keys.
+  Installs Mewlith into its own virtualenv under %LOCALAPPDATA%\mewlith, adds an `mewlith`
+  command to your user PATH and creates %USERPROFILE%\.mewlith\.env for your keys.
   Safe by design: the release wheel is checked against a pinned SHA-256, nothing is piped into a shell,
   no admin rights are needed, and optional tools are installed with winget only after you agree.
 
@@ -50,10 +50,12 @@ $Pinned = @{
     "5.6.0b2" = "f4c1ab42003f2cf8964dfec783e005fa847a38831d5f22385b119d27922f68c5"   # beta (tag v5.6.0-beta.2)
     "5.6.0b3" = "48dbf3a3f08c95781221fef287b8377f80a7caecba79e9b07a15a04a6f488216"   # beta (tag v5.6.0-beta.3)
 }
-$AppDir = Join-Path $env:LOCALAPPDATA "automoto-ai"
+$AppDir = Join-Path $env:LOCALAPPDATA "mewlith"
 $Venv = Join-Path $AppDir "venv"
 $BinDir = Join-Path $AppDir "bin"
-$DataDir = if ($env:AUTOMOTO_DATA_DIR) { $env:AUTOMOTO_DATA_DIR } else { Join-Path $env:USERPROFILE ".automoto" }
+$DataDir = if ($env:MEWLITH_DATA_DIR) { $env:MEWLITH_DATA_DIR } elseif ($env:AUTOMOTO_DATA_DIR) { $env:AUTOMOTO_DATA_DIR } else { Join-Path $env:USERPROFILE ".mewlith" }
+$OldAppDir = Join-Path $env:LOCALAPPDATA "automoto-ai"   # where the engine lived before the Mewlith rename
+$OldDataDir = Join-Path $env:USERPROFILE ".automoto"
 if ($Full) { $Extras = "office,data" }
 if (-not $SourceDir) { $SourceDir = Split-Path -Parent $PSScriptRoot }
 
@@ -73,7 +75,7 @@ function Remove-FromUserPath([string]$dir) {
     }
 }
 
-$TaskName = "AutoMoto AI"
+$TaskName = "Mewlith"
 if ($Uninstall) {
     if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
         Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue
@@ -149,21 +151,23 @@ if (-not (Test-Path $VPy)) {
 & $VPy -m pip install --quiet --upgrade pip
 if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed" }
 
-# ---- 4. get and install AutoMoto ---------------------------------------------------------------------
+# ---- 4. get and install Mewlith ---------------------------------------------------------------------
 $ExtraSpec = if ($Extras) { "[$Extras]" } else { "" }
 if ($FromSource) {
-    if (-not (Test-Path (Join-Path $SourceDir "pyproject.toml"))) { throw "$SourceDir is not an AutoMoto source folder" }
+    if (-not (Test-Path (Join-Path $SourceDir "pyproject.toml"))) { throw "$SourceDir is not a Mewlith source folder" }
     Say "Installing from source: $SourceDir"
     & $VPy -m pip install --quiet --upgrade "$SourceDir$ExtraSpec"
 } elseif ($FromGit) {
     if (-not (Get-Command git -ErrorAction SilentlyContinue)) { throw "git is needed for -FromGit (winget install -e --id Git.Git)" }
     Say "Installing from https://github.com/$Repo @ $FromGit"
-    & $VPy -m pip install --quiet --upgrade "automoto-ai$ExtraSpec @ git+https://github.com/$Repo.git@$FromGit"
+    & $VPy -m pip install --quiet --upgrade "mewlith$ExtraSpec @ git+https://github.com/$Repo.git@$FromGit"
 } else {
+    $PreRename = $Pinned.ContainsKey($Version)   # every pinned release so far shipped as automoto_ai (the old name)
     if (-not $Sha256) { $Sha256 = $Pinned[$Version] }
     if (-not $Sha256) { throw "No pinned checksum for $Version - pass -Sha256 <hash from the release page> or use -FromSource" }
-    $Name = "automoto_ai-$Version-py3-none-any.whl"
-    $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("automoto-" + [Guid]::NewGuid().ToString("N"))
+    # pip needs the wheel's own file name: releases before the Mewlith rename are automoto_ai-<version>-...
+    $Name = if ($Wheel) { Split-Path -Leaf $Wheel } elseif ($PreRename) { "automoto_ai-$Version-py3-none-any.whl" } else { "mewlith-$Version-py3-none-any.whl" }
+    $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("mewlith-" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $Tmp | Out-Null
     $File = Join-Path $Tmp $Name
     try {
@@ -204,16 +208,41 @@ if ($FromSource) {
 }
 if ($LASTEXITCODE -ne 0) { throw "pip install failed" }
 
-# ---- 5. the `automoto` command (reads %USERPROFILE%\.automoto\.env) ----------------------------------
+# ---- 4b. upgrading from AutoMoto AI (Mewlith's old name) ---------------------------------------------------
+# Copy (never move) %USERPROFILE%\.automoto to .mewlith once, so chats, memory, keys and files come along, and
+# point the old `automoto` command at the new one. The old engine folder is left for you to delete.
+if (-not $env:MEWLITH_DATA_DIR -and -not $env:AUTOMOTO_DATA_DIR -and -not (Test-Path $DataDir) -and (Test-Path $OldDataDir -PathType Container)) {
+    $Staging = "$DataDir.migrating.$PID"
+    try {
+        Copy-Item -Recurse -Force -Path $OldDataDir -Destination $Staging
+        Rename-Item -Path $Staging -NewName (Split-Path -Leaf $DataDir)
+        Set-Content -Path (Join-Path $OldDataDir "MOVED-TO-MEWLITH.txt") -Value "Mewlith (formerly AutoMoto AI) now keeps its data in $DataDir. This folder was copied there and is no longer used." -ErrorAction SilentlyContinue
+        Say "Copied your AutoMoto data from $OldDataDir to $DataDir (the old folder is kept; delete it when you're happy)"
+    } catch {
+        Remove-Item -Recurse -Force $Staging -ErrorAction SilentlyContinue
+        Warn "Couldn't copy $OldDataDir ($($_.Exception.Message)) - Mewlith will try again when it starts"
+    }
+}
+$OldCmd = Join-Path (Join-Path $OldAppDir "bin") "automoto.cmd"
+if (Test-Path $OldCmd) {
+    [IO.File]::WriteAllText($OldCmd, "@echo off`r`nrem Old name: AutoMoto AI is now Mewlith.`r`n`"$(Join-Path $BinDir 'mewlith.cmd')`" %*`r`n", [Text.Encoding]::ASCII)
+}
+if (Get-ScheduledTask -TaskName "AutoMoto AI" -ErrorAction SilentlyContinue) {
+    Unregister-ScheduledTask -TaskName "AutoMoto AI" -Confirm:$false -ErrorAction SilentlyContinue
+    $AutoStart = $true
+    Say "Replaced the old AutoMoto log-on task with the Mewlith one"
+}
+
+# ---- 5. the `mewlith` command (reads %USERPROFILE%\.mewlith\.env) ----------------------------------
 New-Item -ItemType Directory -Force -Path $BinDir | Out-Null
-$Code = "import os, sys; sys.path[:] = [p for p in sys.path if p not in ('', '.')]; from dotenv import load_dotenv; d = os.environ.get('AUTOMOTO_DATA_DIR') or os.path.join(os.path.expanduser('~'), '.automoto'); load_dotenv(os.path.join(os.path.expanduser(d), '.env'), override=False); sys.argv[0] = 'automoto'; from automoto.cli import main; sys.exit(main())"
-$Cmd = "@echo off`r`nrem AutoMoto AI launcher made by scripts\install.ps1 - loads keys from %USERPROFILE%\.automoto\.env`r`n`"$VPy`" -c `"$Code`" %*`r`n"
-[IO.File]::WriteAllText((Join-Path $BinDir "automoto.cmd"), $Cmd, [Text.Encoding]::ASCII)
+$Code = "import os, sys; sys.path[:] = [p for p in sys.path if p not in ('', '.')]; from dotenv import load_dotenv; d = os.environ.get('MEWLITH_DATA_DIR') or os.environ.get('AUTOMOTO_DATA_DIR') or os.path.join(os.path.expanduser('~'), '.mewlith'); load_dotenv(os.path.join(os.path.expanduser(d), '.env'), override=False); sys.argv[0] = 'mewlith'; import importlib.util as u; m = 'mewlith' if u.find_spec('mewlith') else 'automoto'; main = __import__(m + '.cli', fromlist=['main']).main; sys.exit(main())"
+$Cmd = "@echo off`r`nrem Mewlith launcher made by scripts\install.ps1 - loads keys from %USERPROFILE%\.mewlith\.env`r`n`"$VPy`" -c `"$Code`" %*`r`n"
+[IO.File]::WriteAllText((Join-Path $BinDir "mewlith.cmd"), $Cmd, [Text.Encoding]::ASCII)
 $UserPath = [Environment]::GetEnvironmentVariable("Path", "User")
 if (-not $UserPath) { $UserPath = "" }
 if (-not ($UserPath.Split(";") -contains $BinDir)) {
     [Environment]::SetEnvironmentVariable("Path", ($BinDir + ";" + $UserPath).TrimEnd(";"), "User")
-    Say "Added $BinDir to your user PATH (open a new terminal to use 'automoto')"
+    Say "Added $BinDir to your user PATH (open a new terminal to use 'mewlith')"
 }
 $env:Path = "$BinDir;$env:Path"
 
@@ -222,7 +251,7 @@ New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
 $EnvFile = Join-Path $DataDir ".env"
 if (-not (Test-Path $EnvFile)) {
     $Template = @(
-        "# AutoMoto AI settings. Add at least ONE key (free: NVIDIA NIM at https://build.nvidia.com,",
+        "# Mewlith settings. Add at least ONE key (free: NVIDIA NIM at https://build.nvidia.com,",
         "# Gemini at https://aistudio.google.com/apikey, Groq at https://console.groq.com/keys,",
         "# OpenRouter at https://openrouter.ai/keys). Environment variables override this file.",
         "NVIDIA_API_KEY=", "GEMINI_API_KEY=", "GROQ_API_KEY=", "OPENROUTER_API_KEY=",
@@ -234,25 +263,25 @@ if (-not (Test-Path $EnvFile)) {
 }
 
 # ---- 7. check ------------------------------------------------------------------------------------------------
-& (Join-Path $BinDir "automoto.cmd") --version
-if ($LASTEXITCODE -ne 0) { throw "automoto --version failed" }
+& (Join-Path $BinDir "mewlith.cmd") --version
+if ($LASTEXITCODE -ne 0) { throw "mewlith --version failed" }
 # ---- 8. optional: start at log-on (no window, no admin rights) -------------------------------------------
 if ($AutoStart) {
     $PyW = Join-Path $Venv "Scripts\pythonw.exe"
-    # pythonw has no console: send output to %USERPROFILE%\.automoto\automoto.log
-    $CodeW = "import os, sys; d = os.environ.get('AUTOMOTO_DATA_DIR') or os.path.join(os.path.expanduser('~'), '.automoto'); os.makedirs(d, exist_ok=True); sys.stdout = sys.stderr = open(os.path.join(d, 'automoto.log'), 'a', buffering=1, encoding='utf-8'); " + $Code
+    # pythonw has no console: send output to %USERPROFILE%\.mewlith\mewlith.log
+    $CodeW = "import os, sys; d = os.environ.get('MEWLITH_DATA_DIR') or os.environ.get('AUTOMOTO_DATA_DIR') or os.path.join(os.path.expanduser('~'), '.mewlith'); os.makedirs(d, exist_ok=True); sys.stdout = sys.stderr = open(os.path.join(d, 'mewlith.log'), 'a', buffering=1, encoding='utf-8'); " + $Code
     $Action = New-ScheduledTaskAction -Execute $PyW -Argument ("-c `"$CodeW`" serve --no-browser")
     $Trigger = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
     $Settings = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero)
     Register-ScheduledTask -TaskName $TaskName -Action $Action -Trigger $Trigger -Settings $Settings `
-        -Description "AutoMoto AI local web app (http://127.0.0.1:8765)" -Force | Out-Null
+        -Description "Mewlith local web app (http://127.0.0.1:8765)" -Force | Out-Null
     Start-ScheduledTask -TaskName $TaskName
-    Say "AutoMoto now starts when you log on (Task Scheduler: '$TaskName'). Open it with: automoto open"
+    Say "Mewlith now starts when you log on (Task Scheduler: '$TaskName'). Open it with: mewlith open"
 }
 
 Write-Host ""
 Write-Host "Done. Next (in a NEW PowerShell window):"
 Write-Host "  1. notepad `"$EnvFile`"     # paste a key, e.g. NVIDIA_API_KEY=nvapi-..."
-Write-Host "  2. automoto status           # shows which AIs are ready"
-Write-Host "  3. automoto serve            # opens the web app (http://127.0.0.1:8765)"
+Write-Host "  2. mewlith status           # shows which AIs are ready"
+Write-Host "  3. mewlith serve            # opens the web app (http://127.0.0.1:8765)"
 Write-Host "Guide: https://github.com/$Repo/blob/main/docs/INSTALL.md"

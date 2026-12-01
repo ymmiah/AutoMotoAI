@@ -1,8 +1,8 @@
-# AutoMoto AI Developer Studio V33/64 — Workbench, coding Agent and WebAssembly
+# Mewlith Developer Studio V33/64 — Workbench, coding Agent and WebAssembly
 
 ## Scope
 
-V33 extends the approved milestone (WAT, WASM, WASI, WIT and component-aware tooling) with a requested VS Code-inspired workbench redesign and task-scoped central AutoMoto AI Agent.
+V33 extends the approved milestone (WAT, WASM, WASI, WIT and component-aware tooling) with a requested VS Code-inspired workbench redesign and task-scoped central AutoMoto Agent.
 
 ### Workbench
 

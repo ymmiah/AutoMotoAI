@@ -1,6 +1,6 @@
-# AutoMoto AI Research Studio V8 — Portable Encrypted Recovery and Resilience
+# Mewlith Research Studio V8 — Portable Encrypted Recovery and Resilience
 
-**Extra hardening milestone beyond the agreed V1–V7 roadmap.** V8 is a development change stacked on V7's unmerged PR #49. It does **not** merge V7, publish AutoMoto, approve academic claims or submit a Microsoft Store package.
+**Extra hardening milestone beyond the agreed V1–V7 roadmap.** V8 is a development change stacked on V7's unmerged PR #49. It does **not** merge V7, publish Mewlith, approve academic claims or submit a Microsoft Store package.
 
 ## Purpose
 
@@ -14,7 +14,7 @@ V8 uses the audited V7 recovery bundle as the sole export source. A new portable
 2. Use **Research Studio → V7** to run source-integrity checks and explicitly create a V7 private recovery snapshot.
 3. In **V8**, select that existing snapshot, enter and confirm a **unique 16+ character passphrase**, acknowledge that the password cannot be recovered and choose **Create encrypted copy**.
 4. Select the new \`.amrc8\` capsule and **Download**. This fetches authenticated ciphertext only, using the existing local session/CSRF context. The user must independently save a copy to an external drive or another protected device and verify it there. Merely downloading does not establish that a separate copy exists.
-5. On a different AutoMoto installation, select the downloaded \`.amrc8\` file, enter the original passphrase and click **Inspect and authenticate**. The server validates the AES-GCM authentication tag, the original V7 JSON record, exact ZIP member list, archive SHA-256, per-file hashes, uncompressed size caps and type restrictions **without importing files into application state**.
+5. On a different Mewlith installation, select the downloaded \`.amrc8\` file, enter the original passphrase and click **Inspect and authenticate**. The server validates the AES-GCM authentication tag, the original V7 JSON record, exact ZIP member list, archive SHA-256, per-file hashes, uncompressed size caps and type restrictions **without importing files into application state**.
 6. After reviewing the presented source roles, exact paths and digests, explicitly authorise **Stage verified file copies**. The exact file SHA-256 must still match the inspected capsule. The server **decrypts and fully revalidates** on this second request; it never relies on a previous UI result.
 7. The new installation creates only a fresh private staging directory with safe generated member filenames and a detailed manifest mapping each file to its original logical path. No source, project, report, review, original upload, document or studio hand-off is overwritten, merged or marked publishable.
 

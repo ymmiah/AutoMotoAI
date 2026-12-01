@@ -1,8 +1,8 @@
 # Developer Studio V37–V40: polyglot intelligence
 
 Roadmap batch V37–V40 ("Phase 10" in the 64-version milestone tracker). It ships as one engine
-module, `automoto/developer_polyglot.py`, one Tools card, **Project map**
-(`automoto/web/static/developer-polyglot.js`), and the user guide [PROJECT-MAP.md](PROJECT-MAP.md).
+module, `mewlith/developer_polyglot.py`, one Tools card, **Project map**
+(`mewlith/web/static/developer-polyglot.js`), and the user guide [PROJECT-MAP.md](PROJECT-MAP.md).
 
 | Version | Tracker definition | What ships |
 |---|---|---|

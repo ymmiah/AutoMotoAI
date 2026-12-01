@@ -47,8 +47,8 @@ def test_manifest_placeholder_and_variables():
     assert app.get("Executable") == "Mewlith.exe" and app.get("EntryPoint") == "Windows.FullTrustApplication"
     caps = [c.get("Name") for c in root.find("m:Capabilities", NS)]
     assert caps == ["internetClient", "runFullTrust"]
-    env = {"MSSTORE_IDENTITY_NAME": "12345YasinMohammedMiah.AutoMotoAIBeta", "MSSTORE_PUBLISHER": "CN=ABCD-1234",
-           "MSSTORE_PUBLISHER_DISPLAY_NAME": "Yasin Mohammed Miah", "MSSTORE_DISPLAY_NAME": "AutoMoto AI (Beta)"}
+    env = {"MSSTORE_IDENTITY_NAME": "12345YasinMohammedMiah.MewlithBeta", "MSSTORE_PUBLISHER": "CN=ABCD-1234",
+           "MSSTORE_PUBLISHER_DISPLAY_NAME": "Yasin Mohammed Miah", "MSSTORE_DISPLAY_NAME": "Mewlith (Beta)"}
     root = ET.fromstring(msix.manifest("5.6.0-beta.3", env=env).encode())
     assert root.find("m:Identity", NS).get("Name") == env["MSSTORE_IDENTITY_NAME"]
     assert root.find("m:Identity", NS).get("Publisher") == "CN=ABCD-1234"
@@ -96,7 +96,7 @@ def test_store_screenshots_are_big_enough():
 
 
 def test_release_versions_agree():
-    from automoto import __version__
+    from mewlith import __version__
 
     app = json.loads((ROOT / "apps/desktop/src-tauri/tauri.conf.json").read_text())["version"]
     engine = app.replace("-beta.", "b")
@@ -107,4 +107,4 @@ def test_release_versions_agree():
         assert json.loads((ROOT / path).read_text())["version"] == app
     for path in ("apps/desktop/src-tauri/Cargo.toml", "apps/desktop/src-tauri/Cargo.lock"):
         text = (ROOT / path).read_text()
-        assert re.search(r'name = "automoto-desktop"\s+version = "([^"]+)"', text)[1] == app
+        assert re.search(r'name = "mewlith-desktop"\s+version = "([^"]+)"', text)[1] == app

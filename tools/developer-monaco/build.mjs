@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const root=path.resolve(dir,"../..");
-const target=path.join(root,"automoto/web/static/vendor/monaco");
+const target=path.join(root,"mewlith/web/static/vendor/monaco");
 const packageRoot=path.join(dir,"node_modules/monaco-editor");
 const pinned="0.57.0";
 const meta=JSON.parse(readFileSync(path.join(packageRoot,"package.json"),"utf8"));
@@ -28,7 +28,7 @@ const embedded=input("base/browser/dompurify/dompurify.js");
 if(!existsSync(embedded))throw new Error("Monaco embedded sanitizer shim moved");
 const original=readFileSync(embedded,"utf8");
 if(!original.toLowerCase().includes("dompurify"))throw new Error("Unrecognised Monaco sanitizer shim");
-writeFileSync(embedded, `// AutoMoto build-time patch: use audited npm DOMPurify 3.4.17
+writeFileSync(embedded, `// Mewlith build-time patch: use audited npm DOMPurify 3.4.17
 export { default } from "dompurify";
 `);
 const entries=[
@@ -67,7 +67,7 @@ function scan(folder,prefix=""){
 }
 scan(target);
 writeFileSync(path.join(target,"manifest.json"),JSON.stringify({
-  name:"automoto-offline-monaco",version:pinned,format:"esm",sanitizer:"dompurify@"+sanitizer,
+  name:"mewlith-offline-monaco",version:pinned,format:"esm",sanitizer:"dompurify@"+sanitizer,
   files:Object.fromEntries(Object.entries(files).sort(([a],[b])=>a.localeCompare(b)))
 },null,2)+"\n");
 console.log("Vendored Monaco "+pinned+" ("+Object.keys(files).length+" assets), no runtime network dependency.");

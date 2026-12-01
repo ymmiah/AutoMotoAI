@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_functional.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-functional.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_functional.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-functional.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_functional.py"
       - "tests/fixtures/v29-functional/**"
       - "apps/desktop/test/ui-smoke.cjs"
@@ -17,10 +17,10 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_functional.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-functional.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_functional.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-functional.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_functional.py"
       - "tests/fixtures/v29-functional/**"
       - "apps/desktop/test/ui-smoke.cjs"
@@ -47,8 +47,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_functional.py
-        automoto/web/static/developer-functional.js
+        mewlith/developer_functional.py
+        mewlith/web/static/developer-functional.js
         tests/test_developer_functional.py
         tests/fixtures/v29-functional/**
         .github/workflows/developer-functional-v29.yml
@@ -69,11 +69,11 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Install AutoMoto and tests
+      - name: Install Mewlith and tests
         run: python -m pip install -e ".[dev]"
       - name: Parse and test V29 scanner, approval and staging
         run: |
-          python -m compileall -q automoto/developer_functional.py tests/test_developer_functional.py
+          python -m compileall -q mewlith/developer_functional.py tests/test_developer_functional.py
           python -m pytest -q -rs tests/test_developer_functional.py
 
   functional-native-ubuntu:
@@ -113,5 +113,5 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - name: Full auth API and end-to-end local fixed execution
         env:
-          AUTOMOTO_V29_REAL_TOOL_TESTS: "1"
+          MEWLITH_V29_REAL_TOOL_TESTS: "1"
         run: python -m pytest -q -rs tests/test_developer_functional.py
