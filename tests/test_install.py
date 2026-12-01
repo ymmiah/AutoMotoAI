@@ -87,3 +87,38 @@ def test_install_scripts_pin_the_release_checksum():
     assert beta3 in sh and beta3 in ps
     for text in (sh, ps):  # never pipe downloads into a shell
         assert "| bash" not in text and "| sh" not in text and "iex" not in text.lower().replace("index", "")
+
+
+def test_install_scripts_pin_the_5_6_0_wheel():
+    # The GitHub 5.6.0 app runs install.ps1 -Version 5.6.0; without this pin local mode can't install.
+    pin = "f95bad6d29346839382a4e770e539e800109bc3ab28d91b9c99b48f7f7dc633e"  # automoto_ai-5.6.0 wheel
+    for name in ("install.sh", "install.ps1"):
+        assert pin in (ROOT / "scripts" / name).read_text(encoding="utf-8"), name
+
+
+def test_windows_installer_can_install_python_safely():
+    ps = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
+    assert 'Url     = "https://www.python.org/ftp/python/3.13.17/python-3.13.17-amd64.exe"' in ps
+    assert 'Sha256  = "5da012101ba2e17113a9a1cd901e9ce1441086f2b7ecb5de06ec94163899a190"' in ps
+    assert "Get-AuthenticodeSignature" in ps and "Python Software Foundation" in ps
+    assert "Checksum mismatch for the Python installer" in ps
+    # Per-user, quiet, PATH untouched, and only after the person agrees.
+    for arg in ('"/quiet"', '"InstallAllUsers=0"', '"PrependPath=0"'):
+        assert arg in ps
+    assert 'Confirm-Step "Install Python $($PythonInstaller.Version) now?"' in ps
+    assert "-CheckPythonDownload" in (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+
+
+def test_installers_require_the_python_the_engine_supports():
+    import tomllib
+
+    need = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["requires-python"]
+    assert need == ">=3.11"
+    assert "sys.version_info >= (3, 11)" in (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
+    assert "sys.version_info >= (3, 11)" in (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
+
+
+def test_sign_in_page_no_longer_says_offline_ai_needs_ollama():
+    page = (ROOT / "apps" / "desktop" / "dist" / "index.html").read_text(encoding="utf-8")
+    assert "Offline AI also needs Ollama" not in page
+    assert "you don't need Ollama" in page

@@ -103,30 +103,25 @@ You're in. Your chats are in the list on the left.
 
 ### A5. Local mode (no account, just this PC)
 
-Local mode needs the **Mewlith engine** on your PC, and the engine needs **Python 3.10 or newer**.
-The app **doesn't** install Python for you. Here is exactly what happens:
+Local mode needs the **Mewlith engine** on your PC, and the engine needs **Python 3.11 or newer**.
+You don't have to install Python yourself: the installer offers to do it. Here is exactly what happens:
 
-**Step 1: get Python** (skip this if you already have it). Open **PowerShell** and paste:
-
-```powershell
-winget install -e --id Python.Python.3.12
-```
-
-Wait until it says it's done, then **close PowerShell**.
-(No `winget`? Get Python from <https://www.python.org/downloads/> and tick **"Add python.exe to PATH"**.)
-
-**Step 2: install the engine.** In the app, click **Install the local engine**. A **PowerShell window** opens and
+**Steps 1 and 2: Python and the engine.** In the app, click **Install the local engine**. A **PowerShell window** opens and
 runs Mewlith's official installer, which comes inside the app:
 
-* It finds Python. (If it can't, it tells you to do Step 1 and stops.)
-* It downloads the **5.6.0b3** engine from GitHub and checks its fingerprint (SHA-256) before installing it.
+* It looks for Python 3.11 or newer. If there isn't one, it asks **"Install Python 3.13.17 now?"**. Type **y**
+  and it downloads Python from python.org, checks its fingerprint (SHA-256) and its Python Software Foundation
+  signature, and installs it just for your user: no admin rights, and your PATH isn't changed.
+  Type **n** if you'd rather install Python yourself (`winget install -e --id Python.Python.3.13 --scope user`).
+* It installs the engine that came with the app (or downloads the matching one from GitHub) and checks its
+  fingerprint (SHA-256) before installing it.
 * It installs into `%LOCALAPPDATA%\mewlith`, without admin rights.
 * It may ask whether to install **optional tools** (LibreOffice, PDF tools, 7-Zip, PHP) with winget.
   Type **y** for yes or **n** for no. You can say no.
 * It creates your private settings file `%USERPROFILE%\.mewlith\.env`.
 * When it says **Done**, close that PowerShell window.
 
-**Step 3: add a free AI key.** Mewlith needs one AI key in Local mode.
+**Step 3: add a free AI key.** Mewlith needs one AI key in Local mode, or skip the key and download a model in **Settings → Offline AI** to work with no key and no internet.
 
 1. Go to <https://build.nvidia.com>, sign in (it's free) and click **Get API Key**. Copy the key (it starts with
    `nvapi-`). *Kids: ask an adult to help with this step.*
@@ -426,7 +421,7 @@ keep an empty box.
 | *"too many sign-in attempts - wait 15 minutes"* | Wait 15 minutes, then try again carefully. |
 | *"this device was signed out - sign in again"* | Someone signed this PC out in **My devices**, or the password changed. Sign in again. |
 | *The local engine is not installed yet* | Do [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–2. |
-| The engine install says Python is missing | Do A5 Step 1, **close** PowerShell, then click **Install the local engine** again. |
+| The engine install says Python is missing | Click **Install the local engine** again and type **y** when it offers to install Python, or install it yourself with `winget install -e --id Python.Python.3.13 --scope user`, **close** PowerShell, then try again. |
 | Local mode opens, but the AI doesn't answer | Add a key (A5 Step 3), then close and reopen the app. Menu **Help → Open the local engine log** shows what happened. |
 | *"NVIDIA NIM: the key was rejected (403)"* | The key is wrong or expired. Make a new one at <https://build.nvidia.com> (**Get API Key**), replace the `NVIDIA_API_KEY=` line in your settings file (A5 Step 3), then close and reopen the app. |
 | *"model not available to this key (404) - tried …"* (or `nim: NotFoundError: Error code: 404`) | The key works, but NVIDIA doesn't let it use those models. 5.6.0-beta.3 tries other models by itself. To see which ones answer, open **Settings → Test keys** (or run `mewlith doctor`), then put the suggested line, e.g. `NIM_MODEL=openai/gpt-oss-20b`, in your settings file. |
@@ -449,7 +444,7 @@ keep an empty box.
 | Problem | Fix |
 |---|---|
 | `mewlith: command not found` | Open a **new** Terminal window. Or run `~/.local/bin/mewlith serve`. |
-| *Python 3.10 or newer is needed* | Install Python (step 2 in [C](#c-mac-or-linux)), then run the installer again. |
+| *Python 3.11 or newer is needed* | On Windows, run the installer again and type **y** to let it install Python. On a Mac or Linux, install Python (step 2 in [C](#c-mac-or-linux)), then run the installer again. |
 | The browser didn't open | Run `mewlith open --print` and open the link it prints. |
 
 More fixes: [INSTALL.md § 11](INSTALL.md#11-troubleshooting) and [GUI guide § 22](GUI-GUIDE.md#22-troubleshooting).

@@ -10,6 +10,8 @@ from typing import Any
 
 from mewlith import brand
 
+FEEDBACK_URL = "https://github.com/ymmiah/AutoMotoAI/issues/new/choose"
+
 # id matches data-help on the Settings controls.
 SETTINGS: tuple[dict[str, str], ...] = (
     {"id": "approval", "title": "Approval",
@@ -59,6 +61,8 @@ PAGES: tuple[dict[str, str], ...] = (
      "text": "Assistant behaviour, offline models, appearance, folders and cloud providers. The page opens from the last saved settings straight away. The model list, hardware details and disk space fill in afterwards. Saved on this computer. Keys you paste stay in this window only."},
     {"id": "help", "title": "Help",
      "text": "This page. It explains each setting, studio and tool in ordinary language."},
+    {"id": "feedback", "title": "Feedback",
+     "text": f"Found a bug or have an idea? Open {FEEDBACK_URL} and pick Bug report or Idea. Please leave out passwords, keys and private files. Security problems go to a private advisory, as SECURITY.md explains."},
 )
 
 STUDIO_PLAIN: dict[str, str] = {

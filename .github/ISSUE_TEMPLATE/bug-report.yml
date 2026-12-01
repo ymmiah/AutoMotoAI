@@ -1,0 +1,59 @@
+name: Bug report
+description: Something in Mewlith or the AutoMoto agent doesn't work as it should
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make Mewlith better. Please **don't paste passwords, keys, tokens or private files**.
+        Security problems go to a private advisory instead (see SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open …
+        2. Ask AutoMoto to …
+        3. See …
+  - type: dropdown
+    id: edition
+    attributes:
+      label: Edition
+      options:
+        - Windows app (Microsoft Store)
+        - Windows app (GitHub installer)
+        - Web interface (Python engine)
+        - VS Code extension
+        - Phone browser / mobile build
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Shown at the bottom of the sidebar, or run `mewlith --version`.
+      placeholder: "5.6.1"
+  - type: dropdown
+    id: ai
+    attributes:
+      label: Which AI was it using?
+      options:
+        - Built-in offline model
+        - Ollama or another local AI
+        - A cloud provider key
+        - An account server
+        - Not sure
+  - type: textarea
+    id: logs
+    attributes:
+      label: Error text or screenshot
+      description: Optional. Remove anything private first.

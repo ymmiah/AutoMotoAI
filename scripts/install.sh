@@ -21,6 +21,7 @@ sha_for() {
     5.6.0b1) echo "0c9529605b3d18e9739f408da745074a48dd77408fdc4526e241938955a13b22" ;;  # beta (tag v5.6.0-beta.1)
     5.6.0b2) echo "f4c1ab42003f2cf8964dfec783e005fa847a38831d5f22385b119d27922f68c5" ;;  # beta (tag v5.6.0-beta.2)
     5.6.0b3) echo "48dbf3a3f08c95781221fef287b8377f80a7caecba79e9b07a15a04a6f488216" ;;  # beta (tag v5.6.0-beta.3)
+    5.6.0) echo "f95bad6d29346839382a4e770e539e800109bc3ab28d91b9c99b48f7f7dc633e" ;;  # stable (tag v5.6.0)
     *) echo "" ;;
   esac
 }
@@ -124,15 +125,15 @@ if [ "$ACTION" = "uninstall" ]; then
   exit 0
 fi
 
-# ---- 1. Python 3.10+ -------------------------------------------------------------------------------
+# ---- 1. Python 3.11+ -------------------------------------------------------------------------------
 PY=""
-for c in python3.13 python3.12 python3.11 python3.10 python3 python; do
-  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 10) else 1)' 2>/dev/null; then
+for c in python3.13 python3.12 python3.11 python3 python; do
+  if command -v "$c" >/dev/null 2>&1 && "$c" -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null; then
     PY="$(command -v "$c")"; break
   fi
 done
 if [ -z "$PY" ]; then
-  warn "Python 3.10 or newer is needed. Install it, then run this again:"
+  warn "Python 3.11 or newer is needed. Install it, then run this again:"
   case "$(uname -s)" in
     Darwin) echo "  brew install python@3.12      (Homebrew: https://brew.sh)" ;;
     *) echo "  Ubuntu/Debian: sudo apt install python3 python3-venv   Fedora: sudo dnf install python3   Arch: sudo pacman -S python" ;;
