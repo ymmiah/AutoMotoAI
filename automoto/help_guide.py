@@ -48,7 +48,7 @@ PAGES: tuple[dict[str, str], ...] = (
     {"id": "chat", "title": "Chat",
      "text": "The home of the app. Type what you want finished. Assistant mode does the steps. Chat mode only replies. The list on the left is your saved conversations. New chat, search and Quick commands stay at the top. Studios, Library and chats scroll in the middle, including on a short window or a phone-width layout. Settings, Help and the version stay at the bottom. A long chat list only draws the rows you can see."},
     {"id": "tasks", "title": "Tasks",
-     "text": "Runs that are still going, waiting for you to approve a step, or finished. Open one to see the plain-language progress."},
+     "text": "Runs that are still going, waiting for you to approve a step, or finished. Open one to see the plain-language progress. On a finished task, Save as skill turns its steps into a skill you check and edit first; AutoMoto then reuses it when you ask for something similar, and you can delete it on the Skills page."},
     {"id": "memory", "title": "Memory",
      "text": "Facts AutoMoto has saved about how you like to work, plus a short journal. Delete anything you do not want kept."},
     {"id": "routines", "title": "Routines",

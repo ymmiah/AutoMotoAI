@@ -948,6 +948,21 @@ def task_approve(task_id: str, body: ApproveIn, request: Request) -> dict[str, A
     return {"ok": True}
 
 
+@app.get("/api/tasks/{task_id}/skill-draft")
+def task_skill_draft(task_id: str, request: Request) -> dict[str, Any]:
+    """A reviewable SKILL.md draft from a finished task. Nothing is saved until the person saves it."""
+    _authorise(request, local_only=True)
+    from automoto import task_skills
+
+    t = TASKS.get(task_id, _owner(request))
+    if not t:
+        raise HTTPException(404, "no such task")
+    try:
+        return task_skills.draft(t)
+    except task_skills.DraftError as exc:
+        raise HTTPException(409, str(exc)) from None
+
+
 @app.post("/api/tasks/{task_id}/cancel")
 def task_cancel(task_id: str, request: Request) -> dict[str, Any]:
     _authorise(request)

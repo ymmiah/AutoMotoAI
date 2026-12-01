@@ -141,8 +141,14 @@ def save(name: str, body: str, description: str = "", user_dir: Path | None = No
     base = user_dir or home.skills_dir()
     d = base / name
     d.mkdir(parents=True, exist_ok=True)
-    if FM_RE.match(body + "\n"):
-        text = body + "\n"
+    m = FM_RE.match(body + "\n")
+    if m:
+        # The folder name is the skill's name: keep the front matter in step, so a renamed draft
+        # can't be listed under one name and deleted under another.
+        head = [ln for ln in m.group(1).splitlines() if not ln.strip().lower().startswith("name:")]
+        text = "---\nname: " + name + "\n" + "\n".join(head) + "\n---\n" + (body + "\n")[m.end():].lstrip("\n")
+        if not text.endswith("\n"):
+            text += "\n"
     else:
         desc = re.sub(r"\s+", " ", description or "").strip()[:200]
         text = f"---\nname: {name}\ndescription: {desc}\n---\n{body}\n"
