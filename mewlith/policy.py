@@ -221,6 +221,11 @@ def classify(tool: str, base: str, args: dict[str, Any]) -> tuple[str, str]:
     return base, {"safe": "read-only", "risky": "changes something", "blocked": "blocked"}.get(base, base)
 
 
+# Every action on a real phone asks, whatever the approval mode or MEWLITH_AUTO_APPROVE says:
+# a tap or a typed word can send a message, pay or delete something outside this computer.
+ALWAYS_ASK = frozenset({"phone_tap", "phone_type", "phone_scroll", "phone_key", "phone_open"})
+
+
 def decide(tool: str, base: str, args: dict[str, Any], *, tainted: bool = False) -> Decision:
     """``tainted``: this run has read web / third-party content, so auto-approval is suspended
     (a prompt injection in that content must never be able to run a risky tool unattended)."""
@@ -229,6 +234,10 @@ def decide(tool: str, base: str, args: dict[str, Any], *, tainted: bool = False)
         return Decision(DENY, "blocked", "blocked by MEWLITH_BLOCK_TOOLS")
     if level == "blocked":
         return Decision(DENY, level, reason)
+    if tool in ALWAYS_ASK:
+        if mode() == "readonly":
+            return Decision(DENY, "risky", f"{reason} - MEWLITH_APPROVAL=readonly")
+        return Decision(ASK, "risky", f"{reason} - phone actions always ask before they run")
     if level == "safe":
         return Decision(ALLOW, level, reason)
     m = mode()
