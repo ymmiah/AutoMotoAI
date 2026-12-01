@@ -1,0 +1,31 @@
+name: Idea or feature request
+description: Suggest something Mewlith or AutoMoto should do
+title: "[Idea] "
+labels: ["idea"]
+body:
+  - type: markdown
+    attributes:
+      value: Your feedback shapes what we build next. Tell us what you want to get done, not only the button you imagine.
+  - type: textarea
+    id: goal
+    attributes:
+      label: What do you want to get done?
+    validations:
+      required: true
+  - type: textarea
+    id: today
+    attributes:
+      label: How do you do it today?
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Chat and assistant
+        - Offline AI
+        - Document, Spreadsheet or Research studio
+        - Visual studio
+        - Developer studio
+        - Phone control
+        - Install, updates or Store
+        - Something else
