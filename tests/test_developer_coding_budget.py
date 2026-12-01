@@ -5,10 +5,10 @@ import time
 
 import pytest
 
-from automoto import policy, sandbox
-from automoto.developer_coding_budget import CodingBudget
-from automoto.loop import Agent
-from automoto.memory import Memory
+from mewlith import policy, sandbox
+from mewlith.developer_coding_budget import CodingBudget
+from mewlith.loop import Agent
+from mewlith.memory import Memory
 
 
 def _call(name, **arguments):

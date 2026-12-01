@@ -5,7 +5,7 @@ apk="tests/fixtures/v25-flutter/build/app/outputs/flutter-apk/app-debug.apk"
 test -s "$apk"
 adb wait-for-device
 adb install -r "$apk"
-pkg="com.example.automoto_v25_flutter"
+pkg="com.example.mewlith_v25_flutter"
 # A cold Flutter start on a software-rendered CI emulator can exceed am start -W's
 # internal wait and report "Status: timeout" even though the app is launching.
 # Accept "Status: ok" immediately; otherwise poll until the activity is resumed.

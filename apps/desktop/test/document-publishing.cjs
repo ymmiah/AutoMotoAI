@@ -4,7 +4,7 @@ const {readFileSync}=require("node:fs");
 const path=require("node:path");
 (async()=>{
   const text=readFileSync(path.resolve(__dirname,
-    "../../../automoto/web/static/document-publishing.js"),"utf8");
+    "../../../mewlith/web/static/document-publishing.js"),"utf8");
   const m=await import("data:text/javascript;base64,"+Buffer.from(text).toString("base64"));
   const original=m.publicationOptions();
   assert.equal(original.reference_style,"harvard");

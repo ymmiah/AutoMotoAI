@@ -48,7 +48,7 @@ Artifact Signing is configured.
   certificate, a versioned HTTPS download URL and a silent install. — [Publish your first Windows app](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/publish-first-app),
   [Store policies 7.20](https://learn.microsoft.com/en-us/windows/apps/publish/store-policies)
 * **How it's built:** the *Windows app* workflow packs the Tauri app into
-  `AutoMoto-AI-<version>-Windows-x64.msixupload` (artifact `automoto-ai-msstore`) with
+  `Mewlith-<version>-Windows-x64.msixupload` (artifact `mewlith-msstore`) with
   [`scripts/ci/pack-msix.ps1`](https://github.com/ymmiah/AutoMotoAI/blob/main/scripts/ci/pack-msix.ps1): the manifest
   comes from [`packaging/msstore/msix.py`](https://github.com/ymmiah/AutoMotoAI/blob/main/packaging/msstore/msix.py)
   (brand.py), the tiles from `packaging/branding/generate.py`; `makeappx` validates it, and CI test-installs a
@@ -76,14 +76,14 @@ Artifact Signing is configured.
   [`packaging/msstore/`](https://github.com/ymmiah/AutoMotoAI/tree/main/packaging/msstore). Privacy policy URL:
   <https://ymmiah.github.io/AutoMotoAI/PRIVACY.html>.
 
-### Store policies that matter for AutoMoto
+### Store policies that matter for Mewlith
 
 * **10.1** the listing must describe what the app really does, including limits; **10.1.3** at most seven search terms.
 * **10.2.2** no downloading code that changes the described function: the optional *local engine* install (Python +
-  the AutoMoto engine from PyPI/GitHub, only after the user agrees) and the approval-gated terminal tool are
+  the Mewlith engine from PyPI/GitHub, only after the user agrees) and the approval-gated terminal tool are
   described in the listing and the certification notes.
 * **10.2.4** dependencies on other software must be stated **at the start of the description**: an AI provider key
-  or local AI model, and an AutoMoto account server or the local engine.
+  or local AI model, and a Mewlith account server or the local engine.
 * **10.5.1** a privacy policy URL is required (desktop/Win32 apps always need one).
 * **11.11** IARC age rating questionnaire; **11.16 live generative AI**: say so in the listing and in Partner
   Center, and offer a way to report bad output (the app's *Report a problem* link and the *Report content* issue form).
@@ -92,7 +92,7 @@ Artifact Signing is configured.
 ### Not used: SignPath Foundation
 
 SignPath Foundation's free certificates require "an OSI-approved Open Source license **without commercial
-dual-licensing**". AutoMoto AI is AGPL-3.0 **plus** a paid commercial licence, so it does not qualify. The
+dual-licensing**". Mewlith is AGPL-3.0 **plus** a paid commercial licence, so it does not qualify. The
 SignPath steps were removed from the workflow. GitHub-installer signing uses Azure Artifact Signing instead.
 — [SignPath terms](https://signpath.org/terms.html), [setup](signing/TRUSTED_SIGNING_SETUP.md)
 

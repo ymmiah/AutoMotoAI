@@ -9,8 +9,8 @@ from datetime import datetime
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import mcp, routines, skills, tasks
-from automoto.memory import Memory
+from mewlith import mcp, routines, skills, tasks
+from mewlith.memory import Memory
 
 
 # -- memory ------------------------------------------------------------------------
@@ -41,7 +41,7 @@ def test_skills_discover_and_user_override(tmp_path):
     sk = skills.discover(tmp_path)
     assert sk["research-brief"].description == "mine" and not sk["research-brief"].bundled
     assert sk["plain"].description == "Plain skill" and "project-scaffold" in sk
-    from automoto import tools
+    from mewlith import tools
     ok, out = tools.call(tools.build()["load_skill"], tools.ToolContext(skills=sk), {"name": "research-brief"})
     assert ok and "Step 1" in out and "description" not in out
 
@@ -98,8 +98,8 @@ class FakeAgent:
         pass
 
     def run(self, messages, *, approver, on_event, cancel=None, **_):
-        from automoto import policy
-        from automoto.loop import AgentResult
+        from mewlith import policy
+        from mewlith.loop import AgentResult
         on_event({"type": "tool_call", "name": "run_shell"})
         ok = approver({"id": "c1", "name": "run_shell", "args": {"command": "ls"}},
                       policy.Decision("ask", "risky", "shell"))
@@ -170,7 +170,7 @@ def test_mcp_stdio_client(tmp_path):
     try:
         tl, errors = mcp.connect_all(cfg)
         assert not errors and [t.name for t in tl] == ["mcp__calc__add"] and tl[0].level == "risky"
-        from automoto import tools
+        from mewlith import tools
         ok, out = tools.call(tl[0], tools.ToolContext(), {"a": 2, "b": 3})
         assert ok and out == "5"
     finally:
@@ -186,10 +186,10 @@ def test_mcp_bad_server_reports_error(tmp_path):
 
 # -- v5 API ------------------------------------------------------------------------
 def test_agent_api_task_flow(monkeypatch):
-    from automoto import server
+    from mewlith import server
     monkeypatch.setattr(server, "TASKS", tasks.TaskManager(FakeAgent))
     c = TestClient(server.app)
-    H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    H = {"X-Mewlith-Token": server.SESSION_TOKEN}
     assert c.post("/api/agent", json={"messages": [{"role": "user", "content": "x"}]}).status_code == 403
     tid = c.post("/api/agent", headers=H, json={"messages": [{"role": "user", "content": "x"}],
                                                 "keys": {"nim": "byok-secret"}}).json()["task_id"]
@@ -207,9 +207,9 @@ def test_agent_api_task_flow(monkeypatch):
 
 
 def test_memory_routines_info_api():
-    from automoto import server
+    from mewlith import server
     c = TestClient(server.app)
-    H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    H = {"X-Mewlith-Token": server.SESSION_TOKEN}
     fid = c.post("/api/memory", headers=H, json={"text": "likes dark mode"}).json()["id"]
     assert c.get("/api/memory", headers=H).json()["facts"][0]["text"] == "likes dark mode"
     assert c.delete(f"/api/memory/{fid}", headers=H).json()["ok"]

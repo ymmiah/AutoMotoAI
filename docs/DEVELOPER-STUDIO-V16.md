@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V16: PHP, Composer & WordPress Security
+# Mewlith — Developer Studio V16: PHP, Composer & WordPress Security
 
 **Milestone:** [V16 / 64 — PHP and WordPress](https://app.notion.com/p/4131cc3365d68149b17ff60434b27b5). **Base:** development branch including V15 SQL/data/GraphQL and the shared central AutoMoto Agent bridge. V16 is a separate draft feature, not a release or mainline deployment.
 

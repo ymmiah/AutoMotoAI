@@ -1,4 +1,4 @@
-# AutoMoto Research Studio — V2: Scholarly Source Discovery & Provenance
+# Mewlith Research Studio — V2: Scholarly Source Discovery & Provenance
 
 **Milestone 2 of 7.** V2 adds explicit academic metadata discovery and controlled webpage capture alongside the existing local, source-pinned Research Studio. DOI registration, a registry record or a quoted source passage is **not proof** of peer review, high-quality methodology or accurate findings.
 
@@ -16,7 +16,7 @@
 
 ## Security and offline limits
 
-All new API routes require the existing AutoMoto authentication, origin/CSRF checks and hosted allowlisting. Data is strictly tenant-scoped. All external APIs are fixed-host, response-size-bounded, no-redirect, explicitly user triggered, and use the shared netguard DNS-pinned SSRF protection. Requests are rate-limited; no search crawler, background scanning, broad web collection, automatic retries or paid provider integration is introduced.
+All new API routes require the existing Mewlith authentication, origin/CSRF checks and hosted allowlisting. Data is strictly tenant-scoped. All external APIs are fixed-host, response-size-bounded, no-redirect, explicitly user triggered, and use the shared netguard DNS-pinned SSRF protection. Requests are rate-limited; no search crawler, background scanning, broad web collection, automatic retries or paid provider integration is introduced.
 
 Local or environment-configured offline mode blocks **every** V2 external lookup and capture. V1 evidence retrieval remains offline-capable.
 

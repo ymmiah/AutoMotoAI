@@ -7,17 +7,17 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from automoto import local_llm, sandbox, server, visual_ai_review as review
-from automoto.hosted import path_allowed
+from mewlith import local_llm, sandbox, server, visual_ai_review as review
+from mewlith.hosted import path_allowed
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     with TestClient(server.app) as app:
         yield app
 

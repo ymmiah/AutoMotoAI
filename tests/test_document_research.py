@@ -13,18 +13,18 @@ from pypdf.generic import (
     DecodedStreamObject, DictionaryObject, NameObject, NumberObject
 )
 
-from automoto import document_research, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import document_research, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/documents/research"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 QUESTION = "What evidence is available about the research budget?"
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 
@@ -331,7 +331,7 @@ def test_malformed_docx_fails_cleanly_with_422(client):
 
 
 def test_confidence_is_deterministic_documented_and_bounded():
-    from automoto import research_confidence as confidence
+    from mewlith import research_confidence as confidence
     assert confidence.band_for(0.7) == "high"
     assert confidence.band_for(0.699) == "medium"
     assert confidence.band_for(0.4) == "medium"

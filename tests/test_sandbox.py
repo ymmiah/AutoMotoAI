@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from automoto import sandbox
+from mewlith import sandbox
 
 
 @pytest.mark.parametrize("name", [

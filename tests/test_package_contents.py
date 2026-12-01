@@ -1,7 +1,7 @@
 """The released wheel carries every file the engine needs.
 
 The next release is the first to ship Developer Studio V32–V54, phone control and the Mewlith
-brand assets. A file under ``automoto/`` that no package-data pattern matches would silently
+brand assets. A file under ``mewlith/`` that no package-data pattern matches would silently
 be missing from the wheel, the Store package and the installed engine.
 """
 from __future__ import annotations
@@ -12,12 +12,12 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PKG = ROOT / "automoto"
+PKG = ROOT / "mewlith"
 
 
 def _patterns() -> list[str]:
     data = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
-    return data["tool"]["setuptools"]["package-data"]["automoto"]
+    return data["tool"]["setuptools"]["package-data"]["mewlith"]
 
 
 def _data_files() -> list[str]:

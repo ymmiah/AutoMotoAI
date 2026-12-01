@@ -5,7 +5,7 @@ Developer Studio → **Tools → Ask for a review** opens a **draft** pull reque
 same small health ring as **Run my app**. It lives in Tools only, so the desktop main screen is unchanged; on
 phones and tablets it opens from the Tools tab.
 
-AutoMoto **never merges**. There is no merge, approve or close button and no code for it. The reviewer decides on
+Mewlith **never merges**. There is no merge, approve or close button and no code for it. The reviewer decides on
 the website.
 
 ## The four steps
@@ -18,7 +18,7 @@ the website.
    Nothing is sent yet.
 3. **Ask for a review.** A confirm dialog shows exactly what will be sent: draft or not, `branch → main`, the
    repository, the title and the description. Only your click sends it. If a review for this branch is already
-   open, AutoMoto shows that one instead of making a second.
+   open, Mewlith shows that one instead of making a second.
 4. **Checks on GitHub (or GitLab).** One card holds the 46px ring ("5/6"), the result in plain words, the names of
    checks that didn't pass and **Check again**. The card has the same measurements on phone, tablet and desktop.
    *What it said* shows a failing check's message or log tail as plain text, with a copy button. *Open checks on
@@ -39,9 +39,9 @@ the website.
 
 - **GitHub fine-grained token:** *Pull requests: Read and write* (to open the draft), *Commit statuses: Read*
   and *Actions: Read* (for checks). These are already on the pre-filled token page from *Connect GitHub or
-  GitLab*. Fine-grained tokens can't be given GitHub's *Checks* permission, so on private repositories AutoMoto
+  GitLab*. Fine-grained tokens can't be given GitHub's *Checks* permission, so on private repositories Mewlith
   reads GitHub Actions jobs instead of check runs. GitHub Actions job logs sit behind a redirect to another host,
-  which AutoMoto never follows, so it shows the job's steps and a link to the full log.
+  which Mewlith never follows, so it shows the job's steps and a link to the full log.
 - **GitHub classic tokens** are not used here either, the same as for sharing.
 - **GitLab:** reading checks needs `read_api`, which you gave at sign-in. Opening a merge request needs `api`,
   because GitLab has nothing smaller. AutoMoto asks for it **only when you first ask for a review**. It explains
@@ -88,11 +88,11 @@ so nothing in a title can run as a command. If the branch isn't shared yet, the 
 
 ## For developers
 
-- Engine: `automoto/developer_pulls.py`, router `/api/developer/studio/remote/review/`: `GET status`,
+- Engine: `mewlith/developer_pulls.py`, router `/api/developer/studio/remote/review/`: `GET status`,
   `POST preview`, `POST open`, `GET checks`, `GET details`, `POST fallback`. All are local-only, need the session
   token, and work on trusted projects only. It reuses the PR 3 target, account and redaction helpers from
-  `automoto/developer_remote.py`.
-- UI: `automoto/web/static/developer-pulls.js` (Tools card `review`, root `#dsReviewRoot`). The ring comes from
+  `mewlith/developer_remote.py`.
+- UI: `mewlith/web/static/developer-pulls.js` (Tools card `review`, root `#dsReviewRoot`). The ring comes from
   `ring()` in `developer-beginner.js` and the card uses the shared `.dsb-check` styles.
 - Tests: `tests/test_developer_pulls.py` (a fake GitHub/GitLab API with 401/403/422/5xx/rate-limit/scope injection,
   prompt-injection text, token-in-log redaction, per-OS quoting, and a check that no merge call is ever made) and

@@ -4,11 +4,11 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_mobile.py"
-      - "automoto/developer_index.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-mobile.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_mobile.py"
+      - "mewlith/developer_index.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-mobile.js"
+      - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"
       - "tests/test_developer_mobile.py"
       - "tests/fixtures/v25-*/**"
@@ -19,11 +19,11 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_mobile.py"
-      - "automoto/developer_index.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-mobile.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_mobile.py"
+      - "mewlith/developer_index.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-mobile.js"
+      - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"
       - "tests/test_developer_mobile.py"
       - "tests/fixtures/v25-*/**"
@@ -51,8 +51,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_mobile.py
-        automoto/web/static/developer-mobile.js
+        mewlith/developer_mobile.py
+        mewlith/web/static/developer-mobile.js
         tests/test_developer_mobile.py
         tests/fixtures/v25-*/**
         tests/scripts/v25_flutter_android_emulator.sh
@@ -77,7 +77,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "24"
-      - name: Install AutoMoto Python development dependencies
+      - name: Install Mewlith Python development dependencies
         run: python -m pip install -e ".[dev]"
       - name: Inert and trust-gated Flutter/RN inspection, real Node test
         run: python -m pytest -q tests/test_developer_mobile.py
@@ -114,12 +114,12 @@ jobs:
           flutter analyze --no-pub
           flutter test --no-pub
           flutter build web --no-pub
-      - name: Install AutoMoto Python development dependencies
+      - name: Install Mewlith Python development dependencies
         run: python -m pip install -e ".[dev]"
       - name: Consent-gated offline Flutter pub/analyse/test/web build (real installed SDK)
         env:
-          AUTOMOTO_V25_REAL_FLUTTER: "1"
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_V25_REAL_FLUTTER: "1"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q tests/test_developer_mobile.py
 
   react-native-metro:
@@ -173,7 +173,7 @@ jobs:
         run: |
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
           cd tests/fixtures/v25-flutter
-          flutter create . --platforms android --project-name automoto_v25_flutter
+          flutter create . --platforms android --project-name mewlith_v25_flutter
           flutter pub get
       - name: Build real debug APK
         working-directory: tests/fixtures/v25-flutter

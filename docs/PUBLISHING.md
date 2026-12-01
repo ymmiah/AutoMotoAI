@@ -1,4 +1,4 @@
-# Publishing AutoMoto AI (for Yasin)
+# Publishing Mewlith (for Yasin)
 
 Everything here is free. The GitHub Release is already automated; the stores need **one-time accounts and
 tokens that only you can create**. Once the secrets exist, pushing a tag publishes everywhere.
@@ -6,7 +6,7 @@ tokens that only you can create**. Once the secrets exist, pushing a tag publish
 ## 0. How a release works
 
 ```bash
-# bump the version everywhere (automoto/__init__.py, pyproject.toml, apps/vscode/package.json + package-lock.json,
+# bump the version everywhere (mewlith/__init__.py, pyproject.toml, apps/vscode/package.json + package-lock.json,
 # apps/desktop/*), update CHANGELOG.md, commit, then:
 git tag v5.5.0 && git push origin v5.5.0
 ```
@@ -27,7 +27,7 @@ The **Windows app** workflow (`.github/workflows/desktop.yml`) builds and smoke-
 optionally Authenticode-signs the app executable and the `.exe`/`.msi` with **Azure Artifact Signing**
 when those secrets are set (skipped with a notice otherwise; never signs the Store package — see
 [Trusted Signing setup](signing/TRUSTED_SIGNING_SETUP.md)), builds the **Microsoft Store package**
-(`automoto-ai-msstore` artifact, see [Windows distribution](WINDOWS-DISTRIBUTION.md)), and on a tag
+(`mewlith-msstore` artifact, see [Windows distribution](WINDOWS-DISTRIBUTION.md)), and on a tag
 attaches the installers plus `latest.json` and `SHA256SUMS.txt` to the release. Updater `.sig` files
 and checksums are written after Authenticode signing so they match the files people download.
 
@@ -36,10 +36,10 @@ and checksums are written after Authenticode signing so they match the files peo
 | File | For |
 |---|---|
 | Microsoft Store ([Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)) | Windows, recommended |
-| `AutoMoto-AI-Setup-<version>-Windows-x64.exe` (+ `.sig`) | Advanced: direct installer (may show a SmartScreen warning until signed) |
-| `AutoMoto-AI-<version>-Windows-x64.msi` (+ `.sig`) | Advanced: direct installer for IT / all users (may show a SmartScreen warning until signed) |
-| `AutoMoto-AI-<version>-VSCode.vsix` | VS Code |
-| `automoto_ai-<pep440>-py3-none-any.whl`, `automoto_ai-<pep440>.tar.gz` | pip (names pip needs) |
+| `Mewlith-Setup-<version>-Windows-x64.exe` (+ `.sig`) | Advanced: direct installer (may show a SmartScreen warning until signed) |
+| `Mewlith-<version>-Windows-x64.msi` (+ `.sig`) | Advanced: direct installer for IT / all users (may show a SmartScreen warning until signed) |
+| `Mewlith-<version>-VSCode.vsix` | VS Code |
+| `mewlith-<pep440>-py3-none-any.whl`, `mewlith-<pep440>.tar.gz` | pip (names pip needs) |
 | `latest.json`, `SHA256SUMS.txt` | the app's updater; checksums |
 
 The notes start with a **"Which file do I need?"** table that leads with the Microsoft Store link and
@@ -72,16 +72,16 @@ publish it. For a beta, copy its `latest.json` to `packaging/updater/beta.json` 
 
 1. Create an account at <https://pypi.org> and turn on 2FA.
 2. *Your projects → Publishing → Add a new pending publisher* → GitHub:
-   owner `ymmiah`, repository `AutoMotoAI`, workflow `publish.yml`, environment `pypi`, project name `automoto-ai`.
+   owner `ymmiah`, repository `AutoMotoAI`, workflow `publish.yml`, environment `pypi`, project name `mewlith`.
 3. GitHub → *Settings → Environments → New environment* `pypi` (optionally require your approval).
 4. *Settings → Secrets and variables → Actions → Variables* → `PYPI_PUBLISH` = `true`.
-5. Next tag push uploads the sdist and wheel; people can then `pip install automoto-ai`.
+5. Next tag push uploads the sdist and wheel; people can then `pip install mewlith`.
 
 ## 4. Check before you tag
 
 ```bash
 python -m pytest -q
-bandit -q -r automoto -ll && pip-audit -r requirements.txt
+bandit -q -r mewlith -ll && pip-audit -r requirements.txt
 cd apps/vscode && npm ci && npm run lint && npm run test:unit && npm run package && npm audit --audit-level=moderate
 python -m build && twine check dist/*
 ```

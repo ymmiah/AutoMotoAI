@@ -4,11 +4,11 @@ import logging
 
 import pytest
 
-from automoto import hosted, planner, tenancy, tools as tools_mod
-from automoto import studio_registry as registry
-from automoto.studio_registry import StudioSpec
-from automoto.tenancy import Tenant
-from automoto.tools import Tool
+from mewlith import hosted, planner, tenancy, tools as tools_mod
+from mewlith import studio_registry as registry
+from mewlith.studio_registry import StudioSpec
+from mewlith.tenancy import Tenant
+from mewlith.tools import Tool
 
 
 def _ping(ctx, name: str = "world") -> str:
@@ -17,8 +17,8 @@ def _ping(ctx, name: str = "world") -> str:
 
 def test_dropped_in_studio_is_planned_and_filtered(tmp_path, monkeypatch, caplog):
     (tmp_path / "sample_studio_tools.py").write_text(
-        "from automoto.studio_registry import StudioSpec\n"
-        "from automoto.tools import Tool\n"
+        "from mewlith.studio_registry import StudioSpec\n"
+        "from mewlith.tools import Tool\n"
         "def ping(ctx, name='world'):\n    return 'pong ' + name\n"
         "def write(ctx, name='x'):\n    return 'wrote ' + name\n"
         "def online(ctx):\n    return 'web'\n"
@@ -34,9 +34,9 @@ def test_dropped_in_studio_is_planned_and_filtered(tmp_path, monkeypatch, caplog
         " Tool('dummy_exec', 'Run.', {'type':'object','properties':{},'required':[]}, 'safe', run)))\n",
         encoding="utf-8")
     (tmp_path / "broken_studio_tools.py").write_text("raise RuntimeError('studio boom')\n", encoding="utf-8")
-    monkeypatch.setenv("AUTOMOTO_STUDIO_PATH", str(tmp_path))
+    monkeypatch.setenv("MEWLITH_STUDIO_PATH", str(tmp_path))
     registry.reset()
-    with caplog.at_level(logging.ERROR, logger="automoto.studio_registry"):
+    with caplog.at_level(logging.ERROR, logger="mewlith.studio_registry"):
         tools = tools_mod.build()
     assert any("broken_studio_tools.py" in r.getMessage() for r in caplog.records)
     assert "dummy_ping" in tools and tools["dummy_ping"].level == "safe"
@@ -48,7 +48,7 @@ def test_dropped_in_studio_is_planned_and_filtered(tmp_path, monkeypatch, caplog
     assert "dummy" in plan.capabilities and "dummy_ping" in plan.tools
     assert planner.human_step("dummy_ping", {}) == "Pinging"
 
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     registry.reset()
     offline = tools_mod.build()
     assert "dummy_online" not in offline and "dummy_ping" in offline
@@ -79,7 +79,7 @@ def test_entry_point_and_broken_entry_point(monkeypatch, caplog):
 
     monkeypatch.setattr(registry, "_entry_point_objects", lambda: [Good(), Bad()])
     registry.reset()
-    with caplog.at_level(logging.ERROR, logger="automoto.studio_registry"):
+    with caplog.at_level(logging.ERROR, logger="mewlith.studio_registry"):
         found = {s.id for s in registry.load_studios()}
     assert "plug" in found
     assert any("bad" in r.getMessage() for r in caplog.records)
@@ -105,13 +105,13 @@ def test_prompts_pick_the_studio(goal, files, cap):
 
 
 def test_hosted_session_can_call_a_hosted_studio(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     tenant = Tenant(id="u1", username="u", role="user", home=tmp_path / "user")
     token = tenancy._CURRENT.set(tenant)
     try:
-        from automoto.document_studio_tools import document_list
-        from automoto.developer_studio_tools import developer_open
-        from automoto.tools import ToolContext
+        from mewlith.document_studio_tools import document_list
+        from mewlith.developer_studio_tools import developer_open
+        from mewlith.tools import ToolContext
 
         listed = document_list(ToolContext())
         assert "documents" in listed

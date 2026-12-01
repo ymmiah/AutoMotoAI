@@ -7,11 +7,11 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import document_research, research_comparison, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import document_research, research_comparison, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/research/studio/compare"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 QUESTION = "What does the audited release process report about deployment security risk?"
 SOURCE_A = ("The audited release process reported that deployment security risk was "
             "reduced through an independent evidence review, with a limited local "
@@ -23,10 +23,10 @@ SOURCE_B = ("The audited release process reported that deployment security risk 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "research-comparison-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "private-review-workspace"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "research-comparison-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "private-review-workspace"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 
@@ -117,7 +117,7 @@ def test_authentication_hosted_allowlisting_and_no_destructive_routes(client):
 
 def test_prepare_verifies_exact_extracted_quotes_and_no_network_or_model_calls(client, monkeypatch):
     project, docs = saved_project(client)
-    from automoto import netguard
+    from mewlith import netguard
     monkeypatch.setattr(netguard, "request", lambda *a, **kw:
                         pytest.fail("Comparisons must be offline"))
     monkeypatch.setattr(document_research, "_synthesise", lambda *a, **kw:
@@ -343,7 +343,7 @@ def test_saved_comparison_is_tenant_isolated(client, tmp_path, monkeypatch):
     assert record.status_code == 200
     saved_path = record.json()["path"]
     original = sandbox.default_root() / saved_path
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "other-tenant-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "other-tenant-workspace"))
     assert client.get(BASE + "/list", headers=AUTH).json()["comparisons"] == []
     assert client.get(BASE + "/open", headers=AUTH,
                       params={"path": saved_path}).status_code == 404

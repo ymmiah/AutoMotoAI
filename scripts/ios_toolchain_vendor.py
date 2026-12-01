@@ -37,8 +37,8 @@ REPLACEMENTS = (
         "https://github.com/xtool-org/xtool-libs/releases/download/1.0.0/",
         "https://github.com/ymmiah/AutoMotoAI/releases/download/ios-device-libs/1.0.0/",
     ),
-    ("ghcr.io/xtool-org/xtool:latest", "automoto-ios:local"),
-    ("brew install xtool-org/tap/xtool", "swift build --product automoto-ios"),
+    ("ghcr.io/xtool-org/xtool:latest", "mewlith-ios:local"),
+    ("brew install xtool-org/tap/xtool", "swift build --product mewlith-ios"),
     ("https://github.com/SideStore/omnisette-server", "the local provisioning helper"),
     ("https://servers.sidestore.io/servers.json", "the local provisioning helper"),
     ("https://mac-ani.jkcoxson.com", "http://127.0.0.1:6969"),
@@ -118,8 +118,8 @@ def _patch_package(dest: Path) -> None:
             targets: ["xtool"]
         ),""",
         """.executable(
-            name: "automoto-ios",
-            targets: ["automoto-ios"]
+            name: "mewlith-ios",
+            targets: ["mewlith-ios"]
         ),""",
     )
     text = text.replace(
@@ -127,7 +127,7 @@ def _patch_package(dest: Path) -> None:
             name: "xtool",
             dependencies: [""",
         """.executableTarget(
-            name: "automoto-ios",
+            name: "mewlith-ios",
             path: "Sources/xtool",
             dependencies: [""",
     )
@@ -149,8 +149,8 @@ def _patch_package(dest: Path) -> None:
 def _patch_sources(dest: Path) -> None:
     command = dest / "Sources" / "XToolSupport" / "XTool.swift"
     text = command.read_text(encoding="utf-8")
-    text = text.replace('commandName: "xtool"', 'commandName: "automoto-ios"')
-    text = text.replace('version: "xtool \\(XTool.version)"', 'version: "automoto-ios \\(XTool.version)"')
+    text = text.replace('commandName: "xtool"', 'commandName: "mewlith-ios"')
+    text = text.replace('version: "xtool \\(XTool.version)"', 'version: "mewlith-ios \\(XTool.version)"')
     command.write_text(text, encoding="utf-8", newline="\n")
 
     dev = dest / "Sources" / "XToolSupport" / "DevCommand.swift"
@@ -158,21 +158,23 @@ def _patch_sources(dest: Path) -> None:
     dev_text = dev_text.replace(
         'let configPath = URL(fileURLWithPath: "xtool.yml")\n'
         "        if FileManager.default.fileExists(atPath: configPath.path) {",
-        "let preferred = URL(fileURLWithPath: \"automoto-ios.yml\")\n"
+        "let preferred = URL(fileURLWithPath: \"mewlith-ios.yml\")\n"
+        "        let legacy = URL(fileURLWithPath: \"automoto-ios.yml\")\n"
         "        let fallback = URL(fileURLWithPath: \"xtool.yml\")\n"
-        "        let configPath = FileManager.default.fileExists(atPath: preferred.path) ? preferred : fallback\n"
+        "        let configPath = FileManager.default.fileExists(atPath: preferred.path) ? preferred\n"
+        "            : FileManager.default.fileExists(atPath: legacy.path) ? legacy : fallback\n"
         "        if FileManager.default.fileExists(atPath: configPath.path) {",
     )
     dev.write_text(dev_text, encoding="utf-8", newline="\n")
 
     new_cmd = dest / "Sources" / "XToolSupport" / "NewCommand.swift"
     new_text = new_cmd.read_text(encoding="utf-8")
-    new_text = new_text.replace('(\n                "xtool.yml",', '(\n                "automoto-ios.yml",')
+    new_text = new_text.replace('(\n                "xtool.yml",', '(\n                "mewlith-ios.yml",')
     new_cmd.write_text(new_text, encoding="utf-8", newline="\n")
 
     lsp = dest / "Sources" / "XToolSupport" / "LSPConfig.swift"
     lsp_text = lsp.read_text(encoding="utf-8")
-    lsp_text = lsp_text.replace('"/usr/bin/env", "xtool", "dev"', '"/usr/bin/env", "automoto-ios", "dev"')
+    lsp_text = lsp_text.replace('"/usr/bin/env", "xtool", "dev"', '"/usr/bin/env", "mewlith-ios", "dev"')
     lsp.write_text(lsp_text, encoding="utf-8", newline="\n")
 
     sdk = dest / "Sources" / "XToolSupport" / "SDKBuilder.swift"
@@ -183,7 +185,7 @@ def _patch_sources(dest: Path) -> None:
         v\\(Self.darwinToolsVersion)/toolset-\\(arch.rawValue).tar.gz
         \"\"\")!
         try await fetchTarball(""",
-        """        let pinned = try AutomotoArtifacts.localTarball(name: "darwin-tools", arch: arch.rawValue)
+        """        let pinned = try MewlithArtifacts.localTarball(name: "darwin-tools", arch: arch.rawValue)
         let url = URL(fileURLWithPath: pinned)
         try await fetchTarball(""",
     )
@@ -193,7 +195,7 @@ def _patch_sources(dest: Path) -> None:
         v\\(Self.oamVersion)/OpenAppleMacrosServer-\\(arch.rawValue).tar.gz
         \"\"\")!
         let macrosDir = output.appendingPathComponent("OpenAppleMacros")""",
-        """        let pinned = try AutomotoArtifacts.localTarball(name: "open-apple-macros", arch: arch.rawValue)
+        """        let pinned = try MewlithArtifacts.localTarball(name: "open-apple-macros", arch: arch.rawValue)
         let url = URL(fileURLWithPath: pinned)
         let macrosDir = output.appendingPathComponent("OpenAppleMacros")""",
     )
@@ -208,16 +210,16 @@ def _patch_sources(dest: Path) -> None:
     )
     sdk_text = sdk_text.replace(
         'echo "Please file an issue at https://github.com/ymmiah/AutoMotoAI/issues" >&2',
-        'echo "Please file an issue on the project that ships automoto-ios" >&2',
+        'echo "Please file an issue on the project that ships mewlith-ios" >&2',
     )
     sdk.write_text(sdk_text, encoding="utf-8", newline="\n")
 
     linux = dest / "Linux" / "build.sh"
     if linux.is_file():
         linux_text = linux.read_text(encoding="utf-8")
-        linux_text = linux_text.replace("--product xtool", "--product automoto-ios")
-        linux_text = linux_text.replace('"${bin}/xtool"', '"${bin}/automoto-ios"')
-        linux_text = linux_text.replace("-e \"${bin}/xtool\"", "-e \"${bin}/automoto-ios\"")
+        linux_text = linux_text.replace("--product xtool", "--product mewlith-ios")
+        linux_text = linux_text.replace('"${bin}/xtool"', '"${bin}/mewlith-ios"')
+        linux_text = linux_text.replace("-e \"${bin}/xtool\"", "-e \"${bin}/mewlith-ios\"")
         linux_text = "\n".join(
             line for line in linux_text.splitlines()
             if "LDAI_UPDATE_INFORMATION" not in line
@@ -232,7 +234,7 @@ def _patch_sources(dest: Path) -> None:
     )
     provider_text = provider_text.replace(
         "https://github.com/ymmiah/AutoMotoAI/issues/new/choose",
-        "the project issues for the app that ships automoto-ios",
+        "the project issues for the app that ships mewlith-ios",
     )
     provider.write_text(provider_text, encoding="utf-8", newline="\n")
 
@@ -247,7 +249,7 @@ def _patch_sources(dest: Path) -> None:
     ) {
         self.url = url
     }""",
-        """    // Provisioning data stays on this computer unless AUTOMOTO_ANISETTE_URL
+        """    // Provisioning data stays on this computer unless MEWLITH_ANISETTE_URL
     // points somewhere the owner runs. There is no third-party default.
     private let url: URL
     init(url: URL) {
@@ -255,14 +257,14 @@ def _patch_sources(dest: Path) -> None:
     }
 
     static func live() -> OmnisetteADIProvider {
-        let raw = ProcessInfo.processInfo.environment["AUTOMOTO_ANISETTE_URL"] ?? "http://127.0.0.1:6969"
+        let raw = ProcessInfo.processInfo.environment["MEWLITH_ANISETTE_URL"] ?? "http://127.0.0.1:6969"
         guard let url = URL(string: raw), let host = url.host?.lowercased(), !host.isEmpty else {
-            fatalError("AUTOMOTO_ANISETTE_URL is not a usable address.")
+            fatalError("MEWLITH_ANISETTE_URL is not a usable address.")
         }
         let loopback = host == "127.0.0.1" || host == "localhost" || host == "::1"
-        let allowed = ProcessInfo.processInfo.environment["AUTOMOTO_ANISETTE_ALLOW_REMOTE"] == "1"
+        let allowed = ProcessInfo.processInfo.environment["MEWLITH_ANISETTE_ALLOW_REMOTE"] == "1"
         guard loopback || allowed else {
-            fatalError("AUTOMOTO_ANISETTE_URL must be on this computer unless AUTOMOTO_ANISETTE_ALLOW_REMOTE=1.")
+            fatalError("MEWLITH_ANISETTE_URL must be on this computer unless MEWLITH_ANISETTE_ALLOW_REMOTE=1.")
         }
         return OmnisetteADIProvider(url: url)
     }""",
@@ -304,7 +306,7 @@ def _write_artifacts(dest: Path) -> None:
     swift = '''import Foundation
 
 /// Support files for the iPhone tools. This process does not download them.
-enum AutomotoArtifacts {
+enum MewlithArtifacts {
     static func localTarball(name: String, arch: String) throws -> String {
         let key = "\\(name)-\\(arch)"
         let envName = name == "darwin-tools" ? "XTL_TOOLSET_TARBALL" : "XTL_OAM_TARBALL"
@@ -346,7 +348,7 @@ enum AutomotoArtifacts {
     }
 }
 '''
-    (dest / "Sources" / "XToolSupport" / "AutomotoArtifacts.swift").write_text(swift, encoding="utf-8", newline="\n")
+    (dest / "Sources" / "XToolSupport" / "MewlithArtifacts.swift").write_text(swift, encoding="utf-8", newline="\n")
 
 
 def _write_notice(dest: Path, commits: dict[str, str]) -> None:
@@ -354,7 +356,7 @@ def _write_notice(dest: Path, commits: dict[str, str]) -> None:
 
 The sources under this directory (except files this project added, listed at
 the bottom) are a snapshot of an MIT-licensed toolchain and three libraries
-it builds with. The combined AutoMoto program is AGPL-3.0-only. The MIT
+it builds with. The combined Mewlith program is AGPL-3.0-only. The MIT
 notice below is kept because the MIT licence requires it.
 
 Upstream project: https://github.com/xtool-org/xtool
@@ -402,7 +404,7 @@ Files added by this project, not covered by the MIT grant above:
 - README.md
 - UPSTREAM.json
 - Artifacts.json
-- Sources/XToolSupport/AutomotoArtifacts.swift
+- Sources/XToolSupport/MewlithArtifacts.swift
 """
     (dest / "NOTICE").write_text(text, encoding="utf-8", newline="\n")
     (dest / "UPSTREAM.json").write_text(json.dumps({
@@ -412,7 +414,7 @@ Files added by this project, not covered by the MIT grant above:
         "rcodesign": commits["rcodesign"],
     }, indent=2) + "\n", encoding="utf-8", newline="\n")
     (dest / "README.md").write_text(
-        "In-house iPhone toolchain sources. Build the `automoto-ios` product with Swift 6.2.\n"
+        "In-house iPhone toolchain sources. Build the `mewlith-ios` product with Swift 6.2.\n"
         "Attribution and the MIT notice are in NOTICE. Checksums for support files are in\n"
         "Artifacts.json. Empty checksums mean the file is not published and must not be downloaded.\n"
         "The app never redistributes Apple SDKs. The person supplies their own Xcode.xip.\n",

@@ -1,7 +1,7 @@
 """Common passwords are rejected on every account-creation path."""
 import pytest
 
-from automoto import accounts
+from mewlith import accounts
 
 COMMON = ["password1234", "qwerty123456", "letmein12345", "admin1234567"]
 

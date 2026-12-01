@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_jvm.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-jvm.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_jvm.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-jvm.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_jvm.py"
       - "tests/fixtures/v21-junit/**"
       - "tests/fixtures/v21-gradle/**"
@@ -17,10 +17,10 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_jvm.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-jvm.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_jvm.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-jvm.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_jvm.py"
       - "tests/fixtures/v21-junit/**"
       - "tests/fixtures/v21-gradle/**"
@@ -47,8 +47,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_jvm.py
-        automoto/web/static/developer-jvm.js
+        mewlith/developer_jvm.py
+        mewlith/web/static/developer-jvm.js
         tests/test_developer_jvm.py
         tests/fixtures/v21-junit/**
         tests/fixtures/v21-gradle/**
@@ -85,10 +85,10 @@ jobs:
       - name: Prewarm real JUnit and Maven plugins on Linux CI only
         if: runner.os == 'Linux'
         run: mvn -B -ntp -f tests/fixtures/v21-junit/pom.xml test
-      - name: Install AutoMoto and test dependencies
+      - name: Install Mewlith and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Run exact JDK, JUnit, Gradle and security regression
         env:
-          AUTOMOTO_RATE_LIMIT: "10000"
-          AUTOMOTO_V21_JUNIT_READY: ${{ runner.os == 'Linux' && '1' || '0' }}
+          MEWLITH_RATE_LIMIT: "10000"
+          MEWLITH_V21_JUNIT_READY: ${{ runner.os == 'Linux' && '1' || '0' }}
         run: python -m pytest -q tests/test_developer_jvm.py

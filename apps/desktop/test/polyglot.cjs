@@ -11,7 +11,7 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
-const data = mkdtempSync(path.join(tmpdir(), 'automoto-polyglot-'));
+const data = mkdtempSync(path.join(tmpdir(), 'mewlith-polyglot-'));
 const ws = path.join(data, 'ws'); const proj = path.join(ws, 'polyapp');
 const INJECT = '<img src=x onerror=alert(1)>';
 const files = {
@@ -34,8 +34,8 @@ const appBefore = files['web/src/App.tsx'];
 const token = randomBytes(32).toString('hex');
 const port = 8883, base = `http://127.0.0.1:${port}`;
 const py = process.env.PYTHON || 'python';
-const env = { ...process.env, AUTOMOTO_DATA_DIR: data, AUTOMOTO_LAUNCH_TOKEN: token, AUTOMOTO_SANDBOX: 'local', AUTOMOTO_RATE_LIMIT: '10000', AUTOMOTO_WORKSPACE: ws };
-const server = spawn(py, ['-m', 'automoto', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000', MEWLITH_WORKSPACE: ws };
+const server = spawn(py, ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
 const delay = ms => new Promise(r => setTimeout(r, ms));
 async function openMap(page, compact) {
@@ -63,7 +63,7 @@ let browser;
     if (i === 149) throw new Error(`server never started: ${log}`);
     await delay(100);
   }
-  const H = { 'X-AutoMoto-Token': JSON.parse(readFileSync(path.join(data, 'session.json'), 'utf8')).token, 'Content-Type': 'application/json' };
+  const H = { 'X-Mewlith-Token': JSON.parse(readFileSync(path.join(data, 'session.json'), 'utf8')).token, 'Content-Type': 'application/json' };
   const t = await fetch(`${base}/api/developer/studio/trust`, { method: 'POST', headers: H, body: JSON.stringify({ project: proj, trusted: true, confirmed: true }) });
   assert.equal(t.status, 200, await t.text());
   browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--no-sandbox'] });

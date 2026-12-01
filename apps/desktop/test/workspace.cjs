@@ -15,7 +15,7 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
-const data = mkdtempSync(path.join(tmpdir(), 'automoto-workspace-'));
+const data = mkdtempSync(path.join(tmpdir(), 'mewlith-workspace-'));
 const ws = path.join(data, 'ws'); const proj = path.join(ws, 'demo');
 const SHOTS = process.env.WS_SHOTS || '';
 mkdirSync(path.join(proj, 'src'), { recursive: true });
@@ -38,9 +38,9 @@ appendFileSync(path.join(data, 'remote-audit.jsonl'), JSON.stringify({ time: '20
 const token = randomBytes(32).toString('hex');
 const port = 8887, base = `http://127.0.0.1:${port}`;
 const py = process.env.PYTHON || 'python';
-const env = { ...process.env, AUTOMOTO_DATA_DIR: data, AUTOMOTO_LAUNCH_TOKEN: token, AUTOMOTO_SANDBOX: 'local', AUTOMOTO_RATE_LIMIT: '10000', AUTOMOTO_WORKSPACE: ws };
+const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000', MEWLITH_WORKSPACE: ws };
 for (const k of ['GITHUB_TOKEN', 'GH_TOKEN', 'GITLAB_TOKEN', 'GITLAB_URL']) delete env[k];
-const server = spawn(py, ['-m', 'automoto', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const server = spawn(py, ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
 const delay = ms => new Promise(r => setTimeout(r, ms));
 async function stable(page) { await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); await delay(300); }
@@ -127,7 +127,7 @@ let browser; const errors = [];
     if (i === 149) throw new Error(`server never started: ${log}`);
     await delay(100);
   }
-  const H = { 'X-AutoMoto-Token': JSON.parse(readFileSync(path.join(data, 'session.json'), 'utf8')).token, 'Content-Type': 'application/json' };
+  const H = { 'X-Mewlith-Token': JSON.parse(readFileSync(path.join(data, 'session.json'), 'utf8')).token, 'Content-Type': 'application/json' };
   const t = await fetch(`${base}/api/developer/studio/trust`, { method: 'POST', headers: H, body: JSON.stringify({ project: proj, trusted: true, confirmed: true }) });
   assert.equal(t.status, 200, await t.text());
   const st = await (await fetch(`${base}/api/developer/studio/remote/status?project=${encodeURIComponent(proj)}`, { headers: H })).json();

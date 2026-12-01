@@ -3,7 +3,7 @@ requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "automoto-ai"
+name = "mewlith"
 version = "5.6.1"
 description = "Mewlith - AutoMoto, the AI agent by Mewlith: a local AI agent with skills, an Office suite (Word, Excel, PowerPoint, PDF), local apps, service connectors, a VS Code extension, approvals, memory and routines over a multi-AI router with auto-failover - plus an optional hosted multi-user mode with per-user usage limits"
 readme = "README.md"
@@ -58,13 +58,15 @@ Changelog = "https://github.com/ymmiah/AutoMotoAI/blob/main/CHANGELOG.md"
 Issues = "https://github.com/ymmiah/AutoMotoAI/issues"
 
 [project.scripts]
-automoto = "automoto.cli:main"
+mewlith = "mewlith.cli:main"
+# old command name, kept so existing scripts and shortcuts keep working (prints a hint to use `mewlith`)
+automoto = "automoto.__main__:legacy_main"
 
 [tool.setuptools.packages.find]
-include = ["automoto*"]
+include = ["mewlith*", "automoto"]  # automoto = thin compatibility shim (see automoto/__init__.py)
 
 [tool.setuptools.package-data]
-automoto = ["web/*.html", "web/static/*.js", "web/static/*.css", "web/static/brand/*.svg", "web/static/vendor/*", "web/static/vendor/monaco/*", "web/static/vendor/monaco/assets/*", "skills_bundled/*/SKILL.md"]
+mewlith = ["web/*.html", "web/static/*.js", "web/static/*.css", "web/static/vendor/*", "web/static/vendor/monaco/*", "web/static/vendor/monaco/assets/*", "web/static/brand/*", "skills_bundled/*/SKILL.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

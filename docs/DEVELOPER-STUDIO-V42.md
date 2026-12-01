@@ -6,7 +6,7 @@ The desktop main screen is unchanged. V42 lives in **Tools → Debugger**, on de
 
 ## What you see
 
-1. **What should run?** Press **Find programs**. AutoMoto lists the project's Python files (it skips tests) and its built native programs, and picks the matching debugger. If that debugger is missing, it says so and shows the install command, with a copy button, or the official link.
+1. **What should run?** Press **Find programs**. Mewlith lists the project's Python files (it skips tests) and its built native programs, and picks the matching debugger. If that debugger is missing, it says so and shows the install command, with a copy button, or the official link.
 2. **Where should it pause?** (optional) Add stop points as a file and a line. After start, each one shows **Set** or **Not set**, as the debugger reports it. You can add or remove them while the program runs.
 3. **Start debugging.** First a confirmation explains that your program really runs on this computer and is not sandboxed. Declining runs nothing.
 
@@ -67,8 +67,8 @@ All routes are under `/api/developer/studio/debug` and need the session token.
   - Refusals: trust, wrong hashes, wrong file type, unknown debugger, path escape, missing consent, unsafe watch expressions.
   - Crash explainer cases, the profiler, and session auth.
 - Real tests:
-  - `AUTOMOTO_V42_REAL_TOOL_TESTS=1`: debugpy breakpoint, stack, variables, watch and exit. An uncaught exception pauses on the right line. Killing the adapter kills the debuggee and Restart works.
-  - `AUTOMOTO_V42_REAL_GDB=1`: a gcc-built C program through GDB's DAP, with a breakpoint, stack, locals and exit.
+  - `MEWLITH_V42_REAL_TOOL_TESTS=1`: debugpy breakpoint, stack, variables, watch and exit. An uncaught exception pauses on the right line. Killing the adapter kills the debuggee and Restart works.
+  - `MEWLITH_V42_REAL_GDB=1`: a gcc-built C program through GDB's DAP, with a breakpoint, stack, locals and exit.
 - `.github/workflows/developer-debug-v42.yml`:
   - Real debugpy on Ubuntu and Windows, plus macOS when V42 files change.
   - Real GDB on Ubuntu.
@@ -94,4 +94,4 @@ All routes are under `/api/developer/studio/debug` and need the session token.
 | **The debugger program moved / changed** | Press **Find programs** again, then Start. |
 | **The program changed since you approved it** | Find programs again. This is deliberate, so an edited file needs a fresh approval. |
 | Stop point shows **Not set** | Rebuild with debug info, or check the file and line. |
-| Stuck session | **Stop** always ends it. Sessions also end after 30 minutes and when AutoMoto quits. |
+| Stuck session | **Stop** always ends it. Sessions also end after 30 minutes and when Mewlith quits. |

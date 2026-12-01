@@ -29,4 +29,4 @@ Run `python -m pytest -q tests/test_visual_brand_kits.py tests/test_visual_docum
 
 The renderer uses built-in fonts and native PowerPoint text. **Arbitrary custom-font embedding, licensed font management, full grid systems and master-page controls are not included** in this increment. PDF pages are flattened; PPTX retains native supported text and shapes.
 
-**Release policy:** keep this milestone on a development PR pending full CI and manual review. Defer Microsoft Store submission until the wider AutoMoto AI product is complete.
+**Release policy:** keep this milestone on a development PR pending full CI and manual review. Defer Microsoft Store submission until the wider Mewlith product is complete.

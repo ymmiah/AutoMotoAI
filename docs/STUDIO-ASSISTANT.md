@@ -21,21 +21,21 @@ What each studio version added is listed in [Studio version notes](STUDIO-VERSIO
 | iPhone apps (inside Developer Studio) | *make an iPhone app that counts taps* | A project on this computer, then a build and an install on a real iPhone when the tools are there. The App Store send waits for the **Send to Apple** button. |
 
 Developer Studio on this version is the explorer, editor, search, symbols, diff, save, language detection,
-already-registered adapters, and iPhone apps (`automoto/developer_ios_studio_tools.py`). LaTeX, BibTeX,
+already-registered adapters, and iPhone apps (`mewlith/developer_ios_studio_tools.py`). LaTeX, BibTeX,
 TeX build, Typst, Quarto and frontend preview are not included yet. When those modules are added as below,
 the assistant picks them up by itself.
 
 ## How to add a new studio so the assistant uses it
 
-Add `automoto/<name>_studio_tools.py` (the name must end in `_studio_tools.py`). The module sets `STUDIO`
-to a `StudioSpec` from `automoto.studio_registry`. A third-party package can instead expose an entry point
-in the group `automoto.studios` that returns a `StudioSpec`. `AUTOMOTO_STUDIO_PATH` is an extra folder of
+Add `mewlith/<name>_studio_tools.py` (the name must end in `_studio_tools.py`). The module sets `STUDIO`
+to a `StudioSpec` from `mewlith.studio_registry`. A third-party package can instead expose an entry point
+in the group `mewlith.studios` that returns a `StudioSpec`. `MEWLITH_STUDIO_PATH` is an extra folder of
 the same files, for a studio that is not inside the package. Restart is not required for a path added
 before the next request; a broken module is logged and skipped.
 
 ```python
-from automoto.studio_registry import S, StudioSpec, call_studio, obj, studio_request
-from automoto.tools import Tool
+from mewlith.studio_registry import S, StudioSpec, call_studio, obj, studio_request
+from mewlith.tools import Tool
 
 def ping(ctx, name: str = "world") -> str:
     return call_studio(some_studio.ping, studio_request("POST"), name)
@@ -71,7 +71,7 @@ proposal. Do not add a tool that applies it behind the user's back.
 
 `words` is the regex for the request. `exts` are uploaded suffixes such as `.docx` or `.py`. `how` is the
 playbook injected into the prompt. `labels` are the plain sentences shown while the tool runs. `skills`
-names a folder in `automoto/skills_bundled/<skill>/SKILL.md` when the model needs a longer playbook.
+names a folder in `mewlith/skills_bundled/<skill>/SKILL.md` when the model needs a longer playbook.
 
 A module that raises on import is logged (`skipping broken studio module ...`) and the assistant still
 starts. Reuse of a built-in capability id such as `word` or `code` is ignored for planning so the new

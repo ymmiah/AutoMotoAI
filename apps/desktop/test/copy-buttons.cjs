@@ -1,4 +1,4 @@
-// Shared copy button (automoto/web/static/copy.js): one accessible control used app-wide.
+// Shared copy button (mewlith/web/static/copy.js): one accessible control used app-wide.
 // Real local server, no provider keys. PYTHON selects the installed engine interpreter.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
@@ -8,20 +8,20 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
-const data = mkdtempSync(path.join(tmpdir(), 'automoto-copy-'));
+const data = mkdtempSync(path.join(tmpdir(), 'mewlith-copy-'));
 const token = randomBytes(32).toString('hex');
 const port = 8877, base = `http://127.0.0.1:${port}`;
 const py = process.env.PYTHON || 'python';
-const env = { ...process.env, AUTOMOTO_DATA_DIR: data, AUTOMOTO_LAUNCH_TOKEN: token, AUTOMOTO_SANDBOX: 'local', AUTOMOTO_RATE_LIMIT: '10000' };
+const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000' };
 const seed = spawnSync(py, ['-c', `
-from automoto.conversations import Conversations
+from mewlith.conversations import Conversations
 c = Conversations(); conv = c.create("Copy test")
 c.add_message(conv["id"], "user", "How do I run it?")
 c.add_message(conv["id"], "assistant", "Run this:\\n\\n\`\`\`bash\\ncd project\\npython -m pytest -q\\n\`\`\`\\n\\nThen \`npm start\`.")
 print(conv["id"])`], { cwd: root, env, encoding: 'utf8' });
 assert.equal(seed.status, 0, seed.stderr);
 const convId = seed.stdout.trim();
-const server = spawn(py, ['-m', 'automoto', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const server = spawn(py, ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -69,7 +69,7 @@ let browser;
     host.innerHTML = '<pre id="c-out" style="max-height:60px;overflow:auto">line 1\nline 2\nline 3\nline 4\nline 5\nline 6</pre>' +
       '<pre id="c-secret">TOKEN=' + tok + '</pre><pre id="c-pem">-----BEGIN RSA PRIVATE KEY-----\nMIIB\n-----END RSA PRIVATE KEY-----</pre>' +
       '<div data-sensitive><pre id="c-sens">hidden value</pre></div><pre id="c-empty"></pre>' +
-      '<p><code id="c-path" data-copy="" data-copy-label="file path">C:\\Users\\me\\Documents\\AutoMoto\\notes.md</code></p>' +
+      '<p><code id="c-path" data-copy="" data-copy-label="file path">C:\\Users\\me\\Documents\\Mewlith\\notes.md</code></p>' +
       '<p><code id="c-cmd" data-copy="npm test" data-copy-label="command">Run tests</code></p>' +
       '<textarea id="c-ta">x</textarea>';
     document.body.append(host);
@@ -92,7 +92,7 @@ let browser;
   assert.deepEqual(r, { out: true, outCount: 1, sticky: true, outText: true, label: 'Copy code', secret: false, pem: false, sens: false,
     empty: false, path: true, pathLabel: 'Copy file path', cmd: true, ta: false });
   await page.locator('#c-path + .copy-inline').click(); await delay(150);
-  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'C:\\Users\\me\\Documents\\AutoMoto\\notes.md');
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'C:\\Users\\me\\Documents\\Mewlith\\notes.md');
   await page.locator('#c-cmd + .copy-inline').click(); await delay(150);
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'npm test', 'data-copy value wins over the visible label');
   await page.locator('#c-out > .copy-anchor > .copy-btn').click(); await delay(150);

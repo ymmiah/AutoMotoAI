@@ -11,8 +11,8 @@ pytest.importorskip("pptx")
 pytest.importorskip("PIL")
 
 from PIL import Image
-from automoto import office_build, office_check, office_visual, sandbox, tools, visual_tools
-from automoto.office import OfficeError
+from mewlith import office_build, office_check, office_visual, sandbox, tools, visual_tools
+from mewlith.office import OfficeError
 
 
 @pytest.fixture
@@ -97,10 +97,10 @@ def test_exact_photo_logo_and_copy_remain_unchanged(original):
 
 
 def test_image_backend_cannot_redirect_or_escape_loopback(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_COMFYUI_URL", "https://example.org:8188")
+    monkeypatch.setenv("MEWLITH_COMFYUI_URL", "https://example.org:8188")
     with pytest.raises(tools.ToolFailed, match="127.0.0.1"):
         visual_tools._comfy_base()
-    monkeypatch.setenv("AUTOMOTO_COMFYUI_URL", "http://127.0.0.1:8188")
+    monkeypatch.setenv("MEWLITH_COMFYUI_URL", "http://127.0.0.1:8188")
     assert visual_tools._comfy_base() == "http://127.0.0.1:8188"
     with pytest.raises(tools.ToolFailed, match="Only local"):
         visual_tools._req(visual_tools._comfy_base(), "https://example.com/")
@@ -125,13 +125,13 @@ def test_local_generation_uses_a_real_downloaded_checkpoint(original, monkeypatc
             return {"prompt_id": pid}
         if route == "/history/" + pid:
             return {pid: {"outputs": {"9": {"images": [
-                {"filename": "AutoMoto_001.png", "subfolder": "", "type": "output"}
+                {"filename": "Mewlith_001.png", "subfolder": "", "type": "output"}
             ]}}}}
         raise AssertionError(route)
 
     monkeypatch.setattr(visual_tools, "_json", fake_json)
     monkeypatch.setattr(visual_tools, "_req", lambda *a, **k: png)
-    monkeypatch.setenv("AUTOMOTO_COMFYUI_URL", "http://127.0.0.1:8188")
+    monkeypatch.setenv("MEWLITH_COMFYUI_URL", "http://127.0.0.1:8188")
     ctx = tools.ToolContext()
     done = visual_tools.generate_image(ctx, str(dest), "Original abstract flowing blue and gold art",
                                        checkpoint="supported-model.safetensors", width=1024, height=768)

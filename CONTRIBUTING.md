@@ -1,6 +1,6 @@
-# Contributing to AutoMoto AI
+# Contributing to Mewlith
 
-Thank you for your interest in contributing to AutoMoto AI! We welcome contributions from the community. This document provides guidelines and information for contributors.
+Thank you for your interest in contributing to Mewlith! We welcome contributions from the community. This document provides guidelines and information for contributors.
 
 ## 📋 Table of Contents
 
@@ -53,7 +53,7 @@ pip install -r requirements.txt
 python -m pytest -q
 
 # Start development
-python -m automoto
+python -m mewlith
 ```
 
 ## 💡 How to Contribute
@@ -133,7 +133,7 @@ python -m automoto
 
 6. **Start development:**
    ```bash
-   python -m automoto
+   python -m mewlith
    ```
 
 ### Development Tools
@@ -175,7 +175,7 @@ python -m automoto
    python -m pytest -q
 
    # Test your specific changes
-   python -m automoto
+   python -m mewlith
    ```
 
 4. **Commit Your Changes:**
@@ -271,7 +271,7 @@ For feature requests, please include:
 python -m pytest -q
 
 # Test specific functionality
-python -m automoto
+python -m mewlith
 ```
 
 ### Writing Tests
@@ -347,7 +347,7 @@ def oa(ap):
 
 ## Licence of contributions
 
-AutoMoto AI is free under the [AGPL-3.0](LICENSE) **and** sold under a [commercial licence](COMMERCIAL-LICENSE.md).
+Mewlith is free under the [AGPL-3.0](LICENSE) **and** sold under a [commercial licence](COMMERCIAL-LICENSE.md).
 That only works if the maintainer may license every contribution both ways. So, by sending a contribution you agree
 to this short **contributor licence grant**:
 
@@ -399,7 +399,7 @@ Contributors will be recognized in:
 
 ---
 
-Thank you for contributing to AutoMoto AI! Your contributions help make desktop automation more accessible and powerful for everyone.
+Thank you for contributing to Mewlith! Your contributions help make desktop automation more accessible and powerful for everyone.
 
 For questions or help getting started, don't hesitate to [open an issue](https://github.com/ymmiah/AutoMotoAI/issues) or [start a discussion](https://github.com/ymmiah/AutoMotoAI/discussions).
 

@@ -1,12 +1,12 @@
-# AutoMoto Visual Studio — Editable design editor
+# Mewlith Visual Studio — Editable design editor
 
-**Development status:** Visual Studio v1–v7 are merged in the source repository. **v8 multi-page editing** is being developed in [PR #22](https://github.com/ymmiah/AutoMotoAI/pull/22): multiple editable canvases, page duplication/reordering, legacy draft loading and real multi-page PDF/native-slide PowerPoint exports. See [the v8 page guide](VISUAL-STUDIO-MULTIPAGE-V8.md), [v7 advanced layers](VISUAL-STUDIO-ADVANCED-LAYERS-V7.md), [v6 local AI review](VISUAL-AI-REVIEW-V6.md) and [v5 selective repairs](VISUAL-SELECTIVE-REVIEW-V5.md). **Microsoft Store publication remains deferred until all planned AutoMoto AI phases are complete.**
+**Development status:** Visual Studio v1–v7 are merged in the source repository. **v8 multi-page editing** is being developed in [PR #22](https://github.com/ymmiah/AutoMotoAI/pull/22): multiple editable canvases, page duplication/reordering, legacy draft loading and real multi-page PDF/native-slide PowerPoint exports. See [the v8 page guide](VISUAL-STUDIO-MULTIPAGE-V8.md), [v7 advanced layers](VISUAL-STUDIO-ADVANCED-LAYERS-V7.md), [v6 local AI review](VISUAL-AI-REVIEW-V6.md) and [v5 selective repairs](VISUAL-SELECTIVE-REVIEW-V5.md). **Microsoft Store publication remains deferred until all planned Mewlith phases are complete.**
 
 ## Open it
 
-Run AutoMoto with the source from this branch, open the local web interface or connected account, then select **Visual Studio** from the left sidebar (`#/visual`).
+Run Mewlith with the source from this branch, open the local web interface or connected account, then select **Visual Studio** from the left sidebar (`#/visual`).
 
-Visual Studio uses the **same validated design renderer** as AutoMoto's agent. Its preview is a real raster rendering of the current specification, rather than a separate approximation drawn by the browser. It does not require a design subscription or remote asset CDN.
+Visual Studio uses the **same validated design renderer** as Mewlith's agent. Its preview is a real raster rendering of the current specification, rather than a separate approximation drawn by the browser. It does not require a design subscription or remote asset CDN.
 
 ## Build a graphic
 
@@ -55,7 +55,7 @@ For a blank design, an empty list of canvas objects is valid and can be populate
 
 ## Trust, privacy and security
 
-- API endpoints authenticate using the existing AutoMoto local session / hosted account mechanism and its CSRF checks.
+- API endpoints authenticate using the existing Mewlith local session / hosted account mechanism and its CSRF checks.
 - References to images must point to files **inside the authenticated user's workspace**, never arbitrary host files or external URLs. The editor does not execute SVG supplied by users.
 - Uploaded image contents are validated by the existing asset pipeline. Export and preview enforce bounded canvas dimensions, input sizes and rate limits.
 - Drafts, exports and manifests use random unique filenames; existing files are never overwritten. Hosted users remain isolated in their own workspace and are subject to storage quotas.

@@ -1,5 +1,5 @@
 using Xunit;
-namespace AutoMoto.V22.Tests;
+namespace Mewlith.V22.Tests;
 public sealed class SampleTests
 {
     [Fact]

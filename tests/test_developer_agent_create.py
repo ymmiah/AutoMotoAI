@@ -7,20 +7,20 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_safe_create as create
-from automoto import sandbox, server
-from automoto.developer_coding_budget import CodingBudget
+from mewlith import developer_safe_create as create
+from mewlith import sandbox, server
+from mewlith.developer_coding_budget import CodingBudget
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 CONTENT = "def say_hello():\n    return 'hello'\n"
 
 
 @pytest.fixture
 def root_env(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "agent_v54"
     root.mkdir(parents=True)
     (root / "src").mkdir()
@@ -68,7 +68,7 @@ def test_registry_restricts_writes_to_existing_patch_and_new_create(root_env):
 
 def test_reviewed_creation_then_undo(root_env, monkeypatch):
     root, client = root_env
-    monkeypatch.setenv("AUTOMOTO_APPROVAL", "auto")
+    monkeypatch.setenv("MEWLITH_APPROVAL", "auto")
     approved = []
     new_file = root / "src" / "hello.py"
 
@@ -102,7 +102,7 @@ def test_reviewed_creation_then_undo(root_env, monkeypatch):
 
 def test_denied_creation_and_forged_autoapproval_do_not_create(root_env, monkeypatch):
     root, _ = root_env
-    monkeypatch.setenv("AUTOMOTO_APPROVAL", "auto")
+    monkeypatch.setenv("MEWLITH_APPROVAL", "auto")
     seen = []
     result, _ = _run(root, lambda call, decision: seen.append(call) or False)
     assert seen and "DENIED" in result["content"]

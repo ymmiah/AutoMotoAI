@@ -9,11 +9,11 @@ from urllib.parse import urlsplit
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import netguard, research_discovery, research_studio, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import netguard, research_discovery, research_studio, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/research/studio/discovery"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 DOI = "10.5555/research-security.2026"
 CROSSREF_ITEM = {
     "DOI": DOI,
@@ -89,11 +89,11 @@ automation changed review priorities across a tested software system.</p>
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "research-discovery-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "private-workspace"))
-    monkeypatch.delenv("AUTOMOTO_OFFLINE", raising=False)
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "research-discovery-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "private-workspace"))
+    monkeypatch.delenv("MEWLITH_OFFLINE", raising=False)
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     monkeypatch.setattr(research_discovery, "_rate", lambda *args, **kwargs: None)
     return TestClient(server.app)
 
@@ -259,7 +259,7 @@ def test_offline_mode_blocks_every_external_lookup_before_network(client, monkey
     def deny(*a, **kw):
         pytest.fail("No outbound request in offline mode")
     monkeypatch.setattr(netguard, "request", deny)
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "true")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "true")
     endpoints = [
         ("search", {"query": "secure release"}),
         ("verify-doi", {"doi": DOI}),
@@ -364,7 +364,7 @@ def test_metadata_library_and_public_import_are_isolated_per_workspace(client,wi
     })
     assert page.status_code == 200
     original = sandbox.default_root()/saved.json()["path"]
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path/"different-tenant-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path/"different-tenant-workspace"))
     assert client.get(BASE + "/saved", headers=AUTH).json()["sources"] == []
     assert client.get(BASE + "/saved-entry", headers=AUTH,
                       params={"path":saved.json()["path"]}).status_code == 404

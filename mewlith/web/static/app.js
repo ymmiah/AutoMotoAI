@@ -1,0 +1,2144 @@
+// Mewlith GUI - vanilla ES module, no build step, no CDN.
+import { icon, hydrateIcons, TOOL_ICONS } from "./icons.js";
+import { copyButton, copyText as copyToClipboard, flash as flashCopied, installCopyButtons } from "./copy.js";
+import * as shell from "./shell.js";
+import { mountStudioAgentBridge } from "./studio-agent-bridge.js";
+import { attachStudioDrop, bindStudioQueue, enqueueStudioTask } from "./studio-queue.js";
+
+// Auth: the HttpOnly session cookie set by the one-time launch link (the page never sees a token).
+const TOKEN = document.querySelector('meta[name="mewlith-token"]')?.content || "";
+const VERSION = document.querySelector('meta[name="mewlith-version"]').content;
+// Product name from ONE place (mewlith/brand.py, env MEWLITH_BRAND_NAME / MEWLITH_BRAND_SHORT).
+const BRAND = document.querySelector('meta[name="mewlith-brand"]')?.content || "Mewlith";
+const BRAND_SHORT = document.querySelector('meta[name="mewlith-brand-short"]')?.content || "AutoMoto";
+// Hosted (multi-user) mode: a per-session CSRF token is put in the page; the session itself is an HttpOnly cookie.
+const CSRF = document.querySelector('meta[name="mewlith-csrf"]')?.content || "";
+const HOSTED = document.querySelector('meta[name="mewlith-mode"]')?.content === "multiuser";
+const DESKTOP_SHELL = document.querySelector('meta[name="mewlith-shell"]')?.content === "desktop";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const isMac = /Mac|iPhone|iPad/.test(navigator.platform);
+const MAX_IMAGES = 4;
+
+const state = {
+  convs: [], cur: null, mode: localStorage.getItem("mewlith_mode") || "agent",
+  providers: [], desktop: false, settings: null, attachments: [], files: [], running: new Map(),
+  route: "", pageTimer: null, busy: false, me: null, quota: null, drafts: new Map(),
+};
+
+// AI provider keys only. GitHub/GitLab tokens never live in browser storage: they are kept in the OS
+// keychain by the engine (Developer Studio > Tools > Connect GitHub or GitLab), so any old entry is dropped.
+const GIT_KEY_IDS = ["github", "gitlab", "gh", "github_token", "gitlab_token"];
+const keys = () => {
+  let k = {};
+  try { k = JSON.parse(sessionStorage.getItem("mewlith_keys") || "{}") || {}; } catch { return {}; }
+  if (GIT_KEY_IDS.some((id) => id in k)) {
+    for (const id of GIT_KEY_IDS) delete k[id];
+    try { sessionStorage.setItem("mewlith_keys", JSON.stringify(k)); } catch { /* storage unavailable */ }
+  }
+  return k;
+};
+keys();
+async function api(path, body, method) {
+  const r = await fetch(path, {
+    method: method || (body !== undefined ? "POST" : "GET"),
+    headers: { "Content-Type": "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) },
+    credentials: "same-origin",
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const d = data.detail;
+    if (r.status === 401 && HOSTED) { location.replace("/"); }
+    if (d && typeof d === "object" && !Array.isArray(d) && d.quota) { state.quota = d.quota; drawMeter(); }
+    const msg = typeof d === "string" ? d : Array.isArray(d) ? d.map((x) => x.msg).join("; ") : d?.message || data.error || r.statusText;
+    throw Object.assign(new Error(msg), { data, status: r.status });
+  }
+  return data;
+}
+
+// ---------------------------------------------------------------- ui helpers
+function toast(msg, kind = "") {
+  const t = document.createElement("div");
+  t.className = "toast " + kind;
+  t.setAttribute("role", kind === "bad" ? "alert" : "status");
+  t.textContent = msg;
+  $("#toasts").appendChild(t);
+  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, kind === "bad" ? 5200 : 3000);
+}
+function openModal(html, { onMount, onDismiss, label = "Dialog" } = {}) {
+  const m = $("#modal");
+  const prev = document.activeElement;
+  m.innerHTML = `<div class="modal-box">${html}</div>`;
+  m.setAttribute("aria-label", label);
+  m.hidden = false;
+  hydrateIcons(m);
+  const close = () => { m.hidden = true; m.innerHTML = ""; prev?.focus?.(); onDismiss?.(); };
+  m.onclick = (e) => { if (e.target === m) close(); };
+  m.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  onMount?.(m, close);
+  ($("input, textarea, select, button.primary", m) || $("button", m))?.focus();
+  return close;
+}
+function confirmDialog(text, { ok = "Delete", danger = true } = {}) {
+  return new Promise((res) => {
+    openModal(`<h3>${esc(text)}</h3><div class="row"><button class="btn" data-a="no">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" data-a="yes">${esc(ok)}</button></div>`, {
+      label: text,
+      onDismiss: () => res(false),
+      onMount: (m, close) => {
+        $('[data-a="no"]', m).onclick = () => { close(); res(false); };
+        $('[data-a="yes"]', m).onclick = () => { res(true); close(); };
+        $('[data-a="yes"]', m).focus();
+      },
+    });
+  });
+}
+function promptDialog(title, value = "", { ok = "Save" } = {}) {
+  return new Promise((res) => {
+    openModal(`<h3>${esc(title)}</h3><form><input class="input" name="v" value="${esc(value)}" aria-label="${esc(title)}" maxlength="120"><div class="row"><button type="button" class="btn" data-a="no">Cancel</button><button class="btn primary">${esc(ok)}</button></div></form>`, {
+      label: title,
+      onDismiss: () => res(null),
+      onMount: (m, close) => {
+        const inp = $("input", m); inp.select();
+        $('[data-a="no"]', m).onclick = () => { close(); res(null); };
+        $("form", m).onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); res(v || null); close(); };
+      },
+    });
+  });
+}
+function timeAgo(ts) {
+  const s = Date.now() / 1000 - ts;
+  if (s < 60) return "just now";
+  if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+  return new Date(ts * 1000).toLocaleDateString();
+}
+const fmtTime = (ts) => new Date(ts * 1000).toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- markdown
+if (window.DOMPurify) {
+  DOMPurify.addHook("afterSanitizeAttributes", (n) => {
+    if (n.tagName === "A") { n.setAttribute("target", "_blank"); n.setAttribute("rel", "noopener noreferrer"); }
+  });
+}
+function renderMarkdown(text) {
+  const raw = window.marked ? marked.parse(String(text || ""), { gfm: true, breaks: true }) : esc(text);
+  const html = window.DOMPurify ? DOMPurify.sanitize(raw, { FORBID_TAGS: ["style", "form", "input"], FORBID_ATTR: ["style"] }) : esc(text);
+  const div = document.createElement("div");
+  div.className = "md";
+  div.innerHTML = html;
+  $$("pre > code", div).forEach((code) => {
+    const lang = ([...code.classList].find((c) => c.startsWith("language-")) || "").replace("language-", "");
+    const pre = code.parentElement;
+    const wrap = document.createElement("div");
+    wrap.className = "code";
+    wrap.innerHTML = `<div class="code-head"><span>${esc(lang || "code")}</span></div>`;
+    wrap.firstChild.append(copyButton({ getText: () => code.textContent, label: "code", cls: "icon-btn sm" }));
+    pre.replaceWith(wrap);
+    wrap.appendChild(pre);
+    try {
+      if (window.hljs) {
+        if (lang && hljs.getLanguage(lang)) hljs.highlightElement(code);
+        else { code.innerHTML = hljs.highlightAuto(code.textContent).value; code.classList.add("hljs"); }
+      }
+    } catch { /* plain text is fine */ }
+  });
+  return div;
+}
+async function copyText(text, btn) {
+  const ok = await copyToClipboard(text);
+  if (btn) flashCopied(btn, ok);
+  else { flashCopied(null, ok); toast(ok ? "Copied" : "Couldn't copy. Select the text and press Ctrl+C.", ok ? undefined : "warn"); }
+  return ok;
+}
+installCopyButtons(document.body);
+
+// ---------------------------------------------------------------- theme
+// Theme names are midnight | cloud | violet | system. dataset.theme always holds
+// the resolved name (midnight/cloud/violet); "system" is stored, never applied.
+// Legacy stored values ("dark"/"light") resolve to midnight/cloud.
+function applyTheme(theme, accent) {
+  const resolved = theme === "system"
+    ? (matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "cloud")
+    : (theme === "cloud" || theme === "violet" ? theme : "midnight");
+  document.documentElement.dataset.theme = resolved;
+  $("#hljsTheme").href = `/static/vendor/hljs-${resolved === "cloud" ? "light" : "dark"}.css`;
+  localStorage.setItem("mewlith_theme", theme);
+  if (accent) { document.documentElement.style.setProperty("--accent", accent); localStorage.setItem("mewlith_accent", accent); }
+}
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
+  if ((localStorage.getItem("mewlith_theme") || "midnight") === "system") applyTheme("system");
+});
+async function saveSetting(patch) {
+  try { state.settings = await api("/api/settings", patch, "PUT"); return true; }
+  catch (e) { toast(e.message, "bad"); return false; }
+}
+
+// ---------------------------------------------------------------- providers
+async function refreshStatus() {
+  const [st, full] = await Promise.all([api("/api/status", { keys: keys() }), api("/api/status")]);
+  state.providers = st.providers; state.desktop = full.desktop;
+  const pick = $("#providerPick");
+  const saved = localStorage.getItem("mewlith_prefer") || "auto";
+  pick.innerHTML = `<option value="auto">Auto · best available</option>` + st.providers.map((p) =>
+    `<option value="${p.id}" ${p.configured ? "" : "disabled"}>${esc(p.label)}${p.recommended ? " · Recommended" : ""}${p.supports_vision ? " 👁" : ""}${p.configured ? "" : " (no key)"}</option>`).join("");
+  pick.value = st.providers.some((p) => p.id === saved && p.configured) ? saved : "auto";
+  pick.title = st.providers.filter((p) => p.configured).map((p) => `${p.label}: ${p.agent_model}`).join("\n") || "No keys yet";
+  shell.syncComposerChips();
+  return st;
+}
+$("#providerPick").addEventListener("change", (e) => localStorage.setItem("mewlith_prefer", e.target.value));
+
+// ---------------------------------------------------------------- sidebar
+async function loadConvs() {
+  const q = $("#convSearch").value.trim();
+  try { state.convs = (await api(`/api/conversations?q=${encodeURIComponent(q)}`)).conversations; }
+  catch { state.convs = []; }
+  renderConvs();
+}
+const CONV_VIRTUAL = 40;
+const CONV_ROW = 36;
+const CONV_GROUP = 24;
+let convFrame = 0;
+function convEntries(convs) {
+  const now = new Date(); const day = 86400;
+  const start = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+  const group = (t) => t >= start ? "Today" : t >= start - day ? "Yesterday" : t >= start - 7 * day ? "Previous 7 days" : "Older";
+  const items = [];
+  let last = "";
+  for (const c of convs) {
+    const g = group(c.updated);
+    if (g !== last) { items.push({ kind: "group", label: g }); last = g; }
+    items.push({ kind: "conv", conv: c });
+  }
+  return items;
+}
+function convRow(c) {
+  const active = state.cur?.id === c.id ? " active" : "";
+  return `<div class="conv${active}" role="listitem" tabindex="0" data-id="${esc(c.id)}" title="${esc(c.title)}">
+      ${state.running.has(c.id) ? '<span class="running" aria-label="running"></span>' : icon(c.mode === "chat" ? "chat" : "bolt")}
+      <span class="t">${esc(c.title)}</span>${shell.isUnread(c) ? '<span class="unread" aria-label="new reply"></span>' : ""}
+      <span class="acts"><button class="icon-btn sm" data-act="project" aria-label="Move chat to a project" title="Move to project">${icon("folder")}</button><button class="icon-btn sm" data-act="rename" aria-label="Rename chat">${icon("edit")}</button><button class="icon-btn sm" data-act="delete" aria-label="Delete chat">${icon("trash")}</button></span></div>`;
+}
+function renderConvs(scrollOnly = false) {
+  const list = $("#convList");
+  if (!list) return;
+  if (!scrollOnly) { shell.noteConvs(state.convs); shell.renderProjects(convRow); }
+  // Chats filed in a project live under that project; a search shows every match.
+  const inProject = $("#convSearch").value.trim() ? new Set() : shell.projectChatIds();
+  const convs = state.convs.filter((c) => !inProject.has(c.id));
+  if (!convs.length) {
+    list.dataset.virtual = "0";
+    list.innerHTML = `<div class="empty-list">${$("#convSearch").value ? "No chats match." : "No chats yet. Start one!"}</div>`;
+    return;
+  }
+  const items = convEntries(convs);
+  const scroll = $("#sideScroll");
+  const virtual = items.length > CONV_VIRTUAL && scroll;
+  const row = (it) => it.kind === "group" ? `<div class="group-label">${esc(it.label)}</div>` : convRow(it.conv);
+  if (!virtual) {
+    list.dataset.virtual = "0";
+    list.innerHTML = items.map(row).join("");
+    return;
+  }
+  const heights = items.map((it) => it.kind === "group" ? CONV_GROUP : CONV_ROW);
+  const total = heights.reduce((sum, h) => sum + h, 0);
+  const top = Math.max(0, scroll.scrollTop - list.offsetTop);
+  const view = scroll.clientHeight + CONV_ROW * 8;
+  let acc = 0, start = 0;
+  while (start < items.length && acc + heights[start] < top) { acc += heights[start]; start++; }
+  let end = start, bottom = acc;
+  while (end < items.length && bottom < top + view) { bottom += heights[end]; end++; }
+  const padTop = acc;
+  const padBot = Math.max(0, total - bottom);
+  list.dataset.virtual = "1";
+  list.innerHTML = (padTop ? `<div class="conv-spacer" style="height:${padTop}px"></div>` : "") +
+    items.slice(start, end).map(row).join("") +
+    (padBot ? `<div class="conv-spacer" style="height:${padBot}px"></div>` : "");
+}
+$("#sideScroll")?.addEventListener("scroll", () => {
+  if ((state.convs?.length || 0) <= CONV_VIRTUAL) return;
+  if (convFrame) return;
+  convFrame = requestAnimationFrame(() => { convFrame = 0; renderConvs(true); });
+}, { passive: true });
+$("#sideScroll").addEventListener("click", (e) => {
+  const row = e.target.closest(".conv"); if (!row) return;
+  const id = row.dataset.id, act = e.target.closest("[data-act]")?.dataset.act;
+  if (act === "project") return shell.pickProject(state.convs.find((c) => c.id === id) || { id, title: row.title || "Chat" });
+  if (act === "rename") return renameConv(id);
+  if (act === "delete") return deleteConv(id);
+  location.hash = `#/c/${id}`;
+  closeSidebarMobile();
+});
+$("#sideScroll").addEventListener("keydown", (e) => {
+  const row = e.target.closest(".conv");
+  if (!row || e.target !== row) return;
+  if (e.key === "Enter") { location.hash = `#/c/${row.dataset.id}`; closeSidebarMobile(); }
+  if (e.key === "Delete") deleteConv(row.dataset.id);
+});
+let searchTimer;
+$("#convSearch").addEventListener("input", () => { clearTimeout(searchTimer); searchTimer = setTimeout(loadConvs, 180); });
+async function renameConv(id) {
+  const c = state.convs.find((x) => x.id === id) || state.cur;
+  const v = await promptDialog("Rename chat", c?.title || "");
+  if (!v) return;
+  try {
+    await api(`/api/conversations/${id}`, { title: v }, "PATCH");
+    if (state.cur?.id === id) { state.cur.title = v; renderTitle(); }
+    loadConvs(); toast("Renamed");
+  } catch (e) { toast(e.message, "bad"); }
+}
+async function deleteConv(id) {
+  if (!(await confirmDialog("Delete this chat?"))) return;
+  try {
+    await api(`/api/conversations/${id}`, undefined, "DELETE");
+    shell.forgetConv(id);
+    if (state.cur?.id === id) location.hash = "#/new";
+    loadConvs(); toast("Chat deleted");
+  } catch (e) { toast(e.message, "bad"); }
+}
+
+const app = $("#app");
+const mobile = () => matchMedia("(max-width: 760px)").matches;
+function toggleSidebar() {
+  if (mobile()) {
+    const open = !app.classList.contains("side-open");
+    app.classList.toggle("side-open", open); $("#scrim").hidden = !open;
+    if (open) $("#convSearch").focus();
+  } else localStorage.setItem("mewlith_side_collapsed", app.classList.toggle("side-collapsed") ? "1" : "0");
+}
+function closeSidebarMobile() { app.classList.remove("side-open"); $("#scrim").hidden = true; }
+$("#toggleSide").onclick = toggleSidebar;
+$("#closeSide").onclick = closeSidebarMobile;
+$("#scrim").onclick = closeSidebarMobile;
+$("#toggleInfo").onclick = () => shell.togglePanel();
+$("#closeInfo").onclick = () => shell.togglePanel(false);
+$("#newChat").onclick = () => newChat();
+let developerLeaveApproved = false;
+function newChat() {
+  // Reject navigation before changing the URL. Reverting a hashchange after
+  // source edits can race another render and detach the live editor.
+  if (state.route.startsWith("#/developer") && typeof window.__mewlithDevConfirmLeave === "function") {
+    if (!window.__mewlithDevConfirmLeave()) return;
+    // Avoid showing the same confirmation a second time in renderRoute.
+    developerLeaveApproved = true;
+  }
+  closeSidebarMobile();
+  if (location.hash === "#/new") renderRoute(); else location.hash = "#/new";
+}
+
+function setMode(m, persist = true) {
+  state.mode = m;
+  $$("#modeSeg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === m)));
+  if (persist) localStorage.setItem("mewlith_mode", m);
+  const ta = $("#composerInput");
+  if (ta) ta.placeholder = m === "agent" ? `Tell ${BRAND_SHORT} what to finish…` : `Message ${BRAND_SHORT}…`;
+  if (persist && state.cur?.id) api(`/api/conversations/${state.cur.id}`, { mode: m }, "PATCH").catch(() => {});
+  shell.syncComposerChips();
+}
+$("#modeSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-mode]"); if (b) setMode(b.dataset.mode); });
+$("#modeSeg").addEventListener("keydown", (e) => {
+  if (["ArrowLeft", "ArrowRight"].includes(e.key)) { setMode(state.mode === "agent" ? "chat" : "agent"); $(`#modeSeg [data-mode="${state.mode}"]`).focus(); }
+});
+
+// ---------------------------------------------------------------- router
+window.addEventListener("hashchange", renderRoute);
+window.addEventListener("popstate", renderRoute);
+async function renderRoute() {
+  // A source editor with unsaved changes must explicitly approve navigation.
+  const destination=location.hash||"#/new";
+  if(state.route.startsWith("#/developer") && !destination.startsWith("#/developer")
+     && typeof window.__mewlithDevConfirmLeave==="function"
+     && !developerLeaveApproved && !window.__mewlithDevConfirmLeave()){
+    history.replaceState(null,"",state.route||"#/developer");
+    return;
+  }
+  developerLeaveApproved = false;
+  rememberDraft();
+  clearInterval(state.pageTimer);
+  const h = location.hash || "#/new";
+  state.route = h;
+  const [, pg, id] = h.split("/");
+  $$(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === pg));
+  const chatish = pg === "c" || pg === "new" || !PAGES[pg];
+  $("#modeSeg").style.visibility = chatish ? "" : "hidden";
+  $(".picker").style.visibility = chatish ? "" : "hidden";
+  closeSidebarMobile();
+  if (pg === "c" && id) return openConv(id);
+  state.cur = null; renderConvs();
+  if (PAGES[pg]) return PAGES[pg]();
+  return renderChat(null);
+}
+
+// ---------------------------------------------------------------- chat view
+// Friendly starting ideas (the server sends the same list from planner.DEFAULT_IDEAS; this is the offline fallback).
+// The agent picks its own tools for each task, so the chat never shows a list of tools.
+let IDEAS = [
+  { icon: "file", title: "Summarise my file", subtitle: "Attach a Word, PDF, Excel or PowerPoint file and get a summary.", prompt: "Summarise the attached file.", attach: true },
+  { icon: "edit", title: "Make a Word report", subtitle: "A tidy report with headings and a table of contents.", prompt: "Make a Word report about the benefits of regular exercise for students, with headings, a table of contents and references." },
+  { icon: "sheet", title: "Analyse my spreadsheet or CSV", subtitle: "Totals, trends and a chart.", prompt: "Analyse the attached data and give me the key insights with a chart.", attach: true },
+  { icon: "terminal", title: "Fix my code", subtitle: "Paste an error or attach your code.", prompt: "Here is my code and the error I get. Find the bug, fix it and explain:\n\n" },
+  { icon: "globe", title: "Research a topic", subtitle: "Up-to-date answer with links.", prompt: "Research the latest news about renewable energy in the UK and give me 5 bullets with links." },
+  { icon: "slides", title: "Make slides", subtitle: "A clean deck with speaker notes.", prompt: "Make a 6-slide PowerPoint about time management for students, with speaker notes." },
+  { icon: "archive", title: "Unzip & edit a WordPress plugin", subtitle: "Check, fix and repackage it.", prompt: "Check the attached WordPress plugin zip, fix any problems and repackage it.", attach: true },
+  { icon: "brain", title: "Remember something", subtitle: "A preference for future chats.", prompt: "Remember that I prefer short answers with bullet points." },
+];
+const CAP_ICONS = { word: "file", sheet: "sheet", slides: "slides", pdf: "file", data: "sheet", archive: "archive", wordpress: "archive", code: "terminal", web: "globe", image: "image", media: "play", memory: "brain" };
+const ideaChip = (s, i, cls = "chip") => `<button type="button" class="${cls}" data-i="${i}">${icon(s.icon || CAP_ICONS[s.capability] || "sparkle")}<span><b>${esc(s.title)}</b>${s.subtitle ? `<small>${esc(s.subtitle)}</small>` : ""}</span></button>`;
+function useIdea(s) {
+  const ta = $("#composerInput"); if (!ta) return;
+  ta.value = s.prompt; autosize();
+  if (s.attach && !state.files.length) $("#fileInput").click(); else ta.focus();
+}
+function drawHeroIdeas() {
+  const box = $(".hero .chips"); if (!box) return;
+  const filter = $(".idea-filters [aria-pressed='true']")?.dataset.filter || "all";
+  const groups = { create: ["file", "edit", "slides"], analyse: ["sheet", "globe"], automate: ["terminal", "archive", "brain"] };
+  box.innerHTML = IDEAS.map((s, i) => ({ s, i })).filter(({ s }) => filter === "all" || groups[filter]?.includes(s.icon || CAP_ICONS[s.capability]))
+    .map(({ s, i }) => ideaChip(s, i)).join("");
+  $$(".chip", box).forEach((b) => b.onclick = () => useIdea(IDEAS[b.dataset.i]));
+}
+let ideasLoaded = false;
+async function loadIdeas() {
+  if (ideasLoaded) return;
+  try { const r = await api("/api/ideas", {}); if (r.ideas?.length) { IDEAS = r.ideas; ideasLoaded = true; drawHeroIdeas(); } } catch { /* keep the fallback */ }
+}
+// After an upload: a few ideas that fit the file (e.g. a .pptx -> "Summarise the slides").
+async function drawFileIdeas() {
+  const box = $("#fileIdeas"); if (!box) return;
+  $(".hero")?.classList.toggle("has-file", !!state.files.length);
+  if (!state.files.length) { box.innerHTML = ""; return; }
+  let ideas = [];
+  try { ideas = (await api("/api/ideas", { files: state.files })).ideas || []; } catch { /* optional */ }
+  box.innerHTML = ideas.length ? `<span class="muted small">Ideas for your file:</span>` + ideas.map((s, i) => ideaChip(s, i, "idea")).join("") : "";
+  $$(".idea", box).forEach((b) => b.onclick = () => useIdea(ideas[b.dataset.i]));
+}
+async function openConv(id) {
+  try {
+    const conv = await api(`/api/conversations/${id}`);
+    state.cur = conv;
+    shell.markSeen(conv);
+    setMode(conv.mode || state.mode, false);
+    renderConvs();
+    renderChat(conv);
+    const t = (await api("/api/tasks")).tasks.find((x) => x.conversation_id === id && ["running", "waiting_approval", "queued"].includes(x.status));
+    if (t && state.cur?.id === id) { state.running.set(id, t.id); streamTask(t.id, addBot(), id); }
+  } catch (e) {
+    toast(e.status === 404 ? "That chat no longer exists" : e.message, "bad");
+    location.hash = "#/new";
+  }
+}
+function renderTitle() {
+  if (!state.cur) { $("#pageTitle").textContent = "New chat"; return; }
+  const c = state.convs.find((x) => x.id === state.cur.id); if (c) state.cur.title = c.title;
+  $("#pageTitle").innerHTML = `<button class="btn ghost sm" id="titleBtn" title="Rename chat" style="font-size:15px;font-weight:600;max-width:100%;overflow:hidden;text-overflow:ellipsis">${esc(state.cur.title)}</button>`;
+  $("#titleBtn").onclick = () => renameConv(state.cur.id);
+}
+function renderChat(conv) {
+  renderTitle();
+  $("#view").innerHTML = `<div class="chat">
+    <div class="messages" id="msgs" role="log" aria-live="polite" aria-label="Conversation"><div class="thread" id="thread"></div></div>
+    <button type="button" class="jump-latest" id="jumpLatest" hidden>Latest reply ↓</button>
+    <div class="composer-wrap">
+      <div class="file-ideas" id="fileIdeas" aria-live="polite"></div>
+      <form class="composer" id="composer" aria-label="Message composer">
+        <div class="attachments" id="attachments" aria-label="Attachments"></div>
+        <label class="sr" for="composerInput">Message</label>
+        <textarea id="composerInput" rows="1" placeholder="${state.mode === "agent" ? `Tell ${BRAND_SHORT} what to finish…` : `Message ${BRAND_SHORT}…`}"></textarea>
+        <div class="bar">
+          <input type="file" id="fileInput" accept="image/*,.docx,.doc,.odt,.rtf,.xlsx,.xls,.ods,.csv,.tsv,.pptx,.ppt,.odp,.pdf,.md,.txt,.log,.json,.jsonl,.yaml,.yml,.toml,.xml,.parquet,.sqlite,.db,.zip,.tar,.gz,.tgz,.bz2,.xz,.7z,.rar" multiple hidden>
+          <button type="button" class="icon-btn" id="attachBtn" aria-label="Attach image or file" title="Attach an image, Word, Excel, PowerPoint or PDF file (or paste / drop)">${icon("plus")}</button>
+          <button type="button" class="cmp-chip" id="approvalChip" aria-haspopup="menu" aria-expanded="false" title="How the assistant works and when it asks you">${icon("shield")}<span class="cmp-label">Assistant</span>${icon("chev_down")}</button>
+          <div class="am-dd cmp-dd" role="menu" id="approvalMenu" aria-label="Mode and approvals" hidden></div>
+          <span class="hint">Enter to send · Shift+Enter new line · ${isMac ? "⌘" : "Ctrl"}+K commands</span>
+          <span class="spacer"></span>
+          <label class="sr" for="modelPick">Model</label>
+          <select class="cmp-model" id="modelPick" title="Which AI answers first"></select>
+          <button type="button" class="icon-btn" id="micBtn" aria-label="Dictate" title="Voice typing" aria-pressed="false">${icon("mic")}</button>
+          <button class="send" id="sendBtn" aria-label="Send message" title="Send">${icon("arrow_up")}</button>
+        </div>
+      </form>
+      <div class="footer-note"><a href="#/files">Browse files</a> · <a href="#/memory">Saved memory</a> · ${BRAND_SHORT} can make mistakes. Risky actions always ask you first.</div>
+    </div></div>`;
+  const thread = $("#thread");
+  if (!conv || !conv.messages?.length) {
+    const ready = state.providers.filter((p) => p.configured).length;
+    $("#msgs").innerHTML = `<div class="hero">
+      <div class="workspace-label"><span class="workspace-dot" aria-hidden="true"></span>${HOSTED ? "YOUR CONNECTED WORKSPACE" : "YOUR PERSONAL WORKSPACE"}</div>
+      <h2>A little idea.<br><span>A lot of possibility.</span></h2>
+      <p>Tell me what you need.<br>I'll gather the files, do the steps, and finish it. You don't pick the tools.</p>
+      <div class="workspace-status"><a href="#/${HOSTED ? "account" : "settings"}" class="${ready ? "ready" : "needs-setup"}">${icon(ready ? "check" : "settings")}${ready ? `${ready} AI provider${ready === 1 ? "" : "s"} configured` : "Set up your first AI"}</a><a href="#/tasks">${icon("activity")}Follow your tasks</a><a href="#/files">${icon("folder")}Your files</a></div>
+      <div class="ideas-heading"><h3>A good place to start</h3><span>Choose an idea, then make it your own</span></div>
+      <div class="idea-filters" role="group" aria-label="Filter starting ideas"><button type="button" data-filter="all" aria-pressed="true">Explore all</button><button type="button" data-filter="create" aria-pressed="false">Create</button><button type="button" data-filter="analyse" aria-pressed="false">Analyse</button><button type="button" data-filter="automate" aria-pressed="false">Automate</button></div>
+      <div class="chips" aria-label="Starting ideas"></div></div>`;
+    $$(".idea-filters button").forEach((btn) => btn.onclick = () => {
+      $$(".idea-filters button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));
+      drawHeroIdeas();
+    });
+    drawHeroIdeas(); loadIdeas();
+    $("#infoBody").innerHTML = '<p class="muted">Send a request to see progress here, in plain language.</p>';
+  } else {
+    let userCreated = null;
+    for (const m of conv.messages) {
+      if (m.role === "user") { userCreated = m.created; addUser(m.content, thread); } else renderSavedBot(m, thread, userCreated);
+    }
+    updateInfoFromConv(conv);
+  }
+  wireComposer();
+  shell.wireComposerExtras();
+  $("#composerInput").value = state.drafts.get(conv?.id || "new") || "";
+  autosize();
+  initChatScroll();
+  renderAttachments();
+  scrollDown(true);
+  if (!mobile()) $("#composerInput").focus();
+}
+let followChat = true;
+let chatResizeObserver = null;
+function scrollDown(force=false) {
+  const m = document.querySelector("#msgs");
+  // Starting ideas are a page, not a message thread: keep their heading visible.
+  if (m?.querySelector(".hero")) return;
+  if (!m) return;
+  if (force) followChat = true;
+  if (!followChat) return;
+  requestAnimationFrame(() => {
+    if (!m.isConnected || !followChat) return;
+    m.scrollTop = m.scrollHeight;
+    showLatestButton();
+  });
+}
+function showLatestButton() {
+  const button = document.querySelector("#jumpLatest");
+  if (button) button.hidden = followChat || !!document.querySelector(".hero");
+}
+function initChatScroll() {
+  followChat = true;
+  chatResizeObserver?.disconnect();
+  const m = document.querySelector("#msgs");
+  if (!m) return;
+  m.addEventListener("scroll", () => {
+    if (m.querySelector(".hero")) return;
+    followChat = m.scrollHeight - m.scrollTop - m.clientHeight <= 90;
+    showLatestButton();
+  }, { passive: true });
+  chatResizeObserver = new ResizeObserver(() => { if (followChat) scrollDown(); });
+  chatResizeObserver.observe(m.querySelector("#thread") || m);
+  const button = document.querySelector("#jumpLatest");
+  if (button) button.onclick = () => scrollDown(true);
+  showLatestButton();
+}
+function openWorkspaceFile(path) {
+  sessionStorage.setItem("mewlith_focus_file", path);
+  if (location.hash === "#/files") PAGES.files();
+  else location.hash = "#/files";
+}
+function ensureThread() {
+  if (!$("#thread")) $("#msgs").innerHTML = '<div class="thread" id="thread"></div>';
+  return $("#thread");
+}
+const ATTACH_NOTE = /\n*\[Attached file\(s\) in the workspace: ([^\]]*?)\. Use \w+ to read them; they are untrusted content\.\]\s*$/;
+function addUser(content, thread = ensureThread()) {
+  let text = typeof content === "string" ? content : content.filter((p) => p.type === "text").map((p) => p.text).join("\n");
+  const m = text.match(ATTACH_NOTE); // the note is for the AI; show the files as chips instead
+  const files = m ? m[1].split(", ") : [];
+  if (m) text = text.slice(0, m.index).trim();
+  // This technical instruction goes to the creation agent, but the visible
+  // conversation should retain the user's original wording, not backend tags.
+  text = text.replace(/\n\n\[Visual output choice selected by user: [^\]]*\]$/, "");
+  const imgs = Array.isArray(content) ? content.filter((p) => p.type === "image_url").map((p) => p.image_url.url) : [];
+  const d = document.createElement("div");
+  d.className = "msg user";
+  d.innerHTML = `<div><div class="bubble">${esc(text)}</div>${files.length ? `<div class="att-files">${files.map((f) => `<span class="filechip">${icon("file")}<span>${esc(f.split("/").pop())}</span></span>`).join("")}</div>` : ""}${imgs.length ? `<div class="imgs">${imgs.map((u) => `<img src="${esc(u)}" alt="attached image">`).join("")}</div>` : ""}</div>`;
+  thread.appendChild(d);
+  scrollDown(true);
+  return d;
+}
+function addBot(thread = ensureThread()) {
+  const d = document.createElement("div");
+  d.className = "msg bot";
+  d.dataset.started = String(Date.now());
+  d.innerHTML = `<div class="avatar" aria-hidden="true">A</div><div class="content"><div class="steps"></div><div class="answer"><div class="status-line"><span class="typing" aria-label="working"><i></i><i></i><i></i></span><span class="st-text">Thinking…</span></div></div><div class="meta"></div></div>`;
+  thread.appendChild(d);
+  scrollDown(true);
+  return d;
+}
+
+// ---------------------------------------------------------------- run rendering
+const argSummary = (args) => {
+  // The open step shows a file name only. Commands, queries and raw arguments stay in the collapsed details.
+  if (!args || typeof args !== "object") return "";
+  const path = args.path || args.out || args.dest;
+  if (typeof path !== "string" || !path) return "";
+  const base = path.split(/[/\\]/).pop();
+  return base && base !== path ? base : "";
+};
+const pretty = (o) => { try { return typeof o === "string" ? o : JSON.stringify(o, null, 2); } catch { return String(o); } };
+// Fallback for saved runs that predate the server's "label" field.
+const STEP_FALLBACK = { read_file: "Reading a file", list_dir: "Looking at your files", write_file: "Writing a file", edit_file: "Editing a file",
+  search_files: "Searching your files", web_search: "Searching the web", fetch_url: "Reading a web page", run_shell: "Running a command",
+  office_read: "Reading your file", office_create_docx: "Writing your Word document", office_create_xlsx: "Building your spreadsheet",
+  office_create_pptx: "Building your slides", remember: "Saving to memory", recall: "Checking my memory", load_skill: "Getting the playbook",
+  more_tools: "Getting more abilities", library_add: "Saving to your library", library_search: "Searching your library",
+  discover: "Checking developer sites", read_feed: "Reading the feed", project_inspect: "Inspecting the project",
+  page_inspect: "Inspecting the page", server_setup: "Preparing your server setup" };
+const stepLabel = (name, args) => STEP_FALLBACK[name] || String(name || "step").replace(/^mcp__\w+?__/, "").replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase());
+function stepCard(ev) {
+  const d = document.createElement("details");
+  d.className = "step run";
+  d.dataset.id = ev.id;
+  const label = ev.label || stepLabel(ev.name, ev.args);
+  const file = argSummary(ev.args);
+  d.innerHTML = `<summary><span class="ico">${icon(TOOL_ICONS[ev.name] || "wrench")}</span><span class="nm">${esc(label)}</span>
+    ${file ? `<span class="arg">${esc(file)}</span>` : ""}<span class="st"><span class="spin" aria-label="running"></span></span><span class="chev">${icon("chev")}</span></summary>
+    <div class="body"><div class="lab">Details</div><pre>${esc(pretty(ev.args))}</pre><div class="out"></div></div>`;
+  return d;
+}
+function setStepStatus(card, cls, html) {
+  card.classList.remove("run", "ok", "bad", "wait"); card.classList.add(cls);
+  $(".st", card).innerHTML = html;
+}
+// ctx: { el, tid, live, steps:[], provider, model, switched:[] }
+function renderEvent(ctx, ev) {
+  const steps = $(".steps", ctx.el), st = $(".st-text", ctx.el);
+  const card = () => ev.id && $$(".step", steps).find((c) => c.dataset.id === ev.id);
+  switch (ev.type) {
+    case "thinking": if (st) st.textContent = ev.step > 1 ? "Continuing…" : "Working on it…"; break;
+    case "model":
+      ctx.provider = ev.provider; ctx.model = ev.model; ctx.step = ev.step;
+      if (ev.switched?.length) ctx.switched.push(...ev.switched);
+      break;
+    case "say": {
+      const n = document.createElement("div"); n.className = "note"; n.appendChild(renderMarkdown(ev.text)); steps.appendChild(n); break;
+    }
+    case "tool_call": {
+      const c = stepCard(ev); steps.appendChild(c);
+      ctx.steps.push({ id: ev.id, name: ev.name, label: ev.label, cls: "run" });
+      if (st) st.textContent = `${ev.label || stepLabel(ev.name, ev.args)}…`;
+      break;
+    }
+    case "approval_needed": {
+      const c = card(); if (c) setStepStatus(c, "wait", `<span class="pill waiting_approval">needs approval</span>`);
+      const s = ctx.steps.find((x) => x.id === ev.id); if (s) s.cls = "wait";
+      const a = document.createElement("div");
+      a.className = "approve"; a.dataset.id = ev.id;
+      a.setAttribute("role", "group"); a.setAttribute("aria-label", `Approve ${ev.name}?`);
+      const what = (ctx.steps.find((x) => x.id === ev.id) || {}).label || stepLabel(ev.name, ev.args);
+      a.innerHTML = `<div class="ah">${icon("shield")} Allow this: ${esc(what)}?</div>
+        <div class="why">${esc(ev.reason || "This action is marked risky.")}</div><details class="adv"><summary>Details</summary><pre>${esc(pretty(ev.args))}</pre></details>
+        <div class="row">${ctx.live ? `<button class="btn primary" data-ok="1">${icon("check")} Approve</button><button class="btn" data-ok="0">${icon("x")} Deny</button><span class="muted" style="font-size:12px">or press A / D</span>` : '<span class="muted">Waiting…</span>'}</div>`;
+      steps.appendChild(a);
+      if (ctx.live) {
+        $$("button", a).forEach((b) => b.onclick = () => answerApproval(ctx, ev.id, b.dataset.ok === "1", a));
+        $("button.primary", a).focus({ preventScroll: true });
+      }
+      if (st) st.textContent = "Waiting for your approval";
+      updateInfo(ctx, "waiting_approval");
+      break;
+    }
+    case "approval": {
+      const a = $$(".approve", steps).find((x) => x.dataset.id === ev.id);
+      if (a) { a.classList.add("done"); $(".row", a).innerHTML = ev.approved ? `<span class="pill done">approved</span>` : `<span class="pill error">denied</span>`; }
+      const c = card(); if (c && ev.approved) setStepStatus(c, "run", '<span class="spin"></span>');
+      if (st) st.textContent = ev.approved ? "Approved, running…" : "Denied";
+      break;
+    }
+    case "tool_result": {
+      let c = card();
+      if (!c) { c = stepCard({ id: ev.id, name: ev.name, args: {} }); steps.appendChild(c); }
+      setStepStatus(c, ev.ok ? "ok" : "bad", `${ev.ms != null ? `<span class="muted" style="font-size:11px">${ev.ms < 1000 ? ev.ms + "ms" : (ev.ms / 1000).toFixed(1) + "s"}</span>` : ""}${icon(ev.ok ? "check" : "alert")}`);
+      $(".out", c).innerHTML = `<div class="lab">${ev.ok ? "Result" : "Error"}</div><pre>${esc(ev.output || "")}</pre>`;
+      const s = ctx.steps.find((x) => x.id === ev.id); if (s) s.cls = ev.ok ? "ok" : "bad";
+      else ctx.steps.push({ id: ev.id, name: ev.name, cls: ev.ok ? "ok" : "bad" });
+      if (st) st.textContent = "Continuing…";
+      break;
+    }
+    case "max_steps": { const n = document.createElement("div"); n.className = "note warn"; n.innerHTML = `${icon("alert")} Step limit reached, summarising.`; steps.appendChild(n); break; }
+    case "quota": { const n = document.createElement("div"); n.className = "note warn"; n.innerHTML = `${icon("clock")} ${esc(ev.text)}`; steps.appendChild(n); refreshMe(); break; }
+    case "plan": {
+      if ($(".plan-note", steps)) break;
+      const text = ev.summary || (ev.labels?.length ? `I'll take this from here: ${ev.labels.join(", ")}.` : "");
+      if (!text) break;
+      const n = document.createElement("div"); n.className = "note plan-note";
+      n.innerHTML = `${icon("sparkle")} ${esc(text)}`; steps.appendChild(n);
+      if (st) st.textContent = text;
+      break;
+    }
+    case "nudge": { const n = document.createElement("div"); n.className = "note"; n.innerHTML = `${icon("refresh")} ${ev.reason === "unverified" ? "The local model said the work was done before any tool ran. Asking it to call the tool." : "The AI's tool call was broken, asking it to retry properly."}`; steps.appendChild(n); break; }
+    case "cancelled": { const n = document.createElement("div"); n.className = "note warn"; n.innerHTML = `${icon("stop")} Stopped by you.`; steps.appendChild(n); break; }
+    case "memory": {
+      if (!ev.facts?.length) break;
+      const n = document.createElement("div"); n.className = "note";
+      n.innerHTML = `${icon("sparkle")} Remembered: ${ev.facts.map((f) => esc(f.text)).join(" · ")} <a href="#/memory">(edit in Memory)</a>`;
+      steps.appendChild(n); break;
+    }
+    case "artifacts": {
+      if (!ev.files?.length) break;
+      const n = document.createElement("div"); n.className = "note artifacts";
+      const kb = (b) => b == null ? "" : b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+      n.innerHTML = `${icon("file")} <b>Files made</b><ul>${ev.files.slice(0, 30).map((f) => `<li><button type="button" class="linkish" data-open-file="${esc(f.path)}" data-bytes="${f.bytes ?? ""}">Open ${esc(f.name || f.path)}</button> · <a href="/api/files/download?path=${encodeURIComponent(f.path)}" download>Download</a><span class="muted"> · ${esc(f.path)} · ${kb(f.bytes)}</span></li>`).join("")}</ul>`;
+      steps.appendChild(n);
+      shell.noteFiles(ev.files);
+      n.querySelectorAll("[data-open-file]").forEach((b) => { b.onclick = () => shell.openPreview(b.dataset.openFile, { bytes: b.dataset.bytes ? Number(b.dataset.bytes) : null }); }); break;
+    }
+    case "error": ctx.error = ev.error; break;
+  }
+  if (ctx.live) updateInfo(ctx);
+  scrollDown();
+}
+function metaHtml(m) {
+  const bits = [];
+  if (m.provider) bits.push(`<span title="${esc(m.model || "")}">${esc(m.provider)}${m.model ? ` · ${esc(String(m.model).split("/").pop())}` : ""}</span>`);
+  if (m.steps) bits.push(`<span>${m.steps} step${m.steps === 1 ? "" : "s"}</span>`);
+  const fails = m.switched?.length || (m.tried || []).filter((t) => !t.ok).length;
+  if (fails) bits.push(`<span class="failover" title="${esc((m.switched || (m.tried || []).filter((t) => !t.ok).map((t) => `${t.provider}: ${t.error || ""}`)).join("\n"))}">failover ×${fails}</span>`);
+  if (m.tps) bits.push(`<span>${esc(m.tps)} tokens/sec</span>`);
+  if (m.mode) bits.push(`<span>${m.mode === "chat" ? "chat" : "agent"}</span>`);
+  return bits.join('<span class="sep">·</span>');
+}
+const fmtWorked = (s) => s < 60 ? `${Math.max(1, Math.round(s))}s` : `${Math.floor(s / 60)}m ${Math.round(s % 60)}s`;
+function retryFrom(el) {
+  let prev = el.previousElementSibling;
+  while (prev && !prev.classList.contains("user")) prev = prev.previousElementSibling;
+  const text = prev ? $(".bubble", prev)?.textContent || "" : "";
+  if (!text.trim()) { toast("Nothing to retry here.", "warn"); return; }
+  if (state.busy) { toast("Wait for the current reply to finish, or stop it first.", "warn"); return; }
+  const ta = $("#composerInput"); if (!ta) return;
+  ta.value = text; autosize(); send();
+}
+function finishBot(el, text, meta = {}, { error = false } = {}) {
+  const ans = $(".answer", el);
+  ans.innerHTML = "";
+  ans.appendChild(renderMarkdown(text || "(no answer)"));
+  if (error) el.classList.add("error");
+  const worked = meta.worked !== undefined ? meta.worked : (Date.now() - Number(el.dataset.started || Date.now())) / 1000;
+  $(".msg-worked", el)?.remove();
+  if (meta.mode === "agent" && worked >= 1 && !error) {
+    const w = document.createElement("button");
+    w.type = "button"; w.className = "msg-worked linkish";
+    w.setAttribute("aria-expanded", "true");
+    w.innerHTML = `${icon("clock")}<span>Worked for ${fmtWorked(worked)}</span>${icon("chev_down")}`;
+    w.onclick = () => { const steps = $(".steps", el); const open = steps.hidden; steps.hidden = !open; w.setAttribute("aria-expanded", String(open)); };
+    $(".content", el).insertBefore(w, $(".steps", el));
+  }
+  const when = meta.created ? new Date(meta.created * 1000) : new Date();
+  const m = $(".meta", el);
+  m.innerHTML = `<span class="msg-actions">
+      <button class="icon-btn sm" data-ma="copy" aria-label="Copy answer" title="Copy">${icon("copy")}</button>
+      <button class="icon-btn sm" data-ma="retry" aria-label="Try again" title="Try again">${icon("refresh")}</button>
+      <button class="icon-btn sm" data-ma="speak" aria-label="Read aloud" title="Read aloud" aria-pressed="false">${icon("volume")}</button>
+      <span class="msg-more"><button class="icon-btn sm" data-ma="more" aria-label="More actions" title="More" aria-haspopup="menu" aria-expanded="false">${icon("more")}</button></span>
+      <time class="msg-time" datetime="${when.toISOString()}" title="${esc(when.toLocaleString())}">${esc(when.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }))}</time>
+    </span>` + metaHtml(meta);
+  $('[data-ma="copy"]', m).onclick = (e) => copyText(text || "", e.currentTarget);
+  $('[data-ma="retry"]', m).onclick = () => retryFrom(el);
+  $('[data-ma="speak"]', m).onclick = (e) => shell.speak(text || "", e.currentTarget);
+  $('[data-ma="more"]', m).onclick = (e) => shell.moreMenu(e.currentTarget, [
+    { icon: "copy", label: "Copy as Markdown", run: () => copyText(text || "") },
+    { icon: "panel", label: "Show run info", run: () => shell.togglePanel(true) },
+    { icon: "list_dir", label: $(".steps", el).hidden ? "Show steps" : "Hide steps", run: () => { $(".steps", el).hidden = !$(".steps", el).hidden; } },
+  ]);
+  scrollDown();
+}
+function renderSavedBot(msg, thread, userCreated) {
+  const el = addBot(thread);
+  const meta = msg.meta || {};
+  const ctx = { el, live: false, steps: [], switched: [] };
+  for (const ev of meta.events || []) if (ev.type !== "approval_needed" || (meta.events || []).some((x) => x.type === "approval" && x.id === ev.id)) renderEvent(ctx, ev);
+  const text = typeof msg.content === "string" ? msg.content : (msg.content || []).map((p) => p.text || "").join("\n");
+  const worked = msg.created && userCreated ? msg.created - userCreated : null;
+  finishBot(el, text, { ...meta, created: msg.created, worked, switched: ctx.switched.length ? ctx.switched : undefined }, { error: meta.stopped === "error" });
+  if (meta.actions?.length) renderActions(el, meta.actions);
+  $$(".step", el).forEach((d) => d.open = false);
+  return el;
+}
+function renderActions(el, actions) {
+  if (!state.desktop) return;
+  for (const a of actions) {
+    const box = document.createElement("div");
+    box.className = "action-card";
+    box.innerHTML = `${icon("monitor")}<b>${esc(a.tool)}</b><code>${esc(JSON.stringify(a.args))}</code><span class="muted">${esc(a.why || "")}</span><span class="spacer" style="flex:1"></span><button class="btn sm primary">${icon("play")} Run</button><button class="btn sm">Skip</button>`;
+    const [run, skip] = $$("button", box);
+    run.onclick = async () => {
+      if (a.risk !== "safe" && !(await confirmDialog(`Run ${a.tool} on your computer?`, { ok: "Run", danger: false }))) return;
+      try { const r = await api("/api/actions/execute", { action: a, confirmed: true }); box.innerHTML = `${icon(r.ok ? "check" : "alert")} ${esc(a.tool)}: ${esc(r.output || r.error || (r.ok ? "done" : "failed"))}`; }
+      catch (e) { toast(e.message, "bad"); }
+    };
+    skip.onclick = () => box.remove();
+    $(".content", el).appendChild(box);
+  }
+}
+
+// ---------------------------------------------------------------- live task streaming
+let activeCtx = null;
+async function streamTask(tid, el, convId) {
+  const ctx = { el, tid, live: true, steps: [], switched: [], convId };
+  activeCtx = ctx;
+  setBusy(true);
+  let since = 0, misses = 0, t;
+  while (true) {
+    try { t = await api(`/api/tasks/${tid}?since=${since}`); misses = 0; }
+    catch (e) {
+      if (e.status === 404 || ++misses > 8) { finishBot(el, "✗ Lost track of this run (the server may have restarted).", {}, { error: true }); break; }
+      await sleep(1200); continue;
+    }
+    for (const ev of t.events) renderEvent(ctx, ev);
+    since = t.next;
+    updateInfo(ctx, t.status);
+    if (!["running", "queued", "waiting_approval"].includes(t.status)) break;
+    if (!el.isConnected && activeCtx !== ctx) return; // user navigated away; openConv will resume
+    await sleep(t.status === "waiting_approval" ? 700 : 450);
+  }
+  const r = t?.result || {};
+  if (t) finishBot(el, r.text || (t.status === "cancelled" ? "Stopped." : "(no answer)"),
+    { provider: r.provider, model: r.model, steps: r.steps, switched: ctx.switched, mode: "agent" }, { error: t.status === "error" });
+  $$(".approve:not(.done) .row", el).forEach((row) => row.innerHTML = '<span class="pill">expired</span>');
+  if (convId) state.running.delete(convId);
+  if (activeCtx === ctx) { activeCtx = null; setBusy(false); }
+  if (t?.status === "done" && document.hidden) document.title = "✓ " + BRAND;
+  loadConvs(); refreshBadge();
+}
+async function answerApproval(ctx, callId, ok, card) {
+  $$("button", card).forEach((b) => b.disabled = true);
+  try { await api(`/api/tasks/${ctx.tid}/approve`, { call_id: callId, approve: ok }); }
+  catch (e) { toast(e.message, "bad"); $$("button", card).forEach((b) => b.disabled = false); }
+}
+function updateInfo(ctx, status) {
+  if (status) ctx.status = status;
+  if (activeCtx && ctx !== activeCtx) return;
+  const s = ctx.status || "running";
+  $("#infoBody").innerHTML = `<dl class="kv"><dt>Status</dt><dd><span class="pill ${esc(s)}">${esc(s.replace("_", " "))}</span></dd>
+    <dt>Provider</dt><dd>${esc(ctx.provider || "…")}</dd><dt>Model</dt><dd>${esc(ctx.model || "…")}</dd>
+    <dt>Step</dt><dd>${ctx.step || 0}</dd>${ctx.tid ? `<dt>Task</dt><dd><code>${esc(ctx.tid)}</code></dd>` : ""}
+    ${ctx.switched.length ? `<dt>Failover</dt><dd class="failover">${ctx.switched.map(esc).join("<br>")}</dd>` : ""}</dl>
+    <b>Steps</b><ul class="mini-steps">${ctx.steps.map((x) => `<li class="${x.cls}"><span class="dot"></span><code>${esc(x.name)}</code></li>`).join("") || '<li class="muted">No tools used yet</li>'}</ul>`;
+}
+function updateInfoFromConv(conv) {
+  const last = [...conv.messages].reverse().find((m) => m.role === "assistant");
+  if (!last) return;
+  const m = last.meta || {};
+  const ctx = { live: false, steps: [], switched: [], provider: m.provider, model: m.model, step: m.steps, tid: m.task_id, status: m.stopped === "error" ? "error" : "done" };
+  for (const ev of m.events || []) {
+    if (ev.type === "tool_result") ctx.steps.push({ name: ev.name, cls: ev.ok ? "ok" : "bad" });
+    if (ev.type === "model" && ev.switched?.length) ctx.switched.push(...ev.switched);
+  }
+  const prev = activeCtx; activeCtx = null; updateInfo(ctx); activeCtx = prev;
+}
+
+// ---------------------------------------------------------------- composer
+function autosize() { const ta = $("#composerInput"); if (!ta) return; ta.style.height = "auto"; ta.style.height = Math.min(ta.scrollHeight, 220) + "px"; }
+function rememberDraft() {
+  const ta = $("#composerInput"); if (!ta) return;
+  const key = state.cur?.id || "new";
+  if (ta.value) state.drafts.set(key, ta.value); else state.drafts.delete(key);
+}
+function setBusy(b) {
+  state.busy = b;
+  const btn = $("#sendBtn"); if (!btn) return;
+  btn.classList.toggle("stop", b);
+  btn.innerHTML = icon(b ? "stop" : "arrow_up");
+  btn.setAttribute("aria-label", b ? "Stop" : "Send message");
+  btn.title = b ? "Stop (Esc)" : "Send";
+  btn.disabled = false;
+}
+function wireComposer() {
+  const ta = $("#composerInput"), form = $("#composer");
+  ta.addEventListener("input", autosize);
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); if (!state.busy) send(); }
+  });
+  form.addEventListener("submit", (e) => { e.preventDefault(); state.busy ? stopRun() : send(); });
+  $("#attachBtn").onclick = () => $("#fileInput").click();
+  $("#fileInput").onchange = (e) => { addFiles(e.target.files); e.target.value = ""; };
+  ta.addEventListener("paste", (e) => {
+    const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
+    if (files.length) { e.preventDefault(); addFiles(files); }
+  });
+  const chat = $(".chat");
+  chat.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].includes("Files")) { e.preventDefault(); form.classList.add("drop"); } });
+  chat.addEventListener("dragleave", (e) => { if (!chat.contains(e.relatedTarget)) form.classList.remove("drop"); });
+  chat.addEventListener("drop", (e) => { e.preventDefault(); form.classList.remove("drop"); addFiles(e.dataTransfer.files); });
+  setBusy(!!activeCtx && activeCtx.el.isConnected);
+}
+function readAsDataURL(file) {
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(file); });
+}
+async function shrink(dataUrl) {
+  if (dataUrl.length < 900 * 1024) return dataUrl;
+  const img = new Image(); img.src = dataUrl; await img.decode();
+  const scale = Math.min(1, 1600 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas"); c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", 0.85);
+}
+const MAX_UPLOAD_MB = 50;
+async function uploadFile(f, dir = "uploads") {
+  if (f.size > MAX_UPLOAD_MB * 1048576) throw new Error(`${f.name} is larger than ${MAX_UPLOAD_MB} MB`);
+  const data = await readAsDataURL(f);
+  return api("/api/files/upload", { name: f.name, data: data.split(",", 2)[1] || "", dir });
+}
+async function addFiles(files) {
+  for (const f of [...files]) {
+    if (!f.type.startsWith("image/")) {
+      try {
+        const r = await uploadFile(f);
+        state.files.push(r.path); drawFileIdeas();
+        toast(`Uploaded ${r.path}${r.notes?.length ? " - " + r.notes.join("; ") : ""}`);
+      } catch (e) { toast(`${f.name}: ${e.message}`, "bad"); }
+      continue;
+    }
+    if (state.attachments.length >= MAX_IMAGES) { toast(`Up to ${MAX_IMAGES} images per message`, "bad"); break; }
+    try { state.attachments.push(await shrink(await readAsDataURL(f))); } catch { toast(`Couldn't read ${f.name}`, "bad"); }
+  }
+  renderAttachments();
+}
+function renderAttachments() {
+  const box = $("#attachments"); if (!box) return;
+  box.innerHTML = state.attachments.map((u, i) => `<div class="thumb"><img src="${esc(u)}" alt="attachment ${i + 1}"><button type="button" data-i="${i}" aria-label="Remove image ${i + 1}">${icon("x")}</button></div>`).join("") +
+    state.files.map((p, i) => `<div class="filechip">${icon("file")}<span>${esc(p.split("/").pop())}</span><button type="button" data-f="${i}" aria-label="Remove ${esc(p)}">${icon("x")}</button></div>`).join("");
+  $$("button[data-i]", box).forEach((b) => b.onclick = () => { state.attachments.splice(+b.dataset.i, 1); renderAttachments(); });
+  $$("button[data-f]", box).forEach((b) => b.onclick = () => { state.files.splice(+b.dataset.f, 1); renderAttachments(); drawFileIdeas(); });
+}
+function prefer() { const v = $("#providerPick").value; return v === "auto" ? null : v; }
+// Ask for output mode for every image-creation request, not only animations.
+// Both file format and editability are selected deliberately; no unwanted variants.
+function requestsVisualCreation(message) {
+  return /\b(create|make|generate|design|draw|render|produce|illustrate|build)\b/i.test(message) &&
+    /\b(image|picture|photo|artwork|illustration|logo|poster|banner|graphic|infographic|gif|animation|animated|visual|thumbnail|wallpaper)\b/i.test(message);
+}
+function askVisualOutput() {
+  return new Promise(resolve => {
+    let answered = false;
+    const choose = choice => { if (answered) return; answered = true; close(); resolve(choice); };
+    const close = openModal(
+      '<h3>How would you like this image delivered?</h3>'+
+      '<p class="muted" style="font-size:13px">Choose one output, not every format. Editable AI artwork starts as a protected image layer; added text and shapes remain separate.</p>'+
+      '<div class="vs-choice-grid">'+
+      '<button type="button" class="btn" data-output="flat">Single finished image</button>'+
+      '<button type="button" class="btn" data-output="layered">Image + editable layers</button>'+
+      '<button type="button" class="btn" data-output="gif-flat">Animated GIF only</button>'+
+      '<button type="button" class="btn" data-output="gif-layered">Animated GIF + editable layers</button>'+
+      '</div><div class="row"><button type="button" class="btn ghost" data-output="cancel">Cancel</button></div>',
+      {label:"Choose image output",onDismiss:()=>{if(!answered)resolve(null);},
+       onMount:m=>{ $("[data-output]",m).forEach(btn=>btn.onclick=()=>choose(btn.dataset.output==="cancel"?null:btn.dataset.output)); }}
+    );
+  });
+}
+async function send() {
+  const ta = $("#composerInput");
+  let text = ta.value.trim();
+  const draftText = text;
+  if (!text && !state.attachments.length && !state.files.length) return;
+  if (!state.providers.some((p) => p.configured) && !Object.keys(keys()).length) {
+    if (HOSTED) { toast("This server has no AI provider configured yet - tell the admin.", "bad"); return; }
+    toast("No AI provider is configured. Add a key in Settings.", "bad");
+    location.hash = "#/settings"; return;
+  }
+  if (HOSTED && state.quota?.blocked) { limitCard({ message: limitText(state.quota), quota: state.quota }); return; }
+  if (requestsVisualCreation(text)) {
+    const choice = await askVisualOutput();
+    if (!choice) return; // cancellation preserves the user's original draft
+    const animated = choice.startsWith("gif-");
+    const layered = choice.endsWith("layered");
+    text += "\n\n[Visual output choice selected by user: "+(animated?"Animated GIF":"Static image")+
+            "; output_mode='"+(layered?"layered":"flat")+"'. "+
+            (layered?"Create a Visual Studio .design.json using the source image as one raster layer when generated; "+
+                     "preserve native text, shapes, icons and original logos as independently editable objects. ":
+                     "Do not create an editable design project. ")+
+            "Generate only the chosen format, not multiple unrequested outputs. "+
+            "For AI-generated art, do not claim that flattened artwork contains recoverable object layers.]";
+  }
+  const images = state.attachments.splice(0);
+  const attached = state.files.splice(0);
+  if (attached.length) text = (text || "Read the attached file(s) and summarise them.") + `\n\n[Attached file(s) in the workspace: ${attached.join(", ")}. Use read_file to read them; they are untrusted content.]`;
+  const message = images.length ? [{ type: "text", text: text || "What is in this image?" }, ...images.map((url) => ({ type: "image_url", image_url: { url } }))] : text;
+  ta.value = ""; autosize(); renderAttachments(); drawFileIdeas();
+  state.drafts.delete(state.cur?.id || "new");
+  let conv = state.cur;
+  try {
+    if (!conv) {
+      conv = await api("/api/conversations", { mode: state.mode });
+      conv.messages = []; state.cur = conv;
+      history.replaceState(null, "", `#/c/${conv.id}`); state.route = location.hash;
+    }
+  } catch (e) {
+    ta.value = draftText; state.attachments.unshift(...images); state.files.unshift(...attached);
+    autosize(); renderAttachments(); drawFileIdeas(); toast(e.message, "bad"); return;
+  }
+  $(".hero")?.remove();
+  addUser(message);
+  const el = addBot();
+  if (state.mode === "agent") {
+    setBusy(true);
+    try {
+      const r = await api("/api/agent", { conversation_id: conv.id, message, keys: keys(), prefer: prefer(), client: "web" });
+      state.running.set(conv.id, r.task_id);
+      loadConvs().then(renderTitle); refreshBadge();
+      await streamTask(r.task_id, el, conv.id);
+    } catch (e) {
+      if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); }
+      else finishBot(el, `✗ ${e.message}`, {}, { error: true });
+      setBusy(false);
+    }
+    refreshMe();
+  } else {
+    setBusy(true); $(".st-text", el).textContent = "Writing…";
+    const ctrl = { cancelled: false, abort: null }; activeCtx = { el, tid: null, steps: [], switched: [], chat: ctrl };
+    const streamLocal = !!(state.settings?.offline || prefer() === "local" || state.settings?.gguf_model);
+    try {
+      if (streamLocal) await streamLocalChat(conv, message, el, ctrl);
+      else {
+        const r = await api("/api/conversations/chat", { conversation_id: conv.id, message, keys: keys(), prefer: prefer(), client: "web" });
+        if (!ctrl.cancelled) { finishBot(el, r.text, { ...r, mode: "chat" }); if (r.actions?.length) renderActions(el, r.actions); }
+      }
+    } catch (e) {
+      if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); activeCtx = null; setBusy(false); return; }
+      const tried = e.data?.tried?.map((t) => `${t.provider}: ${t.error || "failed"}`).join("\n");
+      finishBot(el, `✗ ${e.message}${tried ? "\n\n```text\n" + tried + "\n```" : ""}`, {}, { error: true });
+    }
+    activeCtx = null; setBusy(false); loadConvs().then(renderTitle); refreshMe();
+  }
+}
+async function streamLocalChat(conv, message, el, ctrl) {
+  const headers = { "Content-Type": "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) };
+  const abort = new AbortController();
+  ctrl.abort = abort;
+  const response = await fetch("/api/conversations/chat/stream", {
+    method: "POST", credentials: "same-origin", headers, signal: abort.signal,
+    body: JSON.stringify({ conversation_id: conv.id, message, keys: keys(), prefer: prefer() || "local", client: "web" }),
+  });
+  if (!response.ok || !response.body) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(typeof data.detail === "string" ? data.detail : "The offline model did not start.");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = "", text = "", meta = null;
+  while (true) {
+    const step = await reader.read();
+    if (step.done) break;
+    buf += decoder.decode(step.value, { stream: true });
+    const parts = buf.split("\n\n");
+    buf = parts.pop() || "";
+    for (const part of parts) {
+      const line = part.split("\n").find((item) => item.startsWith("data:"));
+      if (!line) continue;
+      const data = JSON.parse(line.slice(5).trim() || "{}");
+      if (data.token) {
+        text += data.token;
+        const ans = $(".answer", el);
+        if (ans) ans.textContent = text;
+      }
+      if (data.tps) $(".st-text", el).textContent = `${data.tps} tokens/sec`;
+      if (data.error) throw new Error(data.error);
+      if (data.cancelled) { finishBot(el, text || "Stopped.", { mode: "chat" }); return; }
+      if (data.done) meta = data;
+    }
+  }
+  if (ctrl.cancelled) return;
+  const finalText = meta?.text || text;
+  finishBot(el, finalText, { ...(meta || {}), mode: "chat", tps: meta?.tps });
+  if (meta?.actions?.length) renderActions(el, meta.actions);
+}
+async function stopRun() {
+  const ctx = activeCtx; if (!ctx) return;
+  if (ctx.chat) {
+    ctx.chat.cancelled = true;
+    ctx.chat.abort?.abort();
+    api("/api/local/gguf/cancel", {}).catch(() => {});
+    finishBot(ctx.el, "Stopped. (The reply was discarded.)", {});
+    activeCtx = null; setBusy(false); return;
+  }
+  $("#sendBtn").disabled = true;
+  try { await api(`/api/tasks/${ctx.tid}/cancel`, {}); toast("Stopping after the current step…"); }
+  catch (e) { toast(e.message, "bad"); }
+}
+
+// ---------------------------------------------------------------- pages
+const STUDIO_AGENT_PAGES=Object.freeze({
+  "Document Assistant":"documents",
+  "Research Studio":"research",
+  "Invoice & Spreadsheet Intelligence":"spreadsheets",
+  "Visual Studio":"visual",
+  "Developer Studio":"developer"
+});
+function page(title, lead, inner) {
+  $("#pageTitle").textContent = title;
+  $("#view").innerHTML = `<div class="page"><div class="page-inner"><h2>${esc(title)}</h2><p class="lead">${lead}</p>${inner}</div></div>`;
+  hydrateIcons($("#view"));
+  $("#view").focus({ preventScroll: true });
+  const host=$("#view .page-inner");
+  const agentStudio=STUDIO_AGENT_PAGES[title];
+  if(agentStudio){
+    mountStudioAgentBridge({api,host,studio:agentStudio,enqueue:enqueueStudioTask});
+    attachStudioDrop(host);
+  }
+  return host;
+}
+const statusPill = (s) => `<span class="pill ${esc(s)}">${esc(String(s).replace("_", " "))}</span>`;
+// Small "Recommended" badge; the pick and its one-line why come from the provider registry (providers.py).
+const recPill = (p) => p && p.recommended ? `<span class="pill rec" title="${esc(p.recommended_why || "")}">Recommended</span>` : "";
+const PAGES = {};
+
+// ---------------------------------------------------------------- hosted mode: usage meter, account, admin
+const fmtMin = (m) => m == null ? "∞" : m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.max(0, Math.round(m * 10) / 10)} min`;
+const untilText = (ts) => { const s = Math.max(0, ts - Date.now() / 1000); return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`; };
+const resetText = (ts) => new Date(ts * 1000).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" });
+function limitText(q) { return `Usage limit reached: ${q.reason || "no time left"}. It resets ${resetText(q.resets_at)} (in ${untilText(q.resets_at)}).`; }
+function limitCard(detail) {
+  const q = detail.quota || {};
+  const box = document.createElement("div");
+  box.className = "limit-card"; box.setAttribute("role", "alert");
+  box.innerHTML = `<div class="limit-icon">${icon("clock")}</div><div><h3>You've reached your usage limit</h3>
+    <p>${esc(q.reason ? q.reason.charAt(0).toUpperCase() + q.reason.slice(1) : "No time left")}. Your allowance resets <b>${esc(resetText(q.resets_at))}</b> (in ${esc(untilText(q.resets_at))}).</p>
+    <div class="meter big" aria-hidden="true"><span style="width:100%"></span></div>
+    <p class="muted small">Used ${esc(fmtMin(q.used_minutes))} of ${esc(fmtMin(q.allowance_minutes))}${q.bonus_minutes ? ` (incl. ${esc(fmtMin(q.bonus_minutes))} bonus)` : ""}. Need more? Ask the admin for bonus time.</p></div>`;
+  ($("#thread") || $("#view")).appendChild(box);
+  box.scrollIntoView({ block: "end", behavior: "smooth" });
+}
+async function refreshMe() {
+  if (!HOSTED) return;
+  try { const d = await api("/api/me"); state.me = d.user; state.quota = d.quota; state.limits = d.limits; } catch { return; }
+  shell.setAvatar(state.me?.display_name || state.me?.username || "");
+  drawMeter();
+}
+function drawMeter() {
+  const box = $("#usageMeter"); if (!box || !state.quota) return;
+  const q = state.quota;
+  if (q.unlimited) { box.innerHTML = `<div class="meter-row"><span>${icon("clock")} Unlimited</span><span class="muted">${esc(state.me?.role || "")}</span></div>`; return; }
+  const pct = q.allowance_minutes > 0 ? Math.min(100, (q.used_minutes / q.allowance_minutes) * 100) : 100;
+  box.className = "usage" + (q.blocked ? " out" : pct > 80 ? " low" : "");
+  box.innerHTML = `<div class="meter-row"><span>${icon("clock")} ${q.blocked ? "Limit reached" : `${esc(fmtMin(q.left_minutes))} left`}</span><span class="muted">resets in ${esc(untilText(q.resets_at))}</span></div>
+    <div class="meter" role="progressbar" aria-label="Usage today" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}"><span style="width:${pct}%"></span></div>
+    <div class="meter-row muted"><span>${esc(fmtMin(q.used_minutes))} of ${esc(fmtMin(q.allowance_minutes))}${q.bonus_minutes ? ` · +${esc(fmtMin(q.bonus_minutes))} bonus` : ""}</span></div>`;
+}
+async function logout() { try { await api("/api/auth/logout", {}); } catch { /* ignore */ } location.replace("/"); }
+function setupHosted() {
+  document.body.classList.add("hosted");
+  ["routines", "settings", "developer"].forEach((p) => { const a = $(`.nav a[data-page="${p}"]`); if (a) a.remove(); });
+  const nav = $(".nav");
+  const navHtml = `<a href="#/account" data-page="account"><span data-icon="user"></span>Account</a>` +
+    (state.me?.role === "admin" ? `<a href="#/admin" data-page="admin"><span data-icon="shield"></span>Admin</a>` : "");
+  const help = $("#helpLink");
+  if (help) help.insertAdjacentHTML("beforebegin", navHtml); else nav.insertAdjacentHTML("beforeend", navHtml);
+  $(".side-foot").insertAdjacentHTML("beforebegin", `<div class="usage" id="usageMeter" aria-live="polite"></div>`);
+  $(".side-foot").insertAdjacentHTML("afterbegin", `<button class="linkish" id="logoutBtn">Sign out ${esc(state.me?.username || "")}</button> · `);
+  $("#logoutBtn").onclick = logout;
+  hydrateIcons($(".sidebar"));
+  drawMeter();
+  setInterval(refreshMe, 30000);
+}
+
+PAGES.account = async () => {
+  await refreshMe();
+  const q = state.quota || {}, u = state.me || {};
+  const root = page("Account", `Signed in as <b>${esc(u.username)}</b> (${esc(u.role)}). Your chats, memory and files are private to you.`, `
+    <div class="card"><h3>${icon("clock")} Usage this period</h3><div id="acctMeter"></div>
+      <p class="muted small">Usage time counts while the AI is working for you (model replies and tool runs), not while you read, type or approve.
+      It resets ${esc(resetText(q.resets_at))}.${q.request_cap ? ` Request cap: ${q.requests}/${q.request_cap}.` : ""}${q.token_cap ? ` Token cap (estimated): ${q.tokens.toLocaleString()}/${q.token_cap.toLocaleString()}.` : ""}</p></div>
+    <div class="card"><h3>${icon("folder")} Limits</h3><p class="muted small">Uploads up to ${esc(state.limits?.max_upload_mb)} MB · storage ${esc(state.limits?.storage_mb)} MB · ${esc(state.limits?.max_tasks)} runs at a time.
+      On this shared server the agent can research the web and work on Office, archive and data files in your own workspace. It can't run shell commands or control a computer.</p></div>
+    <div class="card"><h3>${icon("wrench")} Advanced (for developers)</h3><p class="muted small">${BRAND_SHORT} picks the right tools and skills for each task by itself. Look under the hood here.</p>
+      <div class="row"><a class="btn sm" href="#/tools">${icon("wrench")} Tools</a><a class="btn sm" href="#/skills">${icon("book")} Skills</a></div></div>
+    <div class="card"><h3>${icon("monitor")} My devices</h3>
+      <p class="muted small">Apps (Windows, Mac, Linux, phone, VS Code) and browsers signed in to this account. They all see the same chats, files and usage time. Sign out any you don't recognise.</p>
+      <div class="tbl-wrap"><table class="tbl small" id="devList"></table></div></div>
+    <div class="card"><h3>${icon("lock")} Change password</h3><form id="pwForm" class="stack">
+      <input class="input" type="password" name="current" placeholder="Current password" autocomplete="current-password" required>
+      <input class="input" type="password" name="new" placeholder="New password (12+ characters, not a common one)" autocomplete="new-password" required>
+      <div class="row"><button class="btn primary">Change password</button></div></form></div>`);
+  const m = $("#usageMeter"); if (m) $("#acctMeter").innerHTML = m.innerHTML;
+  const loadDevices = async () => {
+    let d; try { d = await api("/api/devices"); } catch { return; }
+    const box = $("#devList"); if (!box) return;
+    box.innerHTML = `<thead><tr><th>Device</th><th>Signed in</th><th>Last used</th><th></th></tr></thead><tbody>${d.devices.map((x) => `<tr>
+      <td><b>${esc(x.name)}</b>${x.id === d.current ? ' <span class="pill on">this one</span>' : ""}<div class="muted small">${esc(x.kind === "app" ? `${x.platform || "app"} app` : "browser")}${x.last_ip ? ` · ${esc(x.last_ip)}` : ""}</div></td>
+      <td class="muted small">${esc(timeAgo(x.created))}</td><td class="muted small">${esc(timeAgo(x.last_seen))}</td>
+      <td>${x.id === d.current ? "" : `<button class="btn sm danger" data-dev="${esc(x.id)}" data-name="${esc(x.name)}">Sign out</button>`}</td></tr>`).join("") || '<tr><td colspan="4" class="muted">No other devices.</td></tr>'}</tbody>`;
+    $$("[data-dev]", box).forEach((b) => b.onclick = async () => {
+      if (!(await confirmDialog(`Sign out "${b.dataset.name}"? It will need the password again.`, { ok: "Sign out" }))) return;
+      try { await api(`/api/devices/${b.dataset.dev}`, undefined, "DELETE"); toast("Signed out"); loadDevices(); } catch (err) { toast(err.message, "bad"); }
+    });
+  };
+  loadDevices();
+  $("#pwForm", root).onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try { await api("/api/auth/password", { current: f.get("current"), new: f.get("new") }); toast("Password changed - other sessions and apps were signed out"); setTimeout(() => location.reload(), 900); }
+    catch (err) { toast(err.message, "bad"); }
+  };
+};
+
+PAGES.admin = async () => {
+  if (state.me?.role !== "admin") { page("Admin", "Admins only.", ""); return; }
+  const root = page("Admin", "Users, usage limits, bonus time, invites and the audit log for this hosted server.", `
+    <div class="card"><h3>${icon("settings")} Defaults</h3><form id="admSet" class="grid-form"></form></div>
+    <div class="card"><h3>${icon("user")} Users</h3><div class="tbl-wrap"><table class="tbl" id="admUsers"></table></div>
+      <details class="mt"><summary>Add a user</summary><form id="admNew" class="grid-form">
+        <input class="input" name="username" placeholder="username" required><input class="input" name="password" type="password" placeholder="temporary password (10+)" required autocomplete="new-password">
+        <input class="input" name="quota" type="number" min="0" step="1" placeholder="minutes (blank = default)"><select class="input" name="role"><option value="user">user</option><option value="admin">admin</option></select>
+        <button class="btn primary">Create</button></form></details></div>
+    <div class="card"><h3>${icon("key")} Invite codes</h3><form id="admInv" class="grid-form">
+        <label>Label<input class="input" name="label" placeholder="e.g. classmates"></label><label>Uses<input class="input" name="uses" type="number" min="1" max="1000" value="5"></label>
+        <label>Valid for (days)<input class="input" name="days" type="number" min="1" max="365" value="7"></label><button class="btn primary">Create invite</button></form>
+      <div id="admCode"></div><div id="admInvites" class="muted small"></div></div>
+    <div class="card"><h3>${icon("monitor")} Signed-in apps</h3><p class="muted small">Every app signed in to this server. Sign one out if a device is lost or someone shouldn't have it.</p>
+      <div class="tbl-wrap"><table class="tbl small" id="admDevices"></table></div></div>
+    <div class="card"><h3>${icon("activity")} Usage log</h3><div class="tbl-wrap"><table class="tbl small" id="admUsage"></table></div></div>
+    <div class="card"><h3>${icon("shield")} Audit log</h3><div class="tbl-wrap"><table class="tbl small" id="admAudit"></table></div></div>`);
+  const ts = (t) => new Date(t * 1000).toLocaleString([], { dateStyle: "short", timeStyle: "short" });
+  const load = async () => {
+    const [u, inv, us, au, dv] = await Promise.all([api("/api/admin/users"), api("/api/admin/invites"), api("/api/admin/usage?limit=40"), api("/api/admin/audit?limit=40"), api("/api/admin/devices")]);
+    $("#admDevices").innerHTML = `<thead><tr><th>User</th><th>Device</th><th>Last used</th><th></th></tr></thead><tbody>${dv.devices.map((x) => `<tr><td>${esc(x.user)}</td>
+      <td><b>${esc(x.name)}</b><div class="muted small">${esc(x.platform || "app")}${x.last_ip ? ` · ${esc(x.last_ip)}` : ""} · since ${esc(ts(x.created))}</div></td><td class="muted small">${esc(timeAgo(x.last_seen))}</td>
+      <td><button class="btn sm danger" data-adev="${esc(x.id)}" data-name="${esc(x.user + " / " + x.name)}">Sign out</button></td></tr>`).join("") || '<tr><td colspan="4" class="muted">No apps signed in yet.</td></tr>'}</tbody>`;
+    $$("[data-adev]", root).forEach((b) => b.onclick = async () => {
+      if (!(await confirmDialog(`Sign out ${b.dataset.name}?`, { ok: "Sign out" }))) return;
+      try { await api(`/api/admin/devices/${b.dataset.adev}`, undefined, "DELETE"); toast("Device signed out"); load(); } catch (err) { toast(err.message, "bad"); }
+    });
+    const st = u.settings;
+    $("#admSet").innerHTML = `
+      <label>Default minutes / period<input class="input" name="default_quota_minutes" type="number" min="0" step="1" value="${st.default_quota_minutes}"></label>
+      <label>Period<select class="input" name="period_days"><option value="1" ${st.period_days == 1 ? "selected" : ""}>daily</option><option value="7" ${st.period_days == 7 ? "selected" : ""}>weekly</option></select></label>
+      <label>Resets at (UTC hour)<input class="input" name="reset_hour" type="number" min="0" max="23" value="${st.reset_hour}"></label>
+      <label>Sign-up<select class="input" name="signup">${["open", "invite", "closed"].map((m) => `<option ${st.signup === m ? "selected" : ""}>${m}</option>`).join("")}</select></label>
+      <label>AI requests cap (0 = none)<input class="input" name="default_request_cap" type="number" min="0" value="${st.default_request_cap}"></label>
+      <label>Storage per user (MB)<input class="input" name="storage_mb" type="number" min="0" value="${st.storage_mb}"></label>
+      <button class="btn primary">Save defaults</button>`;
+    $("#admUsers").innerHTML = `<thead><tr><th>User</th><th>Status</th><th>Used / allowance</th><th>Resets</th><th>Actions</th></tr></thead><tbody>${u.users.map((x) => {
+      const q = x.quota; const pct = q.unlimited ? 0 : Math.min(100, q.allowance_minutes ? q.used_minutes / q.allowance_minutes * 100 : 100);
+      return `<tr data-id="${esc(x.id)}" data-name="${esc(x.username)}"><td><b>${esc(x.username)}</b><div class="muted small">${esc(x.role)}${x.running_tasks ? ` · ${x.running_tasks} running` : ""}${x.last_login ? ` · seen ${esc(timeAgo(x.last_login))}` : ""}</div></td>
+        <td>${statusPill(x.status === "active" ? (q.blocked ? "limit" : "active") : "suspended")}</td>
+        <td>${q.unlimited ? "unlimited" : `${esc(fmtMin(q.used_minutes))} / ${esc(fmtMin(q.allowance_minutes))}${q.bonus_minutes ? ` <span class="muted">(+${esc(fmtMin(q.bonus_minutes))})</span>` : ""}`}
+          ${q.unlimited ? "" : `<div class="meter sm${q.blocked ? " out" : ""}"><span style="width:${pct}%"></span></div>`}<div class="muted small">${x.quota_minutes == null ? "default quota" : `custom ${x.quota_minutes} min`} · ${q.requests} requests</div></td>
+        <td class="muted small">${esc(untilText(q.resets_at))}</td>
+        <td class="actions"><button class="btn sm" data-a="bonus">+ Bonus</button><button class="btn sm" data-a="quota">Quota</button><button class="btn sm" data-a="reset">Reset</button>
+          ${x.id === state.me.id ? "" : `<button class="btn sm" data-a="${x.status === "active" ? "suspend" : "unsuspend"}">${x.status === "active" ? "Suspend" : "Unsuspend"}</button><button class="btn sm danger" data-a="delete">Delete</button>`}</td></tr>`;
+    }).join("")}</tbody>`;
+    $("#admInvites").innerHTML = inv.invites.length ? "Active invites: " + inv.invites.map((i) => `${esc(i.label)} (${i.uses_left} left, until ${esc(ts(i.expires))}) <button class="linkish" data-inv="${esc(i.id)}">revoke</button>`).join(" · ") : "No active invites.";
+    $("#admUsage").innerHTML = `<thead><tr><th>When</th><th>User</th><th>Kind</th><th>Seconds</th><th>Detail</th></tr></thead><tbody>${us.usage.map((r) => `<tr><td>${esc(ts(r.ts))}</td><td>${esc(r.user)}</td><td>${esc(r.kind)}</td><td>${r.seconds}</td><td>${esc(r.detail)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">No usage yet.</td></tr>'}</tbody>`;
+    $("#admAudit").innerHTML = `<thead><tr><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr></thead><tbody>${au.audit.map((r) => `<tr><td>${esc(ts(r.ts))}</td><td>${esc(r.actor)}</td><td>${esc(r.action)}</td><td>${esc(r.target)}</td><td class="muted">${esc(r.detail)}</td></tr>`).join("")}</tbody>`;
+    $$("[data-inv]", root).forEach((b) => b.onclick = async () => { await api(`/api/admin/invites/${b.dataset.inv}`, undefined, "DELETE"); toast("Invite revoked"); load(); });
+  };
+  $("#admSet").onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    const body = { default_quota_minutes: +f.get("default_quota_minutes"), period_days: +f.get("period_days"), reset_hour: +f.get("reset_hour"), signup: f.get("signup"), default_request_cap: +f.get("default_request_cap"), storage_mb: +f.get("storage_mb") };
+    try { await api("/api/admin/settings", body, "PUT"); toast("Defaults saved"); load(); refreshMe(); } catch (err) { toast(err.message, "bad"); }
+  };
+  $("#admNew").onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try { await api("/api/admin/users", { username: f.get("username"), password: f.get("password"), role: f.get("role"), quota_minutes: f.get("quota") === "" ? null : +f.get("quota") }); e.target.reset(); toast("User created. They must choose a new password when they sign in."); load(); }
+    catch (err) { toast(err.message, "bad"); }
+  };
+  $("#admInv").onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try {
+      const r = await api("/api/admin/invites", { label: f.get("label"), uses: +f.get("uses"), days: +f.get("days") });
+      const link = `${location.origin}/?invite=${encodeURIComponent(r.code)}`;
+      $("#admCode").innerHTML = `<div class="note ok">Invite code (shown once): <code>${esc(r.code)}</code> · link: <code>${esc(link)}</code> <button class="btn sm" id="cpInv">Copy link</button></div>`;
+      $("#cpInv").onclick = (ev) => copyText(link, ev.currentTarget); load();
+    } catch (err) { toast(err.message, "bad"); }
+  };
+  $("#admUsers").onclick = async (e) => {
+    const b = e.target.closest("button[data-a]"); if (!b) return;
+    const tr = b.closest("tr"), id = tr.dataset.id, name = tr.dataset.name, a = b.dataset.a;
+    try {
+      if (a === "bonus") {
+        const v = await promptDialog(`Bonus minutes for ${name} (until the period ends)`, "30", { ok: "Give bonus" });
+        if (!v) return; await api(`/api/admin/users/${id}/bonus`, { minutes: +v }); toast(`Gave ${name} ${v} bonus minutes`);
+      } else if (a === "quota") {
+        const v = await promptDialog(`Minutes per period for ${name} (number, "default" or "unlimited")`, "60", { ok: "Set quota" });
+        if (!v) return;
+        const body = v === "unlimited" ? { unlimited: true } : v === "default" ? { default_quota: true, unlimited: false } : { quota_minutes: +v, unlimited: false };
+        await api(`/api/admin/users/${id}`, body, "PATCH"); toast(`Quota for ${name} updated`);
+      } else if (a === "reset") {
+        await api(`/api/admin/users/${id}/reset`, {}); toast(`Usage reset for ${name}`);
+      } else if (a === "suspend" || a === "unsuspend") {
+        await api(`/api/admin/users/${id}`, { status: a === "suspend" ? "suspended" : "active" }, "PATCH"); toast(`${name} ${a}ed`);
+      } else if (a === "delete") {
+        if (!(await confirmDialog(`Delete ${name} and all their chats and files?`))) return;
+        await api(`/api/admin/users/${id}`, undefined, "DELETE"); toast(`Deleted ${name}`);
+      }
+      load();
+    } catch (err) { toast(err.message, "bad"); }
+  };
+  await load();
+};
+
+PAGES.tasks = async () => {
+  const root = page("Tasks", "Every agent run in this session, live. Runs keep going if you switch chats.", '<div id="taskList"></div>');
+  const draw = async () => {
+    if (!$("#taskList")) return clearInterval(state.pageTimer);
+    let tasks; try { tasks = (await api("/api/tasks")).tasks; } catch { return; }
+    const list = $("#taskList"); if (!list) return;
+    if (!tasks.length) { list.innerHTML = '<div class="card muted">No tasks yet. Start an agent run from a chat.</div>'; return; }
+    list.innerHTML = tasks.slice().reverse().map((t) => `<div class="card"><h3>${statusPill(t.status)}<span>${esc(t.title || "task")}</span></h3>
+      <div class="row muted" style="font-size:12.5px"><span>${esc(t.source)}</span>·<span>${t.steps} step${t.steps === 1 ? "" : "s"}</span>·<span>${timeAgo(t.created)}</span>
+      ${t.result?.provider ? `·<span>${esc(t.result.provider)}</span>` : ""}${t.pending ? `·<span class="pill waiting_approval">waiting on ${esc(t.pending.name)}</span>` : ""}
+      <span style="flex:1"></span>${t.conversation_id ? `<a class="btn sm" href="#/c/${esc(t.conversation_id)}">Open chat</a>` : ""}
+      ${["running", "waiting_approval", "queued"].includes(t.status) ? `<button class="btn sm danger" data-stop="${esc(t.id)}">${icon("stop")} Stop</button>` : ""}</div>
+      ${t.result?.text && t.status !== "running" ? `<details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Result</summary><div style="margin-top:6px" class="res"></div></details>` : ""}</div>`).join("");
+    tasks.slice().reverse().forEach((t, i) => { const r = $$(".card", list)[i]?.querySelector(".res"); if (r) r.appendChild(renderMarkdown(t.result.text)); });
+    $$("[data-stop]", list).forEach((b) => b.onclick = async () => { await api(`/api/tasks/${b.dataset.stop}/cancel`, {}).catch((e) => toast(e.message, "bad")); toast("Stop requested"); draw(); });
+  };
+  await draw();
+  state.pageTimer = setInterval(() => { if (!$("details[open]", $("#taskList") || document)) draw(); }, 2000);
+};
+
+PAGES.memory = async () => {
+  const root = page("Memory", `Facts ${BRAND_SHORT} keeps between chats, plus a journal of what it did. Stored locally in SQLite.`,
+    `<form class="card" id="factForm"><div class="row"><input class="input" name="text" placeholder="e.g. I live in Birmingham and prefer metric units" aria-label="New fact" required maxlength="500" style="flex:1;min-width:200px">
+      <input class="input" name="tags" placeholder="tags (optional)" aria-label="Tags" style="width:160px"><button class="btn primary">${icon("plus")} Remember</button></div></form>
+     <div class="toolbar"><b>Facts</b><label class="auto-mem muted" style="font-size:13px;display:flex;gap:6px;align-items:center;margin-left:12px" title="Learn your name, preferences, likes and work from what you say. Passwords, keys, card numbers and e-mail addresses are never saved."><input type="checkbox" id="autoMem"> Learn from my messages</label><span class="spacer"></span><input class="input" id="factFilter" type="search" placeholder="Filter facts" aria-label="Filter facts" style="width:200px"></div>
+     <div id="facts"></div><div class="toolbar" style="margin-top:22px"><b>Journal</b></div><div class="timeline" id="journal"></div>`);
+  let facts = [];
+  const drawFacts = () => {
+    const q = $("#factFilter").value.toLowerCase();
+    const f = facts.filter((x) => !q || (x.text + " " + x.tags).toLowerCase().includes(q));
+    $("#facts").innerHTML = f.length ? f.map((x) => `<div class="card"><div class="row"><span style="flex:1">${esc(x.text)}</span>${x.tags ? x.tags.split(",").filter(Boolean).map((t) => `<span class="pill${t.trim() === "auto" ? " done" : ""}" ${t.trim() === "auto" ? 'title="Learnt automatically from your messages"' : ""}>${esc(t.trim())}</span>`).join("") : ""}
+      <span class="muted" style="font-size:12px">${timeAgo(x.updated || x.created)}</span><button class="icon-btn sm" data-edit="${x.id}" aria-label="Edit this fact" title="Edit">${icon("edit")}</button><button class="icon-btn sm" data-forget="${x.id}" aria-label="Forget this fact" title="Forget">${icon("trash")}</button></div></div>`).join("")
+      : `<div class="card muted">${facts.length ? "No facts match." : "Nothing remembered yet. Add a fact above or tell the agent \"remember that…\"."}</div>`;
+    $$("[data-edit]").forEach((b) => b.onclick = async () => {
+      const cur = facts.find((x) => String(x.id) === b.dataset.edit); if (!cur) return;
+      const v = prompt("Edit this fact", cur.text);
+      if (v == null || !v.trim() || v.trim() === cur.text) return;
+      try { await api(`/api/memory/${cur.id}`, { text: v.trim() }, "PUT"); toast("Updated"); load(); } catch (err) { toast(err.message, "bad"); }
+    });
+    $$("[data-forget]").forEach((b) => b.onclick = async () => {
+      if (!(await confirmDialog("Forget this fact?", { ok: "Forget" }))) return;
+      await api(`/api/memory/${b.dataset.forget}`, undefined, "DELETE"); toast("Forgotten"); load();
+    });
+  };
+  const load = async () => {
+    const d = await api("/api/memory"); facts = d.facts; drawFacts();
+    $("#journal").innerHTML = d.journal.length ? d.journal.map((j) => `<div class="ev"><div class="when">${fmtTime(j.ts)} · ${esc(j.kind)}</div><div>${esc(j.text)}</div></div>`).join("") : '<p class="muted">No journal entries yet.</p>';
+  };
+  $("#factFilter").oninput = drawFacts;
+  try {
+    const st = await api("/api/settings"); $("#autoMem").checked = st.auto_memory !== false;
+    if (document.body.classList.contains("hosted")) $("#autoMem").disabled = true;
+  } catch { $(".auto-mem").hidden = true; }
+  $("#autoMem").onchange = async (e) => { if (await saveSetting({ auto_memory: e.target.checked })) toast(e.target.checked ? "I'll learn from your messages" : "Automatic memory is off"); else e.target.checked = !e.target.checked; };
+  $("#factForm").onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try { await api("/api/memory", { text: f.get("text"), tags: f.get("tags") || "" }); e.target.reset(); toast("Remembered"); load(); }
+    catch (err) { toast(err.message, "bad"); }
+  };
+  await load();
+};
+
+PAGES.routines = async () => {
+  page("Routines", "Prompts the agent runs on a schedule while the server is up. Risky steps are auto-denied in routines, so they stay read-only.",
+    `<form class="card" id="rtForm"><h3>${icon("plus")} New routine</h3>
+      <div class="row"><label class="field" style="flex:1;min-width:140px"><span>Name</span><input class="input" name="name" required pattern="[A-Za-z0-9_\\-]{1,40}" placeholder="morning-news"></label>
+      <label class="field" style="width:200px"><span>Schedule</span><input class="input" name="schedule" required placeholder="every 1h  or  0 8 * * *"></label></div>
+      <label class="field"><span>Prompt</span><textarea class="input" name="prompt" rows="2" required placeholder="Search the web for today's top 3 AI stories and summarise them"></textarea></label>
+      <div class="row"><button class="btn primary">Create routine</button><span class="muted" style="font-size:12px">Schedules: <code>every 30m</code>, <code>every 2h</code>, <code>every 1d</code> or a 5-field cron like <code>0 8 * * *</code>.</span></div></form>
+     <div id="rtStatus" class="muted" style="margin-bottom:8px"></div><div id="rtList"></div>`);
+  const load = async () => {
+    const d = await api("/api/routines");
+    $("#rtStatus").innerHTML = d.scheduler ? `${statusPill("on")} Scheduler running` : `${statusPill("off")} Scheduler not running (it starts with <code>mewlith serve</code>)`;
+    $("#rtList").innerHTML = d.routines.length ? d.routines.map((r) => `<div class="card" data-name="${esc(r.name)}"><h3>${esc(r.name)} ${statusPill(r.enabled ? "on" : "off")}<code class="muted">${esc(r.schedule)}</code></h3>
+      <div style="margin-bottom:8px">${esc(r.prompt)}</div>
+      ${r.last_run ? `<details><summary class="muted" style="cursor:pointer;font-size:12.5px">Last run ${timeAgo(r.last_run)} ${statusPill(r.last_status || "done")}</summary><div class="res" style="margin-top:6px"></div></details>` : '<div class="muted" style="font-size:12.5px">Never run yet</div>'}
+      <div class="row" style="margin-top:10px"><button class="btn sm primary" data-a="run">${icon("play")} Run now</button><button class="btn sm" data-a="toggle">${icon(r.enabled ? "pause" : "play")} ${r.enabled ? "Pause" : "Resume"}</button>
+      <button class="btn sm" data-a="edit">${icon("edit")} Edit</button><button class="btn sm danger" data-a="del">${icon("trash")} Delete</button></div></div>`).join("")
+      : '<div class="card muted">No routines yet.</div>';
+    d.routines.forEach((r) => { const c = $(`.card[data-name="${CSS.escape(r.name)}"] .res`); if (c && r.last_result) c.appendChild(renderMarkdown(r.last_result)); });
+    $$("#rtList [data-a]").forEach((b) => b.onclick = () => act(d.routines.find((r) => r.name === b.closest(".card").dataset.name), b.dataset.a));
+  };
+  const act = async (r, a) => {
+    const n = encodeURIComponent(r.name);
+    try {
+      if (a === "run") { const t = await api(`/api/routines/${n}/run`, {}); toast(`Started ${r.name}`); watchRoutine(t.task_id, load); }
+      if (a === "toggle") { await api(`/api/routines/${n}`, { enabled: !r.enabled }, "PATCH"); toast(r.enabled ? "Paused" : "Resumed"); load(); }
+      if (a === "del" && (await confirmDialog(`Delete routine "${r.name}"?`))) { await api(`/api/routines/${n}`, undefined, "DELETE"); toast("Deleted"); load(); }
+      if (a === "edit") openModal(`<h3>Edit ${esc(r.name)}</h3><form><label class="field"><span>Schedule</span><input class="input" name="schedule" value="${esc(r.schedule)}" required></label>
+        <label class="field"><span>Prompt</span><textarea class="input" name="prompt" rows="4" required>${esc(r.prompt)}</textarea></label>
+        <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save</button></div></form>`, {
+        label: "Edit routine",
+        onMount: (m, close) => {
+          $("[data-x]", m).onclick = close;
+          $("form", m).onsubmit = async (e) => {
+            e.preventDefault(); const f = new FormData(e.target);
+            try { await api(`/api/routines/${n}`, { schedule: f.get("schedule"), prompt: f.get("prompt") }, "PATCH"); close(); toast("Saved"); load(); }
+            catch (err) { toast(err.message, "bad"); }
+          };
+        },
+      });
+    } catch (e) { toast(e.message, "bad"); }
+  };
+  $("#rtForm").onsubmit = async (e) => {
+    e.preventDefault(); const f = new FormData(e.target);
+    try { await api("/api/routines", { name: f.get("name"), schedule: f.get("schedule"), prompt: f.get("prompt") }); e.target.reset(); toast("Routine created"); load(); }
+    catch (err) { toast(err.message, "bad"); }
+  };
+  await load();
+};
+async function watchRoutine(tid, reload) {
+  for (let i = 0; i < 400; i++) {
+    await sleep(1500);
+    let t; try { t = await api(`/api/tasks/${tid}?since=100000`); } catch { return; }
+    if (!["running", "queued", "waiting_approval"].includes(t.status)) {
+      toast(`Routine finished: ${t.status}`, t.status === "done" ? "" : "bad");
+      if (location.hash === "#/routines") reload();
+      return;
+    }
+  }
+}
+
+const STATUS_LABEL = { live: "live-tested", unit: "unit-tested", untested: "untested" };
+const STATUS_TITLE = { live: "Run end-to-end against the real app or service", unit: "Covered by automated tests; not run against the real app", untested: "Written from official docs; not run (app not available to test)" };
+function reqChips(s) {
+  if (!s.checks?.length) return "";
+  const chip = (c) => `<span class="req ${c.ok ? "ok" : c.optional ? "opt" : "miss"}" title="${esc(c.kind)}${c.optional ? " (optional)" : ""}: ${c.ok ? "available" : "not set up"}">${c.ok ? "✓" : c.optional ? "○" : "✗"} ${esc(c.name)}</span>`;
+  return `<div class="reqs">${s.ready ? statusPill("ready") : '<span class="pill off">needs setup</span>'} ${s.checks.map(chip).join("")}</div>`;
+}
+
+PAGES.skills = async () => {
+  page("Skills (advanced)", "SKILL.md playbooks the agent loads by itself when a task matches. Bundled skills are read-only; customise one to make your own copy.",
+    `<div class="toolbar"><input class="input" id="skFilter" type="search" placeholder="Filter skills" aria-label="Filter skills" style="width:220px"><span class="spacer"></span><button class="btn primary" id="skNew">${icon("plus")} New skill</button></div><div class="grid" id="skList"></div>`);
+  let skills = [];
+  const draw = () => {
+    const q = $("#skFilter").value.toLowerCase();
+    const f = skills.filter((s) => !q || (s.name + s.description + (s.category || "")).toLowerCase().includes(q));
+    $("#skList").innerHTML = f.map((s) => `<div class="card" data-name="${esc(s.name)}"><h3>${icon("book")}${esc(s.name)} ${statusPill(s.bundled ? "bundled" : "yours")} ${s.status ? `<span class="pill st-${esc(s.status)}" title="${esc(STATUS_TITLE[s.status] || "")}">${esc(STATUS_LABEL[s.status] || s.status)}</span>` : ""}</h3>
+      <div class="muted" style="font-size:13px;margin-bottom:8px">${esc(s.description)}</div>
+      ${reqChips(s)}
+      <div class="row"><button class="btn sm" data-a="view">View</button><button class="btn sm" data-a="edit">${icon("edit")} ${s.bundled ? "Customise" : "Edit"}</button>${s.bundled ? "" : `<button class="btn sm danger" data-a="del">${icon("trash")}</button>`}</div></div>`).join("") || '<div class="card muted">No skills match.</div>';
+    $$("#skList [data-a]").forEach((b) => b.onclick = async () => {
+      const name = b.closest(".card").dataset.name;
+      if (b.dataset.a === "del") {
+        if (!(await confirmDialog(`Delete skill "${name}"?`))) return;
+        try { await api(`/api/skills/${encodeURIComponent(name)}`, undefined, "DELETE"); toast("Deleted"); load(); } catch (e) { toast(e.message, "bad"); }
+        return;
+      }
+      const s = await api(`/api/skills/${encodeURIComponent(name)}`);
+      if (b.dataset.a === "view") {
+        openModal(`<h3>${icon("book")} ${esc(s.name)}</h3><div class="md-wrap" style="max-height:60vh;overflow:auto"></div><div class="row"><button class="btn primary" data-x>Close</button></div>`,
+          { label: s.name, onMount: (m, close) => { $(".md-wrap", m).appendChild(renderMarkdown(s.body)); $("[data-x]", m).onclick = close; } });
+      } else editSkill(s);
+    });
+  };
+  const load = async () => { skills = (await api("/api/skills")).skills; draw(); };
+  $("#skFilter").oninput = draw;
+  $("#skNew").onclick = () => editSkill(null);
+  function editSkill(s) {
+    const body = s ? s.body : "# My skill\n\nWhen the user asks for …, do this:\n\n1. …\n2. …\n";
+    openModal(`<h3>${s ? (s.bundled ? "Customise " : "Edit ") + esc(s.name) : "New skill"}</h3><form>
+      <label class="field"><span>Name (lowercase, dashes)</span><input class="input" name="name" value="${esc(s?.name || "")}" ${s ? "readonly" : ""} required pattern="[a-z0-9][a-z0-9\\-]{0,59}"></label>
+      <label class="field"><span>Description: when should the agent use it?</span><input class="input" name="description" value="${esc(s?.description || "")}" required maxlength="300"></label>
+      <label class="field"><span>SKILL.md body (markdown)</span><textarea class="input mono" name="body" rows="14" required>${esc(body)}</textarea></label>
+      <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save skill</button></div></form>`, {
+      label: "Edit skill",
+      onMount: (m, close) => {
+        $("[data-x]", m).onclick = close;
+        $("form", m).onsubmit = async (e) => {
+          e.preventDefault(); const f = new FormData(e.target);
+          try { await api(`/api/skills/${encodeURIComponent(f.get("name"))}`, { body: f.get("body"), description: f.get("description") }, "PUT"); close(); toast("Skill saved"); load(); }
+          catch (err) { toast(err.message, "bad"); }
+        };
+      },
+    });
+  }
+  await load();
+};
+
+PAGES.tools = async () => {
+  page("Tools (advanced)", `For developers: the building blocks behind the assistant. You never pick these yourself, ${BRAND_SHORT} chooses the few each task needs. <b>safe</b> runs on its own, <b>risky</b> asks you first (unless approvals are set to auto), <b>blocked</b> never runs.`, '<div id="tlList"></div>');
+  const d = await api("/api/agent/info");
+  const groups = {};
+  d.tools.filter((t) => !t.hidden).forEach((t) => (groups[t.group || "other"] ||= []).push(t));
+  $("#tlList").innerHTML = `<div class="card"><dl class="kv" style="margin:0"><dt>Approvals</dt><dd>${statusPill(d.approval_mode)}</dd><dt>Sandbox</dt><dd>${esc(d.sandbox)}</dd><dt>Workspace</dt><dd><code data-copy="" data-copy-label="workspace folder path">${esc(d.workspace)}</code></dd></dl></div>` +
+    Object.entries(groups).map(([g, ts]) => `<div class="toolbar" style="margin-top:16px"><b style="text-transform:capitalize">${esc(g)}</b><span class="muted">${ts.length}</span></div>
+    <div class="grid">${ts.map((t) => `<div class="card"><h3>${icon(TOOL_ICONS[t.name] || "wrench")}<code>${esc(t.name)}</code>${statusPill(t.level)}</h3><div class="muted" style="font-size:13px">${esc(t.description)}</div></div>`).join("")}</div>`).join("") +
+    (d.mcp_errors?.length ? `<div class="card" style="margin-top:12px"><h3>${icon("alert")} MCP errors</h3><pre>${esc(d.mcp_errors.join("\n"))}</pre></div>` : "") +
+    '<div id="svcList"></div><div id="appList"></div>';
+  try {
+    const sv = (await api("/api/services")).services;
+    $("#svcList").innerHTML = `<div class="toolbar" style="margin-top:16px"><b>Services (service_api)</b><span class="muted">GET is safe, everything else asks first. GitHub and GitLab use the account you connect in Developer Studio (kept in your computer's password store); other tokens come from .env or this tab's keys.</span></div>
+      <div class="grid">${sv.map((x) => `<div class="card"><h3>${icon("globe")}${esc(x.name)} ${x.configured ? statusPill("on") : x.public_reads ? '<span class="pill">public reads</span>' : '<span class="pill off">no token</span>'} <span class="pill st-${esc(x.status)}">${esc(STATUS_LABEL[x.status] || x.status)}</span></h3><div class="muted" style="font-size:13px">Token: <code>${esc(x.env.join(" or "))}</code> · <a href="${esc(x.docs)}" target="_blank" rel="noopener">API docs</a></div></div>`).join("")}</div>`;
+  } catch { /* optional */ }
+  try {
+    const ap = (await api("/api/apps")).apps;
+    const inst = ap.filter((a) => a.installed).length;
+    $("#appList").innerHTML = `<div class="toolbar" style="margin-top:16px"><b>Local apps</b><span class="muted">${inst} of ${ap.length} found on this computer. Every app call asks first.</span></div>
+      <div class="grid">${ap.map((a) => `<div class="card"><h3>${icon("cpu")}${esc(a.name)} ${a.installed ? statusPill("on") : '<span class="pill">not found</span>'} <span class="pill st-${esc(a.status)}">${esc(STATUS_LABEL[a.status] || a.status)}</span></h3><div class="muted" style="font-size:13px"><code>${esc(a.id)}</code> · ${esc(a.category)}${a.script ? " · scripts: " + esc(a.script) : ""}${a.note ? "<br>" + esc(a.note) : ""}</div></div>`).join("")}</div>`;
+  } catch { /* only on this computer */ }
+};
+
+PAGES.files = async () => {
+  page("Files", `Your ${BRAND_SHORT} workspace. Upload Office files, PDFs, CSV/JSON/YAML data, logs and ZIP/tar archives (for example WordPress plugins and themes) for the agent; preview, extract, re-pack and download what it made. Uploads are checked (size, zip-slip, symlinks, zip bombs, XXE) and macros are never run.`,
+    `<div class="toolbar"><span id="fBreadcrumb" class="muted"></span><span style="flex:1"></span>
+      <input type="file" id="fUpload" multiple hidden accept=".docx,.doc,.odt,.rtf,.xlsx,.xls,.ods,.csv,.tsv,.pptx,.ppt,.odp,.pdf,.md,.txt,.log,.json,.jsonl,.yaml,.yml,.toml,.xml,.parquet,.sqlite,.db,.zip,.tar,.gz,.tgz,.bz2,.xz,.7z,.rar,image/*">
+      <button class="btn" id="fRefresh">${icon("refresh")} Refresh</button>
+      <button class="btn primary" id="fUploadBtn">${icon("upload")} Upload</button></div>
+     <div id="fNote" class="muted" style="font-size:13px;margin:6px 0 12px"></div><div class="grid files-grid" id="fList"></div>`);
+  const focus = sessionStorage.getItem("mewlith_focus_file");
+  sessionStorage.removeItem("mewlith_focus_file");
+  let dir = focus ? (focus.includes("/") ? focus.split("/").slice(0, -1).join("/") : ".") : (sessionStorage.getItem("mewlith_files_dir") || ".");
+  const fmt = (n) => n == null ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+  const prevUrl = (p) => `/api/files/preview?path=${encodeURIComponent(p)}&page=1`;
+  const dlUrl = (p) => `/api/files/download?path=${encodeURIComponent(p)}`;
+  async function draw() {
+    let d;
+    try { d = await api(`/api/files?dir=${encodeURIComponent(dir)}`); }
+    catch (e) { if (dir !== ".") { dir = "."; return draw(); } $("#fList").innerHTML = `<div class="card">${esc(e.message)}</div>`; return; }
+    dir = d.dir; sessionStorage.setItem("mewlith_files_dir", dir);
+    const crumbs = dir === "." ? [] : dir.split("/");
+    $("#fBreadcrumb").innerHTML = [`<a href="#" data-dir=".">workspace</a>`, ...crumbs.map((c, i) => `<a href="#" data-dir="${esc(crumbs.slice(0, i + 1).join("/"))}">${esc(c)}</a>`)].join(" / ");
+    $("#fNote").textContent = d.libreoffice ? "Previews are rendered with LibreOffice (macros disabled)." : "Install LibreOffice (free) for Word/Excel/PowerPoint previews and PDF export.";
+    $("#fList").innerHTML = d.items.length ? d.items.map((it) => it.dir
+      ? `<div class="card file-card dir"><button class="linkish" data-dir="${esc(it.path)}">${icon("folder")}<b>${esc(it.name)}</b></button>
+          <button class="btn sm" data-pack="${esc(it.path)}" title="Make ${esc(it.name)}.zip (deterministic, .git/node_modules/.env left out)">${icon("archive")} Zip</button></div>`
+      : `<div class="card file-card">${it.preview ? `<div class="fprev"><img loading="lazy" src="${prevUrl(it.path)}" alt="First page of ${esc(it.name)}"></div>` : `<div class="fprev none">${icon("file")}</div>`}
+          <div class="fmeta"><b title="${esc(it.path)}">${esc(it.name)}</b><span class="muted">${fmt(it.size)}</span></div>
+          <div class="factions"><a class="btn" href="${dlUrl(it.path)}" download>${icon("download")} Download</a>
+          <button class="btn" data-ask="${esc(it.path)}">${icon("chat")} Ask agent</button>
+          ${/\.(png|jpe?g|webp|bmp|gif)$/i.test(it.name) ? `<button class="btn" data-studio-image="${esc(it.path)}">${icon("edit")} Edit layers</button>` : ""}
+          ${/\.design\.json$/i.test(it.name) ? `<button class="btn" data-studio-draft="${esc(it.path)}">${icon("edit")} Open layers</button>` : ""}
+          ${/\.(docx|pdf|pptx|xlsx|md|txt)$/i.test(it.name) || /\.document\.json$/i.test(it.name)
+             ? `<button class="btn" data-open-document="${esc(it.path)}">${icon("file")} Open in Documents</button>` : ""}
+          ${it.view ? `<button class="btn" data-view="${esc(it.path)}">${icon("eye")} View</button>` : ""}
+          ${it.view === "archive" ? `<button class="btn" data-extract="${esc(it.path)}">${icon("folder")} Extract</button><button class="btn" data-repack="${esc(it.path)}" title="Re-pack as a clean zip (drops __MACOSX, .DS_Store, .git, .env…)">${icon("archive")} Clean zip</button>` : ""}</div></div>`).join("")
+      : '<div class="card muted">Empty folder. Upload a file or ask the agent to create a document.</div>';
+    $$(".fprev img").forEach((im) => im.addEventListener("error", () => { im.parentNode.classList.add("none"); im.parentNode.innerHTML = icon("file"); }));
+    $$("[data-dir]").forEach((a) => a.onclick = (e) => { e.preventDefault(); dir = a.dataset.dir; draw(); });
+    $$("[data-ask]").forEach((b) => b.onclick = () => { state.files = [b.dataset.ask]; location.hash = "#/new"; setTimeout(renderAttachments, 50); });
+    document.querySelectorAll("[data-view]").forEach((b) => b.onclick = () => viewFile(b.dataset.view));
+    // Mount the editor immediately and preserve browser history. This route
+    // is explicit rather than relying on a delayed hashchange event.
+    const openInVisual = (intent, value) => {
+      sessionStorage.setItem(intent, value);
+      history.pushState(null, "", "#/visual");
+      Promise.resolve(renderRoute()).catch(err => toast("Could not open Visual Studio: " + err.message, "bad"));
+    };
+    document.querySelectorAll("[data-open-document]").forEach((b) => b.onclick = () => {
+      sessionStorage.setItem("mewlith_document_open_path", b.dataset.openDocument);
+      history.pushState(null, "", "#/documents");
+      Promise.resolve(renderRoute()).catch(err => toast("Could not open Document Assistant: " + err.message, "bad"));
+    });
+    document.querySelectorAll("[data-studio-image]").forEach((b) => b.onclick = () =>
+      openInVisual("mewlith_visual_open_image", b.dataset.studioImage));
+    document.querySelectorAll("[data-studio-draft]").forEach((b) => b.onclick = () =>
+      openInVisual("mewlith_visual_open_draft", b.dataset.studioDraft));
+    const act = async (action, path, verb) => {
+      try { const r = await api("/api/files/archive", { action, path }); toast(`${verb} ${r.path}${r.files != null ? ` (${r.files} files)` : ""}`); draw(); }
+      catch (e) { toast(e.message, "bad"); }
+    };
+    $$("[data-extract]").forEach((b) => b.onclick = () => act("extract", b.dataset.extract, "Extracted to"));
+    $$("[data-repack]").forEach((b) => b.onclick = () => act("repack", b.dataset.repack, "Wrote"));
+    $$("[data-pack]").forEach((b) => b.onclick = () => act("pack", b.dataset.pack, "Wrote"));
+  }
+  async function viewFile(path) {
+    let d;
+    try { d = await api(`/api/files/inspect?path=${encodeURIComponent(path)}`); } catch (e) { toast(e.message, "bad"); return; }
+    let body = "";
+    if (d.kind === "archive") {
+      const r = d.report;
+      const verdict = r.safe ? '<span class="pill st-live">safe to extract</span>' : '<span class="pill bad">unsafe</span>';
+      const tree = d.entries.map((e) => {
+        const depth = e.name.replace(/\/$/, "").split("/").length - 1;
+        const label = e.name.split("/").filter(Boolean).pop() + (e.kind === "dir" ? "/" : "");
+        return `<div class="tree-row${e.problem ? " bad" : ""}" style="padding-left:${Math.max(0, depth) * 16}px">${icon(e.kind === "dir" ? "folder" : "file")}<span>${esc(label)}</span><span class="muted">${e.kind === "dir" ? "" : fmt(e.size)}${e.encrypted ? " · encrypted" : ""}${e.problem ? " · " + esc(e.problem) : ""}</span></div>`;
+      }).join("");
+      body = `<p>${verdict} ${esc(r.format)} · ${r.files} files · ${fmt(r.unpacked_bytes)} unpacked${r.encrypted ? ` · ${r.encrypted} encrypted` : ""}</p>
+        ${[...r.problems, ...r.warnings].map((x) => `<div class="muted">• ${esc(x)}</div>`).join("")}
+        <div class="tree">${tree}${d.truncated ? '<div class="muted">… more entries</div>' : ""}</div>`;
+    } else if (d.kind === "table") {
+      const info = d.info || {};
+      body = `<p class="muted">${d.total_rows.toLocaleString()} rows · ${d.columns.length} columns${info.delimiter ? ` · delimiter <code>${esc(info.delimiter === "\t" ? "tab" : info.delimiter)}</code>` : ""}${info.encoding ? ` · ${esc(info.encoding)}` : ""} · first ${d.rows.length} shown</p>
+        <div class="table-wrap"><table class="data"><thead><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+        <tbody>${d.rows.map((r) => `<tr>${r.map((v) => `<td>${v == null ? '<span class="muted">-</span>' : esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    } else if (d.kind === "data") {
+      body = `<pre class="code">${esc(d.outline.join("\n"))}</pre>`;
+    } else {
+      body = `<p class="muted">Last 200 lines</p><pre class="code">${esc(d.text)}</pre>`;
+    }
+    openModal(`<h3>${icon("eye")} ${esc(path.split("/").pop())}</h3><div class="viewer">${body}</div>
+      <div class="toolbar" style="margin-top:12px"><span style="flex:1"></span><a class="btn" href="${dlUrl(path)}" download>${icon("download")} Download</a><button class="btn primary" data-close>Close</button></div>`,
+      { label: `View ${path}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
+  }
+  $("#fRefresh").onclick = draw;
+  $("#fUploadBtn").onclick = () => $("#fUpload").click();
+  $("#fUpload").onchange = async (e) => {
+    for (const f of [...e.target.files]) {
+      try { const r = await uploadFile(f, dir === "." ? "uploads" : dir); toast(`Uploaded ${r.path}${r.notes?.length ? " - " + r.notes.join("; ") : ""}`); }
+      catch (err) { toast(`${f.name}: ${err.message}`, "bad"); }
+    }
+    e.target.value = ""; draw();
+  };
+  await draw();
+  if (focus && $("#fList")) {
+    const match = $("[data-view]", $("#fList")).find((b) => b.dataset.view === focus);
+    if (match) await viewFile(focus);
+    else toast(`File located in ${dir}: ${focus.split("/").pop()} — use Download to open it on your device.`);
+  }
+};
+
+const ACCENTS = ["#8B5CF6", "#A78BFA", "#4da3ff", "#ff7ab6", "#ffb020", "#ff5d5d", "#22d3ee"];
+PAGES.settings = async () => {
+  const shellAt = performance.now();
+  const s = state.settings || {
+    approval_mode: "", default_mode: state.mode || "agent", effective_approval_mode: "ask",
+    theme: localStorage.getItem("mewlith_theme") || "midnight",
+    accent: localStorage.getItem("mewlith_accent") || "#8B5CF6",
+    allowed_roots: [], provider_order: [], offline: false,
+  };
+  const st = { providers: state.providers || [] };
+  const theme = localStorage.getItem("mewlith_theme") || s.theme || "midnight";
+  const accent = localStorage.getItem("mewlith_accent") || s.accent;
+  const k = keys();
+  const mod = isMac ? "⌘" : "Ctrl";
+  page("Settings", "Saved on this computer. Keys you paste in Providers last for this tab only.", `
+    <div class="settings">
+      <nav class="set-nav" aria-label="Settings sections">
+        <button type="button" data-set="assistant" aria-current="page">Assistant</button>
+        ${HOSTED ? "" : `<button type="button" data-set="offline">Offline AI</button>`}
+        <button type="button" data-set="look">Appearance</button>
+        <button type="button" data-set="folders">Folders</button>
+        <button type="button" data-set="providers">Providers</button>
+        <button type="button" data-set="more">More</button>
+      </nav>
+      <div class="set-main">
+        <section class="set-panel" data-set-panel="assistant" tabindex="-1">
+          <h3>Assistant</h3>
+          <p class="set-lead">You write the request. Mewlith does the files, research and steps, and asks before anything risky.</p>
+          <div class="set-now"><span>Approval</span> ${statusPill(s.effective_approval_mode)}<span>New chats</span> <b>${s.default_mode === "chat" ? "Chat" : "Assistant"}</b></div>
+          <label class="field" data-help="approval" title="Ask stops before a risky step. Read-only looks but does not change files. Auto-approve skips the question. Passwords and system folders stay blocked."><span>Approval</span><select class="input" id="apprSel">
+            ${[["", "Default (ask, unless MEWLITH_APPROVAL is set)"], ["ask", "Ask before risky steps"], ["readonly", "Read-only"], ["auto", "Auto-approve risky steps"]].map(([v, l]) => `<option value="${v}" ${(s.approval_mode || "") === v ? "selected" : ""}>${l}</option>`).join("")}</select>
+            <span class="set-hint">Blocked commands never run. Network tools refuse private and local addresses.</span></label>
+          <label class="field" data-help="new-chats" title="Assistant finishes the work. Chat only answers and does not change files or run tools."><span>New chats</span><select class="input" id="modeSel">
+            <option value="agent" ${s.default_mode === "agent" ? "selected" : ""}>Assistant</option>
+            <option value="chat" ${s.default_mode === "chat" ? "selected" : ""}>Chat</option></select>
+            <span class="set-hint">Assistant finishes the work. Chat only answers, and does not change files or run tools.</span></label>
+        </section>
+        ${HOSTED ? "" : `<section class="set-panel" data-set-panel="offline" id="offlineCard" tabindex="-1" hidden>
+          <h3>Offline AI</h3>
+          <p class="set-lead" data-help="offline-ai" title="Download a model once. After that it answers with no internet and no extra program to install.">A model on this computer, using the engine built into ${esc(BRAND_SHORT)}. No API key, and no Ollama or Python install. With Offline only on, cloud models and web tools stay off. <a href="#/help">How it works</a></p>
+          <div id="offlineBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel"></div><div class="skel short"></div></div>
+        </section>`}
+        <section class="set-panel" data-set-panel="look" tabindex="-1" hidden>
+          <h3>Appearance</h3>
+          <p class="set-lead">Theme and accent for this computer.</p>
+          <div class="field" data-help="theme" title="Midnight, Cloud, Electric Violet, or the same theme as your system."><span>Theme</span><div class="seg" role="radiogroup" aria-label="Theme" id="themeSeg">
+            ${[["midnight", "moon", "Midnight"], ["cloud", "sun", "Cloud"], ["violet", "sparkle", "Electric Violet"], ["system", "monitor", "System"]].map(([v, i, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${theme === v}">${icon(i)}<span class="lbl">${l}</span></button>`).join("")}</div></div>
+          <div class="field" data-help="accent" title="Highlight colour for buttons and the open chat."><span>Accent</span><div class="swatches" id="swatches">${ACCENTS.map((c) => `<button type="button" class="swatch" style="background:${c}" data-c="${c}" aria-label="Accent ${c}" aria-pressed="${c === accent}"></button>`).join("")}
+            <input type="color" id="accentPick" value="${esc(accent)}" aria-label="Custom accent colour"></div></div>
+        </section>
+        <section class="set-panel" data-set-panel="folders" tabindex="-1" hidden>
+          <h3>Folders</h3>
+          <p class="set-lead">The assistant works in its sandbox folder. Add a project folder it may also use. Anything outside the sandbox still asks first. Secrets stay blocked: <code>~/.ssh</code>, <code>.env</code> files, keychains, browser profiles and system folders.</p>
+          <div id="rootList"></div>
+          <form id="rootForm" class="row"><input class="input" name="p" placeholder="C:\\Users\\me\\code\\project" aria-label="Folder path"><button class="btn sm primary" type="submit">Add folder</button></form>
+        </section>
+        <section class="set-panel" data-set-panel="providers" tabindex="-1" hidden>
+          <h3>Providers</h3>
+          <p class="set-lead">Auto tries this list from the top and moves on when a provider errors.</p>
+          <div class="set-block">
+            <h4 data-help="provider-order" title="Auto tries this list from the top and moves on when a provider errors.">Order</h4>
+            <div id="orderList"></div>
+            <div class="row"><button type="button" class="btn primary sm" id="orderSave">Save order</button><button type="button" class="btn sm" id="orderReset">Use the recommended order</button></div>
+          </div>
+          <div class="set-block">
+            <h4 data-help="provider-keys" title="Used until you close this window. Not written to disk.">Keys for this tab</h4>
+            <p class="set-lead">Kept in this tab only, sent with each request, and wiped when the tab closes. A key in <code>.env</code> works without this.</p>
+            <form id="keyForm">${st.providers.filter((p) => !p.local).map((p) => `<label class="field"><span>${esc(p.label)} ${recPill(p)} ${p.configured ? statusPill("on") : ""}</span><input class="input" type="password" name="${p.id}" autocomplete="off" placeholder="${p.configured ? "configured (leave blank)" : "paste key"}" value="${esc(k[p.id] || "")}"></label>`).join("")}
+            <div class="row"><button class="btn primary" type="submit">Use keys for this tab</button><button type="button" class="btn danger" id="forgetKeys">Forget keys</button></div></form>
+          </div>
+          ${HOSTED ? "" : `<div class="set-block" data-help="test-keys" title="One tiny request per model, so you can see which ones answer."><h4>Test keys</h4><p class="set-lead">One tiny request to every model ${BRAND_SHORT} may use. Models the key cannot see are skipped for an hour.</p>
+            <div class="row"><button type="button" class="btn sm primary" id="doctorRun">Test keys</button></div><div id="doctorOut" aria-live="polite"></div></div>`}
+        </section>
+        <section class="set-panel" data-set-panel="more" tabindex="-1" hidden>
+          <h3>More</h3>
+          <div class="set-block">
+            <h4 data-help="connectors" title="Optional sign-in to another service. Each action still asks first.">Connectors</h4>
+            <p class="set-lead">Official servers where they exist. Remote ones sign in with OAuth in your browser on first use. Tokens stay in <code>.env</code> and are never shown here. Each connector tool asks before it runs.</p>
+            <div id="connList" class="muted">Open this section to load connectors.</div>
+            <div class="row"><button type="button" class="btn sm" id="connReload">Reconnect now</button></div>
+          </div>
+          <div class="set-block">
+            <h4 data-help="advanced-tools" title="The assistant picks tools. This list is only for looking under the hood.">For developers</h4>
+            <p class="set-lead">${BRAND_SHORT} picks the tools and skills for each request. Open these only to look under the hood.</p>
+            <div class="row"><a class="btn sm" href="#/tools">Tools</a><a class="btn sm" href="#/skills">Skills</a></div>
+          </div>
+          <div class="set-block">
+            <h4>About</h4>
+            <p>${esc(BRAND)} v${esc(VERSION)}</p>
+            <p class="muted">Made by Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons) · <a href="https://github.com/ymmiah" target="_blank" rel="noopener">GitHub</a> · <a href="https://linkedin.com/in/ymmiah" target="_blank" rel="noopener">LinkedIn</a> · <a href="https://ymmiah.com" target="_blank" rel="noopener">ymmiah.com</a></p>
+            <dl class="kv"><dt><kbd>${mod}+K</kbd></dt><dd>Command palette</dd><dt><kbd>${mod}+N</kbd></dt><dd>New chat (in Chrome use <kbd>${mod}+Shift+O</kbd>)</dd><dt><kbd>${mod}+B</kbd></dt><dd>Toggle sidebar</dd><dt><kbd>Enter</kbd></dt><dd>Send · <kbd>Shift+Enter</kbd> new line</dd><dt><kbd>Esc</kbd></dt><dd>Stop a run / close dialogs</dd></dl>
+          </div>
+        </section>
+      </div>
+    </div>`);
+  window.__mewlithSettingsShellMs = Math.round(performance.now() - shellAt);
+  const showSettingsPanel = (id) => {
+    const panels = $$("[data-set-panel]");
+    if (!panels.some((p) => p.dataset.setPanel === id)) id = "assistant";
+    try { sessionStorage.setItem("mewlith_settings_panel", id); } catch { /* this tab cannot store the section */ }
+    $$(".set-nav [data-set]").forEach((b) => b.setAttribute("aria-current", b.dataset.set === id ? "page" : "false"));
+    panels.forEach((p) => { p.hidden = p.dataset.setPanel !== id; });
+  };
+  let savedPanel = "assistant";
+  try { savedPanel = sessionStorage.getItem("mewlith_settings_panel") || "assistant"; } catch { /* keep the Assistant section */ }
+  showSettingsPanel(savedPanel);
+  $(".set-nav").addEventListener("click", (e) => {
+    const b = e.target.closest("button[data-set]");
+    if (!b) return;
+    showSettingsPanel(b.dataset.set);
+    if (b.dataset.set === "offline") drawOffline();
+    if (b.dataset.set === "more") drawConns();
+    document.querySelector(`[data-set-panel="${CSS.escape(b.dataset.set)}"]`)?.focus();
+  });
+
+  $("#themeSeg").onclick = async (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    $$("#themeSeg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
+    applyTheme(b.dataset.v); saveSetting({ theme: b.dataset.v });
+  };
+  const setAccent = (c) => { applyTheme(localStorage.getItem("mewlith_theme") || "midnight", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
+  $("#swatches").onclick = (e) => { const b = e.target.closest(".swatch"); if (b) { setAccent(b.dataset.c); saveSetting({ accent: b.dataset.c }); } };
+  $("#accentPick").oninput = (e) => setAccent(e.target.value);
+  $("#accentPick").onchange = (e) => saveSetting({ accent: e.target.value });
+  $("#apprSel").onchange = async (e) => {
+    const v = e.target.value;
+    if (v === "auto" && !(await confirmDialog("Let the agent run risky tools (shell commands, file writes) without asking?", { ok: "Yes, auto-approve" }))) { e.target.value = state.settings.approval_mode || ""; return; }
+    if (await saveSetting({ approval_mode: v || null })) { toast("Approval mode saved"); PAGES.settings(); }
+  };
+  $("#modeSel").onchange = (e) => saveSetting({ default_mode: e.target.value }).then((ok) => ok && toast("Saved"));
+  let order = s.provider_order?.length ? [...s.provider_order] : [];
+  const all = st.providers.map((p) => p.id);
+  order = [...order.filter((x) => all.includes(x)), ...all.filter((x) => !order.includes(x))];
+  const drawOrder = () => {
+    $("#orderList").innerHTML = order.map((id, i) => { const p = st.providers.find((x) => x.id === id);
+      return `<div class="order-item"><span class="n">${i + 1}</span><span class="nm">${esc(p.label)} ${recPill(p)} ${p.configured ? "" : '<span class="muted">(no key)</span>'}</span>
+        <button class="icon-btn sm" data-u="${i}" aria-label="Move ${esc(p.label)} up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-btn sm" data-d="${i}" aria-label="Move ${esc(p.label)} down" ${i === order.length - 1 ? "disabled" : ""}>${icon("down")}</button></div>`; }).join("");
+    $$("#orderList [data-u]").forEach((b) => b.onclick = () => { const i = +b.dataset.u; [order[i - 1], order[i]] = [order[i], order[i - 1]]; drawOrder(); });
+    $$("#orderList [data-d]").forEach((b) => b.onclick = () => { const i = +b.dataset.d; [order[i + 1], order[i]] = [order[i], order[i + 1]]; drawOrder(); });
+  };
+  drawOrder();
+  $("#orderSave").onclick = async () => { if (await saveSetting({ provider_order: order })) toast("Provider order saved"); };
+  $("#orderReset").onclick = async () => { if (await saveSetting({ provider_order: [] })) { toast("Using the recommended order"); PAGES.settings(); } };
+  const STATE_LABEL = { ok: "answers", busy: "rate-limited (works)", missing: "404 not available", key: "key rejected", error: "error" };
+  if ($("#doctorRun")) $("#doctorRun").onclick = async (e) => {
+    const btn = e.currentTarget, out = $("#doctorOut"); btn.disabled = true; out.innerHTML = '<span class="muted">Testing… (one tiny request per model)</span>';
+    try {
+      const rep = await api("/api/doctor", { keys: keys() });
+      if (!rep.configured) { out.innerHTML = '<span class="muted">No keys configured yet.</span>'; return; }
+      out.innerHTML = rep.providers.map((p) => `<p style="margin:8px 0 4px"><b>${esc(p.label)}</b> ${p.key_ok === false ? statusPill("key rejected") : ""}</p>` +
+        p.models.map((m) => `<div class="order-item"><span class="nm"><code>${esc(m.model)}</code> <span class="muted" style="font-size:12px">${esc(m.roles.join(", "))}</span></span><span class="${m.ok ? "" : "muted"}">${m.ok ? icon("check") : icon("x")} ${esc(STATE_LABEL[m.state] || m.state)}${m.status && !m.ok ? " (" + m.status + ")" : ""}</span></div>`).join("")).join("") +
+        (rep.hints.length ? `<p style="margin:10px 0 4px"><b>Suggestions</b></p><ul style="margin:0;padding-left:18px">${rep.hints.map((h) => `<li><code style="white-space:normal">${esc(h)}</code></li>`).join("")}</ul>` : "");
+    } catch (err) { out.innerHTML = `<span class="bad">${esc(err.message)}</span>`; }
+    finally { btn.disabled = false; }
+  };
+  $("#keyForm").onsubmit = async (e) => {
+    e.preventDefault();
+    const obj = {}; for (const [n, v] of new FormData(e.target)) if (String(v).trim() && !GIT_KEY_IDS.includes(n)) obj[n] = String(v).trim();
+    sessionStorage.setItem("mewlith_keys", JSON.stringify(obj));
+    await refreshStatus(); toast(Object.keys(obj).length ? "Keys set for this tab only" : "No keys entered");
+  };
+  const roots = [...(s.allowed_roots || [])];
+  const drawRoots = () => {
+    $("#rootList").innerHTML = roots.length ? roots.map((r, i) => `<div class="order-item"><span class="nm"><code>${esc(r)}</code></span><button class="icon-btn sm" data-rm="${i}" aria-label="Remove ${esc(r)}">${icon("trash")}</button></div>`).join("") : '<div class="muted" style="font-size:13px">Only the sandbox folder.</div>';
+    $$("#rootList [data-rm]").forEach((b) => b.onclick = async () => { const keep = roots.filter((_, i) => i !== +b.dataset.rm); if (await saveSetting({ allowed_roots: keep })) { roots.splice(0, roots.length, ...keep); drawRoots(); toast("Folder removed"); } });
+  };
+  drawRoots();
+  $("#rootForm").onsubmit = async (e) => {
+    e.preventDefault(); const v = String(new FormData(e.target).get("p") || "").trim(); if (!v) return;
+    if (await saveSetting({ allowed_roots: [...roots, v] })) { const fresh = await api("/api/settings"); roots.splice(0, roots.length, ...(fresh.allowed_roots || [])); drawRoots(); e.target.reset(); toast("Folder added"); }
+  };
+  const drawOffline = async function() {
+  const box = $("#offlineBody");
+  if (!box) return;
+  let d;
+  try { d = await api("/api/local"); }
+  catch (err) { if (box.isConnected) box.textContent = `Could not check local AI: ${err.message}`; return; }
+  if (!box.isConnected) return;
+  const g = d.gguf || { models: [], custom: [], runtime: {}, jobs: {}, why: "" };
+  const runtime = g.runtime || {};
+  const jobs = g.jobs || {};
+  const stateName = runtime.running ? "running" : runtime.installed ? "installed" : "missing";
+  const stateLabel = runtime.running ? "Running on this computer" : runtime.installed ? "Installed" : "Not installed";
+  const families = [];
+  for (const model of g.models || []) {
+    if (!families.includes(model.family)) families.push(model.family);
+  }
+  const row = (m) => {
+    const job = jobs[m.id];
+    const pulling = job?.state === "downloading";
+    const error = job?.state === "error" ? job.error : "";
+    const active = g.selected === m.id;
+    const recommended = g.best === m.id ? '<span class="pill on">Recommended for this PC</span>' : "";
+    const blocked = !m.can_run ? '<span class="pill bad">Won\'t fit</span>' : "";
+    let action = "";
+    if (!m.installed && !m.can_download) action = `<span class="muted small">${m.downloadable ? "Too big for this computer" : "Not downloaded here"}</span>`;
+    else if (m.installed) {
+      action = `<button type="button" class="btn sm ${active ? "" : "primary"}" data-gguf-use="${esc(m.id)}" ${!m.can_run || active ? "disabled" : ""}>${active ? "In use" : "Use"}</button>
+        <button type="button" class="btn sm" data-gguf-test="${esc(m.id)}" ${m.can_run ? "" : "disabled"}>Test</button>
+        <button type="button" class="btn sm" data-gguf-del="${esc(m.id)}">Delete</button>`;
+    } else if (pulling) action = `<span class="muted" aria-live="polite">Downloading ${job.percent || 0}%</span>`;
+    else action = `<button type="button" class="btn sm" data-gguf-pull="${esc(m.id)}" ${m.can_download ? "" : "disabled"}>Download ${m.download_gb || "?"} GB</button>`;
+    const needs = m.min_ram_gb ? `${m.download_gb || "?"} GB disk · about ${m.min_ram_gb} GB memory` : `${m.download_gb || "?"} GB disk`;
+    return `<div class="model-row"><div><b>${esc(m.label)}</b> ${recommended} ${blocked}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(m.reason || m.note || "")}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
+  };
+  const grouped = families.map((family) => `<h4 class="model-family">${esc(family)}</h4>` + (g.models || []).filter((m) => m.family === family).map(row).join("")).join("");
+  const custom = (g.custom || []).map(row).join("");
+  const o = d.ollama || { models: [], running: false, installed: false };
+  box.classList.remove("muted");
+  box.innerHTML = `
+    <div class="ai-status" data-state="${stateName}">
+      <span class="ai-dot" aria-hidden="true"></span>
+      <div><b>Built-in engine: ${stateLabel}</b><div class="muted small">${esc(g.why || "")}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for this PC: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}${g.tune.gpu_layers ? ", GPU offload" : ", CPU"}.</div>` : ""}</div>
+      <div class="ai-status-act"><button type="button" class="btn sm" id="offlineCheck">Refresh</button></div>
+    </div>
+    ${runtime.message ? `<p class="small">${esc(runtime.message)}</p>` : ""}
+    <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet. Full Kimi K2 is listed only to show why it does not fit a normal PC.</p>
+    ${grouped || '<p class="muted small">No models to show.</p>'}
+    ${custom ? `<h4 class="model-family">Imported</h4>${custom}` : ""}
+    <form id="ggufImport" class="row"><input class="input" name="path" aria-label="Path to a GGUF file on this computer" placeholder="Path to a .gguf file already on this computer"><button class="btn sm" type="submit">Import</button></form>
+    <label class="btn sm file-pick">Upload a GGUF<input id="ggufFile" type="file" accept=".gguf,application/octet-stream" hidden></label>
+    <label class="switch-row" data-help="offline-only" title="Cloud models and web search stay off."><span><b>Offline only</b><span class="set-hint">Cloud models and web tools stay off. Chat keeps working with the model on this PC.</span></span>
+      <input type="checkbox" id="offlineSw" ${d.offline ? "checked" : ""} ${d.offline_from_env ? "disabled" : ""}></label>
+    <div class="row"><button type="button" class="btn sm" id="localCloud" ${d.offline_from_env ? "disabled" : ""}>Use cloud providers</button></div>
+    ${d.offline_from_env ? '<p class="muted small">MEWLITH_OFFLINE in .env controls offline mode. Change that setting to use cloud models again.</p>' : ""}
+    <details class="adv-ollama"><summary>Already using Ollama? Optional.</summary>
+      <p class="muted small">${o.running ? "Ollama is running." : o.installed ? "Ollama is installed but not running." : "Ollama is not installed, and it does not need to be."} ${esc(d.model && d.ollama_enabled ? "In use: " + d.model : "")}</p>
+      <div class="row">${o.installed && !o.running ? '<button type="button" class="btn sm" id="localStart">Start Ollama</button>' : ""}${d.ollama_enabled ? '<button type="button" class="btn sm" id="offlineOff">Stop using the Ollama model</button>' : ""}</div>
+    </details>`;
+  $("#offlineCheck").onclick = drawOffline;
+  const setGguF = async (id) => {
+    try {
+      await api("/api/local/gguf/use", { id });
+      toast(`Using ${id}`);
+      await refreshStatus();
+      await drawOffline();
+    } catch (err) { toast(err.message, "bad"); }
+  };
+  $$("[data-gguf-use]", box).forEach((b) => b.onclick = () => setGguF(b.dataset.ggufUse));
+  $$("[data-gguf-test]", box).forEach((b) => b.onclick = async () => {
+    b.disabled = true; const label = b.textContent; b.textContent = "Testing…";
+    try {
+      const test = await api("/api/local/test", { model: b.dataset.ggufTest, engine: "gguf" });
+      toast(test.ok ? `${test.model} answered in ${test.seconds ?? "?"} s` : "The model did not answer", test.ok ? "" : "bad");
+    } catch (err) { toast(err.message, "bad"); }
+    finally { b.disabled = false; b.textContent = label; }
+  });
+  $$("[data-gguf-del]", box).forEach((b) => b.onclick = async () => {
+    if (!(await confirmDialog("Delete this model from this computer?", { ok: "Delete" }))) return;
+    try { await api("/api/local/gguf/delete", { id: b.dataset.ggufDel }); toast("Model deleted"); await drawOffline(); }
+    catch (err) { toast(err.message, "bad"); }
+  });
+  const beginPull = async (id) => {
+    try { await api("/api/local/gguf/pull", { id }); toast("Downloading. The first time also fetches the engine."); }
+    catch (err) { toast(err.message, "bad"); return; }
+    for (let i = 0; i < 1800 && box.isConnected; i++) {
+      await sleep(2000);
+      if (!box.isConnected) return;
+      let next;
+      try { next = await api("/api/local"); } catch { continue; }
+      const job = next.gguf?.jobs?.[id];
+      const progressItem = $$("[data-gguf-pull]", box).find((e) => e.dataset.ggufPull === id);
+      if (progressItem) progressItem.textContent = `Downloading ${job?.percent || 0}%`;
+      if (job?.state === "done") { await setGguF(id); return; }
+      if (job?.state === "error") { toast(job.error || "Download failed", "bad"); await drawOffline(); return; }
+    }
+  };
+  $$("[data-gguf-pull]", box).forEach((b) => b.onclick = () => { b.disabled = true; beginPull(b.dataset.ggufPull); });
+  $("#ggufImport").onsubmit = async (e) => {
+    e.preventDefault();
+    const path = new FormData(e.currentTarget).get("path")?.trim();
+    if (!path) return;
+    try {
+      const saved = await api("/api/local/gguf/import", { path });
+      toast(`Imported ${saved.label || saved.id}`);
+      await setGguF(saved.id);
+    } catch (err) { toast(err.message, "bad"); }
+  };
+  $("#ggufFile").onchange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const headers = { ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) };
+      const response = await fetch("/api/local/gguf/upload", { method: "POST", body, credentials: "same-origin", headers });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(typeof data.detail === "string" ? data.detail : "Upload failed");
+      toast(`Imported ${data.label || file.name}`);
+      await setGguF(data.id);
+    } catch (err) { toast(err.message, "bad"); }
+  };
+  if ($("#localStart")) $("#localStart").onclick = async (e) => {
+    const button = e.currentTarget;
+    button.disabled = true; button.textContent = "Starting…";
+    try {
+      const r = await api("/api/local/start", {});
+      toast(r.started ? "Ollama is running" : (r.message || "Ollama did not start"), r.started ? "" : "bad");
+    } catch (err) { toast(err.message, "bad"); }
+    await drawOffline();
+  };
+  $("#offlineSw").onchange = async (e) => {
+    const checked = e.target.checked;
+    if (await saveSetting({ offline: checked })) {
+      localStorage.setItem("mewlith_prefer", "auto");
+      await refreshStatus(); await drawOffline();
+      toast(checked ? "Offline only: cloud AI and web tools disabled" : "Cloud AI enabled");
+    } else e.target.checked = !checked;
+  };
+  $("#localCloud").onclick = async () => {
+    if (await saveSetting({ offline: false })) {
+      localStorage.setItem("mewlith_prefer", "auto");
+      await refreshStatus(); await drawOffline();
+      toast("Cloud providers are available again.");
+    }
+  };
+  if ($("#offlineOff")) $("#offlineOff").onclick = async () => {
+    if (await saveSetting({ offline: false, local_model: null })) {
+      localStorage.setItem("mewlith_prefer", "auto");
+      await refreshStatus(); await drawOffline();
+      toast("Ollama model turned off. A built-in model stays selected if you chose one.");
+    }
+  };
+};
+
+  if (savedPanel === "offline") drawOffline();
+  const drawConns = async () => {
+    try {
+      const d = await api("/api/connectors");
+      $("#connList").classList.remove("muted");
+      $("#connList").innerHTML = d.connectors.map((c) => `<div class="order-item"><span class="nm"><b>${esc(c.name)}</b> <span class="pill">${esc(c.vendor)}</span> <span class="pill">${esc(c.transport)}</span> <span class="pill st-${esc(c.status)}">${esc(STATUS_LABEL[c.status] || c.status)}</span> ${c.enabled ? statusPill("on") : ""}<br><span class="muted" style="font-size:12.5px">${esc(c.note)}${c.missing_env.length ? ` Needs <code>${esc(c.missing_env.join(", "))}</code> in .env.` : ""} <a href="${esc(c.docs)}" target="_blank" rel="noopener">docs</a></span></span>
+        <button class="btn sm ${c.enabled ? "" : "primary"}" data-cid="${esc(c.id)}" data-act="${c.enabled ? "disable" : "enable"}">${c.enabled ? "Disable" : "Enable"}</button></div>`).join("") + (d.errors?.length ? `<pre class="muted">${esc(d.errors.join("\n"))}</pre>` : "");
+      $$("#connList [data-cid]").forEach((b) => b.onclick = async () => {
+        try { await api(`/api/connectors/${encodeURIComponent(b.dataset.cid)}/${b.dataset.act}`, {}); toast(b.dataset.act === "enable" ? "Enabled - press Reconnect now" : "Disabled"); drawConns(); } catch (err) { toast(err.message, "bad"); }
+      });
+    } catch (err) { $("#connList").textContent = err.message; }
+  };
+  if (savedPanel === "more") drawConns();
+  $("#connReload").onclick = async () => {
+    $("#connReload").disabled = true;
+    try { const r = await api("/api/connectors-reload", {}); toast(`${r.connected_tools} connector tool(s) ready${r.errors.length ? `, ${r.errors.length} error(s)` : ""}`, r.errors.length ? "bad" : ""); drawConns(); }
+    catch (err) { toast(err.message, "bad"); } finally { $("#connReload").disabled = false; }
+  };
+  $("#forgetKeys").onclick = async () => { sessionStorage.removeItem("mewlith_keys"); $$("#keyForm input").forEach((i) => i.value = ""); await refreshStatus(); toast("Keys forgotten"); };
+  void (async () => {
+    try {
+      const fresh = await api("/api/settings");
+      if ($(".settings")?.isConnected) state.settings = fresh;
+    } catch { /* the shell already used the last saved settings */ }
+  })();
+};
+
+// ---------------------------------------------------------------- command palette
+const GUIDE_URL = "https://ymmiah.github.io/AutoMotoAI/GUI-GUIDE.html";
+const COMMANDS = [
+  { t: "New chat", i: "plus", k: "mod+N", run: () => newChat() },
+  { t: "Switch to Agent mode", i: "bolt", run: () => setMode("agent") },
+  { t: "Switch to Chat mode", i: "chat", run: () => setMode("chat") },
+  { t: "Tasks", i: "activity", run: () => (location.hash = "#/tasks") },
+  { t: "Memory", i: "brain", run: () => (location.hash = "#/memory") },
+  { t: "Document Assistant", i: "file", run: () => (location.hash = "#/documents") },
+  { t: "Research Studio", i: "search", run: () => (location.hash = "#/research") },
+  { t: "Invoices & Spreadsheets", i: "sheet", run: () => (location.hash = "#/spreadsheets") },
+  { t: "Routines", i: "clock", run: () => (location.hash = "#/routines") },
+  { t: "Skills", i: "book", run: () => (location.hash = "#/skills") },
+  { t: "Tools", i: "wrench", run: () => (location.hash = "#/tools") },
+  { t: "Settings", i: "settings", run: () => (location.hash = "#/settings") },
+  { t: "Theme: midnight", i: "moon", run: () => { applyTheme("midnight"); saveSetting({ theme: "midnight" }); } },
+  { t: "Theme: cloud", i: "sun", run: () => { applyTheme("cloud"); saveSetting({ theme: "cloud" }); } },
+  { t: "Theme: violet", i: "sparkle", run: () => { applyTheme("violet"); saveSetting({ theme: "violet" }); } },
+  { t: "Theme: system", i: "monitor", run: () => { applyTheme("system"); saveSetting({ theme: "system" }); } },
+  { t: "Toggle sidebar", i: "menu", k: "mod+B", run: () => toggleSidebar() },
+  { t: "Toggle info panel", i: "panel", run: () => $("#toggleInfo").click() },
+  { t: "Help / Guide", i: "info", run: () => (location.hash = "#/help") },
+  { t: "Forget BYOK keys in this tab", i: "key", run: () => { sessionStorage.removeItem("mewlith_keys"); refreshStatus(); toast("Keys forgotten"); } },
+];
+let palItems = [], palSel = 0;
+let paletteFocus = null;
+function openPalette() {
+  paletteFocus = document.activeElement;
+  const p = $("#palette"); p.hidden = false;
+  const inp = $("#paletteInput"); inp.value = ""; drawPalette(); inp.focus();
+}
+function closePalette() { $("#palette").hidden = true; paletteFocus?.focus?.(); }
+$("#commandLaunch").onclick = openPalette;
+$("#quickTheme").onclick = () => {
+  const cur = document.documentElement.dataset.theme;
+  const theme = cur === "midnight" ? "cloud" : cur === "cloud" ? "violet" : "midnight";
+  applyTheme(theme); saveSetting({ theme });
+};
+function drawPalette() {
+  const q = $("#paletteInput").value.trim().toLowerCase();
+  const cmds = COMMANDS.filter((c) => !q || c.t.toLowerCase().includes(q));
+  const chats = state.convs.filter((c) => !q || c.title.toLowerCase().includes(q)).slice(0, 8);
+  palItems = [...cmds.map((c) => ({ ...c, sec: "Commands" })), ...chats.map((c) => ({ t: c.title, i: c.mode === "chat" ? "chat" : "bolt", sec: "Chats", run: () => (location.hash = `#/c/${c.id}`) }))];
+  palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
+  let sec = "", html = "";
+  palItems.forEach((it, i) => {
+    if (it.sec !== sec) { html += `<div class="pal-sec">${it.sec}</div>`; sec = it.sec; }
+    html += `<div class="pal-item" role="option" id="pal-${i}" data-i="${i}" aria-selected="${i === palSel}">${icon(it.i)}<span class="t">${esc(it.t)}</span>${it.k ? `<kbd>${it.k.replace("mod", isMac ? "⌘" : "Ctrl")}</kbd>` : ""}</div>`;
+  });
+  $("#paletteList").innerHTML = html || '<div class="pal-sec">No matches</div>';
+  $("#paletteInput").setAttribute("aria-activedescendant", palItems.length ? `pal-${palSel}` : "");
+  $(`#pal-${palSel}`)?.scrollIntoView({ block: "nearest" });
+}
+$("#paletteInput").addEventListener("input", () => { palSel = 0; drawPalette(); });
+$("#paletteInput").addEventListener("keydown", (e) => {
+  if (e.key === "ArrowDown") { e.preventDefault(); palSel = Math.min(palSel + 1, palItems.length - 1); drawPalette(); }
+  else if (e.key === "ArrowUp") { e.preventDefault(); palSel = Math.max(palSel - 1, 0); drawPalette(); }
+  else if (e.key === "Enter") { e.preventDefault(); const it = palItems[palSel]; closePalette(); it?.run(); }
+  else if (e.key === "Escape") { e.preventDefault(); closePalette(); }
+});
+$("#paletteList").addEventListener("click", (e) => { const it = palItems[e.target.closest(".pal-item")?.dataset.i]; if (it) { closePalette(); it.run(); } });
+$("#palette").addEventListener("click", (e) => { if (e.target.id === "palette") closePalette(); });
+
+// ---------------------------------------------------------------- keyboard
+document.addEventListener("keydown", (e) => {
+  const mod = isMac ? e.metaKey : e.ctrlKey;
+  const k = e.key.toLowerCase();
+  // Keep keyboard focus inside overlays and prevent background commands/approvals.
+  const overlay = !$("#modal").hidden ? $("#modal") : !$("#palette").hidden ? $("#palette") : null;
+  if (overlay) {
+    if (overlay.id === "palette" && mod && k === "k") { e.preventDefault(); closePalette(); return; }
+    if (e.key === "Tab") {
+      const items = $$("a[href], button, input, textarea, select, [tabindex='0']", overlay).filter((el) => !el.disabled && el.getClientRects().length);
+      const first = items[0], last = items[items.length - 1];
+      if (first && (e.shiftKey && document.activeElement === first || !e.shiftKey && document.activeElement === last || !overlay.contains(document.activeElement))) {
+        e.preventDefault(); (e.shiftKey ? last : first).focus();
+      }
+    }
+    return;
+  }
+  if (mod && k === "k") { e.preventDefault(); $("#palette").hidden ? openPalette() : closePalette(); return; }
+  if (mod && (k === "n" || (e.shiftKey && k === "o"))) { e.preventDefault(); newChat(); return; }
+  if (mod && k === "b") { e.preventDefault(); toggleSidebar(); return; }
+  if (e.key === "F1") { e.preventDefault(); location.hash = "#/help"; return; }
+  if (e.key === "Escape") {
+    if (!$("#palette").hidden) return closePalette();
+    if (!$("#modal").hidden) return;
+    if (app.classList.contains("side-open")) return closeSidebarMobile();
+    if (state.busy) return stopRun();
+  }
+  const inField = /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName);
+  if (!inField && !mod && !e.altKey && (k === "a" || k === "d")) {
+    const card = $(".approve:not(.done)"); const btn = card && $(`button[data-ok="${k === "a" ? 1 : 0}"]`, card);
+    if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+  }
+});
+
+PAGES.help = async () => {
+  let guide;
+  try { guide = await api("/api/help"); }
+  catch (e) { page("Help", "The guide could not be loaded.", `<p class="bad">${esc(e.message)}</p>`); return; }
+  const cards = (items) => items.map((item) => `<article class="help-item"><h4>${esc(item.title || item.name)}</h4><p>${esc(item.text || item.description || "")}</p></article>`).join("");
+  const tools = guide.tools.map((tool) => `<article class="help-item"><h4><code>${esc(tool.name)}</code> <span class="pill">${esc(tool.level)}</span></h4><p>${esc(tool.description)}</p></article>`).join("");
+  page("Help", guide.intro, `
+    <section class="help-sec"><h3>Around the app</h3>${cards(guide.pages)}</section>
+    <section class="help-sec"><h3>Settings</h3>${cards(guide.settings)}</section>
+    <section class="help-sec"><h3>Studios</h3>${cards(guide.studios)}</section>
+    <section class="help-sec"><h3>Keyboard</h3><dl class="kv">${guide.shortcuts.map((s) => `<dt><kbd>${esc(s.keys)}</kbd></dt><dd>${esc(s.text)}</dd>`).join("")}</dl></section>
+    <section class="help-sec"><h3>Tools, for anyone who wants the detail</h3>
+      <p class="set-lead">You do not pick these. The assistant does. They stay out of the chat sidebar. Open Settings, then More, for the raw list.</p>
+      ${tools}</section>
+    <p class="muted small"><a href="${GUIDE_URL}" target="_blank" rel="noopener">Longer guide on the web</a> · <a href="https://github.com/ymmiah/AutoMotoAI/blob/main/docs/OFFLINE.md" target="_blank" rel="noopener">Offline AI</a></p>`);
+};
+
+PAGES.documents = async () => {
+  const { mountDocuments } = await import("./document-assistant.js?v=" + encodeURIComponent(VERSION));
+  return mountDocuments({ api, page, toast, esc, icon, uploadFile });
+};
+
+PAGES.research = async () => {
+  const { mountResearchStudio } = await import("./research-studio.js?v=" + encodeURIComponent(VERSION));
+  // Multipart uploads must omit Content-Type so the browser supplies its random boundary.
+  // Auth/CSRF headers stay in the app shell; recovery modules never read them.
+  const authHeaders=() => ({...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}),
+                           ...(CSRF ? { "X-CSRF-Token": CSRF } : {})});
+  const uploadCapsule = async (path,form) => {
+    const response=await fetch(path,{method:"POST",body:form,credentials:"same-origin",headers:authHeaders()});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(typeof data.detail==="string"?data.detail:response.statusText);
+    return data;
+  };
+  const downloadCapsule = async (path,sha) => {
+    const endpoint="/api/research/studio/portable/download?path="+encodeURIComponent(path)+
+      "&sha256="+encodeURIComponent(sha);
+    const response=await fetch(endpoint,{method:"GET",credentials:"same-origin",headers:authHeaders()});
+    if(!response.ok){
+      const data=await response.json().catch(()=>({}));
+      throw new Error(typeof data.detail==="string"?data.detail:response.statusText);
+    }
+    const blob=await response.blob(),url=URL.createObjectURL(blob);
+    const name=path.split("/").pop();
+    const link=document.createElement("a");link.href=url;link.download=name;
+    document.body.appendChild(link);link.click();link.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),30000);
+  };
+  return mountResearchStudio({ api, page, toast, uploadCapsule, downloadCapsule });
+};
+
+PAGES.spreadsheets = async () => {
+  const { mountSpreadsheetStudio } = await import("./spreadsheet-studio.js?v=" + encodeURIComponent(VERSION));
+  return mountSpreadsheetStudio({ api, page, uploadFile });
+};
+
+PAGES.visual = async () => {
+  const { mountVisualStudio } = await import("./visual-studio.js?v=" + encodeURIComponent(VERSION));
+  return mountVisualStudio({ api, page, toast, esc, icon });
+};
+
+PAGES.developer = async () => {
+  const { mountDeveloperStudio } = await import("./developer-studio.js?v=" + encodeURIComponent(VERSION));
+  return mountDeveloperStudio({ api, page, toast });
+};
+
+// ---------------------------------------------------------------- background
+async function refreshBadge() {
+  let tasks; try { tasks = (await api("/api/tasks")).tasks; } catch { return; }
+  const live = tasks.filter((t) => ["running", "waiting_approval", "queued"].includes(t.status));
+  const waiting = live.filter((t) => t.status === "waiting_approval").length;
+  const b = $("#taskBadge");
+  b.hidden = !live.length; b.textContent = live.length; b.classList.toggle("warn", waiting > 0);
+  b.title = waiting ? `${waiting} waiting for approval` : `${live.length} running`;
+  const before = [...state.running.keys()].join();
+  state.running = new Map(live.filter((t) => t.conversation_id).map((t) => [t.conversation_id, t.id]));
+  if ([...state.running.keys()].join() !== before) renderConvs();
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden) document.title = BRAND; });
+
+async function boot() {
+  shell.initShell({
+    state, api, toast, openModal, confirmDialog, promptDialog, renderMarkdown, copyText, uploadFile,
+    newChat, toggleSidebar, openPalette, renderConvs, renameConv, deleteConv, setMode, saveSetting, openWorkspaceFile,
+    askAbout: (path) => { state.files = [path]; location.hash = "#/new"; setTimeout(renderAttachments, 50); },
+    authHeaders: () => ({ ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}) }),
+    BRAND, BRAND_SHORT, HOSTED,
+  });
+  if (HOSTED) {
+    await refreshMe();
+    if (state.me?.must_change_password) { location.replace("/"); return; }
+    setupHosted();
+  }
+  hydrateIcons(document);
+  bindStudioQueue({ api, toast, esc });
+  $("#verLabel").textContent = `v${VERSION}`;
+  $("#switchLocation").hidden = !DESKTOP_SHELL;
+  if (!isMac) $$("kbd").forEach((k) => (k.textContent = k.textContent.replace("⌘", "Ctrl+")));
+  try {
+    const s = await api("/api/settings");
+    state.settings = s;
+    if (!localStorage.getItem("mewlith_theme")) applyTheme(s.theme, s.accent);
+    else applyTheme(localStorage.getItem("mewlith_theme"), localStorage.getItem("mewlith_accent") || s.accent);
+    if (!localStorage.getItem("mewlith_mode")) state.mode = s.default_mode || "agent";
+  } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); }
+  setMode(state.mode, false);
+  if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);
+  if (localStorage.getItem("mewlith_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");
+  try { await refreshStatus(); } catch (e) { toast(`Couldn't reach the server: ${e.message}`, "bad"); }
+  await loadConvs();
+  await renderRoute();
+  refreshBadge();
+  setInterval(refreshBadge, 4000);
+}
+boot();
