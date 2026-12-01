@@ -35,7 +35,7 @@ def test_chooser_routes_security_reports_privately():
 
 
 def test_help_page_has_a_feedback_card():
-    from automoto import help_guide
+    from mewlith import help_guide
 
     card = next(p for p in help_guide.PAGES if p["id"] == "feedback")
     assert help_guide.FEEDBACK_URL in card["text"]

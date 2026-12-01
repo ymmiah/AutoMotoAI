@@ -40,7 +40,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Shown at the bottom of the sidebar, or run `automoto --version`.
+      description: Shown at the bottom of the sidebar, or run `mewlith --version`.
       placeholder: "5.6.1"
   - type: dropdown
     id: ai
