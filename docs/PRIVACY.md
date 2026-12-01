@@ -1,7 +1,7 @@
 # Privacy policy
 
 *AutoMoto AI (all editions: Windows app, Microsoft Store app, web interface, VS Code extension, Python engine).
-Last updated: 31 October 2026.*
+Last updated: 1 December 2026.*
 
 **In short:** AutoMoto AI has **no telemetry, no analytics and no advertising**. The project (Yasin Mohammed Miah)
 does **not** receive your chats, files or keys. The app only sends data to services **you** choose: the AI provider
@@ -35,9 +35,16 @@ The app doesn't ask for your location, contacts, health or payment information.
 | Apple (App Store Connect) | only after you press **Send to Apple** on an iPhone app you approved | the app file, the store text you approved, and your API key, which goes only to Apple |
 | A provisioning helper on this computer (`127.0.0.1`) | only while signing in to Apple for a device install, if you use that step | the helper runs on your machine. A remote one is used only if you turn that on yourself |
 | Python, Python packages (python.org, PyPI, winget) | only when you click *Install the local engine* and agree | the package downloads |
+| Offline AI downloads: the pinned llama.cpp engine from `github.com/ggml-org/llama.cpp` releases, and the model file from `huggingface.co` | only when you click *Download* in Settings → Offline AI | the download request. The engine's SHA-256 is checked against a pinned value, and the model arrives over HTTPS and must be a GGUF file. After that, offline chat sends nothing |
+| A phone you connect for phone control (Android over `adb`, or an iPhone through a WebDriverAgent you started) | only after you turn phone control on for that phone | taps, typing and screen reads go to that phone only. Each action is written to `phone-audit.jsonl` in your data folder; typed text is logged only as its length. Hosted servers can't use phone control |
 
 **Offline mode** (Settings) switches all web and connector traffic off. Data in transit to providers and servers uses
 HTTPS where the service supports it (local AIs on your own network may use plain HTTP).
+
+## The mewlith.com website
+
+The website has no cookies, analytics or sign-up forms. Its own privacy page covers what its hosting providers see.
+A draft is kept in [website/privacy.md](website/privacy.md).
 
 ## AI-generated content
 

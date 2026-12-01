@@ -4,7 +4,7 @@ AutoMoto, the AI agent by Mewlith, runs on your own computer: it researches the 
 PowerPoint, PDF, CSV and ZIP files in a sandbox, remembers what matters and asks before every risky step.
 Every command on this site has a **copy button** in the top-right corner of its box.
 
-> **Current stable: 5.6.1.** On Windows, [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)
+> **Latest GitHub release: 5.6.0** (5.6.1 is on `main`, not yet released on GitHub). On Windows, [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)
 > (recommended). The [GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0) also has
 > advanced direct `.exe` / `.msi` installers, which may show a SmartScreen warning until they are signed.
 
