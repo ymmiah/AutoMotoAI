@@ -8,20 +8,20 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_mobile as mobile
-from automoto import sandbox, server
+from mewlith import developer_mobile as mobile
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/mobile"
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v25-mobile"
     shutil.copytree(FIXTURES / "v25-flutter", root, ignore=shutil.ignore_patterns(".dart_tool", "build"))
     return TestClient(server.app), root
@@ -77,7 +77,7 @@ def test_flutter_source_inventory_is_inert(project):
     data = result.json()
     assert data["project_type"] == "flutter"
     assert data["safe_to_offer_runs"], data["warnings"]
-    assert data["flutter"]["name"] == "automoto_v25_flutter"
+    assert data["flutter"]["name"] == "mewlith_v25_flutter"
     assert "flutter" in data["flutter"]["dependencies"]
     assert data["flutter"]["web_entry_present"]
     assert "Flutter widgets" in data["framework_hints"]
@@ -100,7 +100,7 @@ def test_react_native_metro_bridge_and_manifest_detected(project):
     data = inspect(client, root).json()
     assert data["project_type"] == "react_native"
     assert data["safe_to_offer_runs"], data["warnings"]
-    assert data["react_native"]["name"] == "automoto-v25-react-native"
+    assert data["react_native"]["name"] == "mewlith-v25-react-native"
     assert data["react_native"]["version"] == "0.88.1"
     assert data["react_native"]["metro_config_present"]
     assert "React Native components" in data["framework_hints"]
@@ -177,7 +177,7 @@ def test_symlink_manifest_denied(project, tmp_path):
 def test_auth_and_hosted_remote_operation_denied(project, monkeypatch):
     client, root = project
     assert client.get(BASE+"/inspect", params={"project": str(root)}).status_code in (401,403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401,403,404)
 
 
@@ -222,7 +222,7 @@ def test_react_native_real_node_bridge_and_syntax(project):
 
 
 def test_real_flutter_analyse_widget_and_web_build(project):
-    if os.environ.get("AUTOMOTO_V25_REAL_FLUTTER") != "1":
+    if os.environ.get("MEWLITH_V25_REAL_FLUTTER") != "1":
         pytest.skip("Real Flutter SDK tests run in dedicated installed Flutter CI.")
     client, root = project
     trust(client, root)

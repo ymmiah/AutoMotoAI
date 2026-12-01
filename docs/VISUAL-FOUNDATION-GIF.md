@@ -1,4 +1,4 @@
-# AutoMoto Visual Design Foundation — implementation guide
+# Mewlith Visual Design Foundation — implementation guide
 
 This document describes the working branch `feature/visual-foundation-gif-engine` (PR #11). It is not a Microsoft Store release until reviewed, merged, packaged and accepted.
 
@@ -12,7 +12,7 @@ One structured scene feeds **five export engines** using the existing Python dep
 - **PDF**: simple raster PDF of a rendered scene. For a full tagged publication document, use the established Office/PDF tools instead.
 - **GIF** `.gif`: real animated image frames with `flow`, `pulse`, `float` and `reveal` effects.
 
-This pipeline **does not** perform generative image editing itself. AutoMoto still offers a separate, opt-in `image_generate` tool through locally installed ComfyUI/checkpoint models. Source-faithful photos/logos enter this pipeline as **existing assets**. Source files are checked before and after export and are never rewritten by this design pipeline.
+This pipeline **does not** perform generative image editing itself. Mewlith still offers a separate, opt-in `image_generate` tool through locally installed ComfyUI/checkpoint models. Source-faithful photos/logos enter this pipeline as **existing assets**. Source files are checked before and after export and are never rewritten by this design pipeline.
 
 ## Practical API — `visual_create`
 
@@ -52,7 +52,7 @@ The output is an **animated GIF**, not a static slide or a GIF of identical fram
 
 ```json
 {
-  "path": "artifacts/automoto-capabilities.pptx",
+  "path": "artifacts/mewlith-capabilities.pptx",
   "spec": {
     "theme": "editorial-light",
     "slides": [
@@ -149,6 +149,6 @@ Each requires separate design, testing and potentially new dependencies. Do not 
 
 Run `python -m pytest -q tests/test_visual_foundation.py tests/test_visual_design.py`, then `python -m scripts.ci.create_visual_samples <workspace>/showcase` to generate a comparison deck, connected workflow GIF, SVG and static images. Inspect exported previews manually and verify native PPTX objects in PowerPoint or LibreOffice.
 
-The GitHub CI `visual-foundation` job produces a downloadable `automoto-visual-showcase` artifact if tests and rendering pass.
+The GitHub CI `visual-foundation` job produces a downloadable `mewlith-visual-showcase` artifact if tests and rendering pass.
 
 **Release policy:** change is isolated in PR #11 until approval and successful checks. Packaging, signing, Microsoft Partner Center upload and publication are separate actions.

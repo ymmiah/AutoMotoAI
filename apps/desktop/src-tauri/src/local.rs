@@ -1,5 +1,5 @@
-// Local mode: AutoMoto on this computer only, no account. The app does not bundle Python; it starts the
-// AutoMoto engine that the official installer (scripts/install.ps1 / install.sh) put on this computer,
+// Local mode: Mewlith on this computer only, no account. The app does not bundle Python; it starts the
+// Mewlith engine that the official installer (scripts/install.ps1 / install.sh) put on this computer,
 // or signs in to one that is already running. See apps/desktop/README.md for why.
 use std::net::TcpStream;
 use std::path::{Path, PathBuf};
@@ -16,20 +16,27 @@ pub fn base_url() -> Url {
     Url::parse(&format!("http://127.0.0.1:{PORT}/")).expect("static url")
 }
 
-/// The Python that runs AutoMoto, in the order we look for it.
+/// The Python that runs Mewlith, in the order we look for it. An engine installed before the rename
+/// (AutoMoto-era folder `automoto-ai`, env AUTOMOTO_PYTHON) is still found and used until it's updated.
+pub const LEGACY_HOW: &str = "installed before the Mewlith rename";
+
 pub fn find_engine() -> Option<(PathBuf, &'static str)> {
-    if let Ok(p) = std::env::var("AUTOMOTO_PYTHON") {
-        let p = PathBuf::from(p);
-        if p.is_file() {
-            return Some((p, "AUTOMOTO_PYTHON"));
+    for (var, how) in [("MEWLITH_PYTHON", "MEWLITH_PYTHON"), ("AUTOMOTO_PYTHON", "AUTOMOTO_PYTHON")] {
+        if let Ok(p) = std::env::var(var) {
+            let p = PathBuf::from(p);
+            if p.is_file() {
+                return Some((p, how));
+            }
         }
     }
     #[cfg(windows)]
     {
         if let Ok(la) = std::env::var("LOCALAPPDATA") {
-            let p = PathBuf::from(la).join("automoto-ai").join("venv").join("Scripts").join("python.exe");
-            if p.is_file() {
-                return Some((p, "installed by install.ps1"));
+            for (dir, how) in [("mewlith", "installed by install.ps1"), ("automoto-ai", LEGACY_HOW)] {
+                let p = PathBuf::from(&la).join(dir).join("venv").join("Scripts").join("python.exe");
+                if p.is_file() {
+                    return Some((p, how));
+                }
             }
         }
     }
@@ -38,32 +45,53 @@ pub fn find_engine() -> Option<(PathBuf, &'static str)> {
         let data = std::env::var("XDG_DATA_HOME")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from(std::env::var("HOME").unwrap_or_default()).join(".local/share"));
-        let p = data.join("automoto-ai/venv/bin/python");
-        if p.is_file() {
-            return Some((p, "installed by install.sh"));
+        for (dir, how) in [("mewlith", "installed by install.sh"), ("automoto-ai", LEGACY_HOW)] {
+            let p = data.join(dir).join("venv/bin/python");
+            if p.is_file() {
+                return Some((p, how));
+            }
         }
     }
     None
 }
 
-/// The AutoMoto version installed next to `python` (its `automoto_ai-<version>.dist-info` folder), e.g.
-/// "5.6.0b3". Reads folder names only: no process is started. None if it can't tell.
+/// The Mewlith version installed next to `python` (its `mewlith-<version>.dist-info` folder, or the
+/// AutoMoto-era `automoto_ai-<version>.dist-info`), e.g. "5.6.0b3". Reads folder names only: no process is
+/// started. None if it can't tell.
 pub fn installed_version(python: &Path) -> Option<String> {
+    installed(python).map(|(v, _)| v)
+}
+
+/// The Python module that starts the engine next to `python`: "mewlith", or "automoto" for an engine
+/// installed before the rename (it has no `mewlith` module yet).
+pub fn engine_module(python: &Path) -> &'static str {
+    match installed(python) {
+        Some((_, true)) => "automoto",
+        _ => "mewlith",
+    }
+}
+
+/// (version, is_legacy) from the venv's dist-info folders; the renamed package wins if both are there.
+fn installed(python: &Path) -> Option<(String, bool)> {
     let venv = python.parent()?.parent()?; // Scripts\python.exe or bin/python -> the venv
     let mut dirs = vec![venv.join("Lib").join("site-packages")];
     if let Ok(entries) = std::fs::read_dir(venv.join("lib")) {
         dirs.extend(entries.flatten().map(|e| e.path().join("site-packages")));
     }
+    let mut legacy = None;
     for dir in dirs {
         let Ok(entries) = std::fs::read_dir(&dir) else { continue };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
+            if let Some(v) = name.strip_prefix("mewlith-").and_then(|r| r.strip_suffix(".dist-info")) {
+                return Some((v.to_string(), false));
+            }
             if let Some(v) = name.strip_prefix("automoto_ai-").and_then(|r| r.strip_suffix(".dist-info")) {
-                return Some(v.to_string());
+                legacy = Some((v.to_string(), true));
             }
         }
     }
-    None
+    legacy
 }
 
 pub fn port_busy() -> bool {
@@ -72,12 +100,14 @@ pub fn port_busy() -> bool {
 
 pub fn start(python: &PathBuf, token: &str, log: Option<PathBuf>, package: Option<&str>) -> Result<Child, String> {
     let mut cmd = Command::new(python);
-    cmd.args(["-m", "automoto", "serve", "--no-browser", "--port", &PORT.to_string()])
-        .env("AUTOMOTO_LAUNCH_TOKEN", token)
+    cmd.args(["-m", engine_module(python), "serve", "--no-browser", "--port", &PORT.to_string()])
+        .env("MEWLITH_LAUNCH_TOKEN", token)
+        .env("AUTOMOTO_LAUNCH_TOKEN", token) // an engine installed before the rename reads the old name
         .stdin(Stdio::null());
     if let Some(name) = package {
         if !name.is_empty() {
             // The Microsoft Store build cannot host the iPhone tools. The engine says so in plain words.
+            cmd.env("MEWLITH_DESKTOP_PACKAGE", name);
             cmd.env("AUTOMOTO_DESKTOP_PACKAGE", name);
         }
     }
@@ -98,7 +128,7 @@ pub fn start(python: &PathBuf, token: &str, log: Option<PathBuf>, package: Optio
         use std::os::windows::process::CommandExt;
         cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
     }
-    cmd.spawn().map_err(|e| format!("Couldn't start the AutoMoto engine ({}): {e}", python.display()))
+    cmd.spawn().map_err(|e| format!("Couldn't start the Mewlith engine ({}): {e}", python.display()))
 }
 
 /// Stop the engine and everything it started. On Windows the venv's python.exe is a small launcher that
@@ -134,32 +164,50 @@ pub async fn wait_healthy(child: &mut Option<Child>, secs: u64) -> Result<(), St
         }
         if let Some(c) = child.as_mut() {
             if let Ok(Some(status)) = c.try_wait() {
-                return Err(format!("The AutoMoto engine stopped ({status}). See the log: Help > Open the local engine log."));
+                return Err(format!("The Mewlith engine stopped ({status}). See the log: Help > Open the local engine log."));
             }
         }
         tokio_sleep(500).await;
     }
-    Err("The AutoMoto engine did not start within a minute and a half".into())
+    Err("The Mewlith engine did not start within a minute and a half".into())
 }
 
 async fn tokio_sleep(ms: u64) {
     tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_millis(ms))).await.ok();
 }
 
+/// The running engine's session.json: MEWLITH_DATA_DIR / AUTOMOTO_DATA_DIR if set, else ~/.mewlith or, for an
+/// engine from before the rename, ~/.automoto. When several exist the newest one belongs to the running engine.
+pub fn session_file() -> Option<PathBuf> {
+    session_file_in(
+        ["MEWLITH_DATA_DIR", "AUTOMOTO_DATA_DIR"].iter().filter_map(|v| std::env::var(v).ok()).map(PathBuf::from).collect(),
+        dirs_home(),
+    )
+}
+
+pub fn session_file_in(explicit: Vec<PathBuf>, home: Option<PathBuf>) -> Option<PathBuf> {
+    let mut dirs = explicit;
+    if let Some(h) = home {
+        dirs.push(h.join(".mewlith"));
+        dirs.push(h.join(".automoto"));
+    }
+    dirs.into_iter()
+        .map(|d| d.join("session.json"))
+        .filter_map(|p| std::fs::metadata(&p).and_then(|m| m.modified()).ok().map(|t| (t, p)))
+        .max_by_key(|(t, _)| *t)
+        .map(|(_, p)| p)
+}
+
 /// A server is already running (started from a terminal or at login): ask it for a one-time link using
 /// the token it wrote for local apps in <data dir>/session.json (readable by this user only).
 pub async fn launch_running() -> Result<Url, String> {
-    let dir = std::env::var("AUTOMOTO_DATA_DIR")
-        .map(PathBuf::from)
-        .ok()
-        .or_else(|| dirs_home().map(|h| h.join(".automoto")))
-        .ok_or("no home folder")?;
-    let raw = std::fs::read_to_string(dir.join("session.json"))
-        .map_err(|_| "Port 8765 is in use, but not by an AutoMoto engine this app can open. Close the other program, or run `automoto open`.".to_string())?;
+    let raw = session_file()
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .ok_or_else(|| "Port 8765 is in use, but not by a Mewlith engine this app can open. Close the other program, or run `mewlith open`.".to_string())?;
     let v: Value = serde_json::from_str(&raw).map_err(|e| e.to_string())?;
     let token = v.get("token").and_then(|t| t.as_str()).unwrap_or("");
     if token.len() < 20 {
-        return Err("session.json has no token - restart AutoMoto".into());
+        return Err("session.json has no token - restart Mewlith".into());
     }
     let http = reqwest::Client::builder()
         .timeout(Duration::from_secs(10))
@@ -168,13 +216,14 @@ pub async fn launch_running() -> Result<Url, String> {
         .map_err(|e| e.to_string())?;
     let r = http
         .post(base_url().join("api/session/launch").expect("static url"))
-        .header("X-AutoMoto-Token", token)
+        .header("X-Mewlith-Token", token)
+        .header("X-AutoMoto-Token", token) // an engine from before the rename only knows the old header
         .json(&serde_json::json!({}))
         .send()
         .await
         .map_err(|e| e.to_string())?;
     if !r.status().is_success() {
-        return Err(format!("The running AutoMoto engine refused to open ({}) - restart it", r.status()));
+        return Err(format!("The running Mewlith engine refused to open ({}) - restart it", r.status()));
     }
     let v: Value = r.json().await.map_err(|e| e.to_string())?;
     let mut link = Url::parse(v.get("url").and_then(|u| u.as_str()).unwrap_or("")).map_err(|e| e.to_string())?;
@@ -190,16 +239,47 @@ pub async fn launch_running() -> Result<Url, String> {
 mod tests {
     #[test]
     fn installed_version_reads_the_dist_info_folder() {
-        let root = std::env::temp_dir().join(format!("automoto-venv-test-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("mewlith-venv-test-{}", std::process::id()));
         let win = root.join("win");
         std::fs::create_dir_all(win.join("Scripts")).unwrap();
-        std::fs::create_dir_all(win.join("Lib/site-packages/automoto_ai-5.6.0b3.dist-info")).unwrap();
+        std::fs::create_dir_all(win.join("Lib/site-packages/mewlith-5.6.0b3.dist-info")).unwrap();
         assert_eq!(super::installed_version(&win.join("Scripts/python.exe")).as_deref(), Some("5.6.0b3"));
         let unix = root.join("unix");
         std::fs::create_dir_all(unix.join("bin")).unwrap();
-        std::fs::create_dir_all(unix.join("lib/python3.12/site-packages/automoto_ai-5.6.0b4.dist-info")).unwrap();
+        std::fs::create_dir_all(unix.join("lib/python3.12/site-packages/mewlith-5.6.0b4.dist-info")).unwrap();
         assert_eq!(super::installed_version(&unix.join("bin/python")).as_deref(), Some("5.6.0b4"));
         assert_eq!(super::installed_version(&root.join("none/bin/python")), None);
         let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn an_engine_from_before_the_rename_is_still_found_and_started_with_its_old_module() {
+        let root = std::env::temp_dir().join(format!("mewlith-legacy-venv-test-{}", std::process::id()));
+        let old = root.join("old");
+        std::fs::create_dir_all(old.join("bin")).unwrap();
+        std::fs::create_dir_all(old.join("lib/python3.12/site-packages/automoto_ai-5.6.0.dist-info")).unwrap();
+        let py = old.join("bin/python");
+        assert_eq!(super::installed_version(&py).as_deref(), Some("5.6.0"));
+        assert_eq!(super::engine_module(&py), "automoto");
+        // once the renamed package is installed next to it, that one wins
+        std::fs::create_dir_all(old.join("lib/python3.12/site-packages/mewlith-5.6.1.dist-info")).unwrap();
+        assert_eq!(super::engine_module(&py), "mewlith");
+        assert_eq!(super::installed_version(&py).as_deref(), Some("5.6.1"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn session_file_prefers_the_newest_of_mewlith_and_automoto() {
+        let home = std::env::temp_dir().join(format!("mewlith-session-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&home);
+        assert_eq!(super::session_file_in(vec![], Some(home.clone())), None);
+        std::fs::create_dir_all(home.join(".automoto")).unwrap();
+        std::fs::write(home.join(".automoto/session.json"), "{}").unwrap();
+        assert_eq!(super::session_file_in(vec![], Some(home.clone())), Some(home.join(".automoto/session.json")));
+        std::thread::sleep(std::time::Duration::from_millis(1100));
+        std::fs::create_dir_all(home.join(".mewlith")).unwrap();
+        std::fs::write(home.join(".mewlith/session.json"), "{}").unwrap();
+        assert_eq!(super::session_file_in(vec![], Some(home.clone())), Some(home.join(".mewlith/session.json")));
+        let _ = std::fs::remove_dir_all(home);
     }
 }

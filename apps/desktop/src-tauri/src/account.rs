@@ -1,18 +1,21 @@
-// One AutoMoto account on every device: sign in to the account server (AutoMoto's hosted mode) once,
-// keep a revocable device token in the OS credential store, and open the normal AutoMoto page in this
+// One Mewlith account on every device: sign in to the account server (Mewlith's hosted mode) once,
+// keep a revocable device token in the OS credential store, and open the normal Mewlith page in this
 // window with a one-time link. The password is sent once, over HTTPS, and never stored.
 use std::time::Duration;
 
 use serde_json::{json, Value};
 use url::Url;
 
-pub const KEYRING_SERVICE: &str = "AutoMoto AI";
+pub const KEYRING_SERVICE: &str = "Mewlith";
+/// Where the device key was saved before the rename. Read as a fallback, copied to KEYRING_SERVICE, and
+/// deleted only after the new entry was written and reads back the same.
+pub const LEGACY_KEYRING_SERVICE: &str = "AutoMoto AI";
 
 /// Normalise what the user typed into an origin. HTTPS is required, except for this computer itself.
 pub fn server_origin(input: &str) -> Result<Url, String> {
     let raw = input.trim().trim_end_matches('/');
     if raw.is_empty() {
-        return Err("Type your AutoMoto server address, e.g. https://automoto.example.org".into());
+        return Err("Type your Mewlith server address, e.g. https://mewlith.example.org".into());
     }
     let with_scheme = if raw.contains("://") { raw.to_string() } else { format!("https://{raw}") };
     let u = Url::parse(&with_scheme).map_err(|_| format!("\"{raw}\" is not a web address"))?;
@@ -46,7 +49,7 @@ fn client() -> Result<reqwest::Client, String> {
         .timeout(Duration::from_secs(25))
         .connect_timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none()) // never resend credentials to another address
-        .user_agent(concat!("AutoMoto-Desktop/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Mewlith-Desktop/", env!("CARGO_PKG_VERSION")))
         .build()
         .map_err(|e| e.to_string())
 }
@@ -66,14 +69,14 @@ async fn post(url: Url, token: Option<&str>, body: Value) -> Result<(reqwest::St
     }
     let resp = req.send().await.map_err(|e| {
         if e.is_connect() || e.is_timeout() {
-            "Can't reach the AutoMoto server. Check the address and your internet connection.".to_string()
+            "Can't reach the Mewlith server. Check the address and your internet connection.".to_string()
         } else {
             format!("Network error: {e}")
         }
     })?;
     let status = resp.status();
     if status.is_redirection() {
-        return Err("The server redirected the request - check the address (it should be the AutoMoto page itself)".into());
+        return Err("The server redirected the request - check the address (it should be the Mewlith page itself)".into());
     }
     let v: Value = resp.json().await.unwrap_or(Value::Null);
     Ok((status, v))
@@ -90,7 +93,7 @@ pub async fn device_login(origin: &Url, username: &str, password: &str, device: 
     let (status, v) = post(url, None, json!({"username": username, "password": password,
                                               "device_name": device, "platform": platform})).await?;
     if status == reqwest::StatusCode::NOT_FOUND {
-        return Err("That address is not an AutoMoto account server (hosted mode is off, or it is older than 5.6)".into());
+        return Err("That address is not a Mewlith account server (hosted mode is off, or it is older than 5.6)".into());
     }
     if !status.is_success() {
         return Err(detail(&v, status));
@@ -140,12 +143,29 @@ pub fn save_token(origin: &Url, token: &str) -> Result<(), String> {
 }
 
 pub fn load_token(origin: &Url) -> Option<String> {
-    keyring::Entry::new(KEYRING_SERVICE, &origin_key(origin)).ok()?.get_password().ok()
+    let key = origin_key(origin);
+    if let Some(t) = keyring::Entry::new(KEYRING_SERVICE, &key).ok().and_then(|e| e.get_password().ok()) {
+        return Some(t);
+    }
+    let old = keyring::Entry::new(LEGACY_KEYRING_SERVICE, &key).ok()?;
+    let token = old.get_password().ok()?;
+    if migrate_token(&key, &token) {
+        let _ = old.delete_credential();
+    }
+    Some(token)
+}
+
+/// Write the token under the new service name and confirm it reads back identical.
+fn migrate_token(key: &str, token: &str) -> bool {
+    let Ok(new) = keyring::Entry::new(KEYRING_SERVICE, key) else { return false };
+    new.set_password(token).is_ok() && new.get_password().ok().as_deref() == Some(token)
 }
 
 pub fn forget_token(origin: &Url) {
-    if let Ok(e) = keyring::Entry::new(KEYRING_SERVICE, &origin_key(origin)) {
-        let _ = e.delete_credential();
+    for service in [KEYRING_SERVICE, LEGACY_KEYRING_SERVICE] {
+        if let Ok(e) = keyring::Entry::new(service, &origin_key(origin)) {
+            let _ = e.delete_credential();
+        }
     }
 }
 
@@ -155,11 +175,11 @@ mod tests {
 
     #[test]
     fn https_is_required_except_for_this_computer() {
-        assert_eq!(server_origin("automoto.example.org").unwrap().as_str(), "https://automoto.example.org/");
+        assert_eq!(server_origin("mewlith.example.org").unwrap().as_str(), "https://mewlith.example.org/");
         assert_eq!(server_origin("https://a.example/some/page?x=1").unwrap().as_str(), "https://a.example/");
         assert_eq!(server_origin("http://127.0.0.1:8766/").unwrap().as_str(), "http://127.0.0.1:8766/");
         assert!(server_origin("http://localhost:8766").is_ok());
-        assert!(server_origin("http://automoto.example.org").is_err());
+        assert!(server_origin("http://mewlith.example.org").is_err());
         assert!(server_origin("http://192.168.1.20:8766").is_err());
         assert!(server_origin("https://user:pw@a.example").is_err());
         assert!(server_origin("ftp://a.example").is_err());

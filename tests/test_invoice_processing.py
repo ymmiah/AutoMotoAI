@@ -17,18 +17,18 @@ from pypdf import PdfReader
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfgen import canvas as rl_canvas
 
-from automoto import invoice_processing, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import invoice_processing, sandbox, server
+from mewlith.hosted import path_allowed
 
 API = "/api/invoices"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "workspace"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "workspace"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 

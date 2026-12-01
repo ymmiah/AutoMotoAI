@@ -1,6 +1,6 @@
 # Developer Studio V35: newer languages (Zig, Nim, Crystal, Odin, Mojo, MoonBit)
 
-V35 shows which newer languages a project uses, whether each one is installed on this computer, and how mature it is. Where AutoMoto has proved the official toolchain in CI, you can also run a tiny test program to confirm the compiler really works.
+V35 shows which newer languages a project uses, whether each one is installed on this computer, and how mature it is. Where Mewlith has proved the official toolchain in CI, you can also run a tiny test program to confirm the compiler really works.
 
 The desktop main screen is unchanged. V35 lives in **Tools → Zig, Nim & newer languages**, on desktop, tablet and phone.
 
@@ -10,14 +10,14 @@ The desktop main screen is unchanged. V35 lives in **Tools → Zig, Nim & newer 
    - how many files and which manifests (`build.zig.zon`, `*.nimble`, `shard.yml`, `moon.mod.json`, `mojoproject.toml` and others) the project has;
    - a maturity badge: **Stable** (Nim, Crystal), **Pre-1.0** (Zig, Odin), **Preview** (Mojo) or **Beta** (MoonBit);
    - **Installed** or **Not installed**. When it's missing, the card shows the install command with a copy button, or a link to the official install guide;
-   - the version the project asks for (for example `minimum_zig_version`), and whether that's inside the range AutoMoto has tested.
-2. **Try a tiny test program** (Zig, Nim, Crystal and Odin only). After you confirm, AutoMoto builds and runs its *own* small example, not your code, in a temporary folder that is then deleted. The card says "Works: Zig 0.17.1 built and ran the test program" and whether that version is tested, older or newer than tested. If it fails, the compiler's own message is shown with a copy button.
+   - the version the project asks for (for example `minimum_zig_version`), and whether that's inside the range Mewlith has tested.
+2. **Try a tiny test program** (Zig, Nim, Crystal and Odin only). After you confirm, Mewlith builds and runs its *own* small example, not your code, in a temporary folder that is then deleted. The card says "Works: Zig 0.17.1 built and ran the test program" and whether that version is tested, older or newer than tested. If it fails, the compiler's own message is shown with a copy button.
 
 Advanced details holds the full JSON result.
 
 ## Version notes
 
-AutoMoto keeps its own notes per language (last reviewed 2026-11). They are advice, not a promise from the language projects.
+Mewlith keeps its own notes per language (last reviewed 2026-11). They are advice, not a promise from the language projects.
 
 | Language | Maturity | Tested range | Test program | Proved in CI on |
 | --- | --- | --- | --- | --- |
@@ -54,7 +54,7 @@ The **Developer Studio V35 Emerging languages acceptance** workflow runs those t
 ## Limitations
 
 - Declarations and risk signals are pattern matches, not a compiler.
-- Real toolchains are proved on Linux only. On Windows and macOS the check still runs if the compiler is installed, but AutoMoto hasn't verified those hosts in CI, and the card says so.
+- Real toolchains are proved on Linux only. On Windows and macOS the check still runs if the compiler is installed, but Mewlith hasn't verified those hosts in CI, and the card says so.
 - Mojo and MoonBit are inspection only in this version.
 - The test program proves the compiler works. It doesn't build your project, resolve dependencies or prove your code compiles.
 - The compiler is not OS-sandboxed and may use the network if it chooses to.
@@ -62,7 +62,7 @@ The **Developer Studio V35 Emerging languages acceptance** workflow runs those t
 
 ## Recovery
 
-- **"Not installed" but you installed it:** restart AutoMoto so it sees the new PATH, then press Check this project again.
+- **"Not installed" but you installed it:** restart Mewlith so it sees the new PATH, then press Check this project again.
 - **"The compiler changed since you approved it":** press Check this project again, then retry.
 - **Nim or Odin fails with a linker or C compiler error:** install gcc or clang (Linux and macOS) or the Visual Studio build tools (Windows).
 - **Undo:** V35 never writes to your project, so there's nothing to undo. To remove the feature, revert the V35 PR.

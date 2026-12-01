@@ -1,8 +1,8 @@
-# AutoMoto AI Research Studio V9 — Research Plans, Persistent-Index Studio Search and Calibrated Confidence
+# Mewlith Research Studio V9 — Research Plans, Persistent-Index Studio Search and Calibrated Confidence
 
 **Phase 3 V1 (studio workstream).** V9 is a development change stacked on the
 V1–V8 Research Studio. It does **not** merge any earlier version, publish
-AutoMoto, approve academic claims or submit a Microsoft Store package.
+Mewlith, approve academic claims or submit a Microsoft Store package.
 
 ## Purpose
 
@@ -46,7 +46,7 @@ studio's existing evidence-first rules:
 ## Confidence
 
 Confidence is a *grounding* score, not a truth score, defined in
-`automoto/research_confidence.py`:
+`mewlith/research_confidence.py`:
 
 ```
 confidence = normalised_retrieval * stance_factor * agreement_factor
@@ -88,7 +88,7 @@ projects, under the same conventions: file names
 `research-plan-<24 hex>.research.json`, 65 KB cap, 150-plan limit, no symlinks,
 tenant-scoped. Plan endpoints are wired into `server.py` and the hosted
 allowlist, and agent tools exist for them (`research_plan_create`,
-`research_plan_list` in `automoto/research_studio_tools.py`, alongside new
+`research_plan_list` in `mewlith/research_studio_tools.py`, alongside new
 tools for discovery search/save-source, compare prepare, and bibliography
 export). The V5–V8 routes (ai, handoff, acceptance, portable) remain
 desktop-only and are deliberately not in the hosted allowlist.

@@ -10,13 +10,13 @@ const { tmpdir } = require('node:os');
 const path = require('node:path');
 const { randomBytes } = require('node:crypto');
 const root = path.resolve(__dirname, '../../..');
-const data = mkdtempSync(path.join(tmpdir(), 'automoto-signin-'));
+const data = mkdtempSync(path.join(tmpdir(), 'mewlith-signin-'));
 const token = randomBytes(32).toString('hex');
 const port = 8878, base = `http://127.0.0.1:${port}`;
 const py = process.env.PYTHON || 'python';
-const env = { ...process.env, AUTOMOTO_DATA_DIR: data, AUTOMOTO_LAUNCH_TOKEN: token, AUTOMOTO_SANDBOX: 'local', AUTOMOTO_RATE_LIMIT: '10000' };
-for (const k of ['GITHUB_TOKEN', 'GH_TOKEN', 'GITLAB_TOKEN', 'GITLAB_URL', 'AUTOMOTO_GITHUB_CLIENT_ID', 'AUTOMOTO_GITLAB_CLIENT_ID']) delete env[k];
-const server = spawn(py, ['-m', 'automoto', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
+const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000' };
+for (const k of ['GITHUB_TOKEN', 'GH_TOKEN', 'GITLAB_TOKEN', 'GITLAB_URL', 'MEWLITH_GITHUB_CLIENT_ID', 'MEWLITH_GITLAB_CLIENT_ID']) delete env[k];
+const server = spawn(py, ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = '';
 server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
 const delay = ms => new Promise(r => setTimeout(r, ms));
@@ -39,14 +39,14 @@ async function openAccount(page, compact) {
   browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
   // An old tab may still hold GitHub/GitLab tokens in the BYOK keys: they must be dropped on load.
-  await ctx.addInitScript(() => { try { if (window.top === window && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('automoto_keys', JSON.stringify({ github: 'ghp_old', gitlab: 'glpat-old', openai: 'sk-keep' })); } } catch { /* sandboxed frames have no storage */ } });
+  await ctx.addInitScript(() => { try { if (window.top === window && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('mewlith_keys', JSON.stringify({ github: 'ghp_old', gitlab: 'glpat-old', openai: 'sk-keep' })); } } catch { /* sandboxed frames have no storage */ } });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   page.on('dialog', d => d.accept());
   const bodies = []; page.on('response', async r => { if (r.url().includes('/account/')) bodies.push(await r.text().catch(() => '')); });
   await page.goto(`${base}/?launch=${token}`);
   await page.locator('.hero h2').waitFor();
-  const keysNow = JSON.parse(await page.evaluate(() => sessionStorage.getItem('automoto_keys')));
+  const keysNow = JSON.parse(await page.evaluate(() => sessionStorage.getItem('mewlith_keys')));
   assert.deepEqual(keysNow, { openai: 'sk-keep' }, 'GitHub/GitLab tokens are removed from browser storage');
 
   await openAccount(page, false);
@@ -92,7 +92,7 @@ async function openAccount(page, compact) {
   // Phone: same steps, no sideways scrolling, 40px+ provider buttons.
   const phone = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'dark', reducedMotion: 'reduce', hasTouch: true, isMobile: true });
   const p2 = await phone.newPage(); p2.on('pageerror', e => errors.push(e.message));
-  const launch = await (await fetch(`${base}/api/session/launch`, { method: 'POST', headers: { 'X-AutoMoto-Token': token, 'Content-Type': 'application/json' }, body: '{}' })).json().catch(() => null);
+  const launch = await (await fetch(`${base}/api/session/launch`, { method: 'POST', headers: { 'X-Mewlith-Token': token, 'Content-Type': 'application/json' }, body: '{}' })).json().catch(() => null);
   await p2.goto(launch?.url || `${base}/?launch=${token}`);
   await p2.locator('.nav [data-page="developer"]').waitFor({ state: 'attached' });
   await openAccount(p2, true);

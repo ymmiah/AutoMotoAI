@@ -4,7 +4,7 @@ const {readFileSync}=require("node:fs");
 const path=require("node:path");
 (async()=>{
   const source=readFileSync(path.resolve(__dirname,
-    "../../../automoto/web/static/spreadsheet-model.js"),"utf8");
+    "../../../mewlith/web/static/spreadsheet-model.js"),"utf8");
   const model=await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));
   const book=model.blankBook();
   assert.equal(book.sheets.length,1);
@@ -53,7 +53,7 @@ const path=require("node:path");
   assert.equal(history.state().canUndo,false);
 
   const app=readFileSync(path.resolve(__dirname,
-    "../../../automoto/web/static/spreadsheet-studio.js"),"utf8");
+    "../../../mewlith/web/static/spreadsheet-studio.js"),"utf8");
   assert.match(app,/invoice\/preview/);
   assert.match(app,/spreadsheets\/export/);
   assert.doesNotMatch(app,/eval\s*\(/);

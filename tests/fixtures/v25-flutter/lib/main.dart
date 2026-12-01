@@ -8,7 +8,7 @@ class V25App extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const MaterialApp(
-      title: 'AutoMoto V25',
+      title: 'Mewlith V25',
       home: Scaffold(
         body: Center(
           child: Text('V25_FLUTTER_WEB_PASS',

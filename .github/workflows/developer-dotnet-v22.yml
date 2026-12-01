@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_dotnet.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-dotnet.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_dotnet.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-dotnet.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_dotnet.py"
       - "tests/fixtures/v22-*/**"
       - ".github/workflows/developer-dotnet-v22.yml"
@@ -16,10 +16,10 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_dotnet.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-dotnet.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_dotnet.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-dotnet.js"
+      - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_dotnet.py"
       - "tests/fixtures/v22-*/**"
       - ".github/workflows/developer-dotnet-v22.yml"
@@ -45,8 +45,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_dotnet.py
-        automoto/web/static/developer-dotnet.js
+        mewlith/developer_dotnet.py
+        mewlith/web/static/developer-dotnet.js
         tests/test_developer_dotnet.py
         tests/fixtures/v22-*/**
         .github/workflows/developer-dotnet-v22.yml
@@ -78,10 +78,10 @@ jobs:
         run: |
           dotnet restore tests/fixtures/v22-xunit/V22.Xunit.csproj -p:NuGetAudit=false
           dotnet restore tests/fixtures/v22-nunit/V22.Nunit.csproj -p:NuGetAudit=false
-      - name: Install AutoMoto and test dependencies
+      - name: Install Mewlith and test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Real .NET SDK/MSBuild/xUnit/NUnit tests and security regression
         env:
-          AUTOMOTO_RATE_LIMIT: "10000"
-          AUTOMOTO_V22_TEST_PACKAGES_READY: "1"
+          MEWLITH_RATE_LIMIT: "10000"
+          MEWLITH_V22_TEST_PACKAGES_READY: "1"
         run: python -m pytest -q tests/test_developer_dotnet.py

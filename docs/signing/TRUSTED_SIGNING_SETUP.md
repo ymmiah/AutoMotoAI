@@ -23,7 +23,7 @@ Sources: [Artifact Signing product page](https://azure.microsoft.com/en-us/produ
 and the [pricing page](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/).
 
 Billing starts when you **create the Artifact Signing account**, not when you first sign a file, and the
-monthly SKU charge is **not pro-rated**. A typical AutoMoto release signs a handful of files (the app
+monthly SKU charge is **not pro-rated**. A typical Mewlith release signs a handful of files (the app
 executable, the NSIS installer, the MSI), so Basic is enough.
 
 The service also needs a **paid** Azure subscription (pay-as-you-go or enterprise). It does **not** work
@@ -103,14 +103,14 @@ step changes. Microsoft has said EU/UK individual onboarding is planned, with no
 
 1. On the account, open **Certificate profiles → Create**.
 2. Choose **Public Trust** (not Public Trust Test, and not Private Trust, for files you ship to users).
-3. Give it a short, stable name, for example `automoto-public`. You will put that name in a GitHub variable.
+3. Give it a short, stable name, for example `mewlith-public`. You will put that name in a GitHub variable.
 4. The subject on the certificate is the validated legal name. You cannot set a custom CN.
 
 ## 5. App registration and the Signer role
 
 CI signs as an app, not as your login.
 
-1. In **Microsoft Entra ID → App registrations**, create an application (for example `automoto-artifact-signing`).
+1. In **Microsoft Entra ID → App registrations**, create an application (for example `mewlith-artifact-signing`).
 2. Note the **Directory (tenant) ID**, **Application (client) ID**, and the subscription ID.
 3. Preferred: add **Federated credentials** for GitHub Actions OIDC so there is no long-lived secret:
    * Issuer: `https://token.actions.githubusercontent.com`
@@ -156,7 +156,7 @@ In the AutoMotoAI repository: **Settings → Secrets and variables → Actions**
 | `TRUSTED_SIGNING_ACCOUNT` | the Artifact Signing / Trusted Signing account name |
 | `TRUSTED_SIGNING_PROFILE` | the Public Trust certificate profile name |
 
-After these exist, the next `Windows app` run on `main` or a `v*` tag signs `AutoMoto AI.exe`, then the
+After these exist, the next `Windows app` run on `main` or a `v*` tag signs `Mewlith.exe`, then the
 NSIS `.exe` and the `.msi`, then writes the Tauri updater `.sig` files and `SHA256SUMS.txt` for those
 final signed files. The Store package is still uploaded unsigned. New signatures still need time and
 downloads before SmartScreen reputation builds; signing does not skip SmartScreen on the first release. —
@@ -168,4 +168,4 @@ downloads before SmartScreen reputation builds; signing does not skip SmartScree
 * **Tauri updater signatures** (`TAURI_SIGNING_PRIVATE_KEY`) are separate: they prove an update came from
   this repo. Authenticode is what Windows uses for "publisher".
 * **SignPath Foundation** is not used. Its free certificates require an OSI-approved licence without a
-  commercial licence option, and AutoMoto is AGPL-3.0-only plus a commercial licence.
+  commercial licence option, and Mewlith is AGPL-3.0-only plus a commercial licence.

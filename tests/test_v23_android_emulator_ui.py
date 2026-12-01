@@ -29,7 +29,7 @@ BAD_XML = (
 def _xml(with_marker: bool, pad_nodes: int) -> str:
     """Multi-line hierarchy, matching `uiautomator dump` (one node per line)."""
     label = MARKER if with_marker else "systemui"
-    package = "com.automoto.v23" if with_marker else "com.android.systemui"
+    package = "com.mewlith.v23" if with_marker else "com.android.systemui"
     head = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<hierarchy rotation="0">\n'
@@ -93,7 +93,7 @@ def _write_adb(bin_dir: Path, python: str) -> None:
                         fh.write(" ".join(args) + "\\n")
                 raise SystemExit(0)
             if args[:2] == ["logcat", "-d"]:
-                print("I/ActivityTaskManager: Displayed com.automoto.v23/.MainActivity")
+                print("I/ActivityTaskManager: Displayed com.mewlith.v23/.MainActivity")
                 raise SystemExit(0)
             sys.stderr.write("unexpected adb args: %r\\n" % (args,))
             raise SystemExit(2)
@@ -213,7 +213,7 @@ def test_missing_marker_fails_closed(tmp_path):
     assert "EXIT:1" in checked.stdout
     assert "V23_ANDROID_EMULATOR_UI_PASS" not in checked.stdout
     assert "missing from UI hierarchy after 2 dumps" in checked.stderr
-    assert "does not contain package com.automoto.v23" in checked.stderr
+    assert "does not contain package com.mewlith.v23" in checked.stderr
 
 
 def test_script_still_builds_installs_and_requires_the_marker():
@@ -247,7 +247,7 @@ def test_system_anr_dialog_is_dismissed_with_wait_then_marker_required(tmp_path)
     assert "dismissing it with Wait" in checked.stderr
     actions = (tmp_path / "actions.txt").read_text(encoding="utf-8").splitlines()
     assert actions[0] == "shell input tap 540 650"
-    assert actions[1] == "shell am start -n com.automoto.v23/.MainActivity"
+    assert actions[1] == "shell am start -n com.mewlith.v23/.MainActivity"
 
 
 def test_system_anr_dialog_alone_still_fails_closed(tmp_path):

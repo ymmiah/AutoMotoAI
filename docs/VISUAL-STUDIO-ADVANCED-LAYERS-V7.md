@@ -1,6 +1,6 @@
 # Visual Studio v7 — advanced layer controls (internal development)
 
-**Status:** feature branch only. Microsoft Store publication remains on hold until the wider AutoMoto roadmap is complete.
+**Status:** feature branch only. Microsoft Store publication remains on hold until the wider Mewlith roadmap is complete.
 
 ## Implemented in v7
 

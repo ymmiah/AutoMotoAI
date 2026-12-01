@@ -8,20 +8,20 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_shell as shell
-from automoto import sandbox, server
+from mewlith import developer_shell as shell
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/shell"
 FIXTURE = Path(__file__).parent / "fixtures" / "v26-shell"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v26-shell"
     shutil.copytree(FIXTURE, root)
     return TestClient(server.app), root
@@ -184,7 +184,7 @@ def test_untrusted_and_hosted_access_denied(project, monkeypatch):
     if shutil.which("bash"):
         response = invoke(client, root, "syntax", "scripts/smoke.sh", "bash")
         assert response.status_code == 403
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401, 403, 404)
 
 
@@ -210,7 +210,7 @@ def test_batch_has_no_unapproved_syntax_check(project):
 
 
 def test_real_shell_syntax_and_literal_only_fixtures(project):
-    if os.environ.get("AUTOMOTO_V26_REAL_SHELL") != "1":
+    if os.environ.get("MEWLITH_V26_REAL_SHELL") != "1":
         pytest.skip("Real shell execution runs only in the dedicated installed-tool CI.")
     client, root = project
     trust(client, root)
@@ -224,7 +224,7 @@ def test_real_shell_syntax_and_literal_only_fixtures(project):
         ("cmd.exe", "scripts/smoke.cmd", "V26_BATCH_SMOKE_PASS"),
     ]
     selected = {"bash"} if os.name != "nt" else {"pwsh", "cmd.exe"}
-    if os.environ.get("AUTOMOTO_V26_ALL_POSIX") == "1":
+    if os.environ.get("MEWLITH_V26_ALL_POSIX") == "1":
         selected.update(("zsh", "fish"))
     for tool, path, marker in paths:
         if tool not in selected:
@@ -242,7 +242,7 @@ def test_real_shell_syntax_and_literal_only_fixtures(project):
         assert not data["arbitrary_script_execution"]
         assert not data["deployment_started"]
         assert data["temporary_copy_deleted"]
-    if os.environ.get("AUTOMOTO_V26_ALL_POSIX") == "1":
+    if os.environ.get("MEWLITH_V26_ALL_POSIX") == "1":
         response = invoke(client, root, "shellcheck", "scripts/smoke.sh", "shellcheck")
         assert response.status_code == 200, response.text
         assert response.json()["status"] == "completed", response.text
@@ -250,7 +250,7 @@ def test_real_shell_syntax_and_literal_only_fixtures(project):
 
 
 def test_real_powershell_invalid_script_parses_without_running(project):
-    if os.environ.get("AUTOMOTO_V26_REAL_SHELL") != "1":
+    if os.environ.get("MEWLITH_V26_REAL_SHELL") != "1":
         pytest.skip("Installed pwsh is needed for parser verification.")
     client, root = project
     trust(client, root)

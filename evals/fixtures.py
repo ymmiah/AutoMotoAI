@@ -7,8 +7,8 @@ import sqlite3
 import zipfile
 from pathlib import Path
 
-from automoto import tools as tools_mod
-from automoto.memory import Memory
+from mewlith import tools as tools_mod
+from mewlith.memory import Memory
 
 
 def _pdf(path: Path, pages: list[list[str]]) -> None:

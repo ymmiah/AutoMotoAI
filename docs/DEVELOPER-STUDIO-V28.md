@@ -1,4 +1,4 @@
-# AutoMoto AI Developer Studio V28/64 — Scientific Programming & Reproducibility
+# Mewlith Developer Studio V28/64 — Scientific Programming & Reproducibility
 
 **Development-only milestone.** Built after V27 merged with 13/13 GitHub workflows successful. The intended outcome is meaningful research provenance and a real cross-language numerical experiment, not a demo that merely looks like a scientific execution platform.
 

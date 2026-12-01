@@ -7,16 +7,16 @@ on:
     paths:
       - "apps/mobile/**"
       - "docs/mobile/**"
-      - "automoto/web/static/app.css"
-      - "automoto/web/index.html"
+      - "mewlith/web/static/app.css"
+      - "mewlith/web/index.html"
       - ".github/workflows/mobile-clients.yml"
   push:
     branches: [main]
     paths:
       - "apps/mobile/**"
       - "docs/mobile/**"
-      - "automoto/web/static/app.css"
-      - "automoto/web/index.html"
+      - "mewlith/web/static/app.css"
+      - "mewlith/web/index.html"
       - ".github/workflows/mobile-clients.yml"
   workflow_dispatch:
 
@@ -56,7 +56,7 @@ jobs:
           test -f build/app/outputs/bundle/debug/app-debug.aab
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: automoto-android-debug
+          name: mewlith-android-debug
           path: |
             apps/mobile/build/app/outputs/flutter-apk/app-debug.apk
             apps/mobile/build/app/outputs/bundle/debug/app-debug.aab
@@ -82,6 +82,6 @@ jobs:
         run: flutter build ios --simulator --debug --no-codesign
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: automoto-ios-simulator
+          name: mewlith-ios-simulator
           path: apps/mobile/build/ios/iphonesimulator/*.app
           if-no-files-found: error

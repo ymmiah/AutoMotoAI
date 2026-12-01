@@ -1,4 +1,4 @@
-// AutoMoto chat webview. Everything is rendered with textContent - model output is never HTML.
+// Mewlith chat webview. Everything is rendered with textContent - model output is never HTML.
 (function () {
   const vscode = acquireVsCodeApi();
   const log = document.getElementById("log");

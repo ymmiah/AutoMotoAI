@@ -1,5 +1,5 @@
-// AutoMoto window frame. The Windows app injects this before every page
-// (window.__AUTOMOTO_FORCE_CHROME__) and the sign-in page and engine UI also
+// Mewlith window frame. The Windows app injects this before every page
+// (window.__MEWLITH_FORCE_CHROME__) and the sign-in page and engine UI also
 // load it. Browser pages stay on the normal document chrome.
 (function () {
   "use strict";
@@ -80,7 +80,7 @@
   }
 
   function boot() {
-    if (window.__AUTOMOTO_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
+    if (window.__MEWLITH_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
     if (document.documentElement.dataset.chrome !== "custom" || !document.body) return;
     var bar = ensure();
     if (!bar || bar.dataset.wired === "1") return;
@@ -177,8 +177,8 @@
     }, true);
   }
 
-  window.__automotoChromeBoot = boot;
-  if (window.__AUTOMOTO_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
+  window.__mewlithChromeBoot = boot;
+  if (window.__MEWLITH_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();

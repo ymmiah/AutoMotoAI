@@ -2,10 +2,10 @@
 
 import pytest
 
-from automoto import sandbox
-from automoto.loop import Agent
-from automoto.memory import Memory
-from automoto.providers import REGISTRY, ProviderError
+from mewlith import sandbox
+from mewlith.loop import Agent
+from mewlith.memory import Memory
+from mewlith.providers import REGISTRY, ProviderError
 
 
 @pytest.fixture(autouse=True)
@@ -13,7 +13,7 @@ def offline_local(monkeypatch):
     for p in REGISTRY.values():
         for k in p.env_keys:
             monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
     monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:9")
 
@@ -89,7 +89,7 @@ def test_local_model_cannot_claim_the_work_is_done_before_a_tool_runs():
 
 
 def test_cloud_runs_do_not_get_the_local_rules(monkeypatch):
-    monkeypatch.delenv("AUTOMOTO_OFFLINE", raising=False)
+    monkeypatch.delenv("MEWLITH_OFFLINE", raising=False)
     monkeypatch.delenv("OLLAMA_MODEL", raising=False)
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
     log = []

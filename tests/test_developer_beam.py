@@ -11,19 +11,19 @@ import sys
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_beam as beam
-from automoto import sandbox, server
+from mewlith import developer_beam as beam
+from mewlith import sandbox, server
 
 BASE = "/api/developer/studio/beam"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 FIXTURE = Path(__file__).parent / "fixtures" / "v30-beam"
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v30-beam"
     shutil.copytree(FIXTURE, root)
     return TestClient(server.app), root
@@ -127,7 +127,7 @@ def test_known_manifest_and_fixture_symlink_refused(project, tmp_path, relative)
 def test_auth_and_hosted_mode_denied(project, monkeypatch):
     client, root = project
     assert client.get(BASE + "/inspect", params={"project": str(root)}).status_code in (401, 403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401, 403, 404)
 
 @pytest.mark.parametrize("task,tool,args", [
@@ -281,7 +281,7 @@ def test_non_matching_output_is_validation_failure(project, monkeypatch):
     ("gleam_test", "gleam"),
 ])
 def test_real_compilers_and_api_fixtures_only_in_disposable_ci(project, task, tool):
-    if os.getenv("AUTOMOTO_V30_REAL_TOOL_TESTS") != "1":
+    if os.getenv("MEWLITH_V30_REAL_TOOL_TESTS") != "1":
         pytest.skip("Real BEAM processes are opt-in on disposable CI runners only.")
     client, root = project
     trust(client, root)

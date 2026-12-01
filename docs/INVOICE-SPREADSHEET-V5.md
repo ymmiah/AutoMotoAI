@@ -1,4 +1,4 @@
-# AutoMoto AI - Invoice & Spreadsheet Intelligence V5
+# Mewlith - Invoice & Spreadsheet Intelligence V5
 
 Milestone 5 of the approved eight-version roadmap. This is a local financial-analysis workspace, not a bank, accounting service, payment processor or tax adviser.
 
@@ -8,7 +8,7 @@ Open Invoices & Spreadsheets -> Financial dashboard. All V1-V4 tools remain avai
 
 - Maintain a manually entered cash ledger with a unique transaction ID, date, movement type, category, description, reference, currency, amount and status.
 - Choose GBP, EUR or USD, enter an opening cash balance, and select a period of up to 36 calendar months.
-- Planned is the default status and is excluded from actual figures. Actual (user-confirmed) means the user declares that cash was received or paid; AutoMoto has no independent bank verification.
+- Planned is the default status and is excluded from actual figures. Actual (user-confirmed) means the user declares that cash was received or paid; Mewlith has no independent bank verification.
 - Supported movements: Revenue (cash received), Expense (cash paid), Capital in (owner contribution), Capital out (owner withdrawal). Capital transactions move cash but never operating cash surplus.
 - Show monthly revenue, expenses, operating cash surplus/deficit, opening and closing cash, financing cash, margin and separate planned figures.
 - Accessible monthly bar chart, detailed monthly table and category performance breakdown.
@@ -35,7 +35,7 @@ Operating cash surplus is actual receipts minus actual operating expenses. It is
 
 ## Privacy, security, supported bounds
 
-All routes use AutoMoto authentication and hosted-mode tenancy. No network, payment APIs, bank integrations, AI providers or unapproved tools are invoked.
+All routes use Mewlith authentication and hosted-mode tenancy. No network, payment APIs, bank integrations, AI providers or unapproved tools are invoked.
 
 Maximum 500 entries, 36 report months, bounded amounts and descriptions, strict transaction-ID uniqueness, no unknown keys, and validated dates/categories/statuses/currencies. Snapshot files have unpredictable create-only names under the tenant-private artifacts/spreadsheets folder, separate from all V1-V4 records. Loading rejects traversal and symlinks. PDF user strings are XML escaped; CSV text is escaped to avoid spreadsheet formula injection. The resulting reports explicitly state that they are unverified and not statutory statements.
 

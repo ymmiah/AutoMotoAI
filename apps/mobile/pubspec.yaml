@@ -1,5 +1,5 @@
-name: automoto_mobile
-description: AutoMoto AI v4 "Cousin" mobile client (Android + iOS). Talks to your AutoMoto server.
+name: mewlith_mobile
+description: Mewlith v4 "Cousin" mobile client (Android + iOS). Talks to your Mewlith server.
 publish_to: "none"
 version: 5.6.0+1
 

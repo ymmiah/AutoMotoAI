@@ -6,7 +6,7 @@ import sys
 
 import pytest
 
-from automoto import netguard, policy, sandbox
+from mewlith import netguard, policy, sandbox
 
 
 # -- sandbox -----------------------------------------------------------------------
@@ -64,14 +64,14 @@ def test_rm_inside_workspace_still_asks():
 
 
 def test_policy_config(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_AUTO_APPROVE", "run_shell")
+    monkeypatch.setenv("MEWLITH_AUTO_APPROVE", "run_shell")
     assert policy.decide("run_shell", "risky", {"command": "ls"}).action == "allow"
-    monkeypatch.setenv("AUTOMOTO_BLOCK_TOOLS", "web_search")
+    monkeypatch.setenv("MEWLITH_BLOCK_TOOLS", "web_search")
     assert policy.decide("web_search", "safe", {"query": "x"}).action == "deny"
-    monkeypatch.delenv("AUTOMOTO_AUTO_APPROVE")
-    monkeypatch.setenv("AUTOMOTO_APPROVAL", "readonly")
+    monkeypatch.delenv("MEWLITH_AUTO_APPROVE")
+    monkeypatch.setenv("MEWLITH_APPROVAL", "readonly")
     assert policy.decide("run_shell", "risky", {"command": "ls"}).action == "deny"
-    monkeypatch.setenv("AUTOMOTO_APPROVAL", "auto")
+    monkeypatch.setenv("MEWLITH_APPROVAL", "auto")
     assert policy.decide("run_shell", "risky", {"command": "ls"}).action == "allow"
     assert policy.decide("run_shell", "risky", {"command": "rm -rf ~"}).action == "deny"  # blocked stays blocked
 
@@ -92,7 +92,7 @@ def test_private_ips_blocked(ip):
 
 
 def test_allowlist_cannot_unblock_loopback_or_metadata(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_NET_ALLOW_CIDRS", "198.18.0.0/15,127.0.0.0/8,169.254.0.0/16,0.0.0.0/0")
+    monkeypatch.setenv("MEWLITH_NET_ALLOW_CIDRS", "198.18.0.0/15,127.0.0.0/8,169.254.0.0/16,0.0.0.0/0")
     assert not netguard.is_blocked_ip("198.18.0.1")
     assert netguard.is_blocked_ip("127.0.0.1") and netguard.is_blocked_ip("169.254.169.254")
     assert netguard.is_blocked_ip("10.0.0.1")  # /0 ignored
@@ -113,13 +113,13 @@ def test_check_url_rules(monkeypatch):
 
 
 def test_fetch_tool_reports_block(monkeypatch):
-    from automoto import tools
+    from mewlith import tools
     ok, out = tools.call(tools.build()["fetch_url"], tools.ToolContext(), {"url": "http://127.0.0.1:8765/"})
     assert not ok and "blocked" in out.lower()
 
 
 def test_ddg_parser():
-    from automoto.tools import parse_ddg
+    from mewlith.tools import parse_ddg
     page = ('<div class="result results_links"><a rel="nofollow" class="result__a" '
             'href="//duckduckgo.com/l/?uddg=https%3A%2F%2Fexample.com%2Fa&amp;rut=1">Ex &amp; A</a>'
             '<a class="result__snippet" href="x">Snip <b>pet</b></a></div>')

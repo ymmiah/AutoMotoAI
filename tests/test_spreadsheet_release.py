@@ -10,18 +10,18 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import sandbox, server, spreadsheet_release
-from automoto.hosted import path_allowed
+from mewlith import sandbox, server, spreadsheet_release
+from mewlith.hosted import path_allowed
 
 API = "/api/spreadsheets/release"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "release-workspace"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "release-workspace"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 
@@ -252,7 +252,7 @@ def test_unsafe_zip_entries_rejected_even_with_attacker_matching_digest(client):
     source = folder / ("recovery-" + "a" * 24 + ".zip")
     with zipfile.ZipFile(source, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("manifest.json", json.dumps({
-            "schema": "automoto-recovery-v8", "created_at": "2026-11-08T12:00:00Z",
+            "schema": "mewlith-recovery-v8", "created_at": "2026-11-08T12:00:00Z",
             "records": [], "workflow": None,
         }))
         archive.writestr("../../escape.json", "{}")
@@ -266,7 +266,7 @@ def test_unsafe_zip_entries_rejected_even_with_attacker_matching_digest(client):
 def test_duplicate_zip_entries_rejected(client):
     folder = spreadsheet_release._directory(create=True)
     source = folder / ("recovery-" + "b" * 24 + ".zip")
-    manifest = json.dumps({"schema": "automoto-recovery-v8",
+    manifest = json.dumps({"schema": "mewlith-recovery-v8",
                            "created_at": "2026-11-08", "records": [], "workflow": None})
     with zipfile.ZipFile(source, "w") as archive:
         archive.writestr("manifest.json", manifest)
@@ -350,7 +350,7 @@ def test_workspace_isolation_for_recovery_bundles(client, monkeypatch, tmp_path)
     first = create(client)
     original = sandbox.default_root() / first["path"]
     assert original.is_file()
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "separate-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "separate-workspace"))
     other = client.get(API + "/list", headers=AUTH)
     assert other.status_code == 200
     assert other.json()["backups"] == []

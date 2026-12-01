@@ -12,12 +12,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_native as native, sandbox, server
+from mewlith import developer_native as native, sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/native"
 CMAKE = """cmake_minimum_required(VERSION 3.16)
-project(automoto_v20 LANGUAGES C CXX)
+project(mewlith_v20 LANGUAGES C CXX)
 enable_testing()
 add_library(v20c STATIC src/hello.c)
 add_executable(v20app src/main.cpp)
@@ -47,10 +47,10 @@ int main(void) {
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v20-c-cpp"
     (root / "src").mkdir(parents=True)
     (root / "CMakeLists.txt").write_text(CMAKE, encoding="utf-8")
@@ -235,7 +235,7 @@ def test_hosted_mode_and_unauthorised_calls_are_blocked(project, monkeypatch):
     client, root = project
     missing = client.get(BASE+"/inspect", params={"project": str(root)})
     assert missing.status_code in (401, 403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     blocked = inspect(client, root)
     assert blocked.status_code in (401, 403, 404)
 
@@ -257,10 +257,10 @@ def _windows_isolate(monkeypatch, tmp_path):
     """Keep toolchain discovery out of the real home directory and the project tree."""
     workspace = tmp_path / "workspace"
     workspace.mkdir()
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(workspace))
-    monkeypatch.setenv("AUTOMOTO_ALLOWED_ROOTS", "")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(workspace))
+    monkeypatch.setenv("MEWLITH_ALLOWED_ROOTS", "")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     return workspace
 
 
