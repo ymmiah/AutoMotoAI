@@ -105,8 +105,8 @@ Why: running projects, Git and sharing to GitHub (V41–V54) are on `main` but n
 
 **Replace with (until the next release):**
 
-> **Beta.** A workspace inside the app where AutoMoto helps you write, check and fix code in many languages. Running
-> and testing arrive in the next release; sharing to GitHub stays a separate manual step, not part of V41–V54.
+> **Beta.** A workspace inside the app where AutoMoto helps you write, check and fix code in many languages. Running,
+> testing and sharing to GitHub arrive in the next release.
 
 **After the next release:**
 

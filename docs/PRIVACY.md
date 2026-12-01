@@ -19,7 +19,7 @@ version). Turn on offline mode, or set MEWLITH_NO_UPDATE_CHECK=1, to stop it.
 | Your messages, the files you attach or let a task use, and the results | on your computer (`~/.mewlith`), or on the account server you sign in to | the AI provider you chose, when you send a message or run a task |
 | AI provider keys and connector tokens you type in | in browser-tab session storage, or in a plaintext `.env` file (`~/.mewlith/.env` or a project `.env` in the current folder). The Windows app keeps its sign-in token in the Windows Credential Manager | only the service the key belongs to |
 | Account name and password (only if you use a Mewlith account server) | on that server; passwords are stored as salted scrypt hashes | the server operator (your admin, teacher or yourself) |
-| Session IP address (only if you use a Mewlith account server) | on that server, stored with each signed-in session and kept until the session expires (7 days by default) | the server operator (your admin, teacher or yourself) |
+| Session IP address (only if you use a Mewlith account server) | on that server: stored with each signed-in session until it expires (7 days by default, `MEWLITH_SESSION_DAYS`), and as the last-seen address of each signed-in device until that device is removed | the server operator (your admin, teacher or yourself) |
 | Memory, routines and settings | on your computer or your account server | nobody else |
 
 The app doesn't ask for your location, contacts, health or payment information.
@@ -38,7 +38,7 @@ computer (`~/.mewlith/memory.db`); turn this off with the `auto_memory` setting.
 | Web search (DuckDuckGo) and the web pages, feeds and developer sites (GitHub, Stack Exchange, Hacker News, Bluesky) a task opens | only when you ask for research or give a link | the search words or the page address |
 | Connectors you set up (GitHub, Notion, Google Drive…) | only when you connect them and a task uses them | the request for that service, with the token you gave |
 | Your Mewlith account server | while signed in | your chats and files, to the server address **you** entered |
-| Update check (Windows app only): `raw.githubusercontent.com` | a few seconds after start, and when you click *Check for updates* | a normal web request (IP address, app version). `MEWLITH_NO_UPDATE_CHECK=1` turns it off. **The Microsoft Store edition doesn't do this**: the Store updates it. `github.com` is only contacted if you open the releases link yourself from the app. |
+| Update check (Windows app only): `raw.githubusercontent.com` | a few seconds after start, and when you click *Check for updates* | a normal web request (IP address, app version). `MEWLITH_NO_UPDATE_CHECK=1` turns it off. **The Microsoft Store edition doesn't do this**: the Store updates it. `github.com` is contacted only when you choose to install an update (the installer downloads from the GitHub release) or open the releases link yourself. |
 | Microsoft WebView2 download (installer from GitHub only) | during installation, only if WebView2 is missing | Microsoft's own installer |
 | Apple (App Store Connect) | only after you press **Send to Apple** on an iPhone app you approved | the app file, the store text you approved, and your API key, which goes only to Apple |
 | A provisioning helper on this computer (`127.0.0.1`) | only while signing in to Apple for a device install, if you use that step | the helper runs on your machine. A remote one is used only if you turn that on yourself |

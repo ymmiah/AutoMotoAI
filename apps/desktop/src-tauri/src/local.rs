@@ -208,6 +208,9 @@ fn data_dirs(mut dirs: Vec<PathBuf>, home: Option<PathBuf>) -> Vec<PathBuf> {
 /// var (AUTOMOTO_OFFLINE as the legacy alias, only when the new name is absent), else the `offline`
 /// switch in the engine's settings.json in the first data folder that has one. A missing file, bad
 /// JSON or a non-boolean value means "not offline" - same as the engine's default.
+// Only the release build calls this (the automatic update check is release-only), so debug and
+// test builds would flag it as dead code.
+#[cfg_attr(debug_assertions, allow(dead_code))]
 pub fn offline_mode() -> bool {
     if let Some(b) = std::env::var("MEWLITH_OFFLINE")
         .ok()
@@ -235,6 +238,9 @@ pub fn offline_mode() -> bool {
 
 /// "1"/"true"/"yes"/"on" -> Some(true); "0"/"false"/"no"/"off" -> Some(false); anything else -> None
 /// (an unrecognised value falls through to the settings file, as on the Python side).
+// Only the release build calls this (the automatic update check is release-only), so debug and
+// test builds would flag it as dead code.
+#[cfg_attr(debug_assertions, allow(dead_code))]
 fn offline_env_value(v: &str) -> Option<bool> {
     match v.trim().to_ascii_lowercase().as_str() {
         "1" | "true" | "yes" | "on" => Some(true),
@@ -246,6 +252,9 @@ fn offline_env_value(v: &str) -> Option<bool> {
 /// The `offline` switch in the first `settings.json` found in `dirs` (in order). Only the first
 /// file that exists counts: if it has no `offline` key the answer is false, it does not fall
 /// through to an older folder's file.
+// Only the release build calls this (the automatic update check is release-only), so debug and
+// test builds would flag it as dead code.
+#[cfg_attr(debug_assertions, allow(dead_code))]
 fn offline_from_settings(dirs: &[PathBuf]) -> bool {
     for d in dirs {
         let p = d.join("settings.json");
