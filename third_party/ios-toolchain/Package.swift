@@ -45,8 +45,8 @@ let package = Package(
             targets: ["XToolSupport"]
         ),
         .executable(
-            name: "automoto-ios",
-            targets: ["automoto-ios"]
+            name: "mewlith-ios",
+            targets: ["mewlith-ios"]
         ),
     ],
     dependencies: [
@@ -218,7 +218,7 @@ let package = Package(
             swiftSettings: swiftSettings,
         ),
         .executableTarget(
-            name: "automoto-ios",
+            name: "mewlith-ios",
             path: "Sources/xtool",
             dependencies: [
                 "SwiftyMobileDevice",

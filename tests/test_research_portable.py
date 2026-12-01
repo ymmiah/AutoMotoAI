@@ -9,21 +9,21 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import research_acceptance, research_portable, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import research_acceptance, research_portable, sandbox, server
+from mewlith.hosted import path_allowed
 from test_research_acceptance import approved_comparison, copy_body
 
 BASE = "/api/research/studio/portable"
-H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 PASSWORD = "unique-v8-portable-recovery-passphrase-2026"
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "portable-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "portable-user"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "portable-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "portable-user"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     with server._HITS_LOCK:
         server._HITS.clear()
     try:
@@ -124,7 +124,7 @@ def test_new_workspace_can_authenticate_and_stage_without_replacing_documents(cl
     original_bytes = {(prior / x["path"]).as_posix(): (prior / x["path"]).read_bytes()
                       for x in sources}
     other = tmp_path / "independent-machine"
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(other))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(other))
     inspected = send(client, "/inspect", capsule)
     assert inspected.status_code == 200, inspected.text
     data = inspected.json()
@@ -214,7 +214,7 @@ def test_portable_metadata_and_user_workspace_isolation(client, tmp_path, monkey
     sidecar.write_bytes(sidecar.read_bytes() + b"bad")
     assert client.get(BASE + "/download", headers=H,
         params={"path": created["path"], "sha256": created["sha256"]}).status_code == 422
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "other-user"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "other-user"))
     assert client.get(BASE + "/list", headers=H).json()["capsules"] == []
     assert client.get(BASE + "/download", headers=H,
         params={"path": created["path"], "sha256": created["sha256"]}).status_code == 404

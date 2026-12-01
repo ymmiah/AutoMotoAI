@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V12: Typst, Quarto & Research Studio Hand-offs
+# Mewlith — Developer Studio V12: Typst, Quarto & Research Studio Hand-offs
 
 **Milestone:** Phase 3, V12 of 64. Notion: https://app.notion.com/p/4131cc3365d681d18ec4c73d179414bb
 

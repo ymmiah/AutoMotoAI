@@ -13,8 +13,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from automoto import local_llm, providers, router, settings
-from automoto.providers import REGISTRY
+from mewlith import local_llm, providers, router, settings
+from mewlith.providers import REGISTRY
 
 TOOLS = [{"type": "function", "function": {"name": "remember", "description": "Save a note",
                                             "parameters": {"type": "object", "properties": {"text": {"type": "string"}}}}}]

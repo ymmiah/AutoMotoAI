@@ -9,18 +9,18 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
 
-from automoto import sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import sandbox, server
+from mewlith.hosted import path_allowed
 
-TOKEN = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+TOKEN = {"X-Mewlith-Token": server.SESSION_TOKEN}
 ROOT = "/api/visual/studio/brand-kits"
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 

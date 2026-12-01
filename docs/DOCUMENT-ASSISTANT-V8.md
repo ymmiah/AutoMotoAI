@@ -18,7 +18,7 @@ request, and every search re-extracted its sources.
 
 ## What v8 adds
 
-### Persistent local index (`automoto/document_index.py`)
+### Persistent local index (`mewlith/document_index.py`)
 
 - SQLite index in the user's private workspace,
   `artifacts/documents/index/document_index.sqlite3` (stdlib `sqlite3` only).

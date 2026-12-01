@@ -1,4 +1,4 @@
-# AutoMoto AI Research Studio V4 — Academic References & Reports
+# Mewlith Research Studio V4 — Academic References & Reports
 
 **Development milestone 4 of 7.** V4 adds an author-reviewed academic report builder with DOI-backed references, Harvard/IEEE formatting, real Word build preflight and private Word/PDF output. It extends V1's SHA-256-pinned extracted source excerpts, V2's saved Crossref metadata and V3's human-labelled comparison records. It does **not** invent papers, verify peer review, validate scientific conclusions, automatically map files to publications or query external services during publication. Microsoft Store publication remains deferred.
 
@@ -62,7 +62,7 @@ Python tests exercise real saved V1 and V3 evidence, authentic local DOI snapsho
 ## Next milestones
 
 - **V5:** approved local-only AI synthesis grounded in evidence IDs, provenance, contradictions and uncertainties; no unsupported claims or auto-source edits.
-- **V6:** controlled research hand-off across AutoMoto Document, Visual and Developer Studios, maintaining references and audit.
+- **V6:** controlled research hand-off across Mewlith Document, Visual and Developer Studios, maintaining references and audit.
 - **V7:** research reliability, recovery, large-document limits, human accessibility and real publication release acceptance.
 
 Microsoft Store publication remains deferred.

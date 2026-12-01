@@ -6,6 +6,11 @@
 
 **Build. Automate. Evolve.**
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/brand/automoto-agent-logo-dark.svg">
+  <img src="docs/assets/brand/automoto-agent-logo-light.svg" alt="AutoMoto, the AI agent" width="240">
+</picture>
+
 AutoMoto, the AI agent by Mewlith, does the work — and asks before anything risky.
 
 Give it a goal. It chooses the steps, works on your files in a sandbox, and
@@ -31,9 +36,9 @@ on this computer — no extra installs.
 <p>
   <sub>
     <strong>Advanced:</strong>
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe">direct installer (.exe)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-Setup-5.6.0-Windows-x64.exe">direct installer (.exe)</a>
     ·
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-Windows-x64.msi">direct installer (.msi)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-5.6.0-Windows-x64.msi">direct installer (.msi)</a>
     — may show a SmartScreen warning until signed.
     See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0">v5.6.0 release</a>.
   </sub>
@@ -57,7 +62,7 @@ on this computer — no extra installs.
 
 ## Why Mewlith
 
-Most assistants only talk. AutoMoto is built to **finish the work**: research a topic,
+Most assistants only talk. Mewlith is built to **finish the work**: research a topic,
 write a report, analyse a spreadsheet, edit a document, or work through a coding task.
 
 You describe the result. It picks the tools, shows its steps in plain language, and
@@ -70,7 +75,7 @@ New here? **[Start here: pick your device](docs/START.md)**
 
 ## Key features
 
-- **One smart assistant.** Say what you need or attach a file. AutoMoto works out
+- **One smart assistant.** Say what you need or attach a file. Mewlith works out
   the steps, picks the tools, and shows progress in plain words.
 - **Offline AI, no extra installs.** [Settings → Offline AI](docs/OFFLINE.md)
   downloads a GGUF model and a built-in llama.cpp engine. No Ollama, no Python,
@@ -96,9 +101,9 @@ New here? **[Start here: pick your device](docs/START.md)**
 
 | Chat-first layout | Settings → Offline AI |
 |:---:|:---:|
-| <img src="docs/assets/screenshots/01-chat-dark.png" alt="AutoMoto AI 5.6.1: chat-first layout in dark theme, with studios in the sidebar and idea cards in the main column" width="560"> | <img src="docs/assets/screenshots/02-settings-offline-ai.png" alt="Settings → Offline AI: built-in engine and a catalogue of Kimi, Qwen and other GGUF models, with sizes and a Won't fit warning where needed" width="560"> |
+| <img src="docs/assets/screenshots/01-chat-dark.png" alt="Mewlith 5.6.1: chat-first layout in dark theme, with studios in the sidebar and idea cards in the main column" width="560"> | <img src="docs/assets/screenshots/02-settings-offline-ai.png" alt="Settings → Offline AI: built-in engine and a catalogue of Kimi, Qwen and other GGUF models, with sizes and a Won't fit warning where needed" width="560"> |
 | **In-app Help** | **Phone layout** |
-| <img src="docs/assets/screenshots/03-help-guide.png" alt="In-app Help guide explaining Chat, Tasks, Memory, Routines, Files and Settings in plain language" width="560"> | <img src="docs/assets/screenshots/04-mobile.png" alt="AutoMoto AI on a phone: the same chat-first home, with idea cards and a compact composer" width="280"> |
+| <img src="docs/assets/screenshots/03-help-guide.png" alt="In-app Help guide explaining Chat, Tasks, Memory, Routines, Files and Settings in plain language" width="560"> | <img src="docs/assets/screenshots/04-mobile.png" alt="Mewlith on a phone: the same chat-first home, with idea cards and a compact composer" width="280"> |
 
 ## Install
 
@@ -112,10 +117,10 @@ These may show a SmartScreen warning until they are Authenticode-signed.
 | You have | Get | Notes |
 |---|---|---|
 | **Windows 10/11** | **[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)** | Recommended |
-| **Advanced — exe** | [`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe) | Per-user, no admin |
-| **Advanced — msi** | [`AutoMoto-AI-5.6.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
-| **VS Code** | [`AutoMoto-AI-5.6.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
-| **Python 3.11+** (any OS) | [`automoto_ai-5.6.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/automoto_ai-5.6.0-py3-none-any.whl) | Command-line engine and web UI |
+| **Advanced — exe** | [`Mewlith-Setup-5.6.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-Setup-5.6.0-Windows-x64.exe) | Per-user, no admin |
+| **Advanced — msi** | [`Mewlith-5.6.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-5.6.0-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
+| **VS Code** | [`Mewlith-5.6.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/Mewlith-5.6.0-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
+| **Python 3.11+** (any OS) | [`mewlith-5.6.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/mewlith-5.6.0-py3-none-any.whl) | Command-line engine and web UI |
 | **Mac, Linux, phone or tablet** | [Start here: pick your device](docs/START.md) | Phones sign in from the browser; no store app yet |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:
@@ -146,7 +151,7 @@ cd AutoMotoAI
 ./scripts/install.sh
 ```
 
-Then add a provider key to `~/.automoto/.env` and run `automoto serve`.
+Then add a provider key to `~/.mewlith/.env` and run `mewlith serve`.
 Pin a release with `-Version 5.6.0` / `--version 5.6.0`.
 Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md).
 
@@ -167,7 +172,7 @@ main column, Settings in its own panel. The Windows caption bar is Mewlith's own
 
 ## Offline AI
 
-Open **Settings → Offline AI** at any time. AutoMoto downloads a model and a pinned
+Open **Settings → Offline AI** at any time. Mewlith downloads a model and a pinned
 llama.cpp engine into its own folder. You do not install Ollama, Python or llama.cpp
 yourself. The first download needs the internet; after that, chat works with the
 network off. Prompts and files for that chat stay on the PC.
@@ -221,7 +226,7 @@ Copyright (C) 2025-2026 Yasin Mohammed Miah. Mewlith is dual-licensed:
 - **Free under [AGPL-3.0-only](LICENSE)** (see [NOTICE](NOTICE)) for personal,
   educational and open-source use. If you change it and run it as a service for
   others, you must offer them your source. The in-app **Source code** link does
-  this (`AUTOMOTO_SOURCE_URL` for a modified copy).
+  this (`MEWLITH_SOURCE_URL` for a modified copy).
 - **[Commercial licence](COMMERCIAL-LICENSE.md)** if you want to use, embed,
   modify or host it in a closed-source or commercial product without the AGPL
   obligations. Contact via [ymmiah.com](https://ymmiah.com) or

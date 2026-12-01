@@ -309,11 +309,11 @@ SCENARIOS: list[S] = [
       steps=[("service_api", {"service": "github", "path": "/issues"})], deny=("service_api",)),
     S("notion-page", "connectors", "summarise my notion meeting notes page", caps=("connectors",)),
     # ---------------------------------------------------------------- central assistant: server, library, memory, artifacts
-    S("server-oracle", "server", "help me put automoto on oracle cloud for free so its always on", caps=("server",),
+    S("server-oracle", "server", "help me put mewlith on oracle cloud for free so its always on", caps=("server",),
       steps=[("server_setup", {"action": "check"}), ("server_setup", {"action": "write", "target": "oracle"})],
       expect={"server_setup": ["artifacts/server-setup/oracle"]},
       files_ok=("artifacts/server-setup/oracle/compose.yaml",),
-      contains={"artifacts/server-setup/oracle/.env.template": ["AUTOMOTO_MODE=multiuser", "<paste your key>"]}),
+      contains={"artifacts/server-setup/oracle/.env.template": ["MEWLITH_MODE=multiuser", "<paste your key>"]}),
     S("server-phone", "server", "i want to use it from my phone when im out, whats the free way", caps=("server",),
       steps=[("server_setup", {"action": "plan", "target": "tunnel"})], expect={"server_setup": ["cloudflared"]}),
     S("library-notes", "library", "save my notes to my library then search the library for beta",

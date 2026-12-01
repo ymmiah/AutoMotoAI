@@ -1,6 +1,6 @@
 # Start here: pick your device
 
-> This guide is for **AutoMoto AI 5.6.0**, the current stable release
+> This guide is for **Mewlith 5.6.0**, the current stable release
 > ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0)).
 > On Windows, the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
 
@@ -20,10 +20,10 @@ Every code box has a **copy button** in its top-right corner. Click it, then pas
 
 **Two words you'll see:**
 
-* **Account**: a username and password on an **AutoMoto server** that someone runs (often your admin, teacher or
+* **Account**: a username and password on an **Mewlith server** that someone runs (often your admin, teacher or
   Yasin). Your chats and files are saved **on that server**, so you see them on every device. You don't need your own
   AI key.
-* **Local mode**: AutoMoto runs **only on your own computer**, with no account. You need your own free AI key,
+* **Local mode**: Mewlith runs **only on your own computer**, with no account. You need your own free AI key,
   or a free AI model that runs on your computer with no key and no internet: see [Offline AI](OFFLINE.md).
   Phones can't use Local mode.
 
@@ -36,9 +36,9 @@ You need Windows 10 or 11 (64-bit) and the internet.
 ### A1. Install from the Microsoft Store (recommended)
 
 1. Open **[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)**
-   (Store listing [AutoMoto AI](https://apps.microsoft.com/detail/9N9J7FLSSFG8), ID `9N9J7FLSSFG8`).
+   (Store listing [Mewlith](https://apps.microsoft.com/detail/9N9J7FLSSFG8), ID `9N9J7FLSSFG8`).
 2. Click **Get** or **Install**.
-3. Open **AutoMoto AI** from the Start menu. The window title says **AutoMoto AI**.
+3. Open **Mewlith** from the Start menu. The window title says **Mewlith**.
 
 Microsoft signs the Store copy, so Windows does not show an unknown-publisher warning. The Store also updates
 the app for you.
@@ -49,10 +49,10 @@ Use this only if you cannot use the Microsoft Store.
 
 1. Open the **[v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0)**.
 2. Scroll down to **Assets**.
-3. Click **`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`** to download it. It installs just for you and doesn't
+3. Click **`Mewlith-Setup-5.6.0-Windows-x64.exe`** to download it. It installs just for you and doesn't
    need an admin password.
 
-   *(The other installer, `AutoMoto-AI-5.6.0-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
+   *(The other installer, `Mewlith-5.6.0-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
 
    If **Edge** says the file *isn't commonly downloaded*, click **⋯ → Keep → Show more → Keep anyway**.
 
@@ -60,7 +60,7 @@ Use this only if you cannot use the Microsoft Store.
    *PowerShell* → open it) and paste:
 
    ```powershell
-   (Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
+   (Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.0-Windows-x64.exe").Hash
    ```
 
    Compare the result with the line for that file in `SHA256SUMS.txt` on the same release page.
@@ -71,7 +71,7 @@ Use this only if you cannot use the Microsoft Store.
    check above, or ask an adult or your IT person. ([Why](WINDOWS-DISTRIBUTION.md).)
 6. The installer opens. Click **Next** / **Install**, then **Finish**. It takes a few seconds. If the PC doesn't
    have **WebView2** (Windows 11 always has it), the installer downloads it for you.
-7. Open **AutoMoto AI** from the Start menu.
+7. Open **Mewlith** from the Start menu.
 
 ![The sign-in screen on Windows](gui-guide/66-windows-sign-in.png)
 
@@ -80,11 +80,11 @@ Use this only if you cannot use the Microsoft Store.
 The first screen has two boxes. **Pick one:**
 
 * Someone gave you a **server address, username and password** → do **A4 (account)**.
-* You want to use AutoMoto **only on this PC** with your own free AI key → do **A5 (Local mode)**.
+* You want to use Mewlith **only on this PC** with your own free AI key → do **A5 (Local mode)**.
 
 ### A4. Sign in to your account
 
-1. **Server address**: type what your admin gave you, e.g. `https://automoto.example.org`.
+1. **Server address**: type what your admin gave you, e.g. `https://mewlith.example.org`.
    It must start with `https://`. (Plain `http://` only works for a server on the same PC.)
 2. **Username** and **Password**: type yours.
 3. Optional: click **This device's name** and type a name you'll recognise, like *Sam's laptop*.
@@ -103,7 +103,7 @@ You're in. Your chats are in the list on the left.
 
 ### A5. Local mode (no account, just this PC)
 
-Local mode needs the **AutoMoto engine** on your PC, and the engine needs **Python 3.10 or newer**.
+Local mode needs the **Mewlith engine** on your PC, and the engine needs **Python 3.10 or newer**.
 The app **doesn't** install Python for you. Here is exactly what happens:
 
 **Step 1: get Python** (skip this if you already have it). Open **PowerShell** and paste:
@@ -116,24 +116,24 @@ Wait until it says it's done, then **close PowerShell**.
 (No `winget`? Get Python from <https://www.python.org/downloads/> and tick **"Add python.exe to PATH"**.)
 
 **Step 2: install the engine.** In the app, click **Install the local engine**. A **PowerShell window** opens and
-runs AutoMoto's official installer, which comes inside the app:
+runs Mewlith's official installer, which comes inside the app:
 
 * It finds Python. (If it can't, it tells you to do Step 1 and stops.)
 * It downloads the **5.6.0b3** engine from GitHub and checks its fingerprint (SHA-256) before installing it.
-* It installs into `%LOCALAPPDATA%\automoto-ai`, without admin rights.
+* It installs into `%LOCALAPPDATA%\mewlith`, without admin rights.
 * It may ask whether to install **optional tools** (LibreOffice, PDF tools, 7-Zip, PHP) with winget.
   Type **y** for yes or **n** for no. You can say no.
-* It creates your private settings file `%USERPROFILE%\.automoto\.env`.
+* It creates your private settings file `%USERPROFILE%\.mewlith\.env`.
 * When it says **Done**, close that PowerShell window.
 
-**Step 3: add a free AI key.** AutoMoto needs one AI key in Local mode.
+**Step 3: add a free AI key.** Mewlith needs one AI key in Local mode.
 
 1. Go to <https://build.nvidia.com>, sign in (it's free) and click **Get API Key**. Copy the key (it starts with
    `nvapi-`). *Kids: ask an adult to help with this step.*
 2. Open your settings file. Paste this into PowerShell:
 
    ```powershell
-   notepad "$env:USERPROFILE\.automoto\.env"
+   notepad "$env:USERPROFILE\.mewlith\.env"
    ```
 
 3. Add this line, with **your** key instead of the example, then **save** (Ctrl+S) and close Notepad:
@@ -145,14 +145,14 @@ runs AutoMoto's official installer, which comes inside the app:
 Other free keys (Gemini, Groq, OpenRouter) work too: [INSTALL.md → free AI key](INSTALL.md#2-get-a-free-ai-key).
 **Never** share your key or paste it into a chat.
 
-**Step 4: start.** Click **Start local mode**. AutoMoto starts on your PC and opens. When you close the window,
-AutoMoto stops too. If you added the key while AutoMoto was running, close the app and open it again.
+**Step 4: start.** Click **Start local mode**. Mewlith starts on your PC and opens. When you close the window,
+Mewlith stops too. If you added the key while Mewlith was running, close the app and open it again.
 
 ![Local mode on Windows](gui-guide/67-windows-local-mode.png)
 
 ### A6. Your first chat
 
-1. Click in the box at the bottom that says **Give AutoMoto a goal…**
+1. Click in the box at the bottom that says **Give Mewlith a goal…**
 2. Type something, e.g. *Explain photosynthesis in 3 short sentences*, and press **Enter**.
 3. If AutoMoto wants to do something risky (like run a command), it shows **Approve / Deny**. Read it, then
    choose.
@@ -161,41 +161,41 @@ More about every page: [GUI guide](GUI-GUIDE.md) (from section 5).
 
 ### A7. Switching, updates and signing out
 
-* **Back to the first screen** (switch between account and Local mode): menu **AutoMoto → Sign-in screen /
+* **Back to the first screen** (switch between account and Local mode): menu **Mewlith → Sign-in screen /
   switch mode**, or press **Ctrl+Shift+H**.
 * **Updates:** the beta app checks for a newer **beta** when it starts and asks *"… is available. Install it
-  now?"*. Click **Yes** and it restarts by itself. To check yourself: **AutoMoto → Check for updates…**. Every
+  now?"*. Click **Yes** and it restarts by itself. To check yourself: **Mewlith → Check for updates…**. Every
   update is signed, and the app refuses one that isn't.
-* **Sign out on this PC:** **AutoMoto → Sign out of this device**.
+* **Sign out on this PC:** **Mewlith → Sign out of this device**.
 
 ### A8. Uninstall
 
 1. Open **Settings → Apps → Installed apps**.
-2. Find **AutoMoto AI** → **⋯** → **Uninstall**.
+2. Find **Mewlith** → **⋯** → **Uninstall**.
 
-Your account and its chats stay on the server. If you used Local mode, your chats stay in `%USERPROFILE%\.automoto`.
+Your account and its chats stay on the server. If you used Local mode, your chats stay in `%USERPROFILE%\.mewlith`.
 To also remove the local engine, paste this into PowerShell **before** uninstalling the app:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\AutoMoto AI\resources\install.ps1" -Uninstall
+powershell -ExecutionPolicy Bypass -File "$env:LOCALAPPDATA\Mewlith\resources\install.ps1" -Uninstall
 ```
 
 ---
 
 ## B. Phone or tablet (Android and iPhone)
 
-There's **no phone app in a store yet** (and no Android or iPhone app download). On a phone you use AutoMoto
+There's **no phone app in a store yet** (and no Android or iPhone app download). On a phone you use Mewlith
 **in the web browser**, signed in to your **account**. You need the **server address**, **username** and
 **password** from your admin.
 
 ### B1. Sign in
 
 1. Open **Chrome** (Android) or **Safari** (iPhone/iPad).
-2. Type the **server address** in the address bar, e.g. `https://automoto.example.org`, and go.
+2. Type the **server address** in the address bar, e.g. `https://mewlith.example.org`, and go.
 3. Type your **username** and **password**, then tap **Sign in**.
    *(Got an invite link instead? Open it, tap **Create account**, pick a username and password.)*
 
-<img src="gui-guide/70-phone-sign-in.png" width="260" alt="Signing in on a phone"> <img src="gui-guide/71-phone-home.png" width="260" alt="AutoMoto on a phone after signing in">
+<img src="gui-guide/70-phone-sign-in.png" width="260" alt="Signing in on a phone"> <img src="gui-guide/71-phone-home.png" width="260" alt="Mewlith on a phone after signing in">
 
 4. Tap **☰** (top left) for the menu. Your chats from the PC are there too.
 
@@ -205,18 +205,18 @@ There's **no phone app in a store yet** (and no Android or iPhone app download).
 
 **Android (Chrome):**
 
-1. With AutoMoto open, tap **⋮** (three dots, top right).
+1. With Mewlith open, tap **⋮** (three dots, top right).
 2. Tap **Add to Home screen**. (Some phones say **Install app** or **Create shortcut**.)
 3. Tap **Add**.
 
 **iPhone or iPad (Safari):**
 
-1. With AutoMoto open, tap the **Share** button (a square with an arrow pointing up). On newer iPhones it may be
+1. With Mewlith open, tap the **Share** button (a square with an arrow pointing up). On newer iPhones it may be
    inside the **⋯** menu.
 2. Scroll down and tap **Add to Home Screen**.
 3. Tap **Add**.
 
-Now there's an AutoMoto icon on your home screen. It opens the website in the browser. It isn't a real app, and it
+Now there's a Mewlith icon on your home screen. It opens the website in the browser. It isn't a real app, and it
 needs the internet.
 
 ### B3. What's different on a phone
@@ -229,7 +229,7 @@ needs the internet.
 
 ### B4. Putting your own app on the iPhone
 
-The phone page above is for *using* AutoMoto. To *make* an iPhone app, you do it from a Windows PC, a Mac, or a Linux computer, then install it on the phone. Step by step: [iPhone apps](IOS.md).
+The phone page above is for *using* Mewlith. To *make* an iPhone app, you do it from a Windows PC, a Mac, or a Linux computer, then install it on the phone. Step by step: [iPhone apps](IOS.md).
 
 On the iPhone itself:
 
@@ -247,7 +247,7 @@ The desktop **app is only released for Windows** so far. On a Mac or Linux you h
 
 * **Use your account in the browser.** Open the server address in Safari, Chrome or Firefox and sign in, like on a
   phone ([B1](#b1-sign-in)).
-* **Install AutoMoto on the computer** (like Local mode) and use it in your browser:
+* **Install Mewlith on the computer** (like Local mode) and use it in your browser:
 
 1. Open **Terminal**.
 2. Get Python and Git. On a **Mac** (needs [Homebrew](https://brew.sh)):
@@ -262,7 +262,7 @@ The desktop **app is only released for Windows** so far. On a Mac or Linux you h
    sudo apt install python3 python3-venv git
    ```
 
-3. Download AutoMoto:
+3. Download Mewlith:
 
    ```bash
    git clone https://github.com/ymmiah/AutoMotoAI
@@ -284,23 +284,23 @@ The desktop **app is only released for Windows** so far. On a Mac or Linux you h
    settings file. On a **Mac**:
 
    ```bash
-   open -e ~/.automoto/.env
+   open -e ~/.mewlith/.env
    ```
 
    On **Linux**:
 
    ```bash
-   nano ~/.automoto/.env
+   nano ~/.mewlith/.env
    ```
 
    Add `NVIDIA_API_KEY=nvapi-…` with your key and save.
-7. **Open a new Terminal window** (so it finds the new `automoto` command), then start AutoMoto:
+7. **Open a new Terminal window** (so it finds the new `mewlith` command), then start Mewlith:
 
    ```bash
-   automoto serve
+   mewlith serve
    ```
 
-   Your browser opens AutoMoto by itself. Stop it with **Ctrl+C** in Terminal.
+   Your browser opens Mewlith by itself. Stop it with **Ctrl+C** in Terminal.
 
 Every option (Fedora, Arch, Apple Silicon, start at login, Docker): [INSTALL.md](INSTALL.md).
 
@@ -308,21 +308,21 @@ Every option (Fedora, Arch, Apple Silicon, start at login, Docker): [INSTALL.md]
 
 ## D. VS Code
 
-The VS Code panel talks to AutoMoto **running on the same computer** (Local mode or `automoto serve`). It doesn't
+The VS Code panel talks to Mewlith **running on the same computer** (Local mode or `mewlith serve`). It doesn't
 sign in to a shared account server.
 
-1. Install AutoMoto on the computer first: Windows → [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–3 (or
+1. Install Mewlith on the computer first: Windows → [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–3 (or
    [INSTALL.md](INSTALL.md#3-windows-1011)), Mac/Linux → [C](#c-mac-or-linux).
-2. Download **`AutoMoto-AI-5.6.0-VSCode.vsix`** from the
+2. Download **`Mewlith-5.6.0-VSCode.vsix`** from the
    [v5.6.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0) (Assets).
 3. Install it. In a terminal, in your **Downloads** folder:
 
    ```bash
-   code --install-extension AutoMoto-AI-5.6.0-VSCode.vsix
+   code --install-extension Mewlith-5.6.0-VSCode.vsix
    ```
 
    (Or in VS Code: **Extensions → ⋯ → Install from VSIX…** and pick the file.)
-4. Start AutoMoto (Local mode in the Windows app, or `automoto serve`), then click the **AutoMoto AI** icon in VS
+4. Start Mewlith (Local mode in the Windows app, or `mewlith serve`), then click the **Mewlith** icon in VS
    Code's left bar.
 
 More: [GUI guide § 18](GUI-GUIDE.md#18-vs-code-panel-and-commands).
@@ -331,7 +331,7 @@ More: [GUI guide § 18](GUI-GUIDE.md#18-vs-code-panel-and-commands).
 
 ## E. One account on every device
 
-**How it works:** your chats, files, memory and usage time are stored **on the AutoMoto server**, not on the
+**How it works:** your chats, files, memory and usage time are stored **on the Mewlith server**, not on the
 device. Every device that signs in with the **same username** sees the same things. A chat started on the PC
 shows up on the phone. A question asked on the phone shows up in the Windows app (press **Ctrl+R** to refresh).
 
@@ -358,24 +358,24 @@ Local mode is different: it keeps everything on that one PC and isn't part of yo
 
 ## F. For admins (running the account server)
 
-People can only sign in once someone runs an **AutoMoto account server** (hosted mode). Free ways to run one, step
+People can only sign in once someone runs an **Mewlith account server** (hosted mode). Free ways to run one, step
 by step: **[HOSTING.md](HOSTING.md)** and [INSTALL.md § 7](INSTALL.md#7-host-it-for-other-people). Use HTTPS
 (Cloudflare Tunnel or Caddy), because the Windows app refuses `http://` servers that aren't on the same PC.
 
 > **Run 5.6.0b3 on the server.** The Windows app's sign-in uses features that are new in 5.6.0. A 5.5.0 server
 > works in browsers but **not** in the app.
 
-**Make accounts** (on the server, where `AUTOMOTO_DATA_DIR` points to the server's data). Create a user (it asks
+**Make accounts** (on the server, where `MEWLITH_DATA_DIR` points to the server's data). Create a user (it asks
 for a password twice):
 
 ```bash
-automoto admin create amira
+mewlith admin create amira
 ```
 
 Or make an **invite code** that one person can use within 7 days to create their own account:
 
 ```bash
-automoto admin invite --uses 1 --days 7
+mewlith admin invite --uses 1 --days 7
 ```
 
 Send them the link `https://<your-server>/?invite=<code>`. In the browser: **Admin → Invite codes → Create invite**.
@@ -385,13 +385,13 @@ Send them the link `https://<your-server>/?invite=<code>`. In the browser: **Adm
 **Give more time:** 30 extra minutes for today's period:
 
 ```bash
-automoto admin bonus amira 30
+mewlith admin bonus amira 30
 ```
 
 Change someone's daily allowance to 2 hours:
 
 ```bash
-automoto admin quota amira --minutes 120
+mewlith admin quota amira --minutes 120
 ```
 
 Or in the browser: **Admin → Users → + Bonus / Quota** ([GUI guide § 20](GUI-GUIDE.md#20-admin-panel-bonus-time-unlimited-suspend-reset-defaults)).
@@ -404,7 +404,7 @@ Or in the browser: **Admin → Users → + Bonus / Quota** ([GUI guide § 20](GU
 (GitHub CLI, signed in as the repo owner):
 
 ```bash
-gh variable set AUTOMOTO_DEFAULT_SERVER --body "https://automoto.example.org" --repo ymmiah/AutoMotoAI
+gh variable set MEWLITH_DEFAULT_SERVER --body "https://mewlith.example.org" --repo ymmiah/AutoMotoAI
 ```
 
 The **next** app build (the next beta tag) has it filled in. People can still change it. Already-released installers
@@ -420,19 +420,19 @@ keep an empty box.
 |---|---|
 | "Windows protected your PC" (GitHub `.exe`/`.msi` only) | Prefer the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8). Or **More info → Run anyway** ([why](#a2-advanced-direct-installer-may-show-a-smartscreen-warning-until-signed)). |
 | *"Use https:// - your password and device key must not travel unencrypted"* | The address starts with `http://`. Use the `https://` address from your admin (try it in a browser first). |
-| *"Network error …"* or *"the server answered …"* | Check the address and your internet. Open the address in a browser: you should see the AutoMoto sign-in page. |
-| *"wrong username or password"* | Check Caps Lock. Ask your admin to reset it (`automoto admin passwd <name>`). |
-| *"That address is not an AutoMoto account server (hosted mode is off, or it is older than 5.6)"* | Sign-in works in a browser but not in the app: the server needs 5.6.0b3. Ask the admin ([F](#f-for-admins-running-the-account-server)). |
+| *"Network error …"* or *"the server answered …"* | Check the address and your internet. Open the address in a browser: you should see the Mewlith sign-in page. |
+| *"wrong username or password"* | Check Caps Lock. Ask your admin to reset it (`mewlith admin passwd <name>`). |
+| *"That address is not a Mewlith account server (hosted mode is off, or it is older than 5.6)"* | Sign-in works in a browser but not in the app: the server needs 5.6.0b3. Ask the admin ([F](#f-for-admins-running-the-account-server)). |
 | *"too many sign-in attempts - wait 15 minutes"* | Wait 15 minutes, then try again carefully. |
 | *"this device was signed out - sign in again"* | Someone signed this PC out in **My devices**, or the password changed. Sign in again. |
 | *The local engine is not installed yet* | Do [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–2. |
 | The engine install says Python is missing | Do A5 Step 1, **close** PowerShell, then click **Install the local engine** again. |
 | Local mode opens, but the AI doesn't answer | Add a key (A5 Step 3), then close and reopen the app. Menu **Help → Open the local engine log** shows what happened. |
 | *"NVIDIA NIM: the key was rejected (403)"* | The key is wrong or expired. Make a new one at <https://build.nvidia.com> (**Get API Key**), replace the `NVIDIA_API_KEY=` line in your settings file (A5 Step 3), then close and reopen the app. |
-| *"model not available to this key (404) - tried …"* (or `nim: NotFoundError: Error code: 404`) | The key works, but NVIDIA doesn't let it use those models. 5.6.0-beta.3 tries other models by itself. To see which ones answer, open **Settings → Test keys** (or run `automoto doctor`), then put the suggested line, e.g. `NIM_MODEL=openai/gpt-oss-20b`, in your settings file. |
-| *"503 = provider busy … retried 2 times"* (or `InternalServerError: Error code: 503`) | The AI company's servers are overloaded. It's not your key. AutoMoto already waited and tried other models. Try again in a minute. |
+| *"model not available to this key (404) - tried …"* (or `nim: NotFoundError: Error code: 404`) | The key works, but NVIDIA doesn't let it use those models. 5.6.0-beta.3 tries other models by itself. To see which ones answer, open **Settings → Test keys** (or run `mewlith doctor`), then put the suggested line, e.g. `NIM_MODEL=openai/gpt-oss-20b`, in your settings file. |
+| *"503 = provider busy … retried 2 times"* (or `InternalServerError: Error code: 503`) | The AI company's servers are overloaded. It's not your key. Mewlith already waited and tried other models. Try again in a minute. |
 | *"All AI providers failed"* with only one key | Add a second **free** key so one company can't stop you: Gemini (<https://aistudio.google.com/apikey>, `GEMINI_API_KEY=`) or Groq (<https://console.groq.com/keys>, `GROQ_API_KEY=`). |
-| Local mode opens an AutoMoto you started yourself | If something already runs on port 8765 (e.g. `automoto serve`), the app opens that one instead of starting a second. |
+| Local mode opens a Mewlith you started yourself | If something already runs on port 8765 (e.g. `mewlith serve`), the app opens that one instead of starting a second. |
 | Stuck on a page | **Ctrl+R** reloads. **Ctrl+Shift+H** goes back to the first screen. |
 
 **Phone**
@@ -448,9 +448,9 @@ keep an empty box.
 
 | Problem | Fix |
 |---|---|
-| `automoto: command not found` | Open a **new** Terminal window. Or run `~/.local/bin/automoto serve`. |
+| `mewlith: command not found` | Open a **new** Terminal window. Or run `~/.local/bin/mewlith serve`. |
 | *Python 3.10 or newer is needed* | Install Python (step 2 in [C](#c-mac-or-linux)), then run the installer again. |
-| The browser didn't open | Run `automoto open --print` and open the link it prints. |
+| The browser didn't open | Run `mewlith open --print` and open the link it prints. |
 
 More fixes: [INSTALL.md § 11](INSTALL.md#11-troubleshooting) and [GUI guide § 22](GUI-GUIDE.md#22-troubleshooting).
 Still stuck? Open an issue: <https://github.com/ymmiah/AutoMotoAI/issues> (never paste keys or passwords there).

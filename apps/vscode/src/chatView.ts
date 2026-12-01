@@ -1,12 +1,13 @@
 // Chat sidebar. The webview only renders text (textContent, no HTML from the model) and talks
 // to the extension with postMessage; the extension holds the token and calls the API.
+import { AGENT_NAME } from "./brand";
 import * as crypto from "crypto";
 import * as vscode from "vscode";
 
 export type ChatHandler = (text: string, useWorkspace: boolean) => Promise<void>;
 
 export class ChatViewProvider implements vscode.WebviewViewProvider {
-  public static readonly viewId = "automoto.chat";
+  public static readonly viewId = "mewlith.chat";
   private view?: vscode.WebviewView;
   private pending: unknown[] = [];
 
@@ -34,7 +35,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 
   reveal(): void {
     if (this.view) this.view.show?.(true);
-    else vscode.commands.executeCommand("automoto.chat.focus");
+    else vscode.commands.executeCommand("mewlith.chat.focus");
   }
 
   private html(webview: vscode.Webview): string {
@@ -46,7 +47,7 @@ export class ChatViewProvider implements vscode.WebviewViewProvider {
 <meta http-equiv="Content-Security-Policy" content="${csp}">
 <meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="${css}"></head>
 <body><div id="log" role="log" aria-live="polite"></div>
-<form id="f"><textarea id="t" rows="3" placeholder="Ask AutoMoto… (Enter to send, Shift+Enter for a new line)" aria-label="Message"></textarea>
+<form id="f"><textarea id="t" rows="3" placeholder="Ask ${AGENT_NAME}… (Enter to send, Shift+Enter for a new line)" aria-label="Message"></textarea>
 <div class="bar"><label><input type="checkbox" id="ws"> work in this folder</label><span class="sp"></span>
 <button type="button" id="stop" hidden>Stop</button><button id="send">Send</button></div></form>
 <script nonce="${nonce}" src="${js}"></script></body></html>`;

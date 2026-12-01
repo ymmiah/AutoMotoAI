@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V8: Toolchain & Debugger Adapter SDK
+# Mewlith — Developer Studio V8: Toolchain & Debugger Adapter SDK
 
 **Milestone:** Phase 2, V8/64 · [Notion](https://app.notion.com/p/4131cc3365d6816e8e2af04bebc01f4f)  
 **Dependency:** V7 PR #60 merged into the V6 development branch. V6 PR #59, V4 PR #57 and V3 PR #56 remain upstream development dependencies. V8 is based on V6, not main.
@@ -7,7 +7,7 @@
 
 The V8 SDK is an **authenticated, local-only, declarative external adapter registry** for six categories: compiler, test, formatter, linter, package manager and debugger. It allows registering an adapter for an already installed tool without changing the application core. It does **not** download or install external executables.
 
-Each adapter pins an absolute executable path and its SHA-256; the binary is rehashed at each launch. Each registration belongs to an explicitly trusted project filesystem identity and uses up to 12 fixed literal arguments. Descriptors persist in the private AutoMoto data directory at developer-studio/external-adapters.json, outside project source. Persistence is atomic and limited to 24 descriptors/64 KiB; corruption fails closed.
+Each adapter pins an absolute executable path and its SHA-256; the binary is rehashed at each launch. Each registration belongs to an explicitly trusted project filesystem identity and uses up to 12 fixed literal arguments. Descriptors persist in the private Mewlith data directory at developer-studio/external-adapters.json, outside project source. Persistence is atomic and limited to 24 descriptors/64 KiB; corruption fails closed.
 
 Registration cannot execute or modify project source. Running a registered command always requires an additional, explicit acknowledgement that the external executable may modify files, execute project scripts and access the network. Execution uses a direct argument array with no shell; a timeout and bounded output protect the host from accidental runaway runs but do not provide an operating-system sandbox.
 

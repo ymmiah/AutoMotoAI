@@ -9,19 +9,19 @@ from docx import Document
 from fastapi.testclient import TestClient
 from fastapi import HTTPException
 
-from automoto import document_ai, local_llm, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import document_ai, local_llm, sandbox, server
+from mewlith.hosted import path_allowed
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/documents/ai/review"
 SOURCE = "# Research notes\n\nThe annual budget is £150,000. Costs fell by 12% in 2025.\n"
 
 
 @pytest.fixture()
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 

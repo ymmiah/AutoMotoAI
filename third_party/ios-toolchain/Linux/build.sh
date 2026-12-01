@@ -13,9 +13,9 @@ fi
 rm -rf staging/tmp
 mkdir -p staging/tmp staging/linuxdeploy
 
-swift build --package-path .. -c release --product automoto-ios
+swift build --package-path .. -c release --product mewlith-ios
 bin="$(swift build --package-path .. -c release --show-bin-path)"
-strip "${bin}/automoto-ios"
+strip "${bin}/mewlith-ios"
 
 curr_git_info="$(curl -fsSL https://api.github.com/repos/linuxdeploy/linuxdeploy/git/refs/tags/continuous)"
 curr_arch="$(uname -m)"
@@ -45,7 +45,7 @@ export LDAI_OUTPUT="staging/tmp/xtool-${curr_arch}.AppImage"
 ./staging/linuxdeploy/linuxdeploy.AppImage \
     --appdir staging/tmp/AppDir \
     --output appimage \
-    -e "${bin}/automoto-ios" \
+    -e "${bin}/mewlith-ios" \
     -d xtool.desktop \
     -i xtool.png
 mkdir -p packages

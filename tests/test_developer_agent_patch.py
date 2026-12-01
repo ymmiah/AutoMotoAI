@@ -10,23 +10,23 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_agent_patch as bridge
-from automoto import developer_safe_patch as patch
-from automoto import sandbox, server
-from automoto.developer_coding_budget import CodingBudget
-from automoto.tools import ToolContext, ToolFailed
+from mewlith import developer_agent_patch as bridge
+from mewlith import developer_safe_patch as patch
+from mewlith import sandbox, server
+from mewlith.developer_coding_budget import CodingBudget
+from mewlith.tools import ToolContext, ToolFailed
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 OLD = "def calculate(a, b):\n    return a - b\n"
 NEW = "def calculate(a, b):\n    return a + b\n"
 
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v53"
     root.mkdir(parents=True)
     (root / "calc.py").write_text(OLD, encoding="utf-8")
@@ -86,7 +86,7 @@ def test_bounded_registry_has_no_alternate_code_write_or_execution(workspace):
 
 def test_reviewed_diff_is_exact_and_patch_is_undoable(workspace, monkeypatch):
     http, root = workspace
-    monkeypatch.setenv("AUTOMOTO_APPROVAL", "auto")
+    monkeypatch.setenv("MEWLITH_APPROVAL", "auto")
     snapshots = []
 
     def approve(call, decision):
@@ -118,7 +118,7 @@ def test_reviewed_diff_is_exact_and_patch_is_undoable(workspace, monkeypatch):
 
 def test_rejected_patch_does_not_write_even_with_auto_approval(workspace, monkeypatch):
     _, root = workspace
-    monkeypatch.setenv("AUTOMOTO_APPROVAL", "auto")
+    monkeypatch.setenv("MEWLITH_APPROVAL", "auto")
     seen = []
     _, result, events = _run(root, approve=lambda call, decision: seen.append(call) or False)
     assert len(seen) == 1

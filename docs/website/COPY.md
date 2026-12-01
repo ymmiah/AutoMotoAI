@@ -49,7 +49,7 @@ Both should print `200`.
 > Current: *Mewlith is the new home of AutoMoto: an open-source AI agent that runs on your own machine and grows with every task.*
 
 Why: the app runs on your PC, but AI requests go to the cloud provider you add a key for, unless you use Offline AI.
-Memory learns facts you tell it; it doesn't learn from every task (`automoto/automemory.py`).
+Memory learns facts you tell it; it doesn't learn from every task (`mewlith/automemory.py`).
 
 **Replace with:**
 
@@ -84,7 +84,7 @@ Why: version 5.6.0 is a stable release on GitHub and in the Microsoft Store (ID 
 > Current: *In development. Run local models through Ollama, so your work can stay on your machine, even without internet.*
 
 Why: built-in offline models shipped in 5.6.0. Settings → Offline AI downloads a model and a pinned llama.cpp engine;
-Ollama isn't needed (`automoto/gguf_runtime.py`, `docs/OFFLINE.md`).
+Ollama isn't needed (`mewlith/gguf_runtime.py`, `docs/OFFLINE.md`).
 
 **Replace with:**
 
@@ -113,7 +113,7 @@ Why: running projects, Git and sharing to GitHub (V41–V54) are on `main` but n
 > Current: *In development. Let the agent test apps on Android phones and iPhones, with your approval before every action.*
 
 Why: this is true in the default Ask mode. Every tap, typed word, scroll, key press and app launch is an approval-gated
-tool (`automoto/phone_studio_tools.py`). The draft PR "every phone action asks first" closes the one gap: in
+tool (`mewlith/phone_studio_tools.py`). The draft PR "every phone action asks first" closes the one gap: in
 Auto-approve mode, an action sent before the agent read the screen could skip the question. The wording can stay;
 this version adds what people also need to know.
 

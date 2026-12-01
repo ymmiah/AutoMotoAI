@@ -9,13 +9,13 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from automoto import developer_phone, sandbox, server
-from automoto import developer_phone_wda as wda
-from automoto import phone_studio_tools as tools
-from automoto.tools import ToolContext, ToolFailed
+from mewlith import developer_phone, sandbox, server
+from mewlith import developer_phone_wda as wda
+from mewlith import phone_studio_tools as tools
+from mewlith.tools import ToolContext, ToolFailed
 
 BASE = "/api/developer/studio/phone"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BUTTON = {**AUTH, developer_phone.APPROVAL_HEADER: "1"}
 CTX = ToolContext()
 PNG = b"\x89PNG\r\n\x1a\nfake"
@@ -83,10 +83,10 @@ def fake(monkeypatch, tmp_path):
     w = FakeWda()
     monkeypatch.setattr(wda, "_request", w)
     monkeypatch.setattr(developer_phone, "adb_path", lambda: "")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.delenv("AUTOMOTO_WDA_PORT", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.delenv("MEWLITH_WDA_PORT", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(sandbox, "default_root", lambda: tmp_path / "work")
     developer_phone._grant.clear()
     developer_phone._last.clear()
@@ -156,11 +156,11 @@ def test_keys_and_launch(fake):
 
 
 def test_apps_lists_the_persons_iphone_projects(fake):
-    from automoto import sandbox as sb
+    from mewlith import sandbox as sb
 
     project = sb.default_root() / "apps" / "my-shop"
     project.mkdir(parents=True)
-    (project / "automoto-ios.yml").write_text("name: MyShop\nbundleID: com.ymm.MyShop\n", "utf-8")
+    (project / "mewlith-ios.yml").write_text("name: MyShop\nbundleID: com.ymm.MyShop\n", "utf-8")
     data = json.loads(tools.phone_apps(CTX))
     assert data["your_apps"] == ["com.ymm.MyShop"] and "com.apple.Preferences" in data["built_in"]
 
@@ -185,10 +185,10 @@ def test_tools_refuse_when_control_is_off(fake):
 
 
 def test_port_only_from_the_real_environment(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WDA_PORT", "9100")
+    monkeypatch.setenv("MEWLITH_WDA_PORT", "9100")
     assert wda.port() == 9100 and wda.serial() == "iphone:9100"
     for bad in ("80", "abc", "70000"):
-        monkeypatch.setenv("AUTOMOTO_WDA_PORT", bad)
+        monkeypatch.setenv("MEWLITH_WDA_PORT", bad)
         assert wda.port() == 8100
 
 

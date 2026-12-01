@@ -8,15 +8,15 @@ import subprocess
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_phone, loop, planner, server, studio_registry, tenancy
-from automoto import phone_studio_tools as tools
-from automoto.tools import ToolContext, ToolFailed
+from mewlith import developer_phone, loop, planner, server, studio_registry, tenancy
+from mewlith import phone_studio_tools as tools
+from mewlith.tools import ToolContext, ToolFailed
 
 BASE = "/api/developer/studio/phone"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BUTTON = {**AUTH, developer_phone.APPROVAL_HEADER: "1"}
 CTX = ToolContext()
-SCREEN = """UI hierchary dumped to: /data/local/tmp/automoto-ui.xml<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
+SCREEN = """UI hierchary dumped to: /data/local/tmp/mewlith-ui.xml<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
 <hierarchy rotation="0">
  <node text="" class="android.widget.FrameLayout" package="com.example.chat" clickable="false" bounds="[0,0][1080,2400]">
   <node text="Hello &amp; welcome" class="android.widget.TextView" package="com.example.chat" bounds="[40,200][1040,300]" />
@@ -59,9 +59,9 @@ class FakeAdb:
 @pytest.fixture
 def adb(monkeypatch):
     fake = FakeAdb()
-    monkeypatch.setenv("AUTOMOTO_ADB", "adb-fake")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_ADB", "adb-fake")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     monkeypatch.setattr(developer_phone.subprocess, "run", fake)
     monkeypatch.setattr(developer_phone.wda, "probe", lambda: None)
     developer_phone._grant.clear()
@@ -73,7 +73,7 @@ def adb(monkeypatch):
 
 @pytest.fixture
 def client(adb, tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
     return TestClient(server.app)
 
 
@@ -195,7 +195,7 @@ def test_screenshot_is_for_the_panel_only(client):
 
 
 def test_audit_never_logs_typed_text(client, tmp_path):
-    from automoto import home
+    from mewlith import home
 
     _on(client)
     tools.phone_type(CTX, text="secret plan")
@@ -204,7 +204,7 @@ def test_audit_never_logs_typed_text(client, tmp_path):
 
 
 def test_hosted_server_refuses_phone_control(client, monkeypatch):
-    from automoto import hosted
+    from mewlith import hosted
 
     assert not {n for n in hosted.hosted_tools() if n.startswith("phone_")}
     monkeypatch.setattr(tenancy, "multiuser", lambda: True)

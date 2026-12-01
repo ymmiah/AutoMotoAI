@@ -12,10 +12,10 @@ import secrets
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import document_workspace, research_discovery, sandbox, server
+from mewlith import document_workspace, research_discovery, sandbox, server
 
 BASE = "/api/research/studio/publish"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 QUESTION = "What did the audited release study say about deployment risk?"
 A = ("The audited release study reported lower deployment risk after signed "
      "build checks. This was a limited case study and no external causal "
@@ -27,10 +27,10 @@ B = ("The audited release study reported unresolved deployment risk after "
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "bibliography-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "research-workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "bibliography-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "research-workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     return TestClient(server.app)
 
 

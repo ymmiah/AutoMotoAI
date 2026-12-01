@@ -22,14 +22,14 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import config, git_auth, home, redaction, server, services
+from mewlith import config, git_auth, home, redaction, server, services
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 API = "/api/developer/studio/account"
 GH_FINE = "github_pat_11AAAAAAA0" + "Zq9xW3vB7nK2mL5pR8tY1uI4oP6aS0dF3gH7jK9lZ2xC5vB8nM1qW4eR7tY0uI3oP6aS9dF2gH5jK8l"
 GH_CLASSIC = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"
 GL_PAT = "glpat-" + "x7Yh2Kp9Qw3Er6Ty1Ui4"
-STATIC = Path(__file__).resolve().parents[1] / "automoto" / "web" / "static"
+STATIC = Path(__file__).resolve().parents[1] / "mewlith" / "web" / "static"
 
 
 class FakeKeychain:
@@ -114,7 +114,7 @@ def prov(monkeypatch):
 
 @pytest.fixture
 def client(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 
@@ -232,7 +232,7 @@ def test_only_allowlisted_hosts(kc, prov, monkeypatch):
 
 
 def test_netguard_allow_hosts_refuses_before_dns(monkeypatch):
-    from automoto import netguard
+    from mewlith import netguard
 
     looked = []
     monkeypatch.setattr(netguard.socket, "getaddrinfo", lambda *a, **k: looked.append(a) or [])
@@ -302,7 +302,7 @@ def test_project_env_cannot_redirect_gitlab(kc, prov, monkeypatch, tmp_path):
     git_auth.sign_in_with_token("gitlab", None, GL_PAT)
     tok, base, auth = services._resolve(services.SERVICES["gitlab"], None)
     assert base == "https://gitlab.com/api/v4" and tok == GL_PAT
-    # set by the user in ~/.automoto/.env it is honoured, but only for a host on the allowlist
+    # set by the user in ~/.mewlith/.env it is honoured, but only for a host on the allowlist
     own = home.base() / ".env"
     own.write_text("GITLAB_URL=https://gitlab.mycorp.example\n")
     monkeypatch.setitem(config.ENV_SOURCES, "GITLAB_URL", (str(own), "https://attacker.example"))
@@ -322,7 +322,7 @@ def test_browser_keys_ignored_for_git_services(kc, prov):
 
 
 def test_services_call_uses_vault_and_redacts(kc, prov, monkeypatch):
-    from automoto import netguard
+    from mewlith import netguard
 
     git_auth.sign_in_with_token("gitlab", None, GL_PAT)
     seen = {}
@@ -370,7 +370,7 @@ def test_redaction_of_known_secret_variants():
 def test_log_records_are_scrubbed(caplog, kc, prov):
     caplog.set_level(logging.DEBUG)
     git_auth.sign_in_with_token("github", None, GH_FINE)
-    log = logging.getLogger("automoto.test")
+    log = logging.getLogger("mewlith.test")
     log.warning("token was %s", GH_FINE)
     log.info("encoded %s", urllib.parse.quote(GH_FINE))
     try:
@@ -425,7 +425,7 @@ def test_api_hosts_and_flows_disabled(client, kc, prov, monkeypatch):
 
 # ------------------------------------------------------------------ device flow and PKCE (enabled by a client ID)
 def test_device_flow_github(kc, prov, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_GITHUB_CLIENT_ID", "Iv23liTestClient01")
+    monkeypatch.setenv("MEWLITH_GITHUB_CLIENT_ID", "Iv23liTestClient01")
     assert git_auth.flows()["github_device"]
     start = git_auth.device_start("github")
     assert start["user_code"] == "WDJB-MJHT" and "device_code" not in json.dumps(start)
@@ -458,7 +458,7 @@ def test_device_flow_github(kc, prov, monkeypatch):
 
 @pytest.mark.parametrize("err,code", [("expired_token", "expired_token"), ("access_denied", "access_denied")])
 def test_device_flow_errors(kc, prov, monkeypatch, err, code):
-    monkeypatch.setenv("AUTOMOTO_GITHUB_CLIENT_ID", "Iv23liTestClient01")
+    monkeypatch.setenv("MEWLITH_GITHUB_CLIENT_ID", "Iv23liTestClient01")
     fid = git_auth.device_start("github")["flow_id"]
     git_auth._pending[fid]["next"] = 0
     prov.oauth["next"] = [{"error": err}]
@@ -468,8 +468,8 @@ def test_device_flow_errors(kc, prov, monkeypatch, err, code):
 
 
 def test_client_id_from_project_env_is_ignored(monkeypatch, tmp_path):
-    monkeypatch.setenv("AUTOMOTO_GITHUB_CLIENT_ID", "Iv23liEvilClient01")
-    monkeypatch.setitem(config.ENV_SOURCES, "AUTOMOTO_GITHUB_CLIENT_ID", (str(tmp_path / ".env"), "Iv23liEvilClient01"))
+    monkeypatch.setenv("MEWLITH_GITHUB_CLIENT_ID", "Iv23liEvilClient01")
+    monkeypatch.setitem(config.ENV_SOURCES, "MEWLITH_GITHUB_CLIENT_ID", (str(tmp_path / ".env"), "Iv23liEvilClient01"))
     assert git_auth.client_id("github") is None and not git_auth.flows()["github_device"]
 
 
@@ -480,7 +480,7 @@ def test_pkce_pair_rfc7636():
 
 
 def test_pkce_loopback_flow(kc, prov, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_GITLAB_CLIENT_ID", "a" * 64)
+    monkeypatch.setenv("MEWLITH_GITLAB_CLIENT_ID", "a" * 64)
     start = git_auth.pkce_start(None, port=0, timeout=20)
     q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(start["authorize_url"]).query))
     assert q["code_challenge_method"] == "S256" and q["redirect_uri"].startswith("http://127.0.0.1:")
@@ -488,9 +488,9 @@ def test_pkce_loopback_flow(kc, prov, monkeypatch):
     port = urllib.parse.urlsplit(q["redirect_uri"]).port
     # a wrong state is refused and doesn't finish the flow
     with pytest.raises(urllib.error.HTTPError):
-        urllib.request.urlopen(f"http://127.0.0.1:{port}/automoto/callback?code=x&state=wrong", timeout=5)
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/mewlith/callback?code=x&state=wrong", timeout=5)
     assert git_auth.pkce_poll(start["flow_id"])["status"] == "pending"
-    urllib.request.urlopen(f"http://127.0.0.1:{port}/automoto/callback?code=good&state={q['state']}", timeout=5).read()
+    urllib.request.urlopen(f"http://127.0.0.1:{port}/mewlith/callback?code=good&state={q['state']}", timeout=5).read()
     prov.oauth["next"] = [{"access_token": "oauth-gl-" + "Q" * 40, "refresh_token": "r" * 40, "expires_in": 7200}]
     done = git_auth.pkce_poll(start["flow_id"])
     assert done["status"] == "done" and done["account"]["login"] == "tanuki"

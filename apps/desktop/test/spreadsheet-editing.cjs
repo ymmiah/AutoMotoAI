@@ -4,7 +4,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 
 (async()=>{
-  const file=path.resolve(__dirname,"../../../automoto/web/static/spreadsheet-editing.js");
+  const file=path.resolve(__dirname,"../../../mewlith/web/static/spreadsheet-editing.js");
   const editing=await import("data:text/javascript;base64,"+
     Buffer.from(fs.readFileSync(file,"utf8")).toString("base64"));
 

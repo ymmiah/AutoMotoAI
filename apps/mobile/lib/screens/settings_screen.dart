@@ -14,7 +14,7 @@ const _labels = {
 /// Server connection + bring-your-own keys, all in secure storage.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key, required this.api});
-  final AutoMotoApi api;
+  final MewlithApi api;
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -70,7 +70,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         controller: _server,
         keyboardType: TextInputType.url,
         decoration: const InputDecoration(
-          labelText: 'AutoMoto server URL',
+          labelText: 'Mewlith server URL',
           helperText: 'Emulator: http://10.0.2.2:8765 · Phone: http://<your-PC-LAN-IP>:8765',
           border: OutlineInputBorder(),
         ),
@@ -80,14 +80,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
         controller: _token,
         obscureText: true,
         decoration: const InputDecoration(
-          labelText: 'AUTOMOTO_API_TOKEN',
+          labelText: 'MEWLITH_API_TOKEN',
           helperText: 'Same value as on the server (needed for non-local access)',
           border: OutlineInputBorder(),
         ),
       ),
       const SizedBox(height: 24),
       Text('Your AI keys (optional)', style: Theme.of(context).textTheme.titleMedium),
-      const Text('Stored in the iOS Keychain / Android Keystore. Sent only to your AutoMoto server with each request; never logged.'),
+      const Text('Stored in the iOS Keychain / Android Keystore. Sent only to your Mewlith server with each request; never logged.'),
       const SizedBox(height: 8),
       for (final id in providerIds)
         Padding(

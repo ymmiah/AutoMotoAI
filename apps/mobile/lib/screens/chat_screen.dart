@@ -17,7 +17,7 @@ class _Msg {
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key, required this.api});
-  final AutoMotoApi api;
+  final MewlithApi api;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -101,7 +101,7 @@ class _ChatScreenState extends State<ChatScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Column(children: [
       ListTile(
-        title: const Text('AutoMoto AI · Cousin', style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const Text('Mewlith · Cousin', style: TextStyle(fontWeight: FontWeight.bold)),
         subtitle: const Text('Multi-AI · auto-failover · vision for photos'),
         trailing: IconButton(
           tooltip: 'New chat',

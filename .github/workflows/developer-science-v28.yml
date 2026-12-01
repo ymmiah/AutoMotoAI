@@ -4,10 +4,10 @@ on:
   push:
     branches: [main]
     paths:
-      - "automoto/developer_science.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-science.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_science.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-science.js"
+      - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"
       - "tests/test_developer_science.py"
       - "tests/fixtures/v28-science/**"
@@ -17,10 +17,10 @@ on:
       - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
-      - "automoto/developer_science.py"
-      - "automoto/server.py"
-      - "automoto/web/static/developer-science.js"
-      - "automoto/web/static/developer-studio.js"
+      - "mewlith/developer_science.py"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-science.js"
+      - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"
       - "tests/test_developer_science.py"
       - "tests/fixtures/v28-science/**"
@@ -47,8 +47,8 @@ jobs:
     uses: ./.github/workflows/ci-path-filter.yml
     with:
       patterns: |
-        automoto/developer_science.py
-        automoto/web/static/developer-science.js
+        mewlith/developer_science.py
+        mewlith/web/static/developer-science.js
         tests/test_developer_science.py
         tests/fixtures/v28-science/**
         .github/workflows/developer-science-v28.yml
@@ -69,7 +69,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: Install AutoMoto and unit test dependencies
+      - name: Install Mewlith and unit test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Bounded scientific CSV, source, notebook and manifest invariants
         run: python -m pytest -q -rs tests/test_developer_science.py
@@ -102,13 +102,13 @@ jobs:
           test -s outputs/plot.png
           julia --startup-file=no --history-file=no --project=@temp experiments/compute.jl | grep -q 'V28_JULIA_PASS count=5 sum=150 mean=30'
           octave --no-gui --no-init-file --no-site-file --no-history --quiet experiments/compute.m | grep -q 'V28_OCTAVE_PASS count=5 sum=150 mean=30'
-      - name: Install AutoMoto and unit test dependencies
+      - name: Install Mewlith and unit test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Real approval-gated numerical reproduction, exact hashes and R PNG validation
         env:
-          AUTOMOTO_V28_REAL: "1"
-          AUTOMOTO_V28_LANGUAGES: "r,julia,octave"
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_V28_REAL: "1"
+          MEWLITH_V28_LANGUAGES: "r,julia,octave"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q -rs tests/test_developer_science.py
 
   science-macos-julia:
@@ -129,13 +129,13 @@ jobs:
           version: "1.11"
       - name: Confirm installed Julia
         run: julia --version
-      - name: Install AutoMoto and unit test dependencies
+      - name: Install Mewlith and unit test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Reproduce Julia SHA-pinned fixture and run static security
         env:
-          AUTOMOTO_V28_REAL: "1"
-          AUTOMOTO_V28_LANGUAGES: "julia"
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_V28_REAL: "1"
+          MEWLITH_V28_LANGUAGES: "julia"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q -rs tests/test_developer_science.py
 
   science-windows-julia:
@@ -154,11 +154,11 @@ jobs:
           version: "1.11"
       - name: Confirm installed Julia
         run: julia --version
-      - name: Install AutoMoto and unit test dependencies
+      - name: Install Mewlith and unit test dependencies
         run: python -m pip install -e ".[dev]"
       - name: Reproduce Julia SHA-pinned fixture and run static security
         env:
-          AUTOMOTO_V28_REAL: "1"
-          AUTOMOTO_V28_LANGUAGES: "julia"
-          AUTOMOTO_RATE_LIMIT: "10000"
+          MEWLITH_V28_REAL: "1"
+          MEWLITH_V28_LANGUAGES: "julia"
+          MEWLITH_RATE_LIMIT: "10000"
         run: python -m pytest -q -rs tests/test_developer_science.py

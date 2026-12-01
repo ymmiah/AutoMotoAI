@@ -1,4 +1,4 @@
-// Small client for the AutoMoto local API (no VS Code imports, so it is unit-testable).
+// Small client for the Mewlith local API (no VS Code imports, so it is unit-testable).
 import { Session } from "./session";
 
 export interface AgentEvent {
@@ -6,7 +6,7 @@ export interface AgentEvent {
   step?: number;
   id?: string;
   name?: string;
-  /** Plain-language step ("Reading your slides"), sent by AutoMoto 5.6.0b3+. */
+  /** Plain-language step ("Reading your slides"), sent by Mewlith 5.6.0b3+. */
   label?: string;
   /** For "plan" events: what the assistant is working with. */
   summary?: string;
@@ -50,7 +50,7 @@ export class ApiError extends Error {
 
 type FetchLike = (url: string, init?: any) => Promise<{ ok: boolean; status: number; json(): Promise<any>; text(): Promise<string> }>;
 
-export class AutoMotoClient {
+export class MewlithClient {
   constructor(private session: Session, private fetchImpl: FetchLike = (globalThis as any).fetch) {}
 
   get url(): string {
@@ -61,7 +61,7 @@ export class AutoMotoClient {
     if (!path.startsWith("/api/")) throw new Error("bad API path");
     const res = await this.fetchImpl(this.session.url.replace(/\/$/, "") + path, {
       method: method || (body === undefined ? "GET" : "POST"),
-      headers: { "X-AutoMoto-Token": this.session.token, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
+      headers: { "X-Mewlith-Token": this.session.token, "X-AutoMoto-Token": this.session.token /* engines from before the rename */, ...(body === undefined ? {} : { "Content-Type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
       redirect: "error",
     });

@@ -4,10 +4,10 @@ import json
 
 import pytest
 
-from automoto import sandbox, tools as tools_mod, toolcalls as tc
-from automoto.loop import Agent
-from automoto.memory import Memory
-from automoto.providers import REGISTRY
+from mewlith import sandbox, tools as tools_mod, toolcalls as tc
+from mewlith.loop import Agent
+from mewlith.memory import Memory
+from mewlith.providers import REGISTRY
 
 FILE = "Yasin_Miah_Viva1_Team_Leader.pptx"
 YASIN_REPLY = ("I apologize for the confusion. I attempted to read the PowerPoint file using the office_read tool, "
@@ -122,7 +122,7 @@ def test_promise_without_call_gets_a_corrective_nudge(deck):
 
 
 def test_text_mode_nudge_shows_the_json_format(monkeypatch, deck):
-    monkeypatch.setenv("AUTOMOTO_TOOL_MODE", "text")
+    monkeypatch.setenv("MEWLITH_TOOL_MODE", "text")
     log = []
     agent(scripted(('office_read{"path" "broken', ""), ("done", []), log=log)).run("summarise")
     sent = json.dumps(log[1]["messages"])
@@ -234,11 +234,11 @@ def test_gui_upload_then_agent_summary(deck):
 
     from fastapi.testclient import TestClient
 
-    from automoto import server
+    from mewlith import server
 
     data = (sandbox.root() / "uploads" / FILE).read_bytes()
     c = TestClient(server.app)
-    r = c.post("/api/files/upload", headers={"X-AutoMoto-Token": server.SESSION_TOKEN},
+    r = c.post("/api/files/upload", headers={"X-Mewlith-Token": server.SESSION_TOKEN},
                json={"name": "Viva Copy.pptx", "data": base64.b64encode(data).decode()})
     assert r.status_code == 200, r.text
     reply = "Let me read it.office_readpathuploads/Viva Copy.pptx"

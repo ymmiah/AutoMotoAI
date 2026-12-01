@@ -1,4 +1,4 @@
-# AutoMoto Research Studio V3 — Evidence Comparison & Contradiction Mapping
+# Mewlith Research Studio V3 — Evidence Comparison & Contradiction Mapping
 
 **Development milestone 3 of 7.** Built on V1 private, source-pinned evidence projects and V2 public DOI discovery. V3 is a **human review workspace**, not automatic scientific truth detection.
 
@@ -20,7 +20,7 @@
 - Compare/preview/save verify original V1 project SHA-256 and reread every source. Changed files require creating a fresh V1 snapshot.
 - Saved review details are checked against a recomputed internal matrix when opened. This catches inconsistencies, but does not constitute independent signed/notarised integrity.
 - Metadata and source statements are untrusted. Frontend renders all user-supplied passages, titles and file names using safe text DOM methods. Internal S1-01 IDs are **not academic bibliographic citations**; verified Harvard/IEEE output belongs to V4.
-- Tenant scope and authentication reuse AutoMoto's existing private workspace and origin/CSRF controls; hosted route allowlisting is exact. There are no delete/publish/auto-classify routes.
+- Tenant scope and authentication reuse Mewlith's existing private workspace and origin/CSRF controls; hosted route allowlisting is exact. There are no delete/publish/auto-classify routes.
 
 ## V3 authenticated endpoints
 

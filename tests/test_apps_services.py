@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from automoto import apps, mcp_catalog, netguard, policy, sandbox, services, skills, tools
+from mewlith import apps, mcp_catalog, netguard, policy, sandbox, services, skills, tools
 
 
 # -- local apps -------------------------------------------------------------------------

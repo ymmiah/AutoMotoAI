@@ -1,4 +1,4 @@
-# AutoMoto AI — Research Studio V7: Acceptance, Integrity and Private Recovery
+# Mewlith — Research Studio V7: Acceptance, Integrity and Private Recovery
 
 **Milestone 7 of 7 — development build only. Microsoft Store submission and new application release are NOT authorised by completing this milestone.**
 
@@ -16,7 +16,7 @@ This final development milestone adds a read-only, source-revalidating Research 
 
 ## API (authentication required)
 
-The V7 routes remain **local-owner only**: they are not added to the hosted/multiuser allowlist or exposed as cross-user endpoints. All expensive V7 POST operations use AutoMoto's established request throttling, source directory boundaries and workspace quotas.
+The V7 routes remain **local-owner only**: they are not added to the hosted/multiuser allowlist or exposed as cross-user endpoints. All expensive V7 POST operations use Mewlith's established request throttling, source directory boundaries and workspace quotas.
 
 | Endpoint | Purpose | Side effects |
 | --- | --- | --- |
@@ -77,4 +77,4 @@ No manual result is inferred from a successful automated test. A true production
 
 ## Research Studio milestone outcome
 
-The seven-version **Research Studio development roadmap** is complete in scope when V7 is implemented, reviewed and merged. This is different from universal product readiness: Visual Studio, Document Assistant, invoice and spreadsheet intelligence, hosting, installers and other AutoMoto modules have independent acceptance and deployment needs. Microsoft Store publication remains explicitly deferred.
+The seven-version **Research Studio development roadmap** is complete in scope when V7 is implemented, reviewed and merged. This is different from universal product readiness: Visual Studio, Document Assistant, invoice and spreadsheet intelligence, hosting, installers and other Mewlith modules have independent acceptance and deployment needs. Microsoft Store publication remains explicitly deferred.

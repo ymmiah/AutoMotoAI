@@ -5,7 +5,7 @@ import '../api.dart';
 /// Live provider status from the server: which AIs have keys and which see images.
 class ProvidersScreen extends StatefulWidget {
   const ProvidersScreen({super.key, required this.api});
-  final AutoMotoApi api;
+  final MewlithApi api;
 
   @override
   State<ProvidersScreen> createState() => _ProvidersScreenState();
@@ -26,7 +26,7 @@ class _ProvidersScreenState extends State<ProvidersScreen> {
           }
           if (snap.hasError) {
             return ListView(padding: const EdgeInsets.all(24), children: [
-              Text("Can't reach your AutoMoto server.\n\n${snap.error}\n\nCheck the server URL and token on the Keys tab."),
+              Text("Can't reach your Mewlith server.\n\n${snap.error}\n\nCheck the server URL and token on the Keys tab."),
             ]);
           }
           final list = snap.data!;

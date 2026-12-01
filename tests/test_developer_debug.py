@@ -9,13 +9,13 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_debug as debug
-from automoto import sandbox, server
+from mewlith import developer_debug as debug
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 URL = "/api/developer/studio/debug"
-REAL_PY = os.environ.get("AUTOMOTO_V42_REAL_TOOL_TESTS") == "1"
-REAL_GDB = os.environ.get("AUTOMOTO_V42_REAL_GDB") == "1"
+REAL_PY = os.environ.get("MEWLITH_V42_REAL_TOOL_TESTS") == "1"
+REAL_GDB = os.environ.get("MEWLITH_V42_REAL_GDB") == "1"
 FAKE = Path(__file__).parent / "fixtures" / "v42_fake_dap.py"
 PROG = '''def add(a, b):
     total = a + b
@@ -29,8 +29,8 @@ print("V42_RESULT", add(*values))
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
     root = sandbox.default_root() / "v42-debug"
     root.mkdir(parents=True)
     (root / "prog.py").write_text(PROG)

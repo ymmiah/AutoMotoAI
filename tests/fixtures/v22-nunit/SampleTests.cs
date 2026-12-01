@@ -1,5 +1,5 @@
 using NUnit.Framework;
-namespace AutoMoto.V22.Tests;
+namespace Mewlith.V22.Tests;
 [TestFixture]
 public sealed class SampleTests
 {

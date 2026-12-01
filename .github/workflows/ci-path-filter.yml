@@ -5,7 +5,7 @@ on:
   workflow_call:
     inputs:
       patterns:
-        description: Version-specific path patterns (one per line). Shared files such as automoto/server.py must be omitted.
+        description: Version-specific path patterns (one per line). Shared files such as mewlith/server.py must be omitted.
         required: true
         type: string
     outputs:

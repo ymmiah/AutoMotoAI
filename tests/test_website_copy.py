@@ -29,7 +29,7 @@ def test_replacement_copy_never_asks_for_ollama():
 
 
 def test_phone_copy_matches_grant_window():
-    from automoto import developer_phone
+    from mewlith import developer_phone
 
     text = (WEB / "COPY.md").read_text(encoding="utf-8")
     minutes = developer_phone.GRANT_SECONDS // 60

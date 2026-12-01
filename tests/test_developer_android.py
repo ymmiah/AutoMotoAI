@@ -8,19 +8,19 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_android as android, sandbox, server
+from mewlith import developer_android as android, sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/android"
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v23-mobile"
     shutil.copytree(FIXTURES / "v23-kotlin", root)
     return TestClient(server.app), root
@@ -105,9 +105,9 @@ def test_android_sample_inventory_sdk_and_gradle_compatibility(project):
 def test_compose_heuristic_and_no_false_execution_claim(project):
     client, root = project
     replace(root, "v23-android")
-    file = root / "app/src/main/java/com/automoto/v23/ComposeScreen.kt"
+    file = root / "app/src/main/java/com/mewlith/v23/ComposeScreen.kt"
     file.write_text(
-        "package com.automoto.v23\n"
+        "package com.mewlith.v23\n"
         "import androidx.compose.runtime.Composable\n"
         "@Composable fun V23Hello() { }\n")
     before = snapshot(root)
@@ -191,7 +191,7 @@ def test_trust_consent_and_sha_mismatch_denied(project):
 
 
 def test_real_kotlin_jvm_gradle_build_and_tests(project):
-    if os.environ.get("AUTOMOTO_V23_REAL_KOTLIN") != "1":
+    if os.environ.get("MEWLITH_V23_REAL_KOTLIN") != "1":
         pytest.skip("Real Kotlin build/test runs in pinned Gradle 8.13 CI only")
     client, root = project
     trust(client, root)
@@ -212,7 +212,7 @@ def test_real_kotlin_jvm_gradle_build_and_tests(project):
 
 
 def test_real_android_offline_assemble_and_unit_test(project):
-    if os.environ.get("AUTOMOTO_V23_REAL_ANDROID") != "1":
+    if os.environ.get("MEWLITH_V23_REAL_ANDROID") != "1":
         pytest.skip("Android SDK/Gradle prerequisites are installed in a dedicated CI job")
     client, root = project
     replace(root, "v23-android")
@@ -235,5 +235,5 @@ def test_real_android_offline_assemble_and_unit_test(project):
 def test_hosted_and_missing_auth_denied(project, monkeypatch):
     client, root = project
     assert client.get(BASE+"/inspect", params={"project":str(root)}).status_code in (401,403)
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401,403,404)

@@ -1,9 +1,9 @@
 # Privacy policy
 
-*AutoMoto AI (all editions: Windows app, Microsoft Store app, web interface, VS Code extension, Python engine).
+*Mewlith (all editions: Windows app, Microsoft Store app, web interface, VS Code extension, Python engine).
 Last updated: 1 December 2026.*
 
-**In short:** AutoMoto AI has **no telemetry, no analytics and no advertising**. The project (Yasin Mohammed Miah)
+**In short:** Mewlith has **no telemetry, no analytics and no advertising**. The project (Yasin Mohammed Miah)
 does **not** receive your chats, files or keys. The app only sends data to services **you** choose: the AI provider
 you add a key for, the web pages a task opens, the connectors you set up, and the account server you sign in to.
 
@@ -14,9 +14,9 @@ user or the person installing or operating it.
 
 | Information | Where it's kept | Who receives it |
 |---|---|---|
-| Your messages, the files you attach or let a task use, and the results | on your computer (`~/.automoto`), or on the account server you sign in to | the AI provider you chose, when you send a message or run a task |
+| Your messages, the files you attach or let a task use, and the results | on your computer (`~/.mewlith`), or on the account server you sign in to | the AI provider you chose, when you send a message or run a task |
 | AI provider keys and connector tokens you type in | on your computer (a local settings file; the Windows app keeps its sign-in token in the Windows Credential Manager) or in the browser tab | only the service the key belongs to |
-| Account name and password (only if you use an AutoMoto account server) | on that server; passwords are stored as salted scrypt hashes | the server operator (your admin, teacher or yourself) |
+| Account name and password (only if you use a Mewlith account server) | on that server; passwords are stored as salted scrypt hashes | the server operator (your admin, teacher or yourself) |
 | Memory, routines and settings | on your computer or your account server | nobody else |
 
 The app doesn't ask for your location, contacts, health or payment information.
@@ -29,8 +29,8 @@ The app doesn't ask for your location, contacts, health or payment information.
 | A local AI (Ollama, llama.cpp, LM Studio…) on your computer or home network | when you pick it | the same, but it never leaves your network |
 | Web search (DuckDuckGo) and the web pages, feeds and developer sites (GitHub, Stack Exchange, Hacker News, Bluesky) a task opens | only when you ask for research or give a link | the search words or the page address |
 | Connectors you set up (GitHub, Notion, Google Drive…) | only when you connect them and a task uses them | the request for that service, with the token you gave |
-| Your AutoMoto account server | while signed in | your chats and files, to the server address **you** entered |
-| Update check (Windows app from GitHub only): `raw.githubusercontent.com`, `github.com` | a few seconds after start, and when you click *Check for updates* | a normal web request (IP address, app version). `AUTOMOTO_NO_UPDATE_CHECK=1` turns it off. **The Microsoft Store edition doesn't do this**: the Store updates it. |
+| Your Mewlith account server | while signed in | your chats and files, to the server address **you** entered |
+| Update check (Windows app from GitHub only): `raw.githubusercontent.com`, `github.com` | a few seconds after start, and when you click *Check for updates* | a normal web request (IP address, app version). `MEWLITH_NO_UPDATE_CHECK=1` turns it off. **The Microsoft Store edition doesn't do this**: the Store updates it. |
 | Microsoft WebView2 download (installer from GitHub only) | during installation, only if WebView2 is missing | Microsoft's own installer |
 | Apple (App Store Connect) | only after you press **Send to Apple** on an iPhone app you approved | the app file, the store text you approved, and your API key, which goes only to Apple |
 | A provisioning helper on this computer (`127.0.0.1`) | only while signing in to Apple for a device install, if you use that step | the helper runs on your machine. A remote one is used only if you turn that on yourself |
@@ -56,8 +56,8 @@ your approval first. To report inappropriate or harmful output, open an issue at
 ## Your choices
 
 * Use a **local AI** to keep everything on your own computer or network.
-* Delete chats, memory and files in the app, or delete the `~/.automoto` folder (on Windows,
-  `%USERPROFILE%\.automoto`). Uninstalling the app removes the app; your data folder stays until you delete it.
+* Delete chats, memory and files in the app, or delete the `~/.mewlith` folder (on Windows,
+  `%USERPROFILE%\.mewlith`). Uninstalling the app removes the app; your data folder stays until you delete it.
 * Remove a key or connector in **Settings**; revoke it at the provider too if you like.
 * On an account server, ask its operator to delete your account (admins can do it in the admin panel).
 
@@ -68,7 +68,7 @@ doesn't run a public server and doesn't receive that data.
 
 ## Children
 
-AutoMoto AI isn't directed at children under 13 and doesn't knowingly collect their information.
+Mewlith isn't directed at children under 13 and doesn't knowingly collect their information.
 
 ## Microsoft Store
 
