@@ -6,8 +6,8 @@ No local models, cloud keys, or downloads are required for this test module.
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import local_llm, server
-from automoto.providers import REGISTRY
+from mewlith import local_llm, server
+from mewlith.providers import REGISTRY
 
 
 def test_gemma_is_available_as_local_model():

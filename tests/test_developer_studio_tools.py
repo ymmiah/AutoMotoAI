@@ -3,9 +3,9 @@
 import hashlib
 import json
 
-from automoto import developer_adapters, hosted, sandbox, tools as tools_mod
-from automoto.developer_studio_tools import developer_diff, developer_read, developer_run, developer_save, developer_search, developer_trust
-from automoto.tools import ToolContext
+from mewlith import developer_adapters, hosted, sandbox, tools as tools_mod
+from mewlith.developer_studio_tools import developer_diff, developer_read, developer_run, developer_save, developer_search, developer_trust
+from mewlith.tools import ToolContext
 
 CTX = ToolContext()
 SOURCE = "def average(values):\n    return sum(values) / (len(values) - 1)\n"

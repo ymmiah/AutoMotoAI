@@ -3,7 +3,7 @@ name: Windows app
 # on a clean runner (silent install, launch, local engine health, close, uninstall), and on a version tag
 # attaches them plus the signed updater manifest (latest.json) to that tag's GitHub Release.
 # Also builds the Microsoft Store package (.msixupload, unsigned: the Store signs it) and test-installs it.
-# Optional Azure Artifact Signing (formerly Trusted Signing) Authenticode-signs AutoMoto AI.exe, then the
+# Optional Azure Artifact Signing (formerly Trusted Signing) Authenticode-signs the app executable, then the
 # .exe/.msi, then the Tauri updater .sig files and SHA256SUMS are written for those final files. Skipped
 # with a notice when the AZURE_* secrets / TRUSTED_SIGNING_* variables are absent (see
 # docs/signing/TRUSTED_SIGNING_SETUP.md). The Store MSIX is never signed here.
@@ -13,9 +13,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["apps/desktop/**", "automoto/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/ci/**", ".github/workflows/desktop.yml"]
+    paths: ["apps/desktop/**", "mewlith/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/ci/**", ".github/workflows/desktop.yml"]
   pull_request:
-    paths: ["apps/desktop/**", "automoto/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/ci/**", ".github/workflows/desktop.yml"]
+    paths: ["apps/desktop/**", "mewlith/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/ci/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
     inputs:
       store_upload:
@@ -39,7 +39,7 @@ jobs:
       contents: write   # only used on tags, to attach the installers to the release
       id-token: write   # Azure Artifact Signing via OIDC (unused when those secrets are absent)
     env:
-      AUTOMOTO_DEFAULT_SERVER: ${{ vars.AUTOMOTO_DEFAULT_SERVER }}
+      MEWLITH_DEFAULT_SERVER: ${{ vars.MEWLITH_DEFAULT_SERVER || vars.AUTOMOTO_DEFAULT_SERVER }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,7 +66,7 @@ jobs:
           "pyproject $py · tauri.conf $conf · Cargo $cargo · package.json $pkg"
           if (($conf, $cargo, $pkg | Sort-Object -Unique).Count -ne 1) { throw "app versions differ" }
           # the engine uses PEP 440 for the same version: 5.6.0-beta.1 <-> 5.6.0b1
-          $engine = (Select-String -Path automoto/__init__.py -Pattern '^__version__ = "(.+)"').Matches[0].Groups[1].Value
+          $engine = (Select-String -Path mewlith/__init__.py -Pattern '^__version__ = "(.+)"').Matches[0].Groups[1].Value
           if ($engine -ne $py) { throw "Runtime engine version $engine differs from wheel $py" }
           if (($conf -replace '-beta\.', 'b') -ne $py) { throw "app $conf doesn't match the engine $py" }
           if ($env:GITHUB_REF -like "refs/tags/v*" -and $env:GITHUB_REF_NAME -ne "v$conf") { throw "tag $env:GITHUB_REF_NAME is not v$conf" }
@@ -76,7 +76,7 @@ jobs:
           python -m pip wheel --no-deps --wheel-dir engine-wheel .
           if ($LASTEXITCODE) { throw "Could not build the bundled engine" }
           $py = (Select-String -Path pyproject.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-          $wheel = "engine-wheel/automoto_ai-$py-py3-none-any.whl"
+          $wheel = "engine-wheel/mewlith-$py-py3-none-any.whl"
           if (-not (Test-Path $wheel)) { throw "Missing matching engine wheel" }
           (Get-FileHash $wheel -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content -Encoding ascii "$wheel.sha256"
       - name: Rust unit tests and lint
@@ -133,6 +133,15 @@ jobs:
           $config | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8 engine-bundle.json
           npx tauri build --no-bundle --config engine-bundle.json
           if ($LASTEXITCODE) { throw "tauri build --no-bundle failed" }
+      - name: Resolve the app executable
+        id: app_exe
+        shell: pwsh
+        run: |
+          $tauri = Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $p = Join-Path $env:GITHUB_WORKSPACE "apps/desktop/src-tauri/target/release/$($tauri.mainBinaryName).exe"
+          if (-not (Test-Path -LiteralPath $p)) { throw "app exe not found: $p" }
+          "path=$p" >> $env:GITHUB_OUTPUT
+          "product=$($tauri.productName)" >> $env:GITHUB_OUTPUT
       - name: Sign in to Azure (OIDC)
         if: steps.signing.outputs.go == 'true' && steps.signing.outputs.auth == 'oidc'
         uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
@@ -152,7 +161,7 @@ jobs:
           endpoint: ${{ vars.TRUSTED_SIGNING_ENDPOINT }}
           signing-account-name: ${{ vars.TRUSTED_SIGNING_ACCOUNT }}
           certificate-profile-name: ${{ vars.TRUSTED_SIGNING_PROFILE }}
-          files: "${{ github.workspace }}/apps/desktop/src-tauri/target/release/AutoMoto AI.exe"
+          files: ${{ steps.app_exe.outputs.path }}
           file-digest: SHA256
           timestamp-rfc3161: http://timestamp.acs.microsoft.com
           timestamp-digest: SHA256
@@ -194,19 +203,20 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force shots | Out-Null
           Add-Type -AssemblyName System.Drawing
-          $app = Get-Item "apps/desktop/src-tauri/target/release/AutoMoto AI.exe"
+          $tauri = Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+          $app = Get-Item -LiteralPath "apps/desktop/src-tauri/target/release/$($tauri.mainBinaryName).exe"
           foreach ($f in @($app) + @(Get-ChildItem out/*.exe)) {
             $v = $f.VersionInfo
             "{0}: ProductName='{1}' FileDescription='{2}' CompanyName='{3}' LegalCopyright='{4}' ProductVersion='{5}' FileVersion='{6}'" -f `
               $f.Name, $v.ProductName, $v.FileDescription, $v.CompanyName, $v.LegalCopyright, $v.ProductVersion, $v.FileVersion
-            if ($v.ProductName -ne "AutoMoto AI") { "::warning::$($f.Name) ProductName is '$($v.ProductName)'" }
+            if ($v.ProductName -ne $tauri.productName) { "::warning::$($f.Name) ProductName is '$($v.ProductName)' (expected '$($tauri.productName)')" }
             if ($v.CompanyName -ne "Yasin Mohammed Miah") { "::warning::$($f.Name) CompanyName is '$($v.CompanyName)'" }
             $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($f.FullName)
             $icon.ToBitmap().Save("shots/icon-$($f.BaseName).png", [System.Drawing.Imaging.ImageFormat]::Png)
           }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: automoto-ai-windows
+          name: mewlith-windows
           path: out/*
           if-no-files-found: error
       - name: Microsoft Store package (MSIX) - build, validate, test-install
@@ -219,7 +229,7 @@ jobs:
         run: ./scripts/ci/pack-msix.ps1 -Out msstore -TestInstall
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: automoto-ai-msstore
+          name: mewlith-msstore
           path: msstore/*
           if-no-files-found: error
       - name: Install the local engine (from this source) for the smoke test
@@ -276,7 +286,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.gate.outputs.go == 'true'
         with:
-          name: automoto-ai-msstore
+          name: mewlith-msstore
           path: msstore
       - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
         if: steps.gate.outputs.go == 'true'

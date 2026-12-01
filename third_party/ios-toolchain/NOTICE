@@ -2,7 +2,7 @@ MIT licence notice for the iPhone toolchain snapshot
 
 The sources under this directory (except files this project added, listed at
 the bottom) are a snapshot of an MIT-licensed toolchain and three libraries
-it builds with. The combined AutoMoto program is AGPL-3.0-only. The MIT
+it builds with. The combined Mewlith program is AGPL-3.0-only. The MIT
 notice below is kept because the MIT licence requires it.
 
 Upstream project: https://github.com/xtool-org/xtool
@@ -50,4 +50,4 @@ Files added by this project, not covered by the MIT grant above:
 - README.md
 - UPSTREAM.json
 - Artifacts.json
-- Sources/XToolSupport/AutomotoArtifacts.swift
+- Sources/XToolSupport/MewlithArtifacts.swift

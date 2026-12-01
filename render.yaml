@@ -3,6 +3,8 @@
 # Fine for a demo; for real users see docs/HOSTING.md (Oracle Cloud Always Free or your own PC + Cloudflare Tunnel).
 services:
   - type: web
+    # Kept as automoto-ai on purpose: Render matches Blueprint services by name, so renaming it would create a
+    # second service (and a new URL) instead of updating the running one. Rename it in the Render dashboard if wanted.
     name: automoto-ai
     runtime: docker
     plan: free
@@ -14,15 +16,15 @@ services:
       # then open /setup. There is no default password.
       # If you set these, the password is temporary (change it at first sign-in) and, because
       # the free plan wipes its disk, the admin is created again on every restart.
-      # - key: AUTOMOTO_ADMIN_USER
+      # - key: MEWLITH_ADMIN_USER
       #   sync: false
-      # - key: AUTOMOTO_ADMIN_PASSWORD
+      # - key: MEWLITH_ADMIN_PASSWORD
       #   sync: false
-      - key: AUTOMOTO_ALLOWED_HOSTS
+      - key: MEWLITH_ALLOWED_HOSTS
         sync: false   # e.g. automoto-ai.onrender.com
-      - key: AUTOMOTO_FORWARDED_ALLOW_IPS
+      - key: MEWLITH_FORWARDED_ALLOW_IPS
         value: "*"    # Render's proxy sets X-Forwarded-For; needed for per-IP sign-in limits
-      - key: AUTOMOTO_DEFAULT_QUOTA_MINUTES
+      - key: MEWLITH_DEFAULT_QUOTA_MINUTES
         value: "60"
-      - key: AUTOMOTO_SIGNUP
+      - key: MEWLITH_SIGNUP
         value: invite

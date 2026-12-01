@@ -139,18 +139,18 @@ source scripts/ci/apt-install.sh
 @pytest.mark.parametrize(
     "path,pattern,expected",
     [
-        ("automoto/developer_logic.py", "automoto/developer_logic.py", True),
+        ("mewlith/developer_logic.py", "mewlith/developer_logic.py", True),
         (
             ".github/workflows/developer-shell-v26.yml",
             ".github/workflows/developer-shell-v26.yml",
             True,
         ),
-        ("./automoto/developer_logic.py", "automoto/developer_logic.py", True),
-        ("automoto/server.py", "automoto/developer_logic.py", False),
+        ("./mewlith/developer_logic.py", "mewlith/developer_logic.py", True),
+        ("mewlith/server.py", "mewlith/developer_logic.py", False),
         ("tests/fixtures/v31-logic/test/v31_fixture.hs", "tests/fixtures/v31-logic/**", True),
         ("tests/fixtures/v23-android/app/src/Main.kt", "tests/fixtures/v23-*/**", True),
         ("tests/fixtures/v24-swift/x.swift", "tests/fixtures/v23-*/**", False),
-        ("automoto/web/static/developer-studio.js", "automoto/web/static/developer-logic.js", False),
+        ("mewlith/web/static/developer-studio.js", "mewlith/web/static/developer-logic.js", False),
     ],
 )
 def test_path_pattern_matching(path: str, pattern: str, expected: bool):
@@ -159,26 +159,26 @@ def test_path_pattern_matching(path: str, pattern: str, expected: bool):
 
 def test_shared_server_change_does_not_qualify_as_own_files():
     patterns = [
-        "automoto/developer_logic.py",
-        "automoto/web/static/developer-logic.js",
+        "mewlith/developer_logic.py",
+        "mewlith/web/static/developer-logic.js",
         "tests/test_developer_logic.py",
         "tests/fixtures/v31-logic/**",
         ".github/workflows/developer-logic-v31.yml",
     ]
-    shared = ["automoto/server.py", "automoto/web/static/developer-studio.js"]
+    shared = ["mewlith/server.py", "mewlith/web/static/developer-studio.js"]
     assert any_path_matches(shared, patterns) is False
-    assert any_path_matches(shared + ["automoto/developer_logic.py"], patterns) is True
+    assert any_path_matches(shared + ["mewlith/developer_logic.py"], patterns) is True
 
 
 def test_non_pull_request_events_always_run_macos(tmp_path: Path):
-    assert decide("push", [], ["automoto/developer_logic.py"]) is True
-    assert decide("schedule", [], ["automoto/developer_logic.py"]) is True
-    assert decide("workflow_dispatch", [], ["automoto/developer_logic.py"]) is True
+    assert decide("push", [], ["mewlith/developer_logic.py"]) is True
+    assert decide("schedule", [], ["mewlith/developer_logic.py"]) is True
+    assert decide("workflow_dispatch", [], ["mewlith/developer_logic.py"]) is True
     assert (
         decide(
             "pull_request",
-            ["automoto/server.py"],
-            ["automoto/developer_logic.py"],
+            ["mewlith/server.py"],
+            ["mewlith/developer_logic.py"],
         )
         is False
     )
@@ -187,7 +187,7 @@ def test_non_pull_request_events_always_run_macos(tmp_path: Path):
 def test_pr_self_changed_cli_writes_github_output(tmp_path: Path):
     out = tmp_path / "github-output"
     patterns = tmp_path / "patterns.txt"
-    patterns.write_text("automoto/developer_go.py\n", encoding="utf-8")
+    patterns.write_text("mewlith/developer_go.py\n", encoding="utf-8")
     result = subprocess.run(
         [
             sys.executable,
@@ -195,7 +195,7 @@ def test_pr_self_changed_cli_writes_github_output(tmp_path: Path):
             "--event",
             "pull_request",
             "--files",
-            "automoto/server.py,automoto/web/static/developer-studio.js",
+            "mewlith/server.py,mewlith/web/static/developer-studio.js",
             "--patterns-file",
             str(patterns),
             "--github-output",
@@ -214,7 +214,7 @@ def test_developer_workflows_gate_macos_and_keep_ubuntu_on_shared_paths():
     """Unrelated PRs still trigger Ubuntu jobs; macOS jobs need the path filter."""
     for path in sorted(WORKFLOWS.glob("developer-*.yml")):
         text = path.read_text(encoding="utf-8")
-        assert "automoto/server.py" in text
+        assert "mewlith/server.py" in text
         assert "uses: ./.github/workflows/ci-path-filter.yml" in text
         assert "needs: paths" in text
         assert "needs.paths.outputs.self == 'true'" in text
@@ -223,7 +223,7 @@ def test_developer_workflows_gate_macos_and_keep_ubuntu_on_shared_paths():
         assert "push:" in text
         # Shared files must not be in the reusable filter's own-file patterns.
         block = text.split("patterns: |", 1)[1].split("\n\n", 1)[0]
-        assert "automoto/server.py" not in block
+        assert "mewlith/server.py" not in block
         assert "developer-studio.js" not in block
 
 

@@ -11,7 +11,7 @@ enum LSPConfig {
             "version": "1.0",
             "bspVersion": "2.2.0",
             "languages": ["c", "cpp", "objective-c", "objective-cpp", "swift"],
-            "argv": ["/usr/bin/env", "automoto-ios", "dev", "build-server"]
+            "argv": ["/usr/bin/env", "mewlith-ios", "dev", "build-server"]
         }
         """
     )

@@ -2,10 +2,10 @@
 
 import pytest
 
-from automoto import planner, skills as skills_mod, tools as tools_mod
-from automoto.loop import Agent
-from automoto.memory import Memory
-from automoto.providers import REGISTRY
+from mewlith import planner, skills as skills_mod, tools as tools_mod
+from mewlith.loop import Agent
+from mewlith.memory import Memory
+from mewlith.providers import REGISTRY
 
 TOOLS = tools_mod.build()
 
@@ -115,7 +115,7 @@ def test_loop_offers_the_plan_and_more_tools_expands_it():
 
 
 def test_planner_off_offers_everything(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_PLANNER", "off")
+    monkeypatch.setenv("MEWLITH_PLANNER", "off")
     log = []
     Agent(memory=Memory(), skills={}, transport=_scripted(("ok", []), log=log)).run("hi")
     assert len(log[0]) == len(tools_mod.offered(Agent(memory=Memory(), skills={}).tools))

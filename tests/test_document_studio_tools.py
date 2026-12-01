@@ -2,9 +2,9 @@
 
 import json
 
-from automoto import document_workspace, hosted, tools as tools_mod
-from automoto.document_studio_tools import document_export, document_open, document_revise
-from automoto.tools import ToolContext
+from mewlith import document_workspace, hosted, tools as tools_mod
+from mewlith.document_studio_tools import document_export, document_open, document_revise
+from mewlith.tools import ToolContext
 
 CTX = ToolContext()
 
@@ -43,7 +43,7 @@ def test_export_calls_the_studio_and_writes_word(monkeypatch):
 
 
 def test_revise_keeps_the_original(monkeypatch):
-    from automoto import sandbox
+    from mewlith import sandbox
     from docx import Document
 
     folder = sandbox.default_root() / "uploads"

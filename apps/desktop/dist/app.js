@@ -1,6 +1,6 @@
 // The app's own sign-in screen. It talks only to the app (Tauri commands), never to the network:
 // the Rust side does the HTTPS calls, keeps the device key in the OS credential store and opens the
-// AutoMoto page in this window.
+// Mewlith page in this window.
 const invoke = (cmd, args) => window.__TAURI__.core.invoke(cmd, args);
 const $ = (s) => document.querySelector(s);
 const params = new URLSearchParams(location.search);
@@ -50,7 +50,7 @@ function draw(fillForm = true) {
   const old = !!(e && e.outdated);
   $("#engineState").textContent = old
     ? `Engine ${e.version} found, but this app uses ${e.wanted}. Update it to get Offline AI and the latest fixes.`
-    : info.engine_running ? "An AutoMoto engine is already running on this PC."
+    : info.engine_running ? "A Mewlith engine is already running on this PC."
     : e ? `Engine found (${e.how}${e.version ? ", " + e.version : ""}).` : "The local engine is not installed yet.";
   const missing = !e && !info.engine_running;
   $("#installBtn").hidden = !(missing || old) || !info.windows;
@@ -64,7 +64,7 @@ function draw(fillForm = true) {
 }
 
 async function openAccount() {
-  busy("Opening your AutoMoto account…");
+  busy("Opening your Mewlith account…");
   try {
     const r = await invoke("open_account");
     if (r && r.signed_out) { busy(""); info.signed_in = false; draw(); note(r.message || "This device was signed out - sign in again."); $("#password").focus(); }
@@ -72,7 +72,7 @@ async function openAccount() {
 }
 
 async function startLocal() {
-  busy("Starting AutoMoto on this PC… (the first start can take a minute)");
+  busy("Starting Mewlith on this PC… (the first start can take a minute)");
   try {
     const r = await invoke("start_local");
     if (r && r.missing) { busy(""); info.engine = null; info.engine_running = false; draw(false); note("Install the local engine first (see Work on this computer)."); }

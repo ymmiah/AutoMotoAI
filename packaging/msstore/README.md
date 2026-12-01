@@ -1,4 +1,4 @@
-# Microsoft Store kit (AutoMoto AI Beta)
+# Microsoft Store kit (Mewlith Beta)
 
 Everything to fill in the Store listing in Partner Center. Copy and paste; edit freely.
 Step-by-step instructions are in [docs/WINDOWS-DISTRIBUTION.md](../../docs/WINDOWS-DISTRIBUTION.md#chosen-route-the-microsoft-store-msix).
@@ -16,5 +16,5 @@ Step-by-step instructions are in [docs/WINDOWS-DISTRIBUTION.md](../../docs/WINDO
 
 Privacy policy URL: <https://ymmiah.github.io/AutoMotoAI/PRIVACY.html>
 
-The package itself is built by CI: *Actions → Windows app → (latest run) → Artifacts → `automoto-ai-msstore`*,
-which contains `AutoMoto-AI-<version>-Windows-x64.msixupload` (upload this) and the `.msix` inside it.
+The package itself is built by CI: *Actions → Windows app → (latest run) → Artifacts → `mewlith-msstore`*,
+which contains `Mewlith-<version>-Windows-x64.msixupload` (upload this) and the `.msix` inside it.

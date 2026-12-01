@@ -15,11 +15,11 @@ These are **independent** concepts: file type (PNG, JPEG, SVG, GIF, etc.) and ed
 
 ## Truthful layer preservation
 
-- **Native AutoMoto diagram**: title, text, connectors, cards, shapes and icons are genuine independent layers in Visual Studio, even if the exported image itself is flattened.
+- **Native Mewlith diagram**: title, text, connectors, cards, shapes and icons are genuine independent layers in Visual Studio, even if the exported image itself is flattened.
 - **AI diffusion artwork**: the model outputs a raster image. Its actual pixels are stored as **one protected image layer**; additional text, icons and shapes are independently editable. Claiming that an arbitrary diffusion model returns separate original face/body/background or semantic text layers would be misleading.
 - **Source-faithful composition**: in layered mode the input photograph, input logo, exact title and exact subtitle each become independent native image/text layers. Neither photo nor brand logo is AI-redrawn.
 - **Ordinary imported PNG/JPEG/WebP/BMP**: opens in Visual Studio with its original pixels as a single layer. No speculative extraction, background segmentation or invented vector components.
-- **Existing GIF**: if an AutoMoto editable project is available, open it; otherwise open a first-frame image layer for manual static edits, retaining the GIF file intact. This is not the same as recovering an arbitrary animation's original keyframes.
+- **Existing GIF**: if a Mewlith editable project is available, open it; otherwise open a first-frame image layer for manual static edits, retaining the GIF file intact. This is not the same as recovering an arbitrary animation's original keyframes.
 - **Untrusted SVG**: arbitrary SVGs are not executed or automatically reinterpreted as safe editor layers. Native projects preserve their verified objects; unsafe legacy vector files should undergo separate sanitisation and import work.
 
 ## User paths

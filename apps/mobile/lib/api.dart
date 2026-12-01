@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 
-/// Provider ids understood by the AutoMoto server.
+/// Provider ids understood by the Mewlith server.
 const providerIds = ['nim', 'gemini', 'groq', 'openrouter', 'openai', 'claude'];
 
 class ChatResult {
@@ -15,12 +15,12 @@ class ChatResult {
   final List<dynamic> tried;
 }
 
-/// Thin client for the AutoMoto v4 API.
+/// Thin client for the Mewlith v4 API.
 ///
 /// Everything sensitive (server token, BYOK keys) is kept in the platform
 /// secure store: iOS Keychain / Android Keystore-backed EncryptedSharedPreferences.
-class AutoMotoApi {
-  AutoMotoApi({FlutterSecureStorage? storage})
+class MewlithApi {
+  MewlithApi({FlutterSecureStorage? storage})
       : _store = storage ??
             const FlutterSecureStorage(
               aOptions: AndroidOptions(encryptedSharedPreferences: true),

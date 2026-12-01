@@ -31,13 +31,13 @@ There is no free-form command box. Only the detected list can run.
 - Each run is its own process group. Stop kills the whole tree: `killpg` on macOS and Linux, `taskkill /T` on Windows.
 - Apps stop after 60 minutes and tests after 15.
 - Each project can have one app and one test run at a time, with at most four runs overall.
-- Every run is stopped when AutoMoto exits.
+- Every run is stopped when Mewlith exits.
 - Runs use the same reduced environment as the other studio tools. PATH excludes executables inside approved project folders, and `CI=true`, `NO_COLOR=1` and `PYTHONDONTWRITEBYTECODE=1` are set. pytest runs with `-p no:cacheprovider`, so running tests doesn't add cache files to your Git changes.
 
 ## V44: live preview on 127.0.0.1 only
 
 - Each app gets a free port on 127.0.0.1. `HOST`, `PORT`, `BIND` and the Flask variables point to loopback. Vite, Astro, SvelteKit, Next.js, Angular and Nuxt also get explicit `--host 127.0.0.1 --port <port>` flags. Django gets `runserver 127.0.0.1:<port>`, and the static preview gets `--bind 127.0.0.1`.
-- **Exposure watchdog.** While an app runs, AutoMoto keeps probing its port on this computer's network addresses. If anything other than loopback can reach it, the app is stopped straight away and the panel says "Blocked: not local". The tests cover this with a server bound to `0.0.0.0`.
+- **Exposure watchdog.** While an app runs, Mewlith keeps probing its port on this computer's network addresses. If anything other than loopback can reach it, the app is stopped straight away and the panel says "Blocked: not local". The tests cover this with a server bound to `0.0.0.0`.
 - The preview URL is only shown once the app answers on 127.0.0.1. It loads in a sandboxed iframe with Reload and Open in browser buttons. The app's CSP adds `frame-src 'self' http://127.0.0.1:* http://localhost:*` and nothing else; `frame-ancestors 'none'` is unchanged.
 
 ## V45: local Git, confined to the project, never pushing

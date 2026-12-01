@@ -7,19 +7,19 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import (automemory, brand, devbrowser, layout, local_llm, netguard, planner, policy, research,
+from mewlith import (automemory, brand, devbrowser, layout, local_llm, netguard, planner, policy, research,
                       sandbox, server, server_setup, tenancy, tools)
-from automoto.loop import Agent
-from automoto.memory import Memory
-from automoto.providers import REGISTRY
-from automoto.tools import ToolContext, ToolFailed
+from mewlith.loop import Agent
+from mewlith.memory import Memory
+from mewlith.providers import REGISTRY
+from mewlith.tools import ToolContext, ToolFailed
 
 
 @pytest.fixture
 def ws(monkeypatch, tmp_path):
     w = tmp_path / "ws"
-    monkeypatch.setenv("AUTOMOTO_WORKDIR", str(w))
-    from automoto import home
+    monkeypatch.setenv("MEWLITH_WORKDIR", str(w))
+    from mewlith import home
 
     layout.ensure(home.workspace())
     return sandbox.default_root()
@@ -77,7 +77,7 @@ def test_offline_mode_removes_online_research_tools():
 
 
 def test_research_tools_are_fenced_and_taint():
-    from automoto import loop
+    from mewlith import loop
 
     assert {"discover", "read_feed", "library_add", "page_inspect"} <= loop.TAINTING_TOOLS
     assert {"library_search", "project_inspect"} <= loop.UNTRUSTED_TOOLS
@@ -85,19 +85,19 @@ def test_research_tools_are_fenced_and_taint():
 
 # -- local page inspector ------------------------------------------------------------------------
 def test_page_inspect_default_deny_and_loopback_only(monkeypatch):
-    monkeypatch.delenv("AUTOMOTO_BROWSER_ORIGINS", raising=False)
+    monkeypatch.delenv("MEWLITH_BROWSER_ORIGINS", raising=False)
     with pytest.raises(ToolFailed, match="No approved origin"):
         devbrowser.authorise("http://127.0.0.1:3000/")
-    monkeypatch.setenv("AUTOMOTO_BROWSER_ORIGINS", "http://127.0.0.1:3000")
+    monkeypatch.setenv("MEWLITH_BROWSER_ORIGINS", "http://127.0.0.1:3000")
     assert devbrowser.authorise("http://127.0.0.1:3000/page") == "http://127.0.0.1:3000"
     for bad in ("http://127.0.0.1:3001/", "http://example.com/", "http://user:pw@127.0.0.1:3000/", "file:///etc/passwd",
                 "http://127.0.0.1.nip.io:3000/"):
         with pytest.raises(ToolFailed):
             devbrowser.authorise(bad)
-    monkeypatch.setenv("AUTOMOTO_BROWSER_ORIGINS", "http://127.0.0.1:3000/some/path")
+    monkeypatch.setenv("MEWLITH_BROWSER_ORIGINS", "http://127.0.0.1:3000/some/path")
     with pytest.raises(ToolFailed, match="origins"):
         devbrowser.authorise("http://127.0.0.1:3000/")
-    monkeypatch.setenv("AUTOMOTO_BROWSER_ORIGINS", "http://127.0.0.1:3000")
+    monkeypatch.setenv("MEWLITH_BROWSER_ORIGINS", "http://127.0.0.1:3000")
     monkeypatch.setattr(tenancy, "multiuser", lambda: True)
     with pytest.raises(ToolFailed, match="hosted"):
         devbrowser.authorise("http://127.0.0.1:3000/")
@@ -184,7 +184,7 @@ def test_learn_dedups_replaces_keyed_facts_and_mirrors(ws):
 
 
 def test_auto_memory_setting_off(ws):
-    from automoto import settings
+    from mewlith import settings
 
     settings.update({"auto_memory": False})
     assert automemory.learn(Memory(), "My name is Yasin") == []
@@ -206,7 +206,7 @@ def test_agent_run_learns_and_emits_memory_event(ws, ai):
 
 def test_memory_edit_endpoint(ws):
     c = TestClient(server.app)
-    h = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    h = {"X-Mewlith-Token": server.SESSION_TOKEN}
     fid = c.post("/api/memory", json={"text": "Likes tea"}, headers=h).json()["id"]
     assert c.put(f"/api/memory/{fid}", json={"text": "Likes green tea"}, headers=h).json() == {"ok": True}
     assert any(f["text"] == "Likes green tea" for f in c.get("/api/memory", headers=h).json()["facts"])
@@ -228,7 +228,7 @@ def test_server_setup_check_plan_write(ws):
     names = {p.name for p in folder.iterdir()}
     assert {"compose.yaml", "Caddyfile", "cloud-init.yaml", ".env.template", "CHECKLIST.md"} <= names
     env = (folder / ".env.template").read_text()
-    assert "<paste your key>" in env and "AUTOMOTO_MODE=multiuser" in env
+    assert "<paste your key>" in env and "MEWLITH_MODE=multiuser" in env
     assert "ai.example.com" in (folder / "Caddyfile").read_text()
     again = json.loads(server_setup.server_setup(CTX, action="write", target="oracle"))
     assert again["folder"] != out["folder"]  # never overwrites
@@ -253,7 +253,7 @@ def test_server_setup_never_runs_commands(monkeypatch, ws):
 
 def test_planner_routes_prompts_to_the_right_tools():
     avail = tools.build()
-    p = planner.plan("help me host automoto on oracle cloud so I can reach it from my phone", avail, skills={})
+    p = planner.plan("help me host mewlith on oracle cloud so I can reach it from my phone", avail, skills={})
     assert "server" in p.capabilities and "server_setup" in p.tools
     p = planner.plan("save the fastapi docs to my library and search them for middleware", avail, skills={})
     assert "library" in p.capabilities and {"library_add", "library_search"} <= set(p.tools)
@@ -264,9 +264,9 @@ def test_planner_routes_prompts_to_the_right_tools():
 
 # -- brand -------------------------------------------------------------------------------------------
 def test_brand_is_central_and_overridable(monkeypatch):
-    assert brand.name() == "AutoMoto AI"
-    monkeypatch.setenv("AUTOMOTO_BRAND_NAME", "Nova <AI>")
-    monkeypatch.setenv("AUTOMOTO_BRAND_SHORT", "Nova")
+    assert brand.name() == "Mewlith"
+    monkeypatch.setenv("MEWLITH_BRAND_NAME", "Nova <AI>")
+    monkeypatch.setenv("MEWLITH_BRAND_SHORT", "Nova")
     assert brand.fill("<title>__BRAND__</title> __BRAND_SHORT__") == "<title>Nova &lt;AI&gt;</title> Nova"
     html = (Path(server.__file__).parent / "web" / "index.html").read_text()
-    assert "__BRAND__" in html and 'name="automoto-brand"' in html
+    assert "__BRAND__" in html and 'name="mewlith-brand"' in html

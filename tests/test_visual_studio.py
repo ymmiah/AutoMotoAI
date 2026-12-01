@@ -10,17 +10,17 @@ import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, ImageChops
 
-from automoto import sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import sandbox, server
+from mewlith.hosted import path_allowed
 
-H={"X-AutoMoto-Token":server.SESSION_TOKEN}
+H={"X-Mewlith-Token":server.SESSION_TOKEN}
 
 @pytest.fixture()
 def client(tmp_path,monkeypatch):
-    # The request's workspace stays inside a temporary AutoMoto home.
-    monkeypatch.setenv("AUTOMOTO_HOME",str(tmp_path/"home"))
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
+    # The request's workspace stays inside a temporary Mewlith home.
+    monkeypatch.setenv("MEWLITH_HOME",str(tmp_path/"home"))
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
     return TestClient(server.app)
 
 def spec():
@@ -145,8 +145,8 @@ def test_preview_rejects_bad_colour_and_large_specs(client):
 
 
 def test_unrelated_text_collision_is_blocked_and_grouped_overlap_is_allowed(client):
-    from automoto.visual_foundation import compile_scene
-    from automoto.visual_renderer import quality
+    from mewlith.visual_foundation import compile_scene
+    from mewlith.visual_renderer import quality
     scene=spec()
     scene["elements"].append({
         "type":"text","x":120,"y":315,"w":200,"h":65,
@@ -229,8 +229,8 @@ def test_sequence_validation_rejects_invalid_tracks(client,stages):
     # JSON encodes NaN in the Python test client: Pydantic will reject it,
     # or the renderer will reject non-finite values. Both are safe.
     if any(isinstance(s.get("start"),float) and str(s["start"])=="nan" for s in stages):
-        from automoto.visual_renderer import sequence_stages
-        from automoto.visual_foundation import compile_scene,VisualError
+        from mewlith.visual_renderer import sequence_stages
+        from mewlith.visual_foundation import compile_scene,VisualError
         with pytest.raises(VisualError):
             sequence_stages(compile_scene(original),config)
         return

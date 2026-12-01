@@ -5,11 +5,11 @@ import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from automoto import developer_devices as devices
-from automoto import developer_phone as phone
-from automoto import sandbox, server
+from mewlith import developer_devices as devices
+from mewlith import developer_phone as phone
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 URL = "/api/developer/studio/devices"
 UDID = "0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0"
 
@@ -18,8 +18,8 @@ UDID = "0F1E2D3C-4B5A-6978-8796-A5B4C3D2E1F0"
 def env(tmp_path, monkeypatch):
     home = tmp_path / "userhome"
     home.mkdir()
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
     monkeypatch.setenv("HOME", str(home))
     monkeypatch.setenv("USERPROFILE", str(home))
     monkeypatch.setattr(Path, "home", classmethod(lambda cls: home))
@@ -266,7 +266,7 @@ def test_simulator_booted_vs_shutdown_on_mac(env):
 
 def test_real_host_diagnosis_is_honest(tmp_path, monkeypatch):
     """No mocks: whatever this host is, nothing is started and unsupported pieces are never 'ready'."""
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
     data = TestClient(server.app).get(URL + "/diagnose", headers=AUTH).json()
     assert data["anything_started"] is False
     if data["host"]["os"] != "macos":

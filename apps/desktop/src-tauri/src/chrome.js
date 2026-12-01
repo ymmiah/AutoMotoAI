@@ -1,15 +1,20 @@
-// AutoMoto window frame. The Windows app injects this before every page
-// (window.__AUTOMOTO_FORCE_CHROME__) and the sign-in page and engine UI also
+// Mewlith window frame. The Windows app injects this before every page
+// (window.__MEWLITH_FORCE_CHROME__) and the sign-in page and engine UI also
 // load it. Browser pages stay on the normal document chrome.
 (function () {
   "use strict";
+
+  // Mewlith cat mark (rebrand): inline SVG, stroke="currentColor", so the mark
+  // follows its span's `color` — white on Midnight/Violet, dark on Cloud
+  // (theme workstream drives `color` via --text/--on-accent in app.css).
+  var CAT_MARK = '<svg viewBox="0 0 110 110" width="18" height="18" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg>';
 
   var MARKUP = ''
     + '<header class="am-chrome" id="amChrome">'
     + '<button type="button" class="am-menu" data-chrome="menu" aria-haspopup="menu" aria-expanded="false" aria-controls="amAppMenu">Menu</button>'
     + '<div class="am-drag" data-tauri-drag-region>'
-    + '<span class="am-mark" aria-hidden="true">A</span>'
-    + '<span class="am-caption" id="amChromeTitle" data-tauri-drag-region>AutoMoto AI</span>'
+    + '<span class="am-mark" aria-hidden="true">' + CAT_MARK + '</span>'
+    + '<span class="am-caption" id="amChromeTitle" data-tauri-drag-region>Mewlith</span>'
     + '</div>'
     + '<div class="am-controls" role="toolbar" aria-label="Window">'
     + '<button type="button" data-chrome="min" aria-label="Minimize"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5h10"/></svg></button>'
@@ -26,7 +31,7 @@
     + '<button type="button" role="menuitem" data-chrome="act" data-action="store">Get it from Microsoft</button>'
     + '<button type="button" role="menuitem" data-chrome="act" data-action="releases">Advanced: GitHub installers</button>'
     + '<button type="button" role="menuitem" data-chrome="act" data-action="log">Open the local engine log</button>'
-    + '<button type="button" role="menuitem" data-chrome="act" data-action="about">About AutoMoto AI</button>'
+    + '<button type="button" role="menuitem" data-chrome="act" data-action="about">About Mewlith</button>'
     + '<div role="separator"></div>'
     + '<button type="button" role="menuitem" data-chrome="act" data-action="quit">Quit <span class="k">Ctrl+Q</span></button>'
     + '</div></header>';
@@ -39,7 +44,7 @@
     + 'html[data-chrome="custom"] .am-chrome{display:flex}'
     + '.am-menu{width:64px;height:40px;border:0;background:transparent;color:inherit;font:inherit}'
     + '.am-drag{flex:1;display:flex;align-items:center;gap:8px;min-width:0;padding-left:4px}'
-    + '.am-mark{width:18px;height:18px;border-radius:5px;background:#b9ef75;color:#16210c;display:grid;place-items:center;font-size:11px;font-weight:800}'
+    + '.am-mark{width:18px;height:18px;border-radius:5px;background:#8B5CF6;color:#FFFFFF;display:grid;place-items:center;font-size:11px;font-weight:800}'
     + '.am-caption{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}'
     + '.am-controls{display:flex}'
     + '.am-controls button{width:46px;height:40px;border:0;background:transparent;color:inherit;display:grid;place-items:center}'
@@ -75,7 +80,7 @@
   }
 
   function boot() {
-    if (window.__AUTOMOTO_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
+    if (window.__MEWLITH_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
     if (document.documentElement.dataset.chrome !== "custom" || !document.body) return;
     var bar = ensure();
     if (!bar || bar.dataset.wired === "1") return;
@@ -87,7 +92,7 @@
     function syncTitle() {
       var el = document.getElementById("amChromeTitle");
       if (!el) return;
-      var title = (document.title || "AutoMoto AI").replace(/\s+/g, " ").trim();
+      var title = (document.title || "Mewlith").replace(/\s+/g, " ").trim();
       if (title) el.textContent = title;
     }
     syncTitle();
@@ -172,8 +177,8 @@
     }, true);
   }
 
-  window.__automotoChromeBoot = boot;
-  if (window.__AUTOMOTO_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
+  window.__mewlithChromeBoot = boot;
+  if (window.__MEWLITH_FORCE_CHROME__) document.documentElement.dataset.chrome = "custom";
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
   else boot();
 })();

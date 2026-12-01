@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from evals.fixtures import BUGGY
 from evals.harness import Scenario as S
-from automoto.visual_studio_tools import PROMO_SPEC
+from mewlith.visual_studio_tools import PROMO_SPEC
 
 FIXED = BUGGY.replace("(len(values) - 1)", "len(values)")
 PALETTE = {"background": "#F8F9F7", "ink": "#172638", "muted": "#526476", "accent": "#246D83",

@@ -7,18 +7,18 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import sandbox, server, document_ai, local_llm, spreadsheet_ai, tenancy
-from automoto.hosted import path_allowed
+from mewlith import sandbox, server, document_ai, local_llm, spreadsheet_ai, tenancy
+from mewlith.hosted import path_allowed
 
 BASE = "/api/spreadsheets/ai"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "local-only-v6"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "local-only-v6"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 
@@ -209,7 +209,7 @@ def test_loopback_ollama_restrictions_inherited_from_document_ai(monkeypatch):
 
 def test_model_request_contains_only_bounded_untrusted_cells_and_no_tools(monkeypatch):
     """Exercise the actual local Ollama wire format without a network connection."""
-    from automoto import spreadsheet_ai as ai
+    from mewlith import spreadsheet_ai as ai
     calls = []
     class FakeHTTP:
         def __enter__(self):

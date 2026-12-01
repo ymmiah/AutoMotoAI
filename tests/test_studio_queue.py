@@ -3,10 +3,10 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import server, studio_queue
+from mewlith import server, studio_queue
 
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture()
@@ -59,7 +59,7 @@ def test_queue_http_round_trip(client):
 
 
 def test_document_review_uses_the_builtin_engine_when_offline(client, monkeypatch):
-    from automoto import document_ai, local_llm
+    from mewlith import document_ai, local_llm
 
     monkeypatch.setattr(local_llm, "offline", lambda: True)
     monkeypatch.setattr(document_ai, "_loopback_ollama", lambda: (_ for _ in ()).throw(AssertionError("ollama")))
@@ -68,8 +68,8 @@ def test_document_review_uses_the_builtin_engine_when_offline(client, monkeypatc
     def ready_model():
         return "qwen2.5-3b"
 
-    monkeypatch.setattr("automoto.offline_review.builtin_model", ready_model)
-    monkeypatch.setattr("automoto.offline_review.complete_json",
+    monkeypatch.setattr("mewlith.offline_review.builtin_model", ready_model)
+    monkeypatch.setattr("mewlith.offline_review.complete_json",
                         lambda messages, **kwargs: {"proposal": "Clearer wording.", "explanation": "Shorter."})
     text = "The data were presented in the report."
     import hashlib

@@ -9,18 +9,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_editor, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_editor, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/developer/studio"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     project = sandbox.default_root() / "projects" / "multilingual"
     project.mkdir(parents=True)
     file = project / "main.ts"
@@ -147,7 +147,7 @@ def test_stale_disk_edits_are_never_overwritten(env):
     conflict = save_source(client, project, before, "our unsaved edit\n")
     assert conflict.status_code == 409
     assert b"someone else changed this" in file.read_bytes()
-    assert not list(project.glob(".automoto-edit-*"))
+    assert not list(project.glob(".mewlith-edit-*"))
 
 
 def test_revoke_trust_prevents_existing_editor_session_writes(env):
@@ -235,4 +235,4 @@ def test_failed_oversized_save_does_not_create_temporary_files(env):
     result = client.post(BASE + "/save-file", headers=AUTH, json=body)
     assert result.status_code in (409, 413), result.text  # original was not UTF-16
     assert file.read_bytes() == original
-    assert list(project.glob(".automoto-edit-*")) == []
+    assert list(project.glob(".mewlith-edit-*")) == []

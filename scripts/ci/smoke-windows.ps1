@@ -3,6 +3,9 @@
 # silent uninstall removes the app.
 param([ValidateSet("nsis", "msi")][string]$Kind, [string]$Dir = "out", [string]$Shots = "shots")
 $ErrorActionPreference = "Stop"
+$tauri = Get-Content apps/desktop/src-tauri/tauri.conf.json -Raw | ConvertFrom-Json
+$product = $tauri.productName
+$exeName = "$($tauri.mainBinaryName).exe"
 New-Item -ItemType Directory -Force $Shots | Out-Null
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
@@ -17,27 +20,27 @@ function Shot([string]$name) {
   } catch { "::warning::screenshot failed: $_" }
 }
 function Healthy { try { Invoke-RestMethod http://127.0.0.1:8765/api/health -TimeoutSec 3 | Out-Null; $true } catch { $false } }
-function Engine { Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "automoto" -and $_.CommandLine -match "8765" } }
+function Engine { Get-CimInstance Win32_Process | Where-Object { $_.CommandLine -match "mewlith" -and $_.CommandLine -match "8765" } }
 
 if (Healthy) { throw "something already answers on 8765" }
 # start from a first run: the app reopens the last mode, and a previous run used Local mode
-Remove-Item -Recurse -Force "$env:APPDATA\com.ymmiah.automoto" -ErrorAction SilentlyContinue
+Remove-Item -Recurse -Force "$env:APPDATA\com.ymmiah.mewlith" -ErrorAction SilentlyContinue
 
 # 1. install silently
 if ($Kind -eq "nsis") {
   $setup = Get-ChildItem "$Dir/*.exe" | Select-Object -First 1
   $p = Start-Process $setup.FullName -ArgumentList "/S" -Wait -PassThru
   if ($p.ExitCode) { throw "NSIS installer exit code $($p.ExitCode)" }
-  $exe = Join-Path $env:LOCALAPPDATA "AutoMoto AI\AutoMoto AI.exe"
+  $exe = Join-Path $env:LOCALAPPDATA "$product\$exeName"
 } else {
   $msi = Get-ChildItem "$Dir/*.msi" | Select-Object -First 1
   $p = Start-Process msiexec.exe -ArgumentList "/i", "`"$($msi.FullName)`"", "/qn", "/norestart", "/l*v", "`"$Shots\msi-install.log`"" -Wait -PassThru
   if ($p.ExitCode) { throw "msiexec exit code $($p.ExitCode)" }
-  $exe = Join-Path $env:ProgramFiles "AutoMoto AI\AutoMoto AI.exe"
+  $exe = Join-Path $env:ProgramFiles "$product\$exeName"
 }
 if (-not (Test-Path $exe)) {
   "::warning::app not at $exe, searching"
-  $found = Get-ChildItem -Recurse -Filter "AutoMoto AI.exe" $env:LOCALAPPDATA, $env:ProgramFiles -ErrorAction SilentlyContinue | Select-Object -First 1
+  $found = Get-ChildItem -Recurse -Filter $exeName $env:LOCALAPPDATA, $env:ProgramFiles -ErrorAction SilentlyContinue | Select-Object -First 1
   if (-not $found) { throw "app not found after install" }
   $exe = $found.FullName
 }
@@ -59,7 +62,7 @@ $app = Start-Process $exe -ArgumentList "--local" -PassThru
 $ok = $false
 foreach ($i in 1..90) { if (Healthy) { $ok = $true; break }; Start-Sleep 1 }
 if (-not $ok) {
-  Get-ChildItem -Recurse "$env:LOCALAPPDATA\com.ymmiah.automoto" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName $Shots; Get-Content $_.FullName -Tail 40 }
+  Get-ChildItem -Recurse "$env:LOCALAPPDATA\com.ymmiah.mewlith" -Filter *.log -ErrorAction SilentlyContinue | ForEach-Object { Copy-Item $_.FullName $Shots; Get-Content $_.FullName -Tail 40 }
   throw "the local engine did not answer on 8765"
 }
 "local engine healthy: $(Invoke-RestMethod http://127.0.0.1:8765/api/health | ConvertTo-Json -Compress)"

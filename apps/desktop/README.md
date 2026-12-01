@@ -1,14 +1,14 @@
-# AutoMoto AI — Windows app (Tauri 2)
+# Mewlith — Windows app (Tauri 2)
 
-> **5.6.0.** The window keeps AutoMoto's own caption bar (minimize, maximize, close, drag). Store steps: [docs/store/RELEASE_STEPS.md](../../docs/store/RELEASE_STEPS.md).
+> **5.6.1.** The window keeps Mewlith's own caption bar (minimize, maximize, close, drag). Store steps: [docs/store/RELEASE_STEPS.md](../../docs/store/RELEASE_STEPS.md).
 
-The **AutoMoto AI app** is a small native window (Tauri 2, the system WebView2 on Windows) that opens on a
+The **Mewlith app** is a small native window (Tauri 2, the system WebView2 on Windows) that opens on a
 **sign-in screen** with two choices:
 
-* **Your AutoMoto account** — sign in to an AutoMoto server (hosted mode, see `docs/HOSTING.md`). Chats, files,
+* **Your Mewlith account** — sign in to a Mewlith account server (hosted mode, see `docs/HOSTING.md`). Chats, files,
   memory, usage time and bonus time live on the server, so the same account shows the same things in the app, in a
   browser and on a phone.
-* **Local mode** — no account: the app starts the AutoMoto engine installed on this PC on `127.0.0.1:8765`, opens
+* **Local mode** — no account: the app starts the Mewlith engine installed on this PC on `127.0.0.1:8765`, opens
   it, and stops it when the window closes.
 
 Users: [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8) (recommended). Advanced: the
@@ -25,7 +25,7 @@ same code builds on macOS and Linux (`npm run build`) but those builds aren't re
 | Commands the page can call (7, all checked against the caller's URL) | `src-tauri/src/main.rs`, `build.rs`, `capabilities/default.json` |
 | Account sign-in, device token, launch codes (HTTP in Rust, never in the page) | `src-tauri/src/account.rs` |
 | Local engine: find, start, wait for `/api/health`, stop (whole process tree) | `src-tauri/src/local.rs` |
-| Settings (server address, username, device name, last mode — no secrets) | `src-tauri/src/settings.rs` → `%APPDATA%\com.ymmiah.automoto\settings.json` |
+| Settings (server address, username, device name, last mode — no secrets) | `src-tauri/src/settings.rs` → `%APPDATA%\com.ymmiah.mewlith\settings.json` |
 
 **Account sign-in:** the password goes once to `POST /api/auth/device/login` and the server returns a revocable
 device token. The token is kept in **Windows Credential Manager** (macOS Keychain; on Linux the kernel keyring, which forgets it at logout) — never in a
@@ -37,8 +37,8 @@ sees and revokes devices in **Account → My devices**; admins in **Admin → Si
 **Why Local mode doesn't bundle Python:** a frozen Python (PyInstaller) sidecar would add ~150–250 MB per install,
 is a frequent antivirus/SmartScreen false-positive, and would need its own update path. Instead the installer ships
 the official `scripts/install.ps1` (the Store MSIX also includes the matching engine wheel and SHA-256); **Install the local engine** runs it in a visible PowerShell window (the same
-checksum-pinned install as the docs), and the app then finds `%LOCALAPPDATA%\automoto-ai\venv\Scripts\python.exe`
-(or `AUTOMOTO_PYTHON`). If an engine is already running on 8765, the app asks it for a one-time link (like the VS
+checksum-pinned install as the docs), and the app then finds `%LOCALAPPDATA%\mewlith\venv\Scripts\python.exe`
+(or `MEWLITH_PYTHON`). If an engine is already running on 8765, the app asks it for a one-time link (like the VS
 Code extension) instead of starting a second one.
 
 ## Security
@@ -56,7 +56,7 @@ Code extension) instead of starting a second one.
   beta release) and are checked against the public key in `tauri.conf.json`; an update without a valid signature is refused. The private key exists only as the repo
   secrets `TAURI_SIGNING_PRIVATE_KEY` / `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (and Yasin's offline backup).
 * The installers contain no keys or secrets. The default server address can be baked in at build time with the repo
-  variable `AUTOMOTO_DEFAULT_SERVER`.
+  variable `MEWLITH_DEFAULT_SERVER`.
 
 ## Build from source
 

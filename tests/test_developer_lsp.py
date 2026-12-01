@@ -9,11 +9,11 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 import pytest
 
-from automoto import developer_lsp as lsp, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_lsp as lsp, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/developer/studio/lsp"
-H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 FAKE = r'''
 import json, sys
 from pathlib import Path
@@ -85,9 +85,9 @@ for item in iter(receive,None):
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v6"
     root.mkdir(parents=True)
     (root / "src.py").write_text("print('safe')\n", encoding="utf-8")

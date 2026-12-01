@@ -8,18 +8,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_languages as languages, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_languages as languages, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/developer/studio/language"
-HEADERS = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+HEADERS = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def workspace(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v5-language-project"
     root.mkdir(parents=True)
     return TestClient(server.app), root

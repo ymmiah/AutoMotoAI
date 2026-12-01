@@ -8,11 +8,11 @@ import urllib.request
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import document_ai, local_llm, research_ai, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import document_ai, local_llm, research_ai, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/research/studio/ai"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 QUESTION = "What does the signed release audit report about deployment security risk?"
 A = ("The signed release audit reported lower deployment security risk after "
      "independent build checks. The observed study was limited to one team. ") * 15
@@ -23,10 +23,10 @@ UNCERTAINTY = "These extracted excerpts are narrow observations, not verified ca
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "research-ai-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "research-ai-workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "research-ai-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "research-ai-workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     return TestClient(server.app)
 
 
@@ -307,7 +307,7 @@ def test_draft_paths_are_private_and_tenant_scoped(client, monkeypatch, tmp_path
         assert client.get(BASE + "/open", headers=AUTH,
                           params={"path": bad}).status_code == 403
     original = sandbox.default_root() / draft["path"]
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "other-tenant"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "other-tenant"))
     assert client.get(BASE + "/list", headers=AUTH).json()["drafts"] == []
     assert client.get(BASE + "/open", headers=AUTH,
                       params={"path": draft["path"]}).status_code == 404

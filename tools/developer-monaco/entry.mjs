@@ -10,7 +10,7 @@ self.MonacoEnvironment = {
     else if (label === "json") entry = "json.worker.js";
     else if (["css", "scss", "less"].includes(label)) entry = "css.worker.js";
     else if (["html", "handlebars", "razor"].includes(label)) entry = "html.worker.js";
-    return new Worker(root + entry, { type: "module", name: "automoto-" + label });
+    return new Worker(root + entry, { type: "module", name: "mewlith-" + label });
   }
 };
 export { monaco };

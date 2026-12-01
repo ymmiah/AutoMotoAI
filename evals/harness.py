@@ -13,10 +13,10 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from automoto import netguard, planner, sandbox
-from automoto import tools as tools_mod
-from automoto.loop import Agent
-from automoto.memory import Memory
+from mewlith import netguard, planner, sandbox
+from mewlith import tools as tools_mod
+from mewlith.loop import Agent
+from mewlith.memory import Memory
 
 
 @dataclass
@@ -212,17 +212,17 @@ def _text_of(path: str) -> str:
 
 @contextmanager
 def isolated(env: dict[str, str] | None = None):
-    """A throwaway ~/.automoto + workspace with the sample files, and a clean environment."""
-    from automoto import providers
+    """A throwaway ~/.mewlith + workspace with the sample files, and a clean environment."""
+    from mewlith import providers
     from evals import fixtures
 
-    home = Path(tempfile.mkdtemp(prefix="automoto-eval-"))
+    home = Path(tempfile.mkdtemp(prefix="mewlith-eval-"))
     saved = os.environ.copy()
     try:
         for k in list(os.environ):
-            if k.startswith("AUTOMOTO_") or k in ("AI_PROVIDER",):
+            if k.startswith("MEWLITH_") or k in ("AI_PROVIDER",):
                 os.environ.pop(k, None)
-        os.environ.update({"AUTOMOTO_DATA_DIR": str(home), "AUTOMOTO_SANDBOX": "local", "AUTOMOTO_APPROVAL": "ask"})
+        os.environ.update({"MEWLITH_DATA_DIR": str(home), "MEWLITH_SANDBOX": "local", "MEWLITH_APPROVAL": "ask"})
         os.environ.update(env or {})
         providers.clear_unavailable()
         fixtures.make(sandbox.root())
@@ -311,9 +311,9 @@ def run_mock(sc: Scenario) -> Outcome:
     t0 = time.monotonic()
     env = {"AI_PROVIDER": "auto", "NVIDIA_API_KEY": "eval-mock-key"}
     if sc.text_mode:
-        env["AUTOMOTO_TOOL_MODE"] = "text"
+        env["MEWLITH_TOOL_MODE"] = "text"
     with isolated(env):
-        from automoto import providers
+        from mewlith import providers
 
         for p in providers.REGISTRY.values():  # only the mock "provider"
             for k in p.env_keys:
@@ -344,7 +344,7 @@ def run_mock(sc: Scenario) -> Outcome:
 
 def real_provider_available() -> str:
     """'' if some provider answers a 1-token request with the keys in the environment, else why not."""
-    from automoto import doctor
+    from mewlith import doctor
 
     try:
         rep = doctor.run(timeout=20)
@@ -369,7 +369,7 @@ def run_real(sc: Scenario, max_steps: int = 14) -> Outcome:
         return out
     t0 = time.monotonic()
     keep = {k: v for k, v in os.environ.items() if k.endswith(("_API_KEY", "_TOKEN")) or k == "AI_PROVIDER"}
-    with isolated({**keep, "AUTOMOTO_APPROVAL": "auto"}):
+    with isolated({**keep, "MEWLITH_APPROVAL": "auto"}):
         sc = _bind_runtime(sc)
         agent = Agent(memory=Memory(), client="eval")
         for name, fn in OFFLINE.items():

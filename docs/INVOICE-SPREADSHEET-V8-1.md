@@ -1,4 +1,4 @@
-# AutoMoto AI V8.1 — Windows SQLite recovery reliability
+# Mewlith V8.1 — Windows SQLite recovery reliability
 
 ## Why this patch is required
 

@@ -13,12 +13,12 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_git as dgit
-from automoto import developer_run as drun
-from automoto import sandbox, server
+from mewlith import developer_git as dgit
+from mewlith import developer_run as drun
+from mewlith import sandbox, server
 from tests.gitutil import run_git
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 RUN = "/api/developer/studio/run"
 GIT = "/api/developer/studio/git"
 HAS_GIT = shutil.which("git") is not None
@@ -26,10 +26,10 @@ HAS_GIT = shutil.which("git") is not None
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     client = TestClient(server.app)
     yield client
     drun.stop_all()
@@ -111,7 +111,7 @@ def test_start_is_approval_gated(env):
 # --------------------------------------------------------------------------- V44 preview lifecycle
 
 def test_static_preview_runs_on_loopback_and_stops(env):
-    root = make("site", {"index.html": "<h1>AutoMoto preview works</h1>"})
+    root = make("site", {"index.html": "<h1>Mewlith preview works</h1>"})
     trust(env, root)
     recipe = next(r for r in detect(env, root)["recipes"] if r["id"] == "static:serve")
     if not recipe["available"]:
@@ -130,7 +130,7 @@ def test_static_preview_runs_on_loopback_and_stops(env):
     assert url.startswith("http://127.0.0.1:")
     import urllib.request
     with urllib.request.urlopen(url, timeout=5) as page:
-        assert b"AutoMoto preview works" in page.read()
+        assert b"Mewlith preview works" in page.read()
     port = data["port"]
     stopped = env.post(RUN + "/stop", headers=AUTH, json={"project": str(root), "run_id": run["run_id"]}).json()
     assert stopped["status"] == "stopped" and stopped["live"] is False and stopped["preview_url"] is None
@@ -313,7 +313,7 @@ def test_resolve_ignores_planted_temp_symlink(env):
     trust(env, root)
     victim = root / "victim.txt"
     victim.write_text("do not touch\n")
-    (root / ".story.txt.automoto-resolve").symlink_to(victim)
+    (root / ".story.txt.mewlith-resolve").symlink_to(victim)
     c = env.get(GIT + "/conflict", headers=AUTH,
                 params={"project": str(root), "path": "story.txt"}).json()
     r = post(env, "/resolve", root, path="story.txt", choice="ours",
@@ -412,14 +412,14 @@ def test_conflict_parser_handles_diff3():
 
 
 # ---------------------------------------------------------------- beginner panels (guided steps + ring)
-STATIC = Path(__file__).resolve().parents[1] / "automoto" / "web" / "static"
+STATIC = Path(__file__).resolve().parents[1] / "mewlith" / "web" / "static"
 
 
 def test_beginner_panels_are_guided_steps_only():
     js = (STATIC / "developer-beginner.js").read_text(encoding="utf-8")
     css = (STATIC / "developer-studio.css").read_text(encoding="utf-8")
     # One design only: no design switch stored in the browser, no leftover option code.
-    assert "automoto.developer.beginner" not in js
+    assert "mewlith.developer.beginner" not in js
     assert "localStorage" not in js
     for gone in ("runA", "gitA", "runC", "gitC", "VARIANTS", "dsb-hero", "dsb-tiles", "dsb-timeline"):
         assert gone not in js

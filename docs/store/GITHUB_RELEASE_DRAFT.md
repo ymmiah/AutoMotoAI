@@ -2,11 +2,11 @@
 
 Paste this into the GitHub release **after** you tag `v5.6.0`. Do not publish it from CI.
 
-**Title:** AutoMoto AI 5.6.0
+**Title:** Mewlith 5.6.0
 
 **Body:**
 
-AutoMoto AI 5.6.0 is the stable release after 5.6.0-beta.6.
+Mewlith 5.6.0 is the stable release after 5.6.0-beta.6.
 
 ### Install
 
@@ -15,11 +15,11 @@ AutoMoto AI 5.6.0 is the stable release after 5.6.0-beta.6.
   Microsoft signs this copy, so Windows does not show an unknown-publisher warning.
   Upload of that package is a separate Partner Center step: `docs/store/RELEASE_STEPS.md`.
 - **Advanced:** direct installer (may show a SmartScreen warning until signed):
-  `AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` (per-user, no admin) or
-  `AutoMoto-AI-5.6.0-Windows-x64.msi` (IT / all users).
-- Store upload package (not a normal installer): `AutoMoto-AI-5.6.0-Windows-x64.msixupload`
-- Python wheel: `automoto_ai-5.6.0-py3-none-any.whl`
-- VS Code extension: `AutoMoto-AI-5.6.0-VSCode.vsix`
+  `Mewlith-Setup-5.6.0-Windows-x64.exe` (per-user, no admin) or
+  `Mewlith-5.6.0-Windows-x64.msi` (IT / all users).
+- Store upload package (not a normal installer): `Mewlith-5.6.0-Windows-x64.msixupload`
+- Python wheel: `mewlith-5.6.0-py3-none-any.whl`
+- VS Code extension: `Mewlith-5.6.0-VSCode.vsix`
 
 Check `SHA256SUMS.txt` before you run a direct installer.
 
@@ -32,7 +32,7 @@ Check `SHA256SUMS.txt` before you run a direct installer.
   your own `.gguf` file. A model that does not fit this computer explains why.
 - Help is in the app (F1): every setting, studio and tool in plain language.
 - The layout is chat-first. Studios and chats sit in the sidebar. Settings is its own panel.
-  The Windows caption buttons stay AutoMoto's own.
+  The Windows caption buttons stay Mewlith's own.
 - The interface is usable with touch. Android and iOS project builds are described in
   `docs/mobile/STORE_ACCOUNTS.md`.
 

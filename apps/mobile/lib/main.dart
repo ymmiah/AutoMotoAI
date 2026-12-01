@@ -1,9 +1,9 @@
-// AutoMoto AI v4 "Cousin" - mobile client.
+// Mewlith v4 "Cousin" - mobile client.
 // Built by Yasin Mohammed Miah (ymmiah), Student of BCU, BSc Computing Top-Up (Hons).
 //
 // Phones don't get desktop automation. This app does chat, provider status,
 // BYOK key storage (Keychain / Android Keystore) and image/camera attach for
-// vision questions. The AutoMoto Python server does the AI routing.
+// vision questions. The Mewlith Python server does the AI routing.
 import 'package:material_ui/material_ui.dart';
 
 import 'api.dart';
@@ -11,15 +11,15 @@ import 'screens/chat_screen.dart';
 import 'screens/providers_screen.dart';
 import 'screens/settings_screen.dart';
 
-void main() => runApp(const AutoMotoApp());
+void main() => runApp(const MewlithApp());
 
-class AutoMotoApp extends StatelessWidget {
-  const AutoMotoApp({super.key});
+class MewlithApp extends StatelessWidget {
+  const MewlithApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'AutoMoto AI',
+      title: 'Mewlith',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
@@ -41,7 +41,7 @@ class HomeShell extends StatefulWidget {
 }
 
 class _HomeShellState extends State<HomeShell> {
-  final api = AutoMotoApi();
+  final api = MewlithApi();
   int index = 0;
 
   @override

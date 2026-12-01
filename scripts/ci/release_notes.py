@@ -20,18 +20,18 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from automoto import brand  # noqa: E402
+from mewlith import brand  # noqa: E402
 
 SITE = brand.HOMEPAGE.rstrip("/")
-SLUG = brand.DEFAULT_NAME.replace(" ", "-")  # "AutoMoto-AI"
+SLUG = brand.DEFAULT_NAME.replace(" ", "-")  # "Mewlith"
 
 
 def names(version: str) -> dict[str, str]:
     """Asset names for a new release. Python files keep the names pip needs."""
     py = re.sub(r"-beta\.(\d+)$", r"b\1", version)
     return {"setup": f"{SLUG}-Setup-{version}-Windows-x64.exe", "msi": f"{SLUG}-{version}-Windows-x64.msi",
-            "vsix": f"{SLUG}-{version}-VSCode.vsix", "wheel": f"automoto_ai-{py}-py3-none-any.whl",
-            "sdist": f"automoto_ai-{py}.tar.gz", "manifest": "latest.json", "sums": "SHA256SUMS.txt"}
+            "vsix": f"{SLUG}-{version}-VSCode.vsix", "wheel": f"mewlith-{py}-py3-none-any.whl",
+            "sdist": f"mewlith-{py}.tar.gz", "manifest": "latest.json", "sums": "SHA256SUMS.txt"}
 
 
 def gh(*args: str) -> str:

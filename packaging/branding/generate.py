@@ -1,9 +1,9 @@
-"""Regenerate every installer / Windows app brand asset from ``automoto/brand.py``.
+"""Regenerate every installer / Windows app brand asset from ``mewlith/brand.py``.
 
     python packaging/branding/generate.py            # writes the files below
     python packaging/branding/generate.py --check    # exit 1 if a generated file is out of date (text files only)
 
-A rename only needs: edit the name/colours in automoto/brand.py (and, for a new logo, ``draw_logo`` below), run
+A rename only needs: edit the name/colours in mewlith/brand.py (and, for a new logo, ``draw_logo`` below), run
 this script, commit. Outputs:
 
 * apps/desktop/src-tauri/icons/  icon.png (1024), 32x32.png, 128x128.png, 128x128@2x.png, icon.ico
@@ -14,6 +14,7 @@ this script, commit. Outputs:
   installer-hooks.nsh (NSIS welcome/finish text, CompanyName, Add/Remove Programs links)
 * packaging/branding/out/msix/   MSIX tiles and logos (Square44x44 + target sizes, Square71/150/310, Wide310x150,
   StoreLogo, SplashScreen; scale-100...400) for packaging/msstore/msix.py
+* apps/mobile/assets/launcher/   android-ic_launcher-<density>.png (48-192 px) and ios-AppIcon-1024.png (opaque)
 * packaging/msstore/images/      app-tile-icon-300x300.png and super-hero-art-1920x1080.png for the Store listing
 * packaging/branding/previews/   PNG mock-ups of the installer pages (labelled previews, not screenshots)
 
@@ -30,15 +31,22 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from automoto import __version__, brand  # noqa: E402
+from mewlith import __version__, brand  # noqa: E402
 
 OUT = ROOT / "packaging" / "branding" / "out"
 PREV = ROOT / "packaging" / "branding" / "previews"
 ICONS = ROOT / "apps" / "desktop" / "src-tauri" / "icons"
 MSIX = OUT / "msix"  # MSIX package images (packaging/msstore/msix.py puts them in the package's Assets folder)
 STORE = ROOT / "packaging" / "msstore" / "images"  # images you upload to the Store listing yourself
+MOBILE = ROOT / "apps" / "mobile" / "assets" / "launcher"  # tool/bootstrap.sh copies these into android/ and ios/
+ANDROID_MIPMAPS = {"mdpi": 48, "hdpi": 72, "xhdpi": 96, "xxhdpi": 144, "xxxhdpi": 192}
 C = brand.COLORS
 NAME, PUB = brand.DEFAULT_NAME, brand.PUBLISHER
+
+
+def _home(path: str = "") -> str:
+    """brand.HOMEPAGE plus a page path (HOMEPAGE has no trailing slash now)."""
+    return brand.HOMEPAGE.rstrip("/") + "/" + path
 
 
 def rgb(h: str, a: int | None = None):
@@ -82,76 +90,31 @@ def rrect_mask(w: int, h: int, r: int, box=None) -> Image.Image:
 
 
 # ------------------------------------------------------------------------------------------------ logo
+# The cat mark is line art, so it is rendered from the brand-pack SVG once (headless Chromium, see
+# /tmp/render_mewlith_pngs.py) and committed here as PNGs: Pillow cannot read SVG.
+#   favicon-1024.png        mewlith-favicon.svg at 1024 px: violet rounded tile + white cat (the app icon)
+#   cat-mark-white-1024.png mewlith-cat-white.svg at 1024 px: white cat on transparency (for dark tiles)
+_CAT_CACHE: dict[str, Image.Image] = {}
+
+
+def _cat_png(name: str) -> Image.Image:
+    if name not in _CAT_CACHE:
+        p = Path(__file__).resolve().parent / name
+        _CAT_CACHE[name] = Image.open(p).convert("RGBA")
+    return _CAT_CACHE[name]
+
+
 def draw_logo(size: int, *, simple: bool = False, tile: bool = True) -> Image.Image:
-    """The app mark: a friendly robot head on a dark rounded tile. ``simple`` = bold shapes for 16-32 px."""
-    S = size * 4  # supersample
-    im = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    """The app mark: the Mewlith cat on a violet rounded tile (``tile``), or the bare white cat
+    centred on transparency (``tile=False``, for the dark MSIX tiles). ``simple`` is kept for the
+    callers' small-size API; the SVG render downscales cleanly, so it changes nothing."""
     if tile:
-        bg = vgrad(S, S, "#18212d", "#06080c").convert("RGBA")
-        im.paste(bg, (0, 0), rrect_mask(S, S, int(S * (0.2 if simple else 0.225))))
-        if not simple:  # hairline rim
-            rim = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-            ImageDraw.Draw(rim).rounded_rectangle((S * .012, S * .012, S * .988, S * .988), int(S * .215),
-                                                  outline=rgb(C["accent"], 46), width=max(2, S // 160))
-            im.alpha_composite(rim)
-    # geometry (fractions of S)
-    if simple:
-        hx0, hy0, hx1, hy1, hr = .12, .30, .88, .86, .17
-    else:
-        hx0, hy0, hx1, hy1, hr = .19, .33, .81, .80, .14
-    box = tuple(int(v * S) for v in (hx0, hy0, hx1, hy1))
-    if not simple:  # glow
-        glow = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-        ImageDraw.Draw(glow).rounded_rectangle(box, int(hr * S), fill=rgb(C["accent"], 120))
-        im.alpha_composite(glow.filter(ImageFilter.GaussianBlur(S * .05)))
-    # antenna
-    cx = S // 2
-    stem_w = int(S * (.07 if simple else .045))
-    ball_r = int(S * (.095 if simple else .07))
-    ball_y = int(S * (.15 if simple else .17))
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((cx - stem_w // 2, ball_y, cx + stem_w // 2, box[1] + 10), stem_w // 2, fill=rgb("#2fe39a", 255))
-    if not simple:
-        g2 = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-        ImageDraw.Draw(g2).ellipse((cx - ball_r * 1.6, ball_y - ball_r * 1.6, cx + ball_r * 1.6, ball_y + ball_r * 1.6),
-                                   fill=rgb(C["accent2"], 140))
-        im.alpha_composite(g2.filter(ImageFilter.GaussianBlur(S * .03)))
-    ball = vgrad(2 * ball_r, 2 * ball_r, "#a48bff", "#6a45f5").convert("RGBA")
-    bm = Image.new("L", ball.size, 0)
-    ImageDraw.Draw(bm).ellipse((0, 0, 2 * ball_r - 1, 2 * ball_r - 1), fill=255)
-    im.paste(ball, (cx - ball_r, ball_y - ball_r), bm)
-    # head with gradient
-    hw, hh = box[2] - box[0], box[3] - box[1]
-    head = vgrad(hw, hh, "#6bfac6", "#19c983").convert("RGBA")
-    hm = rrect_mask(hw, hh, int(hr * S))
-    im.paste(head, box[:2], hm)
-    if not simple:  # top sheen
-        sheen = Image.new("RGBA", (hw, hh), (255, 255, 255, 0))
-        ImageDraw.Draw(sheen).rounded_rectangle((hw * .06, hh * .05, hw * .94, hh * .42), int(hr * S * .8),
-                                                fill=(255, 255, 255, 34))
-        sheen.putalpha(ImageChops.multiply(sheen.getchannel("A"), hm))
-        im.alpha_composite(sheen, box[:2])
-    # visor + eyes
-    vx0, vy0 = box[0] + hw * (.12 if simple else .13), box[1] + hh * (.24 if simple else .25)
-    vx1, vy1 = box[2] - hw * (.12 if simple else .13), box[1] + hh * (.70 if simple else .66)
-    d = ImageDraw.Draw(im)
-    d.rounded_rectangle((vx0, vy0, vx1, vy1), int((vy1 - vy0) * .48), fill=rgb("#0a0f16", 255))
-    ey = (vy0 + vy1) / 2
-    er = (vy1 - vy0) * (.30 if simple else .27)
-    for ex in (vx0 + (vx1 - vx0) * .29, vx0 + (vx1 - vx0) * .71):
-        if not simple:
-            ge = Image.new("RGBA", (S, S), (0, 0, 0, 0))
-            ImageDraw.Draw(ge).ellipse((ex - er * 1.9, ey - er * 1.9, ex + er * 1.9, ey + er * 1.9), fill=rgb(C["accent"], 150))
-            im.alpha_composite(ge.filter(ImageFilter.GaussianBlur(er * .6)))
-            d = ImageDraw.Draw(im)
-        d.ellipse((ex - er, ey - er, ex + er, ey + er), fill=rgb("#7dffd0", 255))
-        if not simple:
-            d.ellipse((ex - er * .35, ey - er * .55, ex + er * .05, ey - er * .15), fill=(255, 255, 255, 220))
-    if not simple:  # smile
-        sy = box[1] + hh * .80
-        d.rounded_rectangle((cx - hw * .14, sy - hh * .035, cx + hw * .14, sy + hh * .035), int(hh * .035),
-                            fill=rgb("#0f8f5c", 255))
-    return im.resize((size, size), Image.LANCZOS)
+        return _cat_png("favicon-1024.png").resize((size, size), Image.LANCZOS)
+    im = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+    n = int(size * 0.86)
+    cat = _cat_png("cat-mark-white-1024.png").resize((n, n), Image.LANCZOS)
+    im.alpha_composite(cat, ((size - n) // 2, (size - n) // 2))
+    return im
 
 
 def icon_set() -> dict[int, Image.Image]:
@@ -237,7 +200,7 @@ def header(w: int = 150, h: int = 57) -> Image.Image:
     y = (h - 16) // 2 - 1
     d.text((x, y), parts[0], font=f, fill=rgb("#0a0d12"))
     if len(parts) > 1:
-        d.text((x + d.textlength(parts[0] + " ", font=f), y), parts[1], font=f, fill=rgb("#0f9d63"))
+        d.text((x + d.textlength(parts[0] + " ", font=f), y), parts[1], font=f, fill=rgb("#8B5CF6"))
     return im.convert("RGB")
 
 
@@ -272,8 +235,8 @@ def license_texts() -> tuple[str, str]:
     lic = "\n\n".join(" ".join(p.split()) for p in (ROOT / "LICENSE").read_text(encoding="utf-8").strip().split("\n\n"))
     privacy = ("PRIVACY: " + NAME + " has no telemetry. It only connects to the AI providers, web pages, connectors and "
                "account server you choose, checks this project's GitHub releases for updates "
-               "(set AUTOMOTO_NO_UPDATE_CHECK=1 to turn the automatic check off), and downloads WebView2 from Microsoft "
-               "during installation if it is missing. Full policy: " + brand.HOMEPAGE + "PRIVACY.html")
+               "(set MEWLITH_NO_UPDATE_CHECK=1 to turn the automatic check off), and downloads WebView2 from Microsoft "
+               "during installation if it is missing. Full policy: " + _home("PRIVACY.html"))
     head = (f"{NAME} - {brand.COPYRIGHT}\n\n"
             f"{NAME} is free software: you can redistribute it and/or modify it under the terms of the GNU Affero "
             "General Public License version 3 (AGPL-3.0-only), printed below. It comes with NO WARRANTY.\n\n"
@@ -315,7 +278,7 @@ def nsis_hooks() -> str:
                                      "No administrator rights are needed. Click Next to continue."))
     finish = nl.join(q(t) for t in (f"{NAME} is installed.", "Sign in to your account to see the same chats on every "
                                     "device, or choose Local mode to run everything on this PC."))
-    return f"""; Generated by packaging/branding/generate.py from automoto/brand.py. Edit those, then re-run the script.
+    return f"""; Generated by packaging/branding/generate.py from mewlith/brand.py. Edit those, then re-run the script.
 ; Included at the top level of Tauri's NSIS template (bundle.windows.nsis.installerHooks).
 
 VIAddVersionKey "CompanyName" "{q(PUB)}"
@@ -326,8 +289,8 @@ VIAddVersionKey "Comments" "{q(brand.TAGLINE)}"
 !define MUI_FINISHPAGE_TITLE "{q(NAME)} is ready"
 !define MUI_FINISHPAGE_TEXT "{finish}"
 !define MUI_FINISHPAGE_LINK "Getting started guide"
-!define MUI_FINISHPAGE_LINK_LOCATION "{brand.HOMEPAGE}START.html"
-!define MUI_FINISHPAGE_LINK_COLOR "0F9D63"
+!define MUI_FINISHPAGE_LINK_LOCATION "{_home('START.html')}"
+!define MUI_FINISHPAGE_LINK_COLOR "8B5CF6"
 
 !macro NSIS_HOOK_POSTINSTALL
   ; Add/Remove Programs: support and info links, publisher contact
@@ -393,6 +356,15 @@ def msix_images() -> dict[str, Image.Image]:
 
 
 # -------------------------------------------------------------------------------------------- previews
+def ios_app_icon(size: int = 1024) -> Image.Image:
+    """Full-square violet icon with the white cat (iOS rounds the corners itself and rejects transparency)."""
+    im = Image.new("RGB", (size, size), rgb(C["accent"]))
+    n = round(size * 0.78)
+    cat = _cat_png("cat-mark-white-1024.png").resize((n, n), Image.LANCZOS)
+    im.paste(cat, ((size - n) // 2, (size - n) // 2), cat)
+    return im
+
+
 def window(w: int, h: int, title: str) -> tuple[Image.Image, ImageDraw.ImageDraw]:
     im = Image.new("RGB", (w + 2, h + 32), (240, 240, 240))
     d = ImageDraw.Draw(im)
@@ -493,7 +465,7 @@ def preview_nsis_finish() -> Image.Image:
         d.rectangle((182, y + 6 + i * 24, 194, y + 18 + i * 24), outline=(50, 50, 50), fill=(255, 255, 255))
         d.line((184, y + 12 + i * 24, 187, y + 15 + i * 24, 192, y + 8 + i * 24), fill=(0, 0, 0), width=2)
         d.text((202, y + 4 + i * 24), t, font=font("reg", 12), fill=(0, 0, 0))
-    d.text((182, y + 60), "Getting started guide", font=font("reg", 12), fill=rgb("#0f9d63"))
+    d.text((182, y + 60), "Getting started guide", font=font("reg", 12), fill=rgb("#8B5CF6"))
     d.line((0, 32 + 314, w + 1, 32 + 314), fill=(160, 160, 160))
     buttons(d, w, 32 + 314 + 12, [("Finish", True)])
     return label(im)
@@ -518,7 +490,7 @@ def preview_msi() -> Image.Image:
     d2.rectangle((14, 100, 478, 260), fill=(255, 255, 255), outline=(130, 130, 130))
     d2.text((22, 106), NAME, font=font("bold", 14), fill=rgb("#0a0d12"))
     paras = (ROOT / "LICENSE").read_text(encoding="utf-8").split("\n\n")
-    d2.text((22, 128), paras[0].strip()[:70], font=font("reg", 10), fill=rgb("#0f9d63"))
+    d2.text((22, 128), paras[0].strip()[:70], font=font("reg", 10), fill=rgb("#8B5CF6"))
     y = 148
     for line in wrap(d2, " ".join(" ".join(paras[1:3]).split()), font("reg", 10), 440)[:7]:
         d2.text((22, y), line, font=font("reg", 10), fill=(0, 0, 0))
@@ -587,6 +559,10 @@ def main() -> int:
     for fname, img in msix_images().items():
         img.save(MSIX / fname, optimize=True)
     big.resize((300, 300), Image.LANCZOS).save(STORE / "app-tile-icon-300x300.png", optimize=True)
+    MOBILE.mkdir(parents=True, exist_ok=True)  # flat names: apps/mobile/.gitignore ignores android/ and ios/ folders
+    for density, px in ANDROID_MIPMAPS.items():  # Android launcher icons (the app icon from the brand pack)
+        big.resize((px, px), Image.LANCZOS).save(MOBILE / f"android-ic_launcher-{density}.png", optimize=True)
+    ios_app_icon().save(MOBILE / "ios-AppIcon-1024.png", optimize=True)
     tile(1920, 1080, .42, wordmark=True).convert("RGB").save(STORE / "super-hero-art-1920x1080.png", optimize=True)
     for name, fn in (("nsis-welcome", preview_nsis_welcome), ("nsis-license", preview_nsis_license),
                      ("nsis-finish", preview_nsis_finish), ("msi-welcome-and-license", preview_msi),

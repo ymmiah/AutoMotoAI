@@ -20,7 +20,7 @@ If any structural or rendering issue remains, the editor reports it and disables
 
 Original raster content, uploaded photographs, faces, logos, image paths, asset hashes, layer grouping, layer locks, hidden-layer flags, the GIF timeline and exact user wording are preserved. Locked or grouped art is never silently repositioned: complex group decisions are left to the user. Intentionally allowed overlaps are respected.
 
-The inspection endpoint is **\`POST /api/visual/studio/repair\`** and requires existing AutoMoto authentication, CSRF protections, rate limits and workspace validation. It returns an inspected proposal but writes no files. Other APIs remain unchanged. Scene export does not automatically invoke the layout repair engine.
+The inspection endpoint is **\`POST /api/visual/studio/repair\`** and requires existing Mewlith authentication, CSRF protections, rate limits and workspace validation. It returns an inspected proposal but writes no files. Other APIs remain unchanged. Scene export does not automatically invoke the layout repair engine.
 
 ## Important fix in the same release
 

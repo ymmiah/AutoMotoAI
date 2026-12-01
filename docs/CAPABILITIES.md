@@ -1,6 +1,6 @@
-# What you can ask AutoMoto to do
+# What you can ask Mewlith to do
 
-You don't need to know any tool names. Type what you want in your own words, or attach a file, and AutoMoto
+You don't need to know any tool names. Type what you want in your own words, or attach a file, and Mewlith
 works out the steps. This page lists the kinds of things people ask for, with examples you can copy, and what
 you get back.
 
@@ -47,7 +47,7 @@ Typos are fine: *"can u make a presntation abt dogs 3 slids"* works.
 *remove the duplicate rows and save a clean copy* · *convert my csv to excel* · *turn people.json into a csv* ·
 *how much has each customer spent? the db is uploads/shop.sqlite* · *show me the last lines of app.log*
 
-AutoMoto profiles the file first (columns, types, empty cells), then filters, groups and totals it. It quotes
+Mewlith profiles the file first (columns, types, empty cells), then filters, groups and totals it. It quotes
 the numbers the tools return and never makes numbers up.
 
 ## Code
@@ -56,7 +56,7 @@ the numbers the tools return and never makes numbers up.
 *write a python script that prints the first 10 fibonacci numbers and run it* · *make a simple html landing page*
 
 It reads the code, reproduces the problem (running the tests after you approve), makes the smallest fix and runs
-the tests again to prove it. In VS Code, use the AutoMoto panel's ideas or right-click a file.
+the tests again to prove it. In VS Code, use the Mewlith panel's ideas or right-click a file.
 
 *make an iPhone app that counts taps* writes the project and, when this computer can, builds it and installs it
 on a real iPhone. You download Xcode.xip from Apple yourself. Windows uses WSL. The Microsoft Store app cannot
@@ -86,7 +86,7 @@ Every command waits for your **Approve**; dangerous ones (like `rm -rf /`) are a
 
 * *Remember that I prefer short answers with bullet points.* · *what do you know about me?*
 * *every morning at 8 give me the top 3 tech headlines* · *remind me every 2h to drink water* (runs while
-  AutoMoto is open; it asks before saving the routine)
+  Mewlith is open; it asks before saving the routine)
 * *list my open github issues* · *summarise my notion meeting notes page* (after you connect the service in
   **Settings → Connectors**; AutoMoto asks before every connector call)
 
@@ -115,8 +115,8 @@ These are on `main` and will be in the next beta build.
   hacker news / stack overflow / github / bluesky about local LLMs* · *read this RSS feed*.
 * **Code checks without running anything.** *inspect my project for risky code* (TLS checks off, `eval`, shell
   calls, secrets in files) · *check the header on my local site http://127.0.0.1:3000* (only sites you allow in
-  `AUTOMOTO_BROWSER_ORIGINS`; asks first; never in hosted mode).
-* **Help running your own server.** *help me run AutoMoto on Oracle Cloud for free* · *I want to use it from my
+  `MEWLITH_BROWSER_ORIGINS`; asks first; never in hosted mode).
+* **Help running your own server.** *help me run Mewlith on Oracle Cloud for free* · *I want to use it from my
   phone* · *is my computer ready to host it?* It checks your computer, makes the files (Docker Compose, Cloudflare
   Tunnel scripts, Oracle cloud-init, Caddy, a checklist) and walks you through it, asking before any command.
   Kid-simple guide: [SERVER-SETUP.md](SERVER-SETUP.md).

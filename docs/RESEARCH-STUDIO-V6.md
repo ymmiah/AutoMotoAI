@@ -1,4 +1,4 @@
-# AutoMoto AI — Research Studio V6: Audited Cross-Studio Research Hand-offs
+# Mewlith — Research Studio V6: Audited Cross-Studio Research Hand-offs
 
 **Milestone 6 of 7. Development-only; Microsoft Store publication remains deferred.**
 

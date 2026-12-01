@@ -7,23 +7,23 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_safe_create as create
-from automoto import developer_safe_patch as patch
-from automoto import sandbox, server
-from automoto.hosted import path_allowed
-from automoto.studio_registry import studio_request
+from mewlith import developer_safe_create as create
+from mewlith import developer_safe_patch as patch
+from mewlith import sandbox, server
+from mewlith.hosted import path_allowed
+from mewlith.studio_registry import studio_request
 
 BASE = "/api/developer/studio/create"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 CODE = "def answer():\n    return 42\n"
 
 
 @pytest.fixture
 def env(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v54"
     root.mkdir(parents=True)
     (root / "src").mkdir()

@@ -1,6 +1,6 @@
 # Developer Studio V2 — Safe Multi-Tab Source Editor
 
-**Status:** Development, awaiting exact-head CI and manual acceptance. This is version 2 of the planned 64-version [AutoMoto Developer Studio roadmap](https://app.notion.com/p/4131cc3365d68198acf2e795f20bb6cd).
+**Status:** Development, awaiting exact-head CI and manual acceptance. This is version 2 of the planned 64-version [Mewlith Developer Studio roadmap](https://app.notion.com/p/4131cc3365d68198acf2e795f20bb6cd).
 
 ## Implemented
 
@@ -25,8 +25,8 @@ Source editing is deliberately not available on hosted tenants. The V1 explorer 
 
 ## How to use
 
-1. Open AutoMoto locally, then Developer Studio.
-2. Select/open a project inside the AutoMoto workspace or an explicitly approved root from Settings → Files.
+1. Open Mewlith locally, then Developer Studio.
+2. Select/open a project inside the Mewlith workspace or an explicitly approved root from Settings → Files.
 3. Select a source file in Explorer. In untrusted mode it opens for review but is not editable.
 4. Trust the project only if you recognise it and intend to modify its source. Trust **does not** authorise running its scripts or dependencies.
 5. Edit one or more tabs. Use the highlighted preview to inspect syntax. For a legacy Windows-1252 file, choose that encoding in **Open as** and reopen the file.
@@ -35,7 +35,7 @@ Source editing is deliberately not available on hosted tenants. The V1 explorer 
 
 ## Known limits (do not overstate capability)
 
-**Offline Monaco completion branch:** A pinned Monaco Editor 0.57.0 ESM bundle, CSS, worker scripts and font are now vendored under `automoto/web/static/vendor/monaco/` (with SHA-256 manifest, source lockfile, MIT licence and legal notices). Desktop/laptop sessions load the editor from the authenticated local server; no runtime CDN or external model is required. Each tab has a distinct Monaco model, while V2's existing authorised save, conflict checks and explicit approval remain the only write route. Textarea fallback remains available for narrow/touch or unsupported environments. **Keep V2 in Review until exact-head CI and real-device/accessibility checks pass.** Language servers, compiler/build/test runners, DAP debugging and AI code edits remain later milestones.
+**Offline Monaco completion branch:** A pinned Monaco Editor 0.57.0 ESM bundle, CSS, worker scripts and font are now vendored under `mewlith/web/static/vendor/monaco/` (with SHA-256 manifest, source lockfile, MIT licence and legal notices). Desktop/laptop sessions load the editor from the authenticated local server; no runtime CDN or external model is required. Each tab has a distinct Monaco model, while V2's existing authorised save, conflict checks and explicit approval remain the only write route. Textarea fallback remains available for narrow/touch or unsupported environments. **Keep V2 in Review until exact-head CI and real-device/accessibility checks pass.** Language servers, compiler/build/test runners, DAP debugging and AI code edits remain later milestones.
 
 Only existing regular source files up to 128 KiB are editable. UTF-8/UTF-16 BOM and explicit Windows-1252 are covered; unmarked UTF-16 or other encodings are not. Mixed line endings require selecting one style before saving. Editing a file can change its last-modified time and inode; do not promise preservation of all ACLs or extended attributes. External filesystem tools that race a save at the exact replacement instant may still need further OS-specific hardening; the digest and inode preconditions are best-effort and not an OS-wide compare-and-swap primitive. Hosted or shared-workspace source editing remains disabled.
 

@@ -1,7 +1,7 @@
 {
-  "name": "automoto-ai",
-  "displayName": "AutoMoto AI",
-  "description": "Chat with your local AutoMoto AI agent in VS Code: ask about code, fix errors, explain files and run agent tasks on your project - every risky step asks you first.",
+  "name": "mewlith",
+  "displayName": "Mewlith",
+  "description": "AutoMoto, the AI agent by Mewlith — chat with your local agent in VS Code: ask about code, fix errors, explain files and run agent tasks on your project; every risky step asks you first.",
   "version": "5.6.1",
   "publisher": "ymmiah",
   "author": {
@@ -36,7 +36,7 @@
     "ai",
     "agent",
     "assistant",
-    "automoto",
+    "mewlith",
     "nim"
   ],
   "main": "./out/src/extension.js",
@@ -52,127 +52,127 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "automoto",
-          "title": "AutoMoto AI",
+          "id": "mewlith",
+          "title": "Mewlith",
           "icon": "media/activity.svg"
         }
       ]
     },
     "views": {
-      "automoto": [
+      "mewlith": [
         {
           "type": "webview",
-          "id": "automoto.chat",
+          "id": "mewlith.chat",
           "name": "Chat"
         }
       ]
     },
     "commands": [
       {
-        "command": "automoto.askSelection",
+        "command": "mewlith.askSelection",
         "title": "Ask about selection",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.fixDiagnostic",
+        "command": "mewlith.fixDiagnostic",
         "title": "Fix this error",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.explainFile",
+        "command": "mewlith.explainFile",
         "title": "Explain this file",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.runTask",
+        "command": "mewlith.runTask",
         "title": "Run agent task on workspace…",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.createOffice",
+        "command": "mewlith.createOffice",
         "title": "Create document/spreadsheet/deck from prompt…",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.repackZip",
+        "command": "mewlith.repackZip",
         "title": "Repack folder as ZIP",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.validateWordPress",
+        "command": "mewlith.validateWordPress",
         "title": "Validate WordPress plugin/theme",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.openWebUI",
-        "title": "Open the AutoMoto web UI",
-        "category": "AutoMoto"
+        "command": "mewlith.openWebUI",
+        "title": "Open the Mewlith web UI",
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.allowWorkspace",
+        "command": "mewlith.allowWorkspace",
         "title": "Let the agent work in this folder",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       },
       {
-        "command": "automoto.status",
+        "command": "mewlith.status",
         "title": "Show connection status",
-        "category": "AutoMoto"
+        "category": "Mewlith"
       }
     ],
     "menus": {
       "editor/context": [
         {
-          "command": "automoto.askSelection",
+          "command": "mewlith.askSelection",
           "when": "editorHasSelection",
-          "group": "automoto@1"
+          "group": "mewlith@1"
         },
         {
-          "command": "automoto.explainFile",
-          "group": "automoto@2"
+          "command": "mewlith.explainFile",
+          "group": "mewlith@2"
         }
       ],
       "explorer/context": [
         {
-          "command": "automoto.explainFile",
+          "command": "mewlith.explainFile",
           "when": "!explorerResourceIsFolder",
-          "group": "automoto@1"
+          "group": "mewlith@1"
         },
         {
-          "command": "automoto.repackZip",
+          "command": "mewlith.repackZip",
           "when": "explorerResourceIsFolder",
-          "group": "automoto@2"
+          "group": "mewlith@2"
         },
         {
-          "command": "automoto.validateWordPress",
+          "command": "mewlith.validateWordPress",
           "when": "explorerResourceIsFolder || resourceExtname == .zip",
-          "group": "automoto@3"
+          "group": "mewlith@3"
         }
       ]
     },
     "keybindings": [
       {
-        "command": "automoto.askSelection",
+        "command": "mewlith.askSelection",
         "key": "ctrl+alt+a",
         "mac": "cmd+alt+a",
         "when": "editorTextFocus"
       }
     ],
     "configuration": {
-      "title": "AutoMoto AI",
+      "title": "Mewlith",
       "properties": {
-        "automoto.serverUrl": {
+        "mewlith.serverUrl": {
           "type": "string",
           "default": "",
-          "description": "Leave empty to find the server started with `python -m automoto serve` on this computer (via its private session file). Only loopback URLs (127.0.0.1 / localhost) are accepted.",
+          "description": "Leave empty to find the server started with `python -m mewlith serve` on this computer (via its private session file). Only loopback URLs (127.0.0.1 / localhost) are accepted.",
           "scope": "machine"
         },
-        "automoto.dataDir": {
+        "mewlith.dataDir": {
           "type": "string",
           "default": "",
-          "description": "AutoMoto's data folder if not ~/.automoto (same as AUTOMOTO_DATA_DIR).",
+          "description": "Mewlith's data folder if not ~/.mewlith (same as MEWLITH_DATA_DIR).",
           "scope": "machine"
         },
-        "automoto.provider": {
+        "mewlith.provider": {
           "type": "string",
           "default": "auto",
           "enum": [
@@ -186,7 +186,7 @@
           ],
           "description": "Which AI to try first."
         },
-        "automoto.maxSteps": {
+        "mewlith.maxSteps": {
           "type": "number",
           "default": 12,
           "minimum": 1,
@@ -203,7 +203,7 @@
     "test:unit": "npm run compile && mocha out/test/unit/*.test.js",
     "test:integration": "npm run compile && node out/test/integration/run.js",
     "test": "npm run test:unit",
-    "package": "vsce package --no-dependencies -o automoto-ai-5.6.1.vsix",
+    "package": "vsce package --no-dependencies -o mewlith-5.6.1.vsix",
     "vscode:prepublish": "npm run compile"
   },
   "devDependencies": {

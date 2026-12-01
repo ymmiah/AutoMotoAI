@@ -27,7 +27,7 @@ Global auto-approval does **not** override a bounded coding patch approval. If t
 
 - This is a **patch-only** coding-agent mode for *existing files*. Creating a brand-new source file through the agent is deliberately unavailable until a similarly reviewed no-clobber creation transaction is implemented.
 - The bounded agent cannot execute builds or tests in this mode. Use existing independently approved test controls, and report that tests were not run by the agent. Hard process-level sandboxing and cancellation need separate engineering.
-- Global/unbounded AutoMoto agents outside Developer Studio retain their existing tool set and approval configuration. V53's restriction applies only when `coding_budget` is present.
+- Global/unbounded Mewlith agents outside Developer Studio retain their existing tool set and approval configuration. V53's restriction applies only when `coding_budget` is present.
 - V53 does not claim that a manually approved external test, extension, editor or OS process cannot write files; those execution paths are outside this patch-only agent tool registry.
 - Model planning and its interpretation of source may still be wrong. Human approval and deterministic validation guard the mutation but do not guarantee correctness.
 

@@ -9,18 +9,18 @@ import pytest
 from docx import Document
 from fastapi.testclient import TestClient
 
-from automoto import sandbox, server
-from automoto.hosted import path_allowed
-from automoto.document_publishing import PublicationOptions, compile_publication, TEMPLATES
+from mewlith import sandbox, server
+from mewlith.hosted import path_allowed
+from mewlith.document_publishing import PublicationOptions, compile_publication, TEMPLATES
 
-AUTH={"X-AutoMoto-Token":server.SESSION_TOKEN}
+AUTH={"X-Mewlith-Token":server.SESSION_TOKEN}
 BASE="/api/documents"
 
 @pytest.fixture
 def client(monkeypatch,tmp_path):
-    monkeypatch.setenv("AUTOMOTO_HOME",str(tmp_path/"home"))
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
+    monkeypatch.setenv("MEWLITH_HOME",str(tmp_path/"home"))
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
     return TestClient(server.app)
 
 def refs(style="harvard"):
@@ -107,7 +107,7 @@ def test_v4_saved_draft_v3_schema_persists_publication_and_legacy_remains(client
     obj=json.loads(path.read_text(encoding="utf-8"))
     assert obj["schema"]==3
     assert obj["publication"]["references"][0]["id"]=="doe2025"
-    from automoto.document_workspace import _draft
+    from mewlith.document_workspace import _draft
     direct=_draft(path)
     assert direct["publication"]==obj["publication"], (
         "direct draft validation lost UTF-8: "+repr(direct["publication"]["footer"]))
@@ -144,7 +144,7 @@ def test_v4_preflight_creates_no_files_and_counts_real_word_structure(client):
 
 
 def test_v4_contents_field_present_and_no_unverified_page_number_claim(client,monkeypatch):
-    from automoto import office, office_build
+    from mewlith import office, office_build
     # publishing_spec calls the name imported into office_build, not office.lo_available.
     monkeypatch.setattr(office,"lo_available",lambda:False)
     monkeypatch.setattr(office_build,"lo_available",lambda:False)

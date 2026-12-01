@@ -6,9 +6,9 @@ import time
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import accounts, hosted, router, sandbox, server, tenancy
-from automoto.providers import REGISTRY
-from automoto.toolcalls import Turn
+from mewlith import accounts, hosted, router, sandbox, server, tenancy
+from mewlith.providers import REGISTRY
+from mewlith.toolcalls import Turn
 
 ORIGIN = {"Origin": "http://testserver"}
 PW = "correct-horse-77"
@@ -20,10 +20,10 @@ def hosted_env(monkeypatch):
         for k in p.env_keys:
             monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
-    monkeypatch.setenv("AUTOMOTO_SIGNUP", "open")
-    for k in ("AUTOMOTO_DEFAULT_QUOTA_MINUTES", "AUTOMOTO_DEFAULT_REQUEST_CAP", "AUTOMOTO_QUOTA_RESET_HOUR",
-              "AUTOMOTO_ADMIN_USER", "AUTOMOTO_ADMIN_PASSWORD", "AUTOMOTO_HOSTED_MAX_UPLOAD_MB"):
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_SIGNUP", "open")
+    for k in ("MEWLITH_DEFAULT_QUOTA_MINUTES", "MEWLITH_DEFAULT_REQUEST_CAP", "MEWLITH_QUOTA_RESET_HOUR",
+              "MEWLITH_ADMIN_USER", "MEWLITH_ADMIN_PASSWORD", "MEWLITH_HOSTED_MAX_UPLOAD_MB"):
         monkeypatch.delenv(k, raising=False)
     hosted._AUTH_HITS.clear()
     server.TASKS.tasks.clear()
@@ -41,7 +41,7 @@ class Session:
         r = self.c.post("/api/auth/login", json={"username": username, "password": password}, headers=ORIGIN)
         assert r.status_code == 200, r.text
         page = self.c.get("/")
-        self.csrf = re.search(r'name="automoto-csrf" content="([^"]+)"', page.text).group(1)
+        self.csrf = re.search(r'name="mewlith-csrf" content="([^"]+)"', page.text).group(1)
 
     def h(self):
         return {"X-CSRF-Token": self.csrf, **ORIGIN}
@@ -123,7 +123,7 @@ def test_login_cookie_flags_and_vague_errors():
     c = TestClient(server.app)
     r = c.post("/api/auth/login", json={"username": "alice", "password": PW}, headers=ORIGIN)
     ck = r.headers["set-cookie"].lower()
-    assert r.status_code == 200 and "httponly" in ck and "samesite=strict" in ck and "automoto_user=" in ck
+    assert r.status_code == 200 and "httponly" in ck and "samesite=strict" in ck and "mewlith_user=" in ck
     assert accounts.db_path().is_file()
     # the token is stored hashed only
     tok = c.cookies.get(hosted.COOKIE)
@@ -196,15 +196,15 @@ def test_hosted_mode_closes_every_non_allowlisted_route():
 
 
 def test_master_tokens_do_not_work_in_hosted_mode(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_API_TOKEN", "x" * 32)
+    monkeypatch.setenv("MEWLITH_API_TOKEN", "x" * 32)
     c = TestClient(server.app)
-    assert c.get("/api/conversations", headers={"X-AutoMoto-Token": server.SESSION_TOKEN}).status_code == 401
+    assert c.get("/api/conversations", headers={"X-Mewlith-Token": server.SESSION_TOKEN}).status_code == 401
     assert c.get("/api/conversations", headers={"Authorization": "Bearer " + "x" * 32}).status_code == 401
     assert "Sign in" in c.get("/").text  # the login page, not the app
 
 
 def test_local_mode_has_no_accounts_api(monkeypatch):
-    monkeypatch.delenv("AUTOMOTO_MODE")
+    monkeypatch.delenv("MEWLITH_MODE")
     c = TestClient(server.app)
     for path in ("/api/auth/info", "/api/me", "/api/admin/users"):
         assert c.get(path).status_code == 404
@@ -285,11 +285,11 @@ def test_quota_math_bonus_expiry_request_cap_and_period(monkeypatch):
     accounts.record(u.id, 1, requests=2)
     assert "requests" in accounts.quota(u)["reason"]
     # periods: daily from the reset hour (UTC); weekly
-    monkeypatch.setenv("AUTOMOTO_QUOTA_RESET_HOUR", "6")
+    monkeypatch.setenv("MEWLITH_QUOTA_RESET_HOUR", "6")
     import datetime as dt
     t = dt.datetime(2026, 10, 28, 5, 0, tzinfo=dt.timezone.utc).timestamp()
     assert accounts.period_start(t) == dt.datetime(2026, 10, 27, 6, 0, tzinfo=dt.timezone.utc).timestamp()
-    monkeypatch.setenv("AUTOMOTO_QUOTA_PERIOD_DAYS", "7")
+    monkeypatch.setenv("MEWLITH_QUOTA_PERIOD_DAYS", "7")
     assert accounts.period_end(t) - accounts.period_start(t) == 7 * 86400
 
 
@@ -384,7 +384,7 @@ def test_hosted_agent_gets_only_the_safe_tools_in_its_own_sandbox(monkeypatch):
     assert not any(t["group"].startswith("mcp") for t in info["tools"])
     assert {"web_search", "fetch_url", "office_create_docx", "archive_extract", "data_query", "write_file"} <= names
     assert info["workspace"] == "your private workspace" and info["extra_roots"] == [] and info["approval_mode"] == "ask"
-    assert s.get("/api/settings").json() == {"theme": "dark", "default_mode": "agent", "hosted": True,
+    assert s.get("/api/settings").json() == {"theme": "midnight", "default_mode": "agent", "hosted": True,
                                               "effective_approval_mode": "ask"}
     calls = [{"id": "w1", "name": "write_file", "arguments": {"path": "scratch/note.txt", "content": "hello"}},
              {"id": "r1", "name": "read_file", "arguments": {"path": "../../../accounts.db"}},
@@ -406,7 +406,7 @@ def test_hosted_agent_gets_only_the_safe_tools_in_its_own_sandbox(monkeypatch):
 
 def test_upload_limits(monkeypatch):
     s = Session("omar")
-    monkeypatch.setenv("AUTOMOTO_HOSTED_MAX_UPLOAD_MB", "1")
+    monkeypatch.setenv("MEWLITH_HOSTED_MAX_UPLOAD_MB", "1")
     import base64
     big = base64.b64encode(b"x" * (1024 * 1024 + 10)).decode()
     assert s.post("/api/files/upload", {"name": "big.txt", "data": big}).status_code == 413
@@ -418,15 +418,15 @@ def test_upload_limits(monkeypatch):
 
 
 def test_bootstrap_admin_from_env(monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_ADMIN_USER", "Owner")
-    monkeypatch.setenv("AUTOMOTO_ADMIN_PASSWORD", PW)
+    monkeypatch.setenv("MEWLITH_ADMIN_USER", "Owner")
+    monkeypatch.setenv("MEWLITH_ADMIN_PASSWORD", PW)
     assert accounts.bootstrap_admin_from_env() == "owner"
     assert accounts.find_user("owner").is_admin
     assert accounts.bootstrap_admin_from_env() is None  # only once
 
 
 def test_cli_admin_commands(monkeypatch, capsys):
-    from automoto import cli
+    from mewlith import cli
     monkeypatch.setenv("PWVAR", PW)
     assert cli.main(["admin", "create", "yasin", "--password-env", "PWVAR"]) == 0
     assert cli.main(["admin", "create", "pupil", "--password-env", "PWVAR"]) == 0   # not the first: a user
@@ -448,11 +448,11 @@ def test_cli_admin_commands(monkeypatch, capsys):
 
 
 def test_platform_host_names_are_allowed(monkeypatch):
-    from automoto import server
+    from mewlith import server
     monkeypatch.setenv("RENDER_EXTERNAL_HOSTNAME", "automoto-ai.onrender.com")
-    monkeypatch.setenv("SPACE_HOST", "https://ymmiah-automoto.hf.space/")
+    monkeypatch.setenv("SPACE_HOST", "https://ymmiah-mewlith.hf.space/")
     hosts = server._allowed_hosts()
-    assert "automoto-ai.onrender.com" in hosts and "ymmiah-automoto.hf.space" in hosts
+    assert "automoto-ai.onrender.com" in hosts and "ymmiah-mewlith.hf.space" in hosts
     monkeypatch.delenv("RENDER_EXTERNAL_HOSTNAME")
     monkeypatch.delenv("SPACE_HOST")
     assert "automoto-ai.onrender.com" not in server._allowed_hosts()
