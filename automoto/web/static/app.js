@@ -1406,6 +1406,7 @@ PAGES.skills = async () => {
     `<div class="toolbar"><input class="input" id="skFilter" type="search" placeholder="Filter skills" aria-label="Filter skills" style="width:220px"><span class="spacer"></span><button class="btn primary" id="skNew">${icon("plus")} New skill</button></div><div class="grid" id="skList"></div>`);
   let skills = [];
   const draw = () => {
+    if (!$("#skFilter")) return; // the user already left the Skills page before the list arrived
     const q = $("#skFilter").value.toLowerCase();
     const f = skills.filter((s) => !q || (s.name + s.description + (s.category || "")).toLowerCase().includes(q));
     $("#skList").innerHTML = f.map((s) => `<div class="card" data-name="${esc(s.name)}"><h3>${icon("book")}${esc(s.name)} ${statusPill(s.bundled ? "bundled" : "yours")} ${s.status ? `<span class="pill st-${esc(s.status)}" title="${esc(STATUS_TITLE[s.status] || "")}">${esc(STATUS_LABEL[s.status] || s.status)}</span>` : ""}</h3>
