@@ -13,26 +13,26 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi.testclient import TestClient
 
-from automoto import developer_ios, hosted, planner, sandbox, server, studio_registry
-from automoto import tools as tools_mod
-from automoto.developer_ios_studio_tools import ios_create, ios_publish
-from automoto.tools import ToolContext
+from mewlith import developer_ios, hosted, planner, sandbox, server, studio_registry
+from mewlith import tools as tools_mod
+from mewlith.developer_ios_studio_tools import ios_create, ios_publish
+from mewlith.tools import ToolContext
 
 BASE = "/api/developer/studio/ios"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 CTX = ToolContext()
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("AUTOMOTO_IOS_TOOLCHAIN", "fake")
-    monkeypatch.setenv("AUTOMOTO_IOS_ALLOW_TEST_DOUBLE", "1")
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.delenv("AUTOMOTO_OFFLINE", raising=False)
-    monkeypatch.delenv("AUTOMOTO_DESKTOP_PACKAGE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MEWLITH_IOS_TOOLCHAIN", "fake")
+    monkeypatch.setenv("MEWLITH_IOS_ALLOW_TEST_DOUBLE", "1")
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.delenv("MEWLITH_OFFLINE", raising=False)
+    monkeypatch.delenv("MEWLITH_DESKTOP_PACKAGE", raising=False)
     sandbox.default_root().mkdir(parents=True, exist_ok=True)
     yield TestClient(server.app)
     for name in developer_ios.SECRET_NAMES:
@@ -101,7 +101,7 @@ def _apple(bundle_ok=True):
 
 
 def test_registry_picks_up_ios_actions_and_hides_them_when_it_should(monkeypatch):
-    monkeypatch.delenv("AUTOMOTO_OFFLINE", raising=False)
+    monkeypatch.delenv("MEWLITH_OFFLINE", raising=False)
     studio_registry.reset()
     ids = {spec.id for spec in studio_registry.load_studios()}
     assert "developer-ios" in ids
@@ -114,7 +114,7 @@ def test_registry_picks_up_ios_actions_and_hides_them_when_it_should(monkeypatch
     assert planner.human_step("ios_build", {}) == "Building the iPhone app"
     hosted_names = set(hosted.hosted_tools())
     assert "ios_wizard" not in hosted_names and "ios_publish" not in hosted_names
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     studio_registry.reset()
     offline = tools_mod.build()
     assert "ios_publish" not in offline and "ios_create" in offline
@@ -125,12 +125,12 @@ def test_registry_picks_up_ios_actions_and_hides_them_when_it_should(monkeypatch
 
 def test_msix_and_windows_without_wsl_say_why(monkeypatch):
     monkeypatch.setattr(developer_ios.platform, "system", lambda: "Windows")
-    monkeypatch.delenv("AUTOMOTO_IOS_TOOLCHAIN", raising=False)
-    monkeypatch.setenv("AUTOMOTO_DESKTOP_PACKAGE", "msix")
+    monkeypatch.delenv("MEWLITH_IOS_TOOLCHAIN", raising=False)
+    monkeypatch.setenv("MEWLITH_DESKTOP_PACKAGE", "msix")
     monkeypatch.setattr(developer_ios.shutil, "which", lambda name: None)
     message = developer_ios.deployment_message()
     assert message["code"] == "msix" and "Microsoft Store" in message["message"]
-    monkeypatch.setenv("AUTOMOTO_DESKTOP_PACKAGE", "")
+    monkeypatch.setenv("MEWLITH_DESKTOP_PACKAGE", "")
     message = developer_ios.deployment_message()
     assert message["code"] == "wsl" and "WSL" in message["message"]
 
@@ -154,18 +154,18 @@ def test_wizard_create_listing_and_refuse_until_the_button(client, tmp_path, cap
     if os.name != "nt":
         assert stat.S_IMODE(key.stat().st_mode) == 0o600
     stored = client.post(BASE + "/secrets", headers=AUTH, json={
-        "name": "AUTOMOTO_ASC_KEY_PATH", "value": str(key),
+        "name": "MEWLITH_ASC_KEY_PATH", "value": str(key),
     })
     assert stored.status_code == 200, stored.text
     assert "BEGIN" not in stored.text
     assert client.post(BASE + "/secrets", headers=AUTH, json={
-        "name": "AUTOMOTO_ASC_KEY_ID", "value": "KEYID123",
+        "name": "MEWLITH_ASC_KEY_ID", "value": "KEYID123",
     }).status_code == 200
     assert client.post(BASE + "/secrets", headers=AUTH, json={
-        "name": "AUTOMOTO_ASC_ISSUER_ID", "value": "issuer-1",
+        "name": "MEWLITH_ASC_ISSUER_ID", "value": "issuer-1",
     }).status_code == 200
     leaked = client.post(BASE + "/secrets", headers=AUTH, json={
-        "name": "AUTOMOTO_ASC_KEY_ID", "value": "-----BEGIN PRIVATE KEY-----\nnope",
+        "name": "MEWLITH_ASC_KEY_ID", "value": "-----BEGIN PRIVATE KEY-----\nnope",
     })
     assert leaked.status_code == 409
     env_text = (tmp_path / "data" / ".env").read_text(encoding="utf-8")
@@ -189,9 +189,9 @@ def test_button_then_fake_apple_and_a_changed_page_cancels_it(client, tmp_path, 
     project = created["project"]
     key = _pem(tmp_path)
     for name, value in (
-        ("AUTOMOTO_ASC_KEY_PATH", str(key)),
-        ("AUTOMOTO_ASC_KEY_ID", "KEYID123"),
-        ("AUTOMOTO_ASC_ISSUER_ID", "issuer-1"),
+        ("MEWLITH_ASC_KEY_PATH", str(key)),
+        ("MEWLITH_ASC_KEY_ID", "KEYID123"),
+        ("MEWLITH_ASC_ISSUER_ID", "issuer-1"),
     ):
         assert client.post(BASE + "/secrets", headers=AUTH, json={"name": name, "value": value}).status_code == 200
     listing = client.post(BASE + "/listing", headers=AUTH, json={
@@ -210,7 +210,7 @@ def test_button_then_fake_apple_and_a_changed_page_cancels_it(client, tmp_path, 
 
     calls, http = _apple()
     monkeypatch.setattr(developer_ios, "_HTTP", http)
-    approved = client.post(BASE + "/approve", headers={**AUTH, "X-Automoto-Ios-Approval": "1"}, json={
+    approved = client.post(BASE + "/approve", headers={**AUTH, "X-Mewlith-Ios-Approval": "1"}, json={
         "project": project, "confirmed": True, "screenshots_acknowledged": True, "listing_sha256": sha,
     })
     assert approved.status_code == 200, approved.text
@@ -242,9 +242,9 @@ def test_missing_app_record_stops_before_upload(client, tmp_path, monkeypatch):
     project = created["project"]
     key = _pem(tmp_path)
     for name, value in (
-        ("AUTOMOTO_ASC_KEY_PATH", str(key)),
-        ("AUTOMOTO_ASC_KEY_ID", "KEYID123"),
-        ("AUTOMOTO_ASC_ISSUER_ID", "issuer-1"),
+        ("MEWLITH_ASC_KEY_PATH", str(key)),
+        ("MEWLITH_ASC_KEY_ID", "KEYID123"),
+        ("MEWLITH_ASC_ISSUER_ID", "issuer-1"),
     ):
         client.post(BASE + "/secrets", headers=AUTH, json={"name": name, "value": value})
     listing = client.post(BASE + "/listing", headers=AUTH, json={
@@ -252,7 +252,7 @@ def test_missing_app_record_stops_before_upload(client, tmp_path, monkeypatch):
         "privacy": "Nothing stored.",
     })
     sha = listing.json()["listing_sha256"]
-    client.post(BASE + "/approve", headers={**AUTH, "X-Automoto-Ios-Approval": "1"}, json={
+    client.post(BASE + "/approve", headers={**AUTH, "X-Mewlith-Ios-Approval": "1"}, json={
         "project": project, "confirmed": True, "screenshots_acknowledged": True, "listing_sha256": sha,
     })
     calls, http = _apple(bundle_ok=False)
@@ -284,14 +284,14 @@ def test_zip_project_and_unpublished_artifact_and_bad_anisette(client, tmp_path,
     with pytest.raises(Exception, match="not published"):
         developer_ios.fetch_artifact("darwin-tools-aarch64", tmp_path / "tool.tar.gz")
 
-    monkeypatch.setenv("AUTOMOTO_ANISETTE_URL", "https://mac-ani.jkcoxson.com")
+    monkeypatch.setenv("MEWLITH_ANISETTE_URL", "https://mac-ani.jkcoxson.com")
     with pytest.raises(Exception, match="not used"):
         developer_ios.anisette_url()
-    monkeypatch.setenv("AUTOMOTO_ANISETTE_URL", "https://ani.example.com")
+    monkeypatch.setenv("MEWLITH_ANISETTE_URL", "https://ani.example.com")
     with pytest.raises(Exception, match="this computer"):
         developer_ios.anisette_url()
 
-    argv = developer_ios.sign_argv("automoto-ios", "app.ipa", "cert.pem", "key.p8", windows=True)
+    argv = developer_ios.sign_argv("mewlith-ios", "app.ipa", "cert.pem", "key.p8", windows=True)
     assert argv[:2] == ["wsl", "-e"]
     joined = " ".join(argv)
     assert "BEGIN" not in joined and "key.p8" in joined
@@ -299,10 +299,10 @@ def test_zip_project_and_unpublished_artifact_and_bad_anisette(client, tmp_path,
 
 def test_token_aud_and_checksum_mismatch(tmp_path, monkeypatch):
     key = _pem(tmp_path)
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR", str(tmp_path / "data"))
-    monkeypatch.setenv("AUTOMOTO_ASC_KEY_PATH", str(key))
-    monkeypatch.setenv("AUTOMOTO_ASC_KEY_ID", "KEYID123")
-    monkeypatch.setenv("AUTOMOTO_ASC_ISSUER_ID", "issuer-1")
+    monkeypatch.setenv("MEWLITH_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setenv("MEWLITH_ASC_KEY_PATH", str(key))
+    monkeypatch.setenv("MEWLITH_ASC_KEY_ID", "KEYID123")
+    monkeypatch.setenv("MEWLITH_ASC_ISSUER_ID", "issuer-1")
     token = developer_ios.apple_token()
     import base64
     payload = token.split(".")[1]
@@ -311,7 +311,7 @@ def test_token_aud_and_checksum_mismatch(tmp_path, monkeypatch):
     assert claims["aud"] == "appstoreconnect-v1" and claims["iss"] == "issuer-1"
     assert key.read_text(encoding="utf-8") not in token
 
-    monkeypatch.setenv("AUTOMOTO_IOS_ARTIFACT_BASE", "https://github.com/ymmiah/AutoMotoAI/releases/download/ios-sdk-support")
+    monkeypatch.setenv("MEWLITH_IOS_ARTIFACT_BASE", "https://github.com/ymmiah/AutoMotoAI/releases/download/ios-sdk-support")
     lock = developer_ios._lockfile()
     lock["artifacts"]["darwin-tools-aarch64"]["sha256"] = "a" * 64
 

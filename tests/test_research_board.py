@@ -9,11 +9,11 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from automoto import research_board, research_comparison, research_studio, sandbox, server
+from mewlith import research_board, research_comparison, research_studio, sandbox, server
 
 BASE = "/api/research/studio/board"
 COMPARE = "/api/research/studio/compare"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 QUESTION = "What does the audited release process report about deployment security risk?"
 SOURCE_A = ("The audited release process reported that deployment security risk was "
             "reduced through an independent evidence review, with a limited local "
@@ -25,10 +25,10 @@ SOURCE_B = ("The audited release process reported that deployment security risk 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "research-board-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "private-board-workspace"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "research-board-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "private-board-workspace"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     # The board router is new in V2; the main agent wires it into server.py.
     # Tests mount it here so the board module is verified on its own.
     app = FastAPI()
@@ -318,7 +318,7 @@ def test_board_is_tenant_isolated(client, tmp_path, monkeypatch):
     assert built.status_code == 200, built.text
     rel = built.json()["path"]
     saved = sandbox.default_root() / rel
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "second-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "second-workspace"))
     assert client.get(BASE + "/list", headers=AUTH).json()["boards"] == []
     assert client.get(BASE + "/open", headers=AUTH,
                       params={"path": rel}).status_code == 404

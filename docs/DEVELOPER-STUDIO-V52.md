@@ -2,7 +2,7 @@
 
 ## User experience
 
-AutoMoto Developer Studio now uses one review-first path for both the chat-first workspace and the classic coding agent. The user opens a trusted local project, asks for a task, reviews the V50 plan, and chooses **Review & start task**. Only after a separate start confirmation does the bounded coding agent begin. The chat-first composer offers compact optional limits; the classic workbench shows the same settings and progress.
+Mewlith Developer Studio now uses one review-first path for both the chat-first workspace and the classic coding agent. The user opens a trusted local project, asks for a task, reviews the V50 plan, and chooses **Review & start task**. Only after a separate start confirmation does the bounded coding agent begin. The chat-first composer offers compact optional limits; the classic workbench shows the same settings and progress.
 
 The default budget is **8 model steps, 20 tool calls and 5 minutes**. Selectable caps are at most **12 model steps, 30 tool calls and 10 minutes**. A task reports model and tool usage and the remaining time. Stop cancels the pending task, including a waiting approval, at its next safe point. Existing per-task Keep/Undo review checkpoints remain the user's way to decide what source changes to retain.
 

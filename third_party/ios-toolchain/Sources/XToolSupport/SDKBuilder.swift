@@ -320,7 +320,7 @@ struct SDKBuilder {
     // swiftlint:disable:next function_body_length
     private func installToolset(in output: URL) async throws {
         let toolsetDir = output.appendingPathComponent("toolset")
-        let pinned = try AutomotoArtifacts.localTarball(name: "darwin-tools", arch: arch.rawValue)
+        let pinned = try MewlithArtifacts.localTarball(name: "darwin-tools", arch: arch.rawValue)
         let url = URL(fileURLWithPath: pinned)
         try await fetchTarball(
             url: url,
@@ -412,7 +412,7 @@ struct SDKBuilder {
 
             if [ -n "$missing_argument" ]; then
                 echo "ld64.lld trampoline could not process arguments." >&2
-                echo "Please file an issue on the project that ships automoto-ios" >&2
+                echo "Please file an issue on the project that ships mewlith-ios" >&2
                 echo "  Arguments: $@" >&2
                 exit 2
             fi
@@ -434,7 +434,7 @@ struct SDKBuilder {
     }
 
     private func installMacros(in output: URL) async throws {
-        let pinned = try AutomotoArtifacts.localTarball(name: "open-apple-macros", arch: arch.rawValue)
+        let pinned = try MewlithArtifacts.localTarball(name: "open-apple-macros", arch: arch.rawValue)
         let url = URL(fileURLWithPath: pinned)
         let macrosDir = output.appendingPathComponent("OpenAppleMacros")
         try await fetchTarball(

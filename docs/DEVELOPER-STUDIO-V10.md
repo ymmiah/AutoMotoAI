@@ -1,4 +1,4 @@
-# AutoMoto AI — Developer Studio V10: Bibliography & Citations
+# Mewlith — Developer Studio V10: Bibliography & Citations
 
 **Milestone:** Phase 3, V10/64 · [Notion tracker](https://app.notion.com/p/4131cc3365d681919531c8d587d39a30)
 

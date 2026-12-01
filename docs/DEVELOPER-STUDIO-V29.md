@@ -1,4 +1,4 @@
-# AutoMoto AI Developer Studio V29/64 — Scala, F# and Clojure
+# Mewlith Developer Studio V29/64 — Scala, F# and Clojure
 
 **Development-only.** V29 extends the V28 merged cumulative development branch. It does not change main, production deployment or stored user data. Approval and the existing central AutoMoto Agent remain separate.
 

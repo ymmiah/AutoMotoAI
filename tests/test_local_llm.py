@@ -3,8 +3,8 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import local_llm, planner, router, server, settings, tools
-from automoto.providers import REGISTRY
+from mewlith import local_llm, planner, router, server, settings, tools
+from mewlith.providers import REGISTRY
 
 DEAD = "127.0.0.1:9"  # nothing listens here: "Ollama isn't running"
 
@@ -121,7 +121,7 @@ def test_offline_mode_uses_only_local_ai(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
     assert [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")][0] == "gemini"
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     assert [p.id for p in router.plan_order(need_vision=False, prefer="gemini", task="general")] == ["ollama"]
     seen = []
 
@@ -138,7 +138,7 @@ def test_offline_without_local_model_explains_what_to_do(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     settings.update({"offline": True})
     assert local_llm.offline() and REGISTRY["ollama"].key() == "local"  # offline turns Ollama on
-    monkeypatch.setenv("AUTOMOTO_OLLAMA", "0")
+    monkeypatch.setenv("MEWLITH_OLLAMA", "0")
     monkeypatch.setattr(local_llm, "enabled", lambda pid: False)
     with pytest.raises(router.NoProviderError, match="Offline mode is on"):
         router.ask_turn([{"role": "user", "content": "hi"}], [], known=set(), transport=lambda *a, **k: ("x", []))
@@ -147,7 +147,7 @@ def test_offline_without_local_model_explains_what_to_do(monkeypatch):
 def test_offline_mode_removes_internet_tools(monkeypatch):
     on = tools.build()
     assert {"web_search", "fetch_url", "download_file"} <= set(on)
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "true")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "true")
     off = tools.build(extra=[tools.Tool("mcp__notion__search", "x", {"type": "object", "properties": {}}, "risky",
                                         lambda ctx, **k: "", "mcp:notion")])
     assert not (local_llm.ONLINE_TOOLS & set(off)) and "mcp__notion__search" not in off
@@ -186,7 +186,7 @@ def test_pull_reports_when_ollama_is_not_running():
 
 def test_api_local_panel_is_local_only():
     c = TestClient(server.app)
-    H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+    H = {"X-Mewlith-Token": server.SESSION_TOKEN}
     d = c.get("/api/local", headers=H).json()
     assert d["recommend"]["best"] and d["ollama"]["running"] is False and d["offline"] is False
     assert c.post("/api/local/pull", headers=H, json={"model": "bad name!"}).status_code == 400

@@ -7,11 +7,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from fastapi.testclient import TestClient
 import pytest
-from automoto import (sandbox, server, developer_sql as sql, developer_data as data,
+from mewlith import (sandbox, server, developer_sql as sql, developer_data as data,
                       studio_agent_bridge as bridge)
-from automoto.hosted import path_allowed
+from mewlith.hosted import path_allowed
 
-H={"X-AutoMoto-Token":server.SESSION_TOKEN}
+H={"X-Mewlith-Token":server.SESSION_TOKEN}
 BASE="/api/developer/studio/sql"
 DATA="/api/developer/studio/data"
 BRIDGE="/api/agent/studios"
@@ -19,11 +19,11 @@ BRIDGE="/api/agent/studios"
 
 @pytest.fixture
 def root(tmp_path,monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME",str(tmp_path/"private"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE",str(tmp_path/"workspace"))
-    monkeypatch.setenv("AUTOMOTO_DATA_DIR",str(tmp_path/"private"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT","10000")
-    monkeypatch.delenv("AUTOMOTO_MODE",raising=False)
+    monkeypatch.setenv("MEWLITH_HOME",str(tmp_path/"private"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE",str(tmp_path/"workspace"))
+    monkeypatch.setenv("MEWLITH_DATA_DIR",str(tmp_path/"private"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT","10000")
+    monkeypatch.delenv("MEWLITH_MODE",raising=False)
     base=sandbox.default_root()/"v15-database"
     base.mkdir(parents=True)
     with sqlite3.connect(base/"example.sqlite") as con:
@@ -226,7 +226,7 @@ def test_agent_workspace_must_be_trusted_developer_and_hosted_paths(root,monkeyp
 def test_studio_agent_is_readonly_even_when_user_approval_mode_is_auto(root,monkeypatch):
     # The security gate is enforced at the available tool registry, not by a
     # prompt or the callback. Global policy auto may skip the approver entirely.
-    from automoto import policy
+    from mewlith import policy
     monkeypatch.setattr(policy,"mode",lambda:"auto")
     agent=server._agent_factory(review_only=True)
     assert set(agent.tools).issubset(server.STUDIO_REVIEW_TOOLS)

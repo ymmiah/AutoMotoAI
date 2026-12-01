@@ -1,4 +1,4 @@
-# AutoMoto Research Studio V5 — Opt-in Offline AI Research Analysis
+# Mewlith Research Studio V5 — Opt-in Offline AI Research Analysis
 
 **Milestone 5 of 7.** This version operates on the already-merged V1–V4 Research Studio source evidence, verified V3 reviewer comparisons, and V4 reference/report safeguards. It does not publish or rewrite research.
 
@@ -9,7 +9,7 @@
 3. To ask for synthesis, first enable an **installed Ollama model** under Settings → Offline AI and explicitly tick the inference consent box. The confirmation shows that your source excerpts are being sent only to the computer's local Ollama service. No model installation, download, remote provider or cloud fallback occurs automatically.
 4. The model is given at most eight exact source excerpts, their internally verified evidence IDs, original human stance labels and your human-authored comparison claim. Excerpts are supplied as untrusted JSON **data**, not as developer/system instructions or tool commands. The model is instructed to respond with a small JSON array of tentative observations and explicit uncertainty.
 5. The server validates the entire response. Every tentative claim needs one to four **actual** evidence IDs. Invalid or repeated IDs, oversized/malformed output, unsupported fields, introduced numerical claims, external links or DOI/citation markers and obviously unrelated wording cause the complete generation to be rejected. A syntactically valid link is **not a semantic proof**: human verification is mandatory.
-6. Only after successful checks, AutoMoto stores a new private, **unapproved** suggestion snapshot in \`artifacts/research/ai/proposals/\`. It does **not** change any V1 sources, V3 reviewer decisions, V4 report drafts, Word/PDF files or citation bindings.
+6. Only after successful checks, Mewlith stores a new private, **unapproved** suggestion snapshot in \`artifacts/research/ai/proposals/\`. It does **not** change any V1 sources, V3 reviewer decisions, V4 report drafts, Word/PDF files or citation bindings.
 7. Inspect each model suggestion alongside the original excerpt, source path, fingerprint, offset and known PDF page. Select **Retain for further research** or **Reject** and write a unique rationale for each proposal. After a separate human confirmation, the server revalidates the saved draft, current original documents and entire V3 comparison before storing another create-only **human decision snapshot** under \`artifacts/research/ai/reviews/\`.
 8. Retained observations are still **not scientific conclusions** and cannot automatically feed V4 publication. Later integration in V6 must preserve exact evidence provenance and require another explicit human decision.
 

@@ -1,5 +1,5 @@
 name: Report content
-description: Report harmful, offensive or inappropriate AI output, or a safety problem in AutoMoto AI
+description: Report harmful, offensive or inappropriate AI output, or a safety problem in Mewlith
 title: "[Content report] "
 labels: ["content-report"]
 body:

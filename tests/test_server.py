@@ -6,8 +6,8 @@ import os
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import __version__, agent, desktop, router, server
-from automoto.providers import REGISTRY
+from mewlith import __version__, agent, desktop, router, server
+from mewlith.providers import REGISTRY
 
 
 @pytest.fixture(autouse=True)
@@ -15,7 +15,7 @@ def env(monkeypatch, tmp_path):
     for p in REGISTRY.values():
         for k in p.env_keys:
             monkeypatch.delenv(k, raising=False)
-    monkeypatch.setenv("AUTOMOTO_WORKDIR", str(tmp_path))
+    monkeypatch.setenv("MEWLITH_WORKDIR", str(tmp_path))
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
 
 
@@ -24,7 +24,7 @@ def client():
     return TestClient(server.app)
 
 
-H = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 def test_index_needs_launch_link_and_never_shows_token(client):
@@ -109,7 +109,7 @@ def test_small_upload_still_works(client):
 
 
 def test_upload_name_exhaustion_returns_409_not_overwrite(client):
-    from automoto import sandbox
+    from mewlith import sandbox
 
     uploads = sandbox.default_root() / "uploads"
     uploads.mkdir(parents=True, exist_ok=True)
@@ -127,7 +127,7 @@ def test_upload_name_exhaustion_returns_409_not_overwrite(client):
 
 
 def test_files_listing_skips_dangling_symlink(client):
-    from automoto import sandbox
+    from mewlith import sandbox
 
     root = sandbox.default_root()
     (root / "real.txt").write_text("hi")

@@ -13,13 +13,13 @@ from docx import Document
 from fastapi.testclient import TestClient
 from pptx import Presentation
 
-from automoto import (
+from mewlith import (
     document_workspace, office, research_discovery, sandbox, server,
 )
-from automoto.hosted import path_allowed
+from mewlith.hosted import path_allowed
 
 BASE = "/api/research/studio/publish"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 QUESTION = "What did the audited release study say about deployment risk?"
 A = ("The audited release study reported lower deployment risk after signed "
      "build checks. This was a limited case study and no external causal "
@@ -31,10 +31,10 @@ B = ("The audited release study reported unresolved deployment risk after "
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "publishing-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "research-workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "publishing-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "research-workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     return TestClient(server.app)
 
 
@@ -163,7 +163,7 @@ def test_prepare_exposes_pinned_source_and_saved_doi_identity_without_network(cl
     body, sources, _, _ = _fixture(client)
     monkeypatch.setattr(urllib.request, "urlopen", lambda *a, **kw:
                         pytest.fail("V4 must not request external sources"))
-    from automoto import netguard
+    from mewlith import netguard
     monkeypatch.setattr(netguard, "request", lambda *a, **kw:
                         pytest.fail("V4 must not query external scholarly registries"))
     before = {p.relative_to(sandbox.default_root()).as_posix(): _sha(p)
@@ -375,7 +375,7 @@ def test_malformed_author_sections_and_citation_injection_refused(client):
 def test_tenant_workspace_privacy(client, tmp_path, monkeypatch):
     body, _, _, _ = _fixture(client)
     original = sandbox.default_root() / body["comparison_path"]
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "other-tenants"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "other-tenants"))
     response = _post(client, "/prepare", {"comparison_path": body["comparison_path"]})
     assert response.status_code == 404
     assert original.is_file()
@@ -534,7 +534,7 @@ def test_licence_present_removes_warning(client):
 
 
 def test_figure_logo_declaration_in_preflight_and_guard_rejects_payload(client):
-    from automoto import research_publishing
+    from mewlith import research_publishing
     body, _, _, _ = _fixture(client)
     data = _post(client, "/preflight", body).json()
     assert data["figures_present"] is False
@@ -550,7 +550,7 @@ def test_figure_logo_declaration_in_preflight_and_guard_rejects_payload(client):
 
 
 def test_confidence_text_only_shows_well_formed_values():
-    from automoto import research_publishing
+    from mewlith import research_publishing
     assert research_publishing._confidence_text(
         {"confidence": 0.82, "confidence_band": "high"}) == "Confidence: 0.82 (high)"
     assert research_publishing._confidence_text(

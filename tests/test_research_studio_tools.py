@@ -1,12 +1,12 @@
 """Research Studio tools pin local sources and stay offline-safe."""
 
-from automoto import hosted, research_comparison, research_discovery, research_publishing, sandbox, tools as tools_mod
-from automoto.research_studio_tools import (
+from mewlith import hosted, research_comparison, research_discovery, research_publishing, sandbox, tools as tools_mod
+from mewlith.research_studio_tools import (
     research_bibliography, research_compare_prepare, research_discovery_save_source,
     research_discovery_search, research_plan_create, research_plan_list, research_query,
     research_save, research_verify_doi,
 )
-from automoto.tools import ToolContext, ToolFailed
+from mewlith.tools import ToolContext, ToolFailed
 
 CTX = ToolContext()
 
@@ -17,7 +17,7 @@ def test_registered_levels_and_offline_filter(monkeypatch):
     assert tools["research_save"].level == "risky"
     assert tools["research_verify_doi"].level == "safe"
     assert "research_query" in hosted.hosted_tools()
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     offline = tools_mod.build()
     assert "research_verify_doi" not in offline and "research_query" in offline
 
@@ -27,7 +27,7 @@ def test_query_and_save_call_the_studio(monkeypatch):
     notes.parent.mkdir(parents=True, exist_ok=True)
     notes.write_text("# Meeting notes\n\n- Ship the beta on Friday\n- Yasin owns the release\n", encoding="utf-8")
     seen = {}
-    from automoto import research_studio
+    from mewlith import research_studio
     real = research_studio.query_project
 
     def wrap(body, request):
@@ -71,7 +71,7 @@ def test_new_tool_levels_hosted_and_offline_filter(monkeypatch):
     for name in ("research_plan_create", "research_plan_list", "research_discovery_search",
                  "research_discovery_save_source", "research_compare_prepare", "research_bibliography"):
         assert name in hosted.hosted_tools()
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     offline = tools_mod.build()
     assert "research_discovery_search" not in offline
     assert "research_discovery_save_source" not in offline

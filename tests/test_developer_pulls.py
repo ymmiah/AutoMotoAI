@@ -4,7 +4,7 @@ A fake github.com / gitlab.com API answers sign-in, branches, pull/merge request
 Actions jobs, commit statuses, pipelines, jobs and job logs, with failure injection (401, 403, 422, 5xx,
 rate limit, missing GitLab api scope). Remote text carries prompt-injection strings, escape codes,
 markup and even the token itself; every test checks it comes back cleaned and that the token never
-reaches an answer, the audit file or the logs. Nothing in AutoMoto can merge: no merge call is ever made."""
+reaches an answer, the audit file or the logs. Nothing in Mewlith can merge: no merge call is ever made."""
 from __future__ import annotations
 
 import json
@@ -18,13 +18,13 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_pulls as pulls
-from automoto import developer_remote as remote
-from automoto import git_auth, redaction, sandbox, server
+from mewlith import developer_pulls as pulls
+from mewlith import developer_remote as remote
+from mewlith import git_auth, redaction, sandbox, server
 from tests.gitutil import run_git
 
 pytestmark = pytest.mark.skipif(shutil.which("git") is None, reason="git not installed")
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 API = "/api/developer/studio/remote/review"
 # Distinct from the other test files' tokens, so the global redaction state never overlaps.
 GH_FINE = "github_pat_11PRPRPRP0" + "Zq7Wm3Xc9Vb2Nl5Kj8Hg4Fd1Sa6Po0Iu3Yt7Re2Wq9Ml4Kn8Jb1Hv5Gc3Fx7Dz2Sy6Ar0Ep4Tw8Ug1Ih5Oj9"
@@ -182,8 +182,8 @@ class FakeAPI:
 @pytest.fixture
 def world(tmp_path, monkeypatch, caplog):
     caplog.set_level(logging.DEBUG)
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     # An empty home: a developer's own ~/.gitconfig (name, email, signing) must not change the results.
     home = tmp_path / "home"
     home.mkdir()
@@ -197,7 +197,7 @@ def world(tmp_path, monkeypatch, caplog):
     w = type("W", (), {})()
     w.client, w.api, w.caplog = TestClient(server.app), api, caplog
     yield w
-    assert not api.merge_calls(), "AutoMoto must never merge"
+    assert not api.merge_calls(), "Mewlith must never merge"
     git_auth._session.clear()
     pulls._PREVIEWS.clear()
     for t in (GH_FINE, GH_CLASSIC, GL_PAT):
@@ -235,7 +235,7 @@ def get(w, route, root, **params):
 
 
 def all_text(w, *extra):
-    data = Path(os.environ["AUTOMOTO_DATA_DIR"])
+    data = Path(os.environ["MEWLITH_DATA_DIR"])
     blob = [p.read_bytes().decode("latin-1") for p in data.rglob("*") if p.is_file()]
     return "\n".join(blob + [w.caplog.text, *extra])
 
@@ -526,7 +526,7 @@ def test_api_needs_session_and_trusted_project(world):
 
 
 def test_no_merge_code_anywhere():
-    src = (Path(__file__).resolve().parents[1] / "automoto" / "developer_pulls.py").read_text(encoding="utf-8")
+    src = (Path(__file__).resolve().parents[1] / "mewlith" / "developer_pulls.py").read_text(encoding="utf-8")
     code = "\n".join(l for l in src.splitlines() if not l.strip().startswith("#"))
     assert "/merge\"" not in code and "/merge'" not in code and "PUT" not in code
     assert not any(r.path.endswith("/merge") for r in pulls.router.routes)
@@ -534,10 +534,10 @@ def test_no_merge_code_anywhere():
 
 
 def test_ui_shows_remote_text_as_plain_text():
-    js = (Path(__file__).resolve().parents[1] / "automoto" / "web" / "static" / "developer-pulls.js").read_text(encoding="utf-8")
+    js = (Path(__file__).resolve().parents[1] / "mewlith" / "web" / "static" / "developer-pulls.js").read_text(encoding="utf-8")
     code = "\n".join(l for l in js.splitlines() if not l.strip().startswith("//"))
     assert "innerHTML" not in code and "insertAdjacentHTML" not in code and "eval(" not in code
     assert "localStorage" not in code and "sessionStorage" not in code
     assert 'class="dsb-check' in code or '"dsb-check t-"' in code, "reuses the Run my app ring card"
-    studio = (Path(__file__).resolve().parents[1] / "automoto" / "web" / "static" / "developer-studio.js").read_text(encoding="utf-8")
+    studio = (Path(__file__).resolve().parents[1] / "mewlith" / "web" / "static" / "developer-studio.js").read_text(encoding="utf-8")
     assert 'id="dsReviewRoot"' in studio and "mountDeveloperPulls" in studio

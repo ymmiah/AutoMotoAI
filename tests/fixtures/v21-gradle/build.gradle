@@ -1,7 +1,7 @@
 plugins {
     id 'java'
 }
-group = 'example.automoto'
+group = 'example.mewlith'
 version = '1.0.0'
 java {
     sourceCompatibility = JavaVersion.VERSION_21

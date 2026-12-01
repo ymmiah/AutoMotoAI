@@ -7,10 +7,10 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import document_ai, research_ai, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import document_ai, research_ai, sandbox, server
+from mewlith.hosted import path_allowed
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/research/studio/handoff"
 QUESTION = "What do the independent source audits say about deployment security?"
 A = ("Independent deployment audit findings reported reduced security exposure "
@@ -25,10 +25,10 @@ def sha(data: bytes) -> str:
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "v6-home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "v6-workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "v6-home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "v6-workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     return TestClient(server.app)
 
 
@@ -218,7 +218,7 @@ def test_private_paths_and_tenant_isolation(client, monkeypatch, tmp_path):
         response = client.get(BASE + "/open", headers=AUTH, params={"path": bad})
         assert response.status_code == 403, response.text
     old_root = sandbox.default_root()
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "different-private-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "different-private-workspace"))
     assert client.get(BASE + "/sources", headers=AUTH).json()["comparisons"] == []
     assert client.get(BASE + "/list", headers=AUTH).json()["handoffs"] == []
     assert client.get(BASE + "/open", headers=AUTH,

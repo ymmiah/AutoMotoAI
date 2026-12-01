@@ -23,11 +23,11 @@ def test_release_desktop_engine_and_rust_lock_versions():
     assert json.loads(_read("apps/desktop/package-lock.json"))["version"] == app
     assert json.loads(_read("apps/desktop/package-lock.json"))["packages"][""]["version"] == app
     assert _toml_version("apps/desktop/src-tauri/Cargo.toml") == app
-    assert re.search(r'\[\[package\]\]\s+name = "automoto-desktop"\s+version = "' +
+    assert re.search(r'\[\[package\]\]\s+name = "mewlith-desktop"\s+version = "' +
                      re.escape(app) + '"', _read("apps/desktop/src-tauri/Cargo.lock"))
     engine = app.replace("-beta.", "b")
     assert _toml_version("pyproject.toml") == engine
-    assert _toml_version("automoto/__init__.py", "__version__") == engine
+    assert _toml_version("mewlith/__init__.py", "__version__") == engine
 
 
 def test_vs_code_manifest_keeps_valid_extension_version_and_beta_asset_name():

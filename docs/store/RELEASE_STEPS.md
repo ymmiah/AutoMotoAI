@@ -12,23 +12,23 @@ MSIX package version: `5.6.99.0` (stable slot, higher than `5.6.0-beta.N` which 
 ## 1. Confirm the pull request is green
 
 Open the pull request into `main`. Wait until **Windows app** has finished.
-Download the artifact named **`automoto-ai-msstore`**.
+Download the artifact named **`mewlith-msstore`**.
 
 Inside it you should find:
 
-- `AutoMoto-AI-5.6.0-Windows-x64.msixupload` — this is the file Partner Center accepts
-- `AutoMoto-AI-5.6.0-Windows-x64.msix` — the unpacked package, for your own check
+- `Mewlith-5.6.0-Windows-x64.msixupload` — this is the file Partner Center accepts
+- `Mewlith-5.6.0-Windows-x64.msix` — the unpacked package, for your own check
 - `SHA256SUMS.txt`
 
 Check the hash in PowerShell before you upload:
 
 ```powershell
-Get-FileHash .\AutoMoto-AI-5.6.0-Windows-x64.msixupload -Algorithm SHA256
+Get-FileHash .\Mewlith-5.6.0-Windows-x64.msixupload -Algorithm SHA256
 ```
 
 Compare it with the line for that file in `SHA256SUMS.txt`.
 
-The workflow also uploads **`automoto-ai-windows`** (the `.exe` and `.msi` installers). Those
+The workflow also uploads **`mewlith-windows`** (the `.exe` and `.msi` installers). Those
 are for GitHub, not for Partner Center.
 
 If the package was built without the repository variables, its identity is a placeholder and
@@ -38,7 +38,7 @@ Partner Center → your app → Product identity:
 - `MSSTORE_IDENTITY_NAME` = `ymmiah.AutoMotoAI`
 - `MSSTORE_PUBLISHER` = the `CN=...` string on that page
 - `MSSTORE_PUBLISHER_DISPLAY_NAME` = `Yasin Mohammed Miah`
-- `MSSTORE_DISPLAY_NAME` = `AutoMoto AI`
+- `MSSTORE_DISPLAY_NAME` = `Mewlith`
 
 Re-run the Windows app workflow after those variables are set if the artifact still shows the
 placeholder publisher.
@@ -46,7 +46,7 @@ placeholder publisher.
 ## 2. Partner Center
 
 1. Sign in at <https://partner.microsoft.com/dashboard/apps-and-games/overview>.
-2. Open **AutoMoto AI**. The URL contains the Store ID `9N9J7FLSSFG8`.
+2. Open **Mewlith**. The URL contains the Store ID `9N9J7FLSSFG8`.
 3. If a submission is already in progress, finish or delete that draft first. Partner Center
    allows one open submission.
 4. Click **Update** (or **Start submission** if this is the first package for this identity).
@@ -54,7 +54,7 @@ placeholder publisher.
 6. Remove any older package that uses the same version `5.6.99.0` if one is already there.
    A new upload must be strictly higher than the newest package already published. `5.6.99.0`
    is higher than every `5.6.0-beta.N` package (`5.6.1.0` through `5.6.98.0`).
-7. Upload **`AutoMoto-AI-5.6.0-Windows-x64.msixupload`**. Do not upload the loose `.msix`.
+7. Upload **`Mewlith-5.6.0-Windows-x64.msixupload`**. Do not upload the loose `.msix`.
 8. Set the availability to the markets you want. Leave device family as Desktop.
 9. Open **Properties**. Category: Productivity. This app is a desktop app. Privacy policy URL:
    `https://github.com/ymmiah/AutoMotoAI/blob/main/docs/PRIVACY.md`.

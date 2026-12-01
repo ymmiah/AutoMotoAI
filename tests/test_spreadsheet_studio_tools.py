@@ -2,9 +2,9 @@
 
 import json
 
-from automoto import commercial_documents, hosted, sandbox, tools as tools_mod
-from automoto.spreadsheet_studio_tools import invoice_pdf, spreadsheet_calculate, spreadsheet_export
-from automoto.tools import ToolContext
+from mewlith import commercial_documents, hosted, sandbox, tools as tools_mod
+from mewlith.spreadsheet_studio_tools import invoice_pdf, spreadsheet_calculate, spreadsheet_export
+from mewlith.tools import ToolContext
 
 CTX = ToolContext()
 BOOK = {"name": "March totals", "calculation_mode": "formulas", "sheets": [{
@@ -21,19 +21,19 @@ def test_registered_levels_hosted_and_offline(monkeypatch):
     assert tools["finance_export"].level == "risky"
     names = hosted.hosted_tools()
     assert "invoice_pdf" in names and "spreadsheet_ai_review" not in names
-    monkeypatch.setenv("AUTOMOTO_OFFLINE", "1")
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     assert "spreadsheet_export" in tools_mod.build()
 
 
 def test_calculate_and_export_call_the_studio(monkeypatch):
     seen = {}
-    real = __import__("automoto.spreadsheet_workspace", fromlist=["export_spreadsheet"]).export_spreadsheet
+    real = __import__("mewlith.spreadsheet_workspace", fromlist=["export_spreadsheet"]).export_spreadsheet
 
     def wrap(body, request):
         seen["mode"] = body.calculation_mode
         return real(body, request)
 
-    monkeypatch.setattr("automoto.spreadsheet_workspace.export_spreadsheet", wrap)
+    monkeypatch.setattr("mewlith.spreadsheet_workspace.export_spreadsheet", wrap)
     calc = spreadsheet_calculate(CTX, BOOK)
     assert "800" in calc or "Budget" in calc
     out = spreadsheet_export(CTX, BOOK, "xlsx")

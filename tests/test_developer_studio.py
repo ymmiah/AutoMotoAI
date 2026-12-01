@@ -7,18 +7,18 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_studio, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import developer_studio, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/developer/studio"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root()
     repo = root / "projects" / "example"
     (repo / "src").mkdir(parents=True)
@@ -115,7 +115,7 @@ def test_external_root_requires_existing_settings_allowlist(client, tmp_path, mo
     outside = tmp_path / "allowed"
     outside.mkdir()
     assert http.post(BASE + "/open", headers=AUTH, json={"project": str(outside)}).status_code == 403
-    monkeypatch.setenv("AUTOMOTO_ALLOWED_ROOTS", str(outside))
+    monkeypatch.setenv("MEWLITH_ALLOWED_ROOTS", str(outside))
     response = http.post(BASE + "/open", headers=AUTH, json={"project": str(outside)})
     assert response.status_code == 200, response.text
     assert response.json()["read_only"] is True

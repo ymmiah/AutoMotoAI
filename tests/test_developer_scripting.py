@@ -8,20 +8,20 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import developer_scripting as scripting
-from automoto import sandbox, server
+from mewlith import developer_scripting as scripting
+from mewlith import sandbox, server
 
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 BASE = "/api/developer/studio/scripting"
 FIXTURE = Path(__file__).parent / "fixtures" / "v27-scripting"
 
 
 @pytest.fixture
 def project(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "workspace"))
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "workspace"))
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
     root = sandbox.default_root() / "v27-scripting"
     shutil.copytree(FIXTURE, root)
     return TestClient(server.app), root
@@ -111,7 +111,7 @@ def test_untrusted_and_hosted_requests_are_denied(project, monkeypatch):
     assert client.get(BASE + "/inspect", params={"project": str(root)}).status_code in (401, 403)
     if shutil.which("ruby"):
         assert run(client, root, "version", "ruby").status_code == 403
-    monkeypatch.setenv("AUTOMOTO_MODE", "multiuser")
+    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
     assert inspect(client, root).status_code in (401, 403, 404)
 
 
@@ -187,7 +187,7 @@ def test_package_lock_requirement_never_runs_unpinned_dependencies(project):
 
 
 def test_real_language_versions_syntax_and_canonical_tests(project):
-    if os.environ.get("AUTOMOTO_V27_REAL") != "1":
+    if os.environ.get("MEWLITH_V27_REAL") != "1":
         pytest.skip("Real interpreters execute only in dedicated CI with installed toolchains.")
     client, root = project
     trust(client, root)
@@ -202,7 +202,7 @@ def test_real_language_versions_syntax_and_canonical_tests(project):
         ("groovyc", "groovy_compile", "src/V27Sample.groovy",
          "groovy_test", "test/FixtureTest.groovy", "V27_GROOVY_FIXTURE_PASS"),
     ]
-    enabled = set(filter(None, os.environ.get("AUTOMOTO_V27_TOOLS", "ruby,lua,perl,groovy").split(",")))
+    enabled = set(filter(None, os.environ.get("MEWLITH_V27_TOOLS", "ruby,lua,perl,groovy").split(",")))
     for tool, syntask, source, testtask, testsource, marker in choices:
         family = {"luac": "lua", "groovyc": "groovy"}.get(tool, tool)
         if family not in enabled:
@@ -223,11 +223,11 @@ def test_real_language_versions_syntax_and_canonical_tests(project):
 
 
 def test_real_version_queries_report_installed_toolchains(project):
-    if os.environ.get("AUTOMOTO_V27_REAL") != "1":
+    if os.environ.get("MEWLITH_V27_REAL") != "1":
         pytest.skip("Dedicated installed-tool CI only.")
     client, root = project
     trust(client, root)
-    enabled = set(filter(None, os.environ.get("AUTOMOTO_V27_TOOLS", "ruby,lua,perl,groovy").split(",")))
+    enabled = set(filter(None, os.environ.get("MEWLITH_V27_TOOLS", "ruby,lua,perl,groovy").split(",")))
     for name in enabled:
         result = run(client, root, "version", name)
         assert result.status_code == 200, (name, result.text)

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from automoto import sandbox, tools, wordpress
-from automoto.archives import ArchiveError
+from mewlith import sandbox, tools, wordpress
+from mewlith.archives import ArchiveError
 
 HAS_PHP = bool(shutil.which("php"))
 
@@ -253,7 +253,7 @@ def test_package_folder_excludes_dev_files(ws):
 
 
 def test_wp_policy(ws):
-    from automoto import policy
+    from mewlith import policy
 
     assert policy.classify("wp_validate", "safe", {"path": "a.zip"})[0] == "safe"
     assert policy.classify("wp_package", "risky", {"src": "a", "out": "b.zip"})[0] == "risky"

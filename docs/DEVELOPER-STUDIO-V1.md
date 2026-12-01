@@ -8,7 +8,7 @@ The [Notion master plan](https://app.notion.com/p/4131cc3365d68198acf2e795f20bb6
 
 - Dedicated Developer Studio page and navigation, scoped responsive styling and source preview.
 - Authenticated, local-only API under `/api/developer/studio`. Hosted deployments remain default-deny and the navigation item is hidden in hosted mode.
-- Project choice is restricted to AutoMoto's private workspace or folders already authorised in **Settings → Files** / `AUTOMOTO_ALLOWED_ROOTS`. A typed arbitrary filesystem path does not provide access.
+- Project choice is restricted to Mewlith's private workspace or folders already authorised in **Settings → Files** / `MEWLITH_ALLOWED_ROOTS`. A typed arbitrary filesystem path does not provide access.
 - Explicit project opening, recent-project list, trust and revoke-trust actions. Trust records include canonical directory path and filesystem identity, stored locally with owner-only permissions and atomic replacement.
 - Bounded read-only directory listing and UTF-8 source previews (128 KiB). The UI displays text through `textContent`, not executable HTML. Each preview includes SHA-256 of the returned bytes.
 - Excludes common secret files, credential directories, version-control internals, generated dependency directories and symbolic links. Rejects traversal, absolute paths outside the root, unapproved roots, junctions and ordinary file-type mismatches.
@@ -17,9 +17,9 @@ The [Notion master plan](https://app.notion.com/p/4131cc3365d68198acf2e795f20bb6
 
 ## User workflow
 
-1. Start AutoMoto locally with the normal authenticated launch link.
+1. Start Mewlith locally with the normal authenticated launch link.
 2. Open **Developer Studio** from the navigation.
-3. Select the AutoMoto workspace or an approved location. To work on an external repository, add its containing directory to **Settings → Files** first.
+3. Select the Mewlith workspace or an approved location. To work on an external repository, add its containing directory to **Settings → Files** first.
 4. Choose a project directory and select **Open project**. It starts as a restricted, read-only workspace.
 5. Browse folders, inspect a UTF-8 text file and review its exact path and SHA-256 fingerprint. Large, binary or non-UTF-8 files are rejected without running anything.
 6. Optionally select **Trust this project** and confirm the separate prompt. This records a preference for future development milestones only; V1 remains read-only. The same control can revoke trust.
@@ -41,7 +41,7 @@ Project root and relative-path inputs are independently revalidated on every req
 
 - The existing sandbox's allowed-root and sensitive-path checks remain authoritative. Hosted mode cannot access V1 routes.
 - V1 refuses symlinked/junction paths; it does not follow directory links, install dependencies, fetch repositories or run project hooks.
-- The only local writes are private trust/recent metadata in AutoMoto's home. Project source files are never changed.
+- The only local writes are private trust/recent metadata in Mewlith's home. Project source files are never changed.
 - No source content is sent to an AI provider, cloud service or external connector.
 - Preview size is 128 KiB, UTF-8 only. Editor encoding support, broader source indexing, large-file handling and advanced project controls arrive in later milestones.
 - Filesystem race hardening remains an explicit follow-up for any future mutating operations. V1 supplies no mutating project API; do not reuse its preview routine as a trusted write primitive.

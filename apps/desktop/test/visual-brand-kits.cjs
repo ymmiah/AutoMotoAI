@@ -4,7 +4,7 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 (async () => {
   const code = readFileSync(path.resolve(__dirname,
-    '../../../automoto/web/static/visual-studio-brands.js'), 'utf8');
+    '../../../mewlith/web/static/visual-studio-brands.js'), 'utf8');
   const brand = await import('data:text/javascript;base64,' + Buffer.from(code).toString('base64'));
   const colours = {background:'#F8F9F7',ink:'#172638',muted:'#526476',
     accent:'#246D83',card:'#FFFFFF',border:'#DCE5E9',

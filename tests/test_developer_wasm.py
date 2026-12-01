@@ -5,19 +5,19 @@ import shutil
 
 import pytest
 from fastapi.testclient import TestClient
-from automoto import developer_wasm, sandbox, server
+from mewlith import developer_wasm, sandbox, server
 
-AUTH={"X-AutoMoto-Token":server.SESSION_TOKEN}
+AUTH={"X-Mewlith-Token":server.SESSION_TOKEN}
 URL="/api/developer/studio/wasm/inspect"
 
 @pytest.fixture
 def project(tmp_path,monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME",str(tmp_path/"home"))
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE",str(tmp_path/"workspace"))
+    monkeypatch.setenv("MEWLITH_HOME",str(tmp_path/"home"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE",str(tmp_path/"workspace"))
     root=sandbox.default_root()/"v33-wasm"
     root.mkdir(parents=True)
     (root/"main.wat").write_text('(module (func (export "answer") (result i32) i32.const 42))')
-    (root/"interface.wit").write_text("package automoto:v33;\nworld demo { export answer: func() -> u32; }")
+    (root/"interface.wit").write_text("package mewlith:v33;\nworld demo { export answer: func() -> u32; }")
     (root/"module.wasm").write_bytes(b"\0asm\x01\x00\x00\x00")
     (root/"component.wasm").write_bytes(b"\0asm\x0d\x00\x00\x00")
     (root/"broken.wasm").write_bytes(b"notwasm")

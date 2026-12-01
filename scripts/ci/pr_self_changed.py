@@ -3,7 +3,7 @@
 
 Non-pull_request events (push to main, schedule, workflow_dispatch) always
 qualify. A pull request qualifies only when it touches one of the
-version-specific path patterns. Shared files such as automoto/server.py or
+version-specific path patterns. Shared files such as mewlith/server.py or
 developer-studio.js are deliberately excluded from those patterns so that a
 new Developer Studio version does not re-queue every older version's macOS
 jobs. Ubuntu jobs still run because the workflow-level path filters include
@@ -64,7 +64,7 @@ def fetch_pr_files(repo: str, number: int, token: str) -> List[str]:
     )
     headers = {
         "Accept": "application/vnd.github+json",
-        "User-Agent": "automoto-ci-pr-self-changed",
+        "User-Agent": "mewlith-ci-pr-self-changed",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     if token:

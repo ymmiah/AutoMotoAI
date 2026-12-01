@@ -1,4 +1,4 @@
-# AutoMoto AI — Invoice & Spreadsheet Intelligence V8
+# Mewlith — Invoice & Spreadsheet Intelligence V8
 
 **Final implementation milestone (8 of 8), subject to acceptance.** V8 adds offline backup/recovery and transparent release-readiness checks, building on the existing V1–V7 spreadsheet, invoice, financial and workflow features. Completing a version milestone does **not** automatically make the product production-certified, legally compliant or ready for Microsoft Store publication.
 
@@ -26,7 +26,7 @@ Open Invoices & Spreadsheets > Recovery & readiness. The release centre is priva
 
 ### Identity, permissions and privacy
 
-All routes use existing AutoMoto request authentication, CSRF/origin protection, hosted routing allowlist and request throttling. In hosted mode, operations are limited to the caller's own tenant workspace and do not cross account boundaries.
+All routes use existing Mewlith request authentication, CSRF/origin protection, hosted routing allowlist and request throttling. In hosted mode, operations are limited to the caller's own tenant workspace and do not cross account boundaries.
 
 The release centre never sends model prompts, financial documents, passwords, emails or archive contents to cloud services. It cannot post payments, issue invoices, alter source books, promote archived review decisions into the live workflow database, change roles or publish software.
 
@@ -71,9 +71,9 @@ V8 implements release assurance tooling, **not a signed final release**. The man
 
 ## Recovery operator runbook
 
-1. From the original working AutoMoto installation, select Recovery & readiness and create/verify an archive.
+1. From the original working Mewlith installation, select Recovery & readiness and create/verify an archive.
 2. Download it and preserve its SHA-256 in a separate trusted record. Protect the ZIP with encrypted offline/off-device storage.
-3. For a recovery rehearsal within the same AutoMoto workspace, select the archive, verify, and choose non-destructive restore. Confirm the new saved records appear, open representative files and verify their content.
-4. For a different-machine disaster recovery, copy the securely stored archive to a trusted location and provision a clean, separately configured AutoMoto workspace; **V8 does not yet expose arbitrary ZIP upload or automatic cross-device import**. Assisted manual migration must be reviewed and separately validated.
+3. For a recovery rehearsal within the same Mewlith workspace, select the archive, verify, and choose non-destructive restore. Confirm the new saved records appear, open representative files and verify their content.
+4. For a different-machine disaster recovery, copy the securely stored archive to a trusted location and provision a clean, separately configured Mewlith workspace; **V8 does not yet expose arbitrary ZIP upload or automatic cross-device import**. Assisted manual migration must be reviewed and separately validated.
 5. If the V7 live review database is damaged, preserve the original and archived evidence before taking action. V8 does not silently promote archived approval events. Rebuild any review-state history only through a separately approved, documented restoration procedure.
 6. When any verification fails, do not attempt to override checks by editing ZIP contents or hashes. Preserve evidence, investigate and use a verified earlier backup.

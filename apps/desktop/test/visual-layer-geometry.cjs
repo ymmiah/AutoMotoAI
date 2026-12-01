@@ -5,7 +5,7 @@ const {readFileSync} = require('node:fs');
 const path = require('node:path');
 
 (async () => {
-  const source = readFileSync(path.resolve(__dirname, '../../../automoto/web/static/visual-studio-layers.js'), 'utf8');
+  const source = readFileSync(path.resolve(__dirname, '../../../mewlith/web/static/visual-studio-layers.js'), 'utf8');
   const layer = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
   const spec = (elements) => ({width:800,height:500,layout:'canvas',elements:structuredClone(elements)});
   const item = (x,y,w=80,h=60,other={})=>({type:'rect',x,y,w,h,fill:'#FFFFFF',...other});

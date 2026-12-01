@@ -7,11 +7,11 @@ import json
 import pytest
 from fastapi.testclient import TestClient
 
-from automoto import document_research, sandbox, server
-from automoto.hosted import path_allowed
+from mewlith import document_research, sandbox, server
+from mewlith.hosted import path_allowed
 
 BASE = "/api/research/studio"
-AUTH = {"X-AutoMoto-Token": server.SESSION_TOKEN}
+AUTH = {"X-Mewlith-Token": server.SESSION_TOKEN}
 TEXT = (
     "The verified local project audit recorded 42 inspected documents and a "
     "documented review budget of GBP 120000 for the 2026 reporting period. "
@@ -22,9 +22,9 @@ TEXT = (
 
 @pytest.fixture
 def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("AUTOMOTO_HOME", str(tmp_path / "research-home"))
-    monkeypatch.delenv("AUTOMOTO_MODE", raising=False)
-    monkeypatch.setenv("AUTOMOTO_RATE_LIMIT", "10000")
+    monkeypatch.setenv("MEWLITH_HOME", str(tmp_path / "research-home"))
+    monkeypatch.delenv("MEWLITH_MODE", raising=False)
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "10000")
     return TestClient(server.app)
 
 
@@ -198,7 +198,7 @@ def test_research_is_tenant_workspace_scoped(client, tmp_path, monkeypatch):
     assert initial.status_code == 200, initial.text
     initial_path = initial.json()["path"]
     saved = sandbox.default_root() / initial_path
-    monkeypatch.setenv("AUTOMOTO_WORKSPACE", str(tmp_path / "second-workspace"))
+    monkeypatch.setenv("MEWLITH_WORKSPACE", str(tmp_path / "second-workspace"))
     other = client.get(BASE + "/list", headers=AUTH)
     assert other.status_code == 200
     assert other.json()["projects"] == []

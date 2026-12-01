@@ -4,7 +4,7 @@ const {readFileSync}=require("node:fs");
 const path=require("node:path");
 (async()=>{
   const source=readFileSync(path.resolve(__dirname,
-    "../../../automoto/web/static/document-ai-review.js"),"utf8");
+    "../../../mewlith/web/static/document-ai-review.js"),"utf8");
   const {editableReviewRequest,applyReviewedProposal,supportedEvidence,REVIEW_LIMIT}=
     await import("data:text/javascript;base64,"+Buffer.from(source).toString("base64"));
   const markdown="# Report\n\nThis sentences has a error.\n\nFurther details are unchanged.";

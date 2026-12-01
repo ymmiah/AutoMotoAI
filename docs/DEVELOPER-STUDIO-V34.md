@@ -12,7 +12,7 @@ V34 improves the existing V33 VS Code-inspired workbench without removing the fi
 
 ## Critical V33 task lifecycle fix
 
-The real AutoMoto task API reports terminal success as `done`, not `completed`. V34 recognises both, returns to **Waiting for next prompt**, clears busy state and allows the next task. Failed API starts preserve the original prompt instead of losing user input. Conversation history is scoped to the selected workspace; changing projects creates a new conversation. Monitoring retries are bounded and report loss of connection without silently claiming success.
+The real Mewlith task API reports terminal success as `done`, not `completed`. V34 recognises both, returns to **Waiting for next prompt**, clears busy state and allows the next task. Failed API starts preserve the original prompt instead of losing user input. Conversation history is scoped to the selected workspace; changing projects creates a new conversation. Monitoring retries are bounded and report loss of connection without silently claiming success.
 
 ## Verification and limits
 

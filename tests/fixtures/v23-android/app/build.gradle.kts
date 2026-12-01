@@ -3,10 +3,10 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 android {
-    namespace = "com.automoto.v23"
+    namespace = "com.mewlith.v23"
     compileSdk = 35
     defaultConfig {
-        applicationId = "com.automoto.v23"
+        applicationId = "com.mewlith.v23"
         minSdk = 24
         targetSdk = 35
         versionCode = 1
