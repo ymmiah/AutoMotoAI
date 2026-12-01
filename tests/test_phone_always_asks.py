@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import pytest
 
-from automoto import phone_studio_tools, policy
+from mewlith import phone_studio_tools, policy
 
 ACTIONS = sorted(policy.ALWAYS_ASK)
 
@@ -17,7 +17,7 @@ def test_every_risky_phone_tool_is_in_always_ask():
 @pytest.mark.parametrize("tainted", [False, True])
 def test_auto_mode_and_auto_approve_list_still_ask(monkeypatch, tool, tainted):
     monkeypatch.setattr(policy, "mode", lambda: "auto")
-    monkeypatch.setattr(policy, "_csv", lambda name: set(ACTIONS) if name == "AUTOMOTO_AUTO_APPROVE" else set())
+    monkeypatch.setattr(policy, "_csv", lambda name: set(ACTIONS) if name == "MEWLITH_AUTO_APPROVE" else set())
     decision = policy.decide(tool, "risky", {}, tainted=tainted)
     assert decision.action == policy.ASK
     assert "phone actions always ask" in decision.reason
@@ -40,7 +40,7 @@ def test_readonly_and_block_list_still_refuse(monkeypatch, tool):
     monkeypatch.setattr(policy, "mode", lambda: "readonly")
     assert policy.decide(tool, "risky", {}).action == policy.DENY
     monkeypatch.setattr(policy, "mode", lambda: "auto")
-    monkeypatch.setattr(policy, "_csv", lambda name: {tool} if name == "AUTOMOTO_BLOCK_TOOLS" else set())
+    monkeypatch.setattr(policy, "_csv", lambda name: {tool} if name == "MEWLITH_BLOCK_TOOLS" else set())
     assert policy.decide(tool, "risky", {}).action == policy.DENY
 
 
