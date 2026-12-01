@@ -190,7 +190,7 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 
 | Platform | Status |
 |---|---|
-| **Windows 10/11** (64-bit) | Current stable app, version **5.6.1**. Recommended from the Microsoft Store; GitHub `.exe` / `.msi` also published. |
+| **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.6.0** (`.exe` / `.msi`); **5.6.1** is on `main` and not yet released on GitHub. |
 | **VS Code** | Extension on the [v5.6.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
 | **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
