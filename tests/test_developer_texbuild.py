@@ -240,7 +240,12 @@ def test_snapshot_unsaved_buffer_without_modifying_project(project):
 def test_bounded_process_failure_and_cleanup(project,monkeypatch,mode,expected):
     client,root,_,fake,exe,sha=project
     trust(client,root)
-    monkeypatch.setattr(tex,"MAX_RUN_SECONDS",0.25)
+    # Only the timeout case needs a short deadline. Flood must keep a generous
+    # budget so the 64 KiB log cap trips first, even when starting the
+    # interpreter is slow (macOS CI runners). A shared 0.25s deadline made
+    # flood report timeout before the 100KB write had been read.
+    if mode == "timeout":
+        monkeypatch.setattr(tex, "MAX_RUN_SECONDS", 0.25)
     monkeypatch.setattr(tex,"_command",lambda engine,executable,main,out:
                         [executable,"-u",str(fake),mode,str(out),main])
     r=build(client,root,exe,sha)
