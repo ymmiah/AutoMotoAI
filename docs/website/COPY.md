@@ -112,18 +112,15 @@ Why: running projects, Git and sharing to GitHub (V41–V54) are on `main` but n
 
 > Current: *In development. Let the agent test apps on Android phones and iPhones, with your approval before every action.*
 
-Why: today you turn phone control on once for one phone, and the agent can act for 30 minutes
-(`GRANT_SECONDS` in `automoto/developer_phone.py`). Batch C adds an *Ask before every action* setting.
+Why: this is true in the default Ask mode. Every tap, typed word, scroll, key press and app launch is an approval-gated
+tool (`automoto/phone_studio_tools.py`). The draft PR "every phone action asks first" closes the one gap: in
+Auto-approve mode, an action sent before the agent read the screen could skip the question. The wording can stay;
+this version adds what people also need to know.
 
-**Replace with (now):**
+**Replace with:**
 
 > **In development.** Let AutoMoto test apps on Android phones and iPhones. You turn it on for one phone at a time,
-> access ends after 30 minutes, and every action is logged.
-
-**After batch C is released:**
-
-> **In development.** Let AutoMoto test apps on Android phones and iPhones. By default it asks you before every tap,
-> swipe or typed word, and every action is logged.
+> access ends after 30 minutes, AutoMoto asks before every tap or typed word, and every action is logged.
 
 ### Control from anywhere
 
