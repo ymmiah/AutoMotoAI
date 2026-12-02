@@ -131,11 +131,15 @@ def test_agent_with_conversation_saves_assistant(c, monkeypatch):
 def test_settings_validation_and_never_keys():
     assert settings.load()["theme"] == "midnight"
     for bad in ({"api_key": "x"}, {"nim_token": "x"}, {"theme": "pink"}, {"theme": "dark"}, {"accent": "red"},
+                {"layout": "sideways"}, {"layout": "wide"},
                 {"approval_mode": "yolo"}, {"provider_order": ["nope"]}, {"surprise": 1}):
         with pytest.raises(settings.SettingsError):
             settings.update(bad)
     out = settings.update({"theme": "cloud", "accent": "#112233", "provider_order": ["groq", "nim"]})
     assert out["theme"] == "cloud" and settings.load()["provider_order"] == ["groq", "nim"]
+    out = settings.update({"layout": "workbench"})
+    assert out["layout"] == "workbench" and settings.load()["layout"] == "workbench"
+    assert settings.load()["theme"] == "cloud"  # layout save keeps the rest
     assert "key" not in settings.path().read_text().lower().replace("keys are", "")
 
 
@@ -148,6 +152,27 @@ def test_settings_api_and_approval_override(c, monkeypatch):
     assert c.put("/api/settings", headers=H, json={"openai_api_key": "sk-x"}).status_code == 400
     c.put("/api/settings", headers=H, json={"approval_mode": None})
     assert policy.mode() == "ask"
+
+
+def test_layout_setting_api_and_appearance(c):
+    # Server: layout is a validated setting like theme; invalid values are refused.
+    assert c.get("/api/settings", headers=H).json()["layout"] == "centred"
+    r = c.put("/api/settings", headers=H, json={"layout": "workbench"})
+    assert r.status_code == 200 and r.json()["layout"] == "workbench"
+    assert c.get("/api/settings", headers=H).json()["layout"] == "workbench"
+    assert c.put("/api/settings", headers=H, json={"layout": "sideways"}).status_code == 400
+    assert c.put("/api/settings", headers=H, json={"layout": "centred"}).status_code == 200
+    # Client: the Appearance panel has a Layout seg, applying a layout sets
+    # data-layout and persists it, and the workbench rail + hero styles exist.
+    js = c.get("/static/app.js").text
+    assert 'id="layoutSeg"' in js and "applyLayout" in js
+    assert 'localStorage.setItem("mewlith_layout"' in js and "document.documentElement.dataset.layout" in js
+    assert '"Layout: centred"' in js and '"Layout: workbench"' in js
+    assert "workbench-rail" in js and "drawWorkbenchRail" in js and "hero-suggest" in js
+    css = c.get("/static/app.css").text
+    assert ".workbench-rail" in css and 'html[data-layout="workbench"]' in css
+    assert ".hero-suggest" in css and ".chat--hero .composer" in css
+    assert "@media (max-width: 1100px)" in css
 
 
 def test_provider_order_changes_plan(monkeypatch):
