@@ -16,6 +16,8 @@ const data = mkdtempSync(path.join(tmpdir(), 'mewlith-intro-'));
 const token = randomBytes(32).toString('hex');
 const port = 8881, base = `http://127.0.0.1:${port}`;
 const whatsNew = JSON.parse(readFileSync(path.join(root, 'mewlith/web/static/whats-new.json'), 'utf8'));
+const versionKey = (v) => String(v || '').replace(/-beta\./, 'b').replace(/\+.*$/, '');
+const displayVersion = (v) => String(v || '').replace(/(\d+\.\d+\.\d+)b(\d+)/, '$1-beta.$2');
 const server = spawn(process.env.PYTHON || 'python', ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], {
   cwd: root,
   env: { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000' },
@@ -107,12 +109,12 @@ const step = (s) => console.log(`intro: ${s}`);
   await intro.waitFor();
   assert.equal(await intro.getAttribute('data-kind'), 'update');
   const version = await page.evaluate(() => document.querySelector('meta[name="mewlith-version"]').content);
-  assert.equal((await page.locator('.mi-ver').textContent()).replace(/\s+/g, ' ').trim(), `Version ${version}`);
+  assert.equal((await page.locator('.mi-ver').textContent()).replace(/\s+/g, ' ').trim(), `Version ${displayVersion(version)}`);
   await page.mouse.click(300, 300);
   const tour = page.locator('.wn');
   await tour.waitFor();
   await page.waitForFunction(() => !document.querySelector('.mi-intro')); // the tour is its own dialog
-  const expected = [...whatsNew.releases.filter((r) => r.version === 'unreleased' || r.version === version)].flatMap((r) => r.cards);
+  const expected = [...whatsNew.releases.filter((r) => r.version === 'unreleased' || versionKey(r.version) === versionKey(version))].flatMap((r) => r.cards);
   assert.ok(expected.length > 0);
   assert.equal(await page.locator('.wn-card').count(), expected.length);
   assert.equal(await tour.getAttribute('role'), 'dialog');
