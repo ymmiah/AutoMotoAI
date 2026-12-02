@@ -39,3 +39,5 @@ The synthesis lives in `mewlith/web/static/intro.js` (`scheduleSting`) on the in
 ## Credit
 
 Yasin Mohammed Miah. Homepage: <https://mewlith.com>. Source: <https://github.com/ymmiah/AutoMotoAI>.
+
+This folder also lists the source SVGs next to the new `png/` and `sound/` exports.
