@@ -19,7 +19,10 @@ from pydantic import BaseModel, Field
 from PIL import Image
 
 from mewlith import sandbox, tenancy
-from mewlith.visual_foundation import THEMES, VisualError, compile_scene
+from mewlith.visual_foundation import ICONS, THEMES, VisualError, compile_scene
+from mewlith.visual_fonts import FONTS
+from mewlith.visual_templates import (
+    SIZE_PRESETS, list_templates, save_user_template, template_spec)
 from mewlith.visual_renderer import raster, quality, repair_text_fitting, sequence_stages
 from mewlith.visual_art_tools import visual_create
 from mewlith.visual_projects import image_project, save_project, mode as output_mode_check
@@ -40,6 +43,12 @@ class ExportIn(DesignIn):
     format: str = Field("png", max_length=8)
     animation: dict[str, Any] | None = None
     output_mode: str = Field("flat", max_length=8)
+    # Phase 4.1 export quality (contracts §4). Defaults keep today's behaviour:
+    # 1x, 96 dpi, opaque, flattened raster PDF.
+    scale: int = Field(1, ge=1, le=3)
+    dpi: int = Field(96, ge=96, le=300)
+    transparent: bool = False
+    pdf_vector: bool = False
 
 
 class ImportIn(BaseModel):
@@ -158,10 +167,61 @@ def _write_design(name: str, spec: dict[str, Any]) -> str:
 @router.get("/presets")
 def presets(request: Request):
     _auth(request)
+    from mewlith.visual_foundation import ICONS
     return {"themes": list(THEMES), "layouts": ["workflow", "cards", "hero", "canvas"],
-            "output_modes": ["flat","layered"],
+            "output_modes": ["flat", "layered"],
             "formats": sorted(FORMATS), "animation_effects": ["flow", "pulse", "float", "reveal", "sequence", "keyframes"],
-            "size_limits": {"width": [640, 1920], "height": [400, 1080], "gif_pixels": 1_000_000}}
+            # Phase 4.1: canvas height extended to 1920 for the social-story
+            # and flyer presets (see visual_foundation bounds).
+            "size_limits": {"width": [640, 1920], "height": [400, 1920], "gif_pixels": 1_000_000},
+            "fonts": [{"id": font_id, "label": entry["label"],
+                       "svg_family": entry["svg_family"],
+                       "pptx_family": entry["pptx_family"]}
+                      for font_id, entry in FONTS.items()],
+            # Palettes are served, not hardcoded in the editor: the server's
+            # six tones per theme win over the editor's old three.
+            "palettes": {name: dict(tokens) for name, tokens in THEMES.items()},
+            "templates": list_templates(),
+            "size_presets": list(SIZE_PRESETS.values()),
+            "icons": sorted(ICONS),
+            "export_options": {"scales": [1, 2, 3], "dpis": [96, 150, 300],
+                               "transparent_png": True, "vector_pdf": True}}
+
+
+class TemplateSaveIn(BaseModel):
+    name: str = Field(..., min_length=1, max_length=80)
+    spec: dict[str, Any]
+
+
+@router.get("/templates")
+def templates(request: Request):
+    """Template library metadata (built-ins plus saved user templates)."""
+    _auth(request)
+    return {"templates": list_templates(),
+            "size_presets": list(SIZE_PRESETS.values())}
+
+
+@router.get("/templates/{template_id}")
+def template(request: Request, template_id: str,
+             theme: str = "illustrated-workflow"):
+    """Build the design spec for one template in the requested theme."""
+    _auth(request)
+    try:
+        spec = template_spec(template_id, theme)
+    except (VisualError, ValueError) as exc:
+        raise HTTPException(422, str(exc)[:1000]) from None
+    return {"id": template_id, "theme": theme, "spec": spec}
+
+
+@router.post("/templates/save")
+def save_template(body: TemplateSaveIn, request: Request):
+    """Save the current design as a reusable user template."""
+    _auth(request)
+    try:
+        template_id = save_user_template(body.name, body.spec)
+    except (VisualError, ValueError) as exc:
+        raise HTTPException(422, str(exc)[:1000]) from None
+    return {"id": template_id, "message": "Template saved"}
 
 
 @router.post("/preview")
@@ -429,6 +489,14 @@ def export(body: ExportIn, request: Request):
     fmt = body.format.lower()
     if fmt not in FORMATS:
         raise HTTPException(422, "unsupported export format")
+    if body.scale not in {1, 2, 3}:
+        raise HTTPException(422, "export scale must be 1, 2 or 3")
+    if body.dpi not in {96, 150, 300}:
+        raise HTTPException(422, "export DPI must be 96, 150 or 300")
+    if body.transparent and fmt != "png":
+        raise HTTPException(422, "transparent export is PNG only")
+    if body.pdf_vector and fmt != "pdf":
+        raise HTTPException(422, "vector PDF is PDF only")
     _compiled(body.spec)
     try: output_mode_check(body.output_mode)
     except VisualError as exc: raise HTTPException(422,str(exc)) from None
@@ -438,7 +506,9 @@ def export(body: ExportIn, request: Request):
     target.parent.mkdir(parents=True, exist_ok=True)
     try:
         message = visual_create(ToolContext(), str(target), body.spec, body.animation,
-                                output_mode=body.output_mode)
+                                output_mode=body.output_mode, scale=body.scale,
+                                dpi=body.dpi, transparent=body.transparent,
+                                pdf_vector=body.pdf_vector)
     except (ToolFailed, VisualError, OSError, ValueError) as exc:
         raise HTTPException(422, str(exc)[:1200]) from None
     sidecar = target.with_name(target.name + ".visual.json")
@@ -457,4 +527,6 @@ def export(body: ExportIn, request: Request):
     return {"path": target.relative_to(_root()).as_posix(),
             "manifest": sidecar.relative_to(_root()).as_posix(),
             "draft": draft, "output_mode": body.output_mode, "format": fmt,
+            "export_options": {"scale": body.scale, "dpi": body.dpi,
+                               "transparent": body.transparent, "pdf_vector": body.pdf_vector},
             "message": message}

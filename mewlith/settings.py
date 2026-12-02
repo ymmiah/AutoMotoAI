@@ -29,7 +29,7 @@ from typing import Any
 from mewlith import home
 
 _LOCK = threading.Lock()
-DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": "#8B5CF6", "default_mode": "agent",
+DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": "#7C3AED", "default_mode": "agent",
                             "approval_mode": None, "provider_order": [], "allowed_roots": [],
                             "offline": False, "local_model": None, "gguf_model": None, "auto_memory": True}
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
@@ -37,6 +37,37 @@ SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
 
 class SettingsError(ValueError):
     pass
+
+
+def _relative_luminance(hex_colour: str) -> float:
+    """WCAG relative luminance of a #rrggbb colour."""
+    rgb = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    lin = [c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4 for c in rgb]
+    return 0.2126 * lin[0] + 0.7152 * lin[1] + 0.0722 * lin[2]
+
+
+def contrast_ratio(a: str, b: str) -> float:
+    """WCAG contrast ratio between two #rrggbb colours."""
+    la, lb = _relative_luminance(a), _relative_luminance(b)
+    hi, lo = max(la, lb), min(la, lb)
+    return (hi + 0.05) / (lo + 0.05)
+
+
+def on_accent(accent: str) -> str:
+    """Text colour for an accent: black or white, whichever reads at >= 4.5:1.
+
+    An accent the server accepts always has one side at >= 4.5:1 (see
+    validate); this picks the higher-contrast side.
+    """
+    white = contrast_ratio(accent, "#FFFFFF")
+    black = contrast_ratio(accent, "#000000")
+    return "#FFFFFF" if white >= black else "#000000"
+
+
+def accent_readable(accent: str) -> bool:
+    """True when the accent can carry readable text against black or white."""
+    return (contrast_ratio(accent, "#FFFFFF") >= 4.5
+            or contrast_ratio(accent, "#000000") >= 4.5)
 
 
 def path() -> Path:
@@ -78,8 +109,13 @@ def validate(patch: dict[str, Any]) -> dict[str, Any]:
             raise SettingsError("theme must be midnight, cloud, violet or system")
         if k == "layout" and v not in ("centred", "workbench"):
             raise SettingsError("layout must be centred or workbench")
-        if k == "accent" and not (isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)):
-            raise SettingsError("accent must be a #rrggbb colour")
+        if k == "accent":
+            if not (isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)):
+                raise SettingsError("accent must be a #rrggbb colour")
+            if not accent_readable(v):
+                raise SettingsError(
+                    "accent must carry readable text: its contrast against black or white "
+                    "must be at least 4.5:1")
         if k == "default_mode" and v not in ("agent", "chat"):
             raise SettingsError("default_mode must be agent or chat")
         if k == "approval_mode" and v not in (None, "ask", "auto", "readonly"):

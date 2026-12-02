@@ -1,6 +1,6 @@
 # Mewlith Visual Studio v10 — Advanced keyframe motion
 
-**Development-only milestone.** Microsoft Store publication remains paused until the wider Mewlith roadmap is completed and approved.
+**Status:** shipped in `main`.
 
 ## What v10 delivers
 

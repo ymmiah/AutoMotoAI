@@ -28,7 +28,8 @@ def visual_presets(ctx:ToolContext) -> str:
             "The renderer uses native drawing; AI artwork still requires an installed image model.")
 
 def visual_create(ctx:ToolContext,path:str,spec:Any,animation:dict|None=None,
-                  output_mode:str="flat") -> str:
+                  output_mode:str="flat",scale:int=1,dpi:int=96,
+                  transparent:bool=False,pdf_vector:bool=False) -> str:
     from mewlith.visual_projects import mode
     mode(output_mode)
     out=sandbox.resolve(path,allow_outside=True)
@@ -68,7 +69,8 @@ def visual_create(ctx:ToolContext,path:str,spec:Any,animation:dict|None=None,
                                 {"effect":"flow","frames":20,"duration_ms":110,"loop":0}}
         except (VisualError,OSError,ValueError) as exc: raise ToolFailed(str(exc)) from None
     try:
-        render(scenes[0],out,scenes=scenes,animation=animation or spec.get("animation"))
+        render(scenes[0],out,scenes=scenes,animation=animation or spec.get("animation"),
+               scale=scale,dpi=dpi,transparent=transparent,pdf_vector=pdf_vector)
     except (VisualError,OSError,ValueError,ImportError) as exc:
         raise ToolFailed(str(exc)) from None
     project=None
@@ -88,6 +90,8 @@ def visual_create(ctx:ToolContext,path:str,spec:Any,animation:dict|None=None,
         "dimensions":[{"width":s["width"],"height":s["height"]} for s in scenes],
         "original_assets":names,
         "output_mode":output_mode,
+        "export_options":{"scale":scale,"dpi":dpi,"transparent":transparent,
+                          "pdf_vector":pdf_vector},
         "editable_project":project,
         "text_fitting_repairs":[s.get("text_repairs",[]) for s in scenes],
         "output_sha256":sha256(out.read_bytes()).hexdigest(),

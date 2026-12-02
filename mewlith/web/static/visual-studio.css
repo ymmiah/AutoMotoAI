@@ -197,3 +197,12 @@
 @media(max-width:650px){.vs-motion-fields{grid-template-columns:repeat(2,minmax(0,1fr));}
  .vs-motion-track-head label{flex:1 1 100%;}
  .vs-motion-track-head select{width:100%;}}
+
+/* Phase 4.1: template library, size presets, font picker and illustrations. */
+.vs-toolbar #vsTemplate { max-width: 220px; }
+.vs-toolbar #vsSize { max-width: 190px; }
+.vs-toolbar #vsTemplateName { min-width: 140px; }
+.vs-fields select[data-key="font"] { font-size: 13px; }
+@media (max-width: 900px) {
+  .vs-toolbar #vsTemplate, .vs-toolbar #vsSize { max-width: none; }
+}

@@ -1,7 +1,9 @@
 """v5.1 GUI back end: conversations, settings, skills/routines editing and static assets."""
 
 import json
+import re
 import time
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -141,6 +143,74 @@ def test_settings_validation_and_never_keys():
     assert out["layout"] == "workbench" and settings.load()["layout"] == "workbench"
     assert settings.load()["theme"] == "cloud"  # layout save keeps the rest
     assert "key" not in settings.path().read_text().lower().replace("keys are", "")
+
+
+# -- Phase 4.0 theme / contrast (G2, G7, G19) --------------------------------------
+def _theme_blocks(css: str) -> dict[str, dict[str, str]]:
+    blocks: dict[str, dict[str, str]] = {}
+    for m in re.finditer(r'\[data-theme="(\w+)"\] \{(.*?)\}', css, re.S):
+        blocks[m.group(1)] = dict(re.findall(r"--([\w-]+):\s*(#[0-9A-Fa-f]{6})", m.group(2)))
+    return blocks
+
+
+def test_accent_on_accent_always_reads():
+    # The server accepts an accent only when black or white text reads on it
+    # at >= 4.5:1; on_accent() picks that side. White on the old default
+    # #8B5CF6 was 4.23:1, so it now resolves to black text instead.
+    assert settings.on_accent("#8B5CF6") == "#000000"
+    assert settings.on_accent("#7C3AED") == "#FFFFFF"
+    assert settings.DEFAULTS["accent"] == "#7C3AED"
+    assert settings.contrast_ratio("#FFFFFF", settings.DEFAULTS["accent"]) >= 4.5
+    for accent in ("#8B5CF6", "#7C3AED", "#777777", "#ffb020", "#22d3ee", "#ff5d5d",
+                   "#000000", "#FFFFFF", "#A78BFA"):
+        assert settings.accent_readable(accent)
+        assert settings.contrast_ratio(accent, settings.on_accent(accent)) >= 4.5
+
+
+def test_theme_tokens_meet_wcag_contrast():
+    root = Path(__file__).resolve().parents[1]
+    css = (root / "mewlith" / "web" / "static" / "app.css").read_text()
+    shell = (root / "mewlith" / "web" / "static" / "shell.css").read_text()
+    # G7: theme blocks live in app.css only; shell.css keeps just its :root.
+    assert "[data-theme" not in shell
+    blocks = _theme_blocks(css)
+    assert set(blocks) == {"midnight", "cloud", "violet"}
+    for name, tokens in blocks.items():
+        # --rail moved here from shell.css (G7); every block defines it.
+        assert tokens["rail"]
+        # Small text tokens must read on every surface they sit on.
+        for surface in ("bg", "bg2", "panel", "panel2"):
+            assert settings.contrast_ratio(tokens["faint"], tokens[surface]) >= 4.5, (
+                f"{name} --faint on --{surface}")
+            assert settings.contrast_ratio(tokens["dim"], tokens[surface]) >= 4.5, (
+                f"{name} --dim on --{surface}")
+            assert settings.contrast_ratio(tokens["ok"], tokens[surface]) >= 4.5, (
+                f"{name} --ok on --{surface}")
+        # The theme's own --on-accent must read on its --accent (G2).
+        assert settings.contrast_ratio(tokens["on-accent"], tokens["accent"]) >= 4.5, name
+    # The four audit failures, fixed: Cloud --faint / --ok, Midnight --faint,
+    # and white on the default accent.
+    assert settings.contrast_ratio(blocks["cloud"]["faint"], blocks["cloud"]["bg"]) >= 4.5
+    assert settings.contrast_ratio(blocks["cloud"]["ok"], blocks["cloud"]["bg"]) >= 4.5
+    assert settings.contrast_ratio(blocks["midnight"]["faint"], blocks["midnight"]["panel"]) >= 4.5
+    assert settings.contrast_ratio("#FFFFFF", settings.DEFAULTS["accent"]) >= 4.5
+
+
+def test_theme_css_has_no_duplicate_top_level_selectors():
+    root = Path(__file__).resolve().parents[1]
+    css = (root / "mewlith" / "web" / "static" / "app.css").read_text()
+    # G7: the collapsed override pairs are each defined once now.
+    for selector in (".sidebar", ".side-head", ".btn.sm", ".topbar", ".hero",
+                     ".composer", ".approve.done"):
+        assert len(re.findall(rf"(?m)^{re.escape(selector)} \{{", css)) == 1, selector
+
+
+def test_index_defaults_to_a_real_theme():
+    root = Path(__file__).resolve().parents[1]
+    html = (root / "mewlith" / "web" / "index.html").read_text()
+    # G19: index.html must not ship data-theme="dark" (no such CSS block).
+    assert 'data-theme="dark"' not in html
+    assert 'data-theme="midnight"' in html
 
 
 def test_settings_api_and_approval_override(c, monkeypatch):

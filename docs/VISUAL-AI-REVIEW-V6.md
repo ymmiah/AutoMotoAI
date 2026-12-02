@@ -1,6 +1,6 @@
 # Visual Studio v6 — local vision-model design review
 
-**Status:** source feature branch, not a published Microsoft Store update.
+**Status:** shipped in `main`.
 
 ## What is new
 

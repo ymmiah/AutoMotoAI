@@ -159,17 +159,52 @@ installCopyButtons(document.body);
 // Theme names are midnight | cloud | violet | system. dataset.theme always holds
 // the resolved name (midnight/cloud/violet); "system" is stored, never applied.
 // Legacy stored values ("dark"/"light") resolve to midnight/cloud.
+//
+// Single source of truth: resolution and accent contrast live in theme-boot.js
+// (window.MewlithTheme) and are used here, never re-implemented. The fallbacks
+// below only run if theme-boot.js failed to load at all.
+// Server wins: GET /api/settings is the source of truth; localStorage
+// (mewlith_theme / mewlith_accent) is a cache only, refreshed from the server
+// on boot (see boot()) and after a successful save (see cacheTheme).
+const ThemeUtil = window.MewlithTheme || null;
+function resolveTheme(stored) {
+  if (ThemeUtil) return ThemeUtil.resolveTheme(stored);
+  if (stored === "cloud" || stored === "light") return "cloud";
+  if (stored === "violet") return "violet";
+  if (stored === "system") return matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "cloud";
+  return "midnight";
+}
+function resolveLayout(stored) {
+  if (ThemeUtil) return ThemeUtil.resolveLayout(stored);
+  return stored === "workbench" ? "workbench" : "centred";
+}
+function onAccentFor(accent) {
+  if (ThemeUtil) return ThemeUtil.onAccentFor(accent);
+  return "#FFFFFF";
+}
+// Applies the theme visually only. It never writes localStorage: the cache is
+// written by cacheTheme(), after the server has accepted the value (or, on
+// boot, from the server values themselves). A failed server save therefore
+// never leaves a stale value in the cache.
 function applyTheme(theme, accent) {
-  const resolved = theme === "system"
-    ? (matchMedia("(prefers-color-scheme: dark)").matches ? "midnight" : "cloud")
-    : (theme === "cloud" || theme === "violet" ? theme : "midnight");
+  const resolved = resolveTheme(theme);
   document.documentElement.dataset.theme = resolved;
-  $("#hljsTheme").href = `/static/vendor/hljs-${resolved === "cloud" ? "light" : "dark"}.css`;
-  localStorage.setItem("mewlith_theme", theme);
-  if (accent) { document.documentElement.style.setProperty("--accent", accent); localStorage.setItem("mewlith_accent", accent); }
+  const hljs = $("#hljsTheme");
+  if (hljs) hljs.href = `/static/vendor/hljs-${resolved === "cloud" ? "light" : "dark"}.css`;
+  if (accent) document.documentElement.style.setProperty("--accent", accent);
+  const effective = (accent || document.documentElement.style.getPropertyValue("--accent")
+    || getComputedStyle(document.documentElement).getPropertyValue("--accent") || "").trim();
+  if (effective) document.documentElement.style.setProperty("--on-accent", onAccentFor(effective));
+}
+function cacheTheme(theme, accent) {
+  if (theme) localStorage.setItem("mewlith_theme", theme);
+  if (accent) localStorage.setItem("mewlith_accent", accent);
+}
+function cacheLayout(layout) {
+  localStorage.setItem("mewlith_layout", resolveLayout(layout));
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-  if ((localStorage.getItem("mewlith_theme") || "midnight") === "system") applyTheme("system");
+  if ((state.settings?.theme || localStorage.getItem("mewlith_theme") || "midnight") === "system") applyTheme("system");
 });
 async function saveSetting(patch) {
   try { state.settings = await api("/api/settings", patch, "PUT"); return true; }
@@ -180,24 +215,35 @@ async function saveSetting(patch) {
 // Layout names are centred | workbench. dataset.layout holds the applied name;
 // "centred" is the default and keeps the current single-column home. Workbench
 // adds a right rail on the home view; on narrow screens it degrades to centred.
-function applyLayout(layout, persist = true) {
-  const name = layout === "workbench" ? "workbench" : "centred";
+// With persist=false this writes nothing anywhere: no localStorage, no server
+// save. With persist=true the cache is written only after the server save
+// succeeds, so a failed save never leaves a stale cached layout behind.
+async function applyLayout(layout, persist = true) {
+  const name = resolveLayout(layout);
   document.documentElement.dataset.layout = name;
-  localStorage.setItem("mewlith_layout", name);
-  if (persist) saveSetting({ layout: name });
+  if (persist && await saveSetting({ layout: name })) cacheLayout(name);
   syncWorkbenchRail();
 }
 const currentLayout = () => document.documentElement.dataset.layout || localStorage.getItem("mewlith_layout") || "centred";
+// Below 1100px the rail is hidden by CSS, so there is nothing to draw and no
+// reason to fetch /api/tasks for it (Phase 4.1, G4).
+const railNarrow = () => matchMedia("(max-width: 1100px)").matches;
 function syncWorkbenchRail() {
   const rail = $("#workbenchRail");
-  if (!document.querySelector(".hero")) { rail?.remove(); return; }
-  if (currentLayout() === "workbench" && !rail) {
-    $(".chat")?.insertAdjacentHTML("beforeend", '<aside class="workbench-rail" id="workbenchRail" aria-label="Workbench"></aside>');
-    drawWorkbenchRail();
-  } else if (currentLayout() !== "workbench") {
+  const chat = $(".chat");
+  // Phase 4.1 (G4): the rail belongs to every chat view, not just the home
+  // hero — a conversation is where the user spends most of their time.
+  if (currentLayout() !== "workbench" || !chat || railNarrow()) {
     rail?.remove();
+    return;
+  }
+  if (!rail) {
+    chat.insertAdjacentHTML("beforeend", '<aside class="workbench-rail" id="workbenchRail" aria-label="Workbench"></aside>');
+    drawWorkbenchRail();
   }
 }
+// Crossing the 1100px breakpoint shows or hides the rail without a reload.
+matchMedia("(max-width: 1100px)").addEventListener("change", syncWorkbenchRail);
 
 // ---------------------------------------------------------------- providers
 async function refreshStatus() {
@@ -338,6 +384,32 @@ $("#closeSide").onclick = closeSidebarMobile;
 $("#scrim").onclick = closeSidebarMobile;
 $("#toggleInfo").onclick = () => shell.togglePanel();
 $("#closeInfo").onclick = () => shell.togglePanel(false);
+// Phase 4.1 (G17): scrim + outside-click dismissal for the info-panel overlay
+// at 761-1100px, where .info is a fixed overlay. The scrim is created lazily
+// so no markup change is needed; it mirrors the sidebar #scrim pattern.
+let infoScrim = null;
+function syncInfoScrim() {
+  const panel = $("#info");
+  if (!panel) return;
+  const overlay = !panel.hidden && window.innerWidth <= 1100;
+  if (!overlay) { if (infoScrim) infoScrim.hidden = true; return; }
+  if (!infoScrim) {
+    infoScrim = document.createElement("div");
+    infoScrim.className = "info-scrim";
+    infoScrim.hidden = true;
+    infoScrim.setAttribute("aria-hidden", "true");
+    infoScrim.addEventListener("click", () => shell.togglePanel(false));
+    document.body.appendChild(infoScrim);
+  }
+  infoScrim.hidden = false;
+}
+if (window.MutationObserver && $("#info")) {
+  new MutationObserver(syncInfoScrim).observe($("#info"), { attributes: true, attributeFilter: ["hidden"] });
+}
+window.addEventListener("resize", syncInfoScrim);
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#info") && !$("#info").hidden && window.innerWidth <= 1100) shell.togglePanel(false);
+});
 $("#newChat").onclick = () => newChat();
 let developerLeaveApproved = false;
 function newChat() {
@@ -447,6 +519,7 @@ const WB_STUDIOS = [
 const WB_LIVE = (t) => ["running", "waiting_approval", "queued"].includes(t.status) ? 0 : 1;
 async function drawWorkbenchRail(tasks) {
   const rail = $("#workbenchRail"); if (!rail) return;
+  if (railNarrow()) return; // Hidden rail: never fetch /api/tasks for it.
   if (!tasks) { try { tasks = (await api("/api/tasks")).tasks; } catch { tasks = []; } }
   const waiting = tasks.filter((t) => t.status === "waiting_approval" && t.pending?.id);
   const recent = tasks.slice().sort((a, b) => WB_LIVE(a) - WB_LIVE(b) || (b.created || 0) - (a.created || 0)).slice(0, 4);
@@ -535,7 +608,7 @@ function renderChat(conv) {
         </div>
       </form>
       <div class="footer-note"><a href="#/files">Browse files</a> · <a href="#/memory">Saved memory</a> · ${BRAND_SHORT} can make mistakes. Risky actions always ask you first.</div>
-    </div></div>${isHero && currentLayout() === "workbench" ? '<aside class="workbench-rail" id="workbenchRail" aria-label="Workbench"></aside>' : ""}</div>`;
+    </div></div>${isHero && currentLayout() === "workbench" && !railNarrow() ? '<aside class="workbench-rail" id="workbenchRail" aria-label="Workbench"></aside>' : ""}</div>`;
   const thread = $("#thread");
   if (isHero) {
     const ready = state.providers.filter((p) => p.configured).length;
@@ -571,6 +644,7 @@ function renderChat(conv) {
   renderAttachments();
   scrollDown(true);
   if (!mobile()) $("#composerInput").focus();
+  syncWorkbenchRail(); // Re-rendering #view destroys the rail; restore it in-thread.
 }
 let followChat = true;
 let chatResizeObserver = null;
@@ -616,6 +690,7 @@ function clearHero() {
   $(".hero")?.remove();
   $("#workbenchRail")?.remove();
   $(".chat")?.classList.remove("chat--hero");
+  syncWorkbenchRail(); // First message sent: the rail returns beside the thread.
 }
 function ensureThread() {
   clearHero();
@@ -1668,20 +1743,22 @@ PAGES.files = async () => {
   }
 };
 
-const ACCENTS = ["#8B5CF6", "#A78BFA", "#4da3ff", "#ff7ab6", "#ffb020", "#ff5d5d", "#22d3ee"];
+const ACCENTS = ["#7C3AED", "#A78BFA", "#4da3ff", "#ff7ab6", "#ffb020", "#ff5d5d", "#22d3ee"];
 PAGES.settings = async () => {
   const shellAt = performance.now();
   const s = state.settings || {
     approval_mode: "", default_mode: state.mode || "agent", effective_approval_mode: "ask",
-    theme: localStorage.getItem("mewlith_theme") || "midnight",
-    layout: localStorage.getItem("mewlith_layout") || "centred",
-    accent: localStorage.getItem("mewlith_accent") || "#8B5CF6",
+    theme: s.theme || localStorage.getItem("mewlith_theme") || "midnight",
+    layout: s.layout || localStorage.getItem("mewlith_layout") || "centred",
+    accent: s.accent || localStorage.getItem("mewlith_accent") || "#7C3AED",
     allowed_roots: [], provider_order: [], offline: false,
   };
   const st = { providers: state.providers || [] };
-  const theme = localStorage.getItem("mewlith_theme") || s.theme || "midnight";
-  const layout = localStorage.getItem("mewlith_layout") || s.layout || "centred";
-  const accent = localStorage.getItem("mewlith_accent") || s.accent;
+  // Server wins: the settings object above is GET /api/settings; the cache
+  // only fills a gap the server did not answer.
+  const theme = s.theme || localStorage.getItem("mewlith_theme") || "midnight";
+  const layout = s.layout || localStorage.getItem("mewlith_layout") || "centred";
+  const accent = s.accent || localStorage.getItem("mewlith_accent");
   const k = keys();
   const mod = isMac ? "⌘" : "Ctrl";
   page("Settings", "Saved on this computer. Keys you paste in Providers last for this tab only.", `
@@ -1790,17 +1867,39 @@ PAGES.settings = async () => {
   $("#themeSeg").onclick = async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     $$("#themeSeg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
-    applyTheme(b.dataset.v); saveSetting({ theme: b.dataset.v });
+    applyTheme(b.dataset.v);
+    if (await saveSetting({ theme: b.dataset.v })) cacheTheme(b.dataset.v);
   };
   $("#layoutSeg").onclick = (e) => {
     const b = e.target.closest("button"); if (!b) return;
     $$("#layoutSeg button").forEach((x) => x.setAttribute("aria-checked", String(x === b)));
     applyLayout(b.dataset.v);
   };
-  const setAccent = (c) => { applyTheme(localStorage.getItem("mewlith_theme") || "midnight", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
-  $("#swatches").onclick = (e) => { const b = e.target.closest(".swatch"); if (b) { setAccent(b.dataset.c); saveSetting({ accent: b.dataset.c }); } };
+  // Phase 4.1 (G13): arrow-key radio behaviour for the theme and layout segs,
+  // matching the mode seg. Arrow keys move and apply the selection; Home/End
+  // jump to the ends. Clicking the target reuses the click handlers above.
+  const segArrowKeys = (seg) => {
+    $(seg).addEventListener("keydown", (e) => {
+      const buttons = $$(seg + " button");
+      if (!buttons.length) return;
+      const current = buttons.findIndex((b) => b.getAttribute("aria-checked") === "true");
+      let next = -1;
+      if (["ArrowRight", "ArrowDown"].includes(e.key)) next = (current + 1) % buttons.length;
+      else if (["ArrowLeft", "ArrowUp"].includes(e.key)) next = (current - 1 + buttons.length) % buttons.length;
+      else if (e.key === "Home") next = 0;
+      else if (e.key === "End") next = buttons.length - 1;
+      else return;
+      e.preventDefault();
+      buttons[next].focus();
+      buttons[next].click();
+    });
+  };
+  segArrowKeys("#themeSeg");
+  segArrowKeys("#layoutSeg");
+  const setAccent = (c) => { applyTheme(state.settings?.theme || document.documentElement.dataset.theme || "midnight", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
+  $("#swatches").onclick = async (e) => { const b = e.target.closest(".swatch"); if (b) { setAccent(b.dataset.c); if (await saveSetting({ accent: b.dataset.c })) cacheTheme(undefined, b.dataset.c); } };
   $("#accentPick").oninput = (e) => setAccent(e.target.value);
-  $("#accentPick").onchange = (e) => saveSetting({ accent: e.target.value });
+  $("#accentPick").onchange = async (e) => { if (await saveSetting({ accent: e.target.value })) cacheTheme(undefined, e.target.value); };
   $("#apprSel").onchange = async (e) => {
     const v = e.target.value;
     if (v === "auto" && !(await confirmDialog("Let the agent run risky tools (shell commands, file writes) without asking?", { ok: "Yes, auto-approve" }))) { e.target.value = state.settings.approval_mode || ""; return; }
@@ -2045,10 +2144,10 @@ const COMMANDS = [
   { t: "Skills", i: "book", run: () => (location.hash = "#/skills") },
   { t: "Tools", i: "wrench", run: () => (location.hash = "#/tools") },
   { t: "Settings", i: "settings", run: () => (location.hash = "#/settings") },
-  { t: "Theme: midnight", i: "moon", run: () => { applyTheme("midnight"); saveSetting({ theme: "midnight" }); } },
-  { t: "Theme: cloud", i: "sun", run: () => { applyTheme("cloud"); saveSetting({ theme: "cloud" }); } },
-  { t: "Theme: violet", i: "sparkle", run: () => { applyTheme("violet"); saveSetting({ theme: "violet" }); } },
-  { t: "Theme: system", i: "monitor", run: () => { applyTheme("system"); saveSetting({ theme: "system" }); } },
+  { t: "Theme: midnight", i: "moon", run: async () => { applyTheme("midnight"); if (await saveSetting({ theme: "midnight" })) cacheTheme("midnight"); } },
+  { t: "Theme: cloud", i: "sun", run: async () => { applyTheme("cloud"); if (await saveSetting({ theme: "cloud" })) cacheTheme("cloud"); } },
+  { t: "Theme: violet", i: "sparkle", run: async () => { applyTheme("violet"); if (await saveSetting({ theme: "violet" })) cacheTheme("violet"); } },
+  { t: "Theme: system", i: "monitor", run: async () => { applyTheme("system"); if (await saveSetting({ theme: "system" })) cacheTheme("system"); } },
   { t: "Layout: centred", i: "chat", run: () => applyLayout("centred") },
   { t: "Layout: workbench", i: "panel", run: () => applyLayout("workbench") },
   { t: "Toggle sidebar", i: "menu", k: "mod+B", run: () => toggleSidebar() },
@@ -2065,10 +2164,14 @@ function openPalette() {
 }
 function closePalette() { $("#palette").hidden = true; paletteFocus?.focus?.(); }
 $("#commandLaunch").onclick = openPalette;
-$("#quickTheme").onclick = () => {
-  const cur = document.documentElement.dataset.theme;
-  const theme = cur === "midnight" ? "cloud" : cur === "cloud" ? "violet" : "midnight";
-  applyTheme(theme); saveSetting({ theme });
+$("#quickTheme").onclick = async () => {
+  // Cycles the stored theme, so it reaches "system" too (midnight -> cloud ->
+  // violet -> system -> midnight); the resolved name is what dataset.theme shows.
+  const stored = state.settings?.theme || localStorage.getItem("mewlith_theme") || "midnight";
+  const order = ["midnight", "cloud", "violet", "system"];
+  const theme = order[(order.indexOf(stored) + 1) % order.length] || "midnight";
+  applyTheme(theme);
+  if (await saveSetting({ theme })) cacheTheme(theme);
 };
 function drawPalette() {
   const q = $("#paletteInput").value.trim().toLowerCase();
@@ -2231,10 +2334,12 @@ async function boot() {
   try {
     const s = await api("/api/settings");
     state.settings = s;
-    if (!localStorage.getItem("mewlith_theme")) applyTheme(s.theme, s.accent);
-    else applyTheme(localStorage.getItem("mewlith_theme"), localStorage.getItem("mewlith_accent") || s.accent);
-    if (!localStorage.getItem("mewlith_layout")) applyLayout(s.layout || "centred", false);
-    else applyLayout(localStorage.getItem("mewlith_layout"), false);
+    // Server wins: apply the server values and overwrite the stale cache with
+    // them, so a clean profile or another device sees the same theme/layout.
+    cacheTheme(s.theme, s.accent);
+    cacheLayout(s.layout || "centred");
+    applyTheme(s.theme, s.accent);
+    applyLayout(s.layout || "centred", false);
     if (!localStorage.getItem("mewlith_mode")) state.mode = s.default_mode || "agent";
   } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
   setMode(state.mode, false);

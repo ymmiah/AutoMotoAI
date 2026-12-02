@@ -40,6 +40,10 @@ class DocumentIn(BaseModel):
 class DocumentExportIn(DocumentIn):
     format: Literal["pdf", "pptx"] = "pptx"
     output_mode: Literal["flat", "layered"] = "flat"
+    # Phase 4.1 export quality (contracts §4): DPI and vector PDF apply to
+    # multi-page PDF; ignored for PPTX. Defaults keep today's behaviour.
+    dpi: int = Field(96, ge=96, le=300)
+    pdf_vector: bool = False
 
 
 def _pages(pages: Any) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
@@ -123,13 +127,19 @@ def export_document(body: DocumentExportIn, request: Request):
     manifest = target.with_name(target.name + ".visual.json")
     draft = None
     try:
-        render(scenes[0], target, scenes=scenes)
+        if body.dpi not in {96, 150, 300}:
+            raise VisualError("export DPI must be 96, 150 or 300")
+        if body.pdf_vector and body.format != "pdf":
+            raise VisualError("vector PDF is PDF only")
+        render(scenes[0], target, scenes=scenes, dpi=body.dpi,
+               pdf_vector=body.pdf_vector)
         assets = sorted({a["path"]: a for scene in scenes for a in scene["assets"]}.values(),
                         key=lambda item: item["path"])
         metadata = {
             "schema_version": 2, "format": body.format, "scene_count": len(scenes),
             "page_names": [page["name"] for page in pages],
             "original_assets": assets, "output_mode": body.output_mode,
+            "export_options": {"dpi": body.dpi, "pdf_vector": body.pdf_vector},
             "output_sha256": hashlib.sha256(target.read_bytes()).hexdigest(),
             "quality": {"structural_check": "passed", "visual_manual_review": "required"},
         }
@@ -157,5 +167,6 @@ def export_document(body: DocumentExportIn, request: Request):
         "manifest": manifest.relative_to(_root()).as_posix(),
         "draft": draft, "page_count": len(scenes), "format": body.format,
         "output_mode": body.output_mode,
+        "export_options": {"dpi": body.dpi, "pdf_vector": body.pdf_vector},
         "message": f"Exported {len(scenes)} validated pages as {body.format.upper()}.",
     }

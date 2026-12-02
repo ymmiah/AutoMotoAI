@@ -112,10 +112,11 @@ The [seven-version roadmap](RESEARCH-STUDIO-ROADMAP.md) sets out the plan these 
 | [Design](VISUAL-DESIGN.md) | Visual design, PowerPoint and image fidelity |
 | [Foundation](VISUAL-FOUNDATION-GIF.md) | Visual design foundation and animated GIFs |
 | [Image output](IMAGE-OUTPUT-MODES.md) | Universal image output choices |
+| [V3](VISUAL-STUDIO-V3.md) | Layered projects and artwork import |
 | [V4](VISUAL-LAYOUT-REPAIR.md) | Layout inspection and repair |
 | [V5](VISUAL-SELECTIVE-REVIEW-V5.md) | Selective layout repair review |
 | [V6](VISUAL-AI-REVIEW-V6.md) | Local vision-model design review |
-| [V7](VISUAL-STUDIO-ADVANCED-LAYERS-V7.md) | Advanced layer controls (internal development) |
+| [V7](VISUAL-STUDIO-ADVANCED-LAYERS-V7.md) | Advanced layer controls |
 | [V8](VISUAL-STUDIO-MULTIPAGE-V8.md) | Multi-page documents and slide decks |
 | [V9](VISUAL-STUDIO-BRAND-KITS-V9.md) | Private brand kits and premium templates |
 | [V10](VISUAL-STUDIO-ANIMATION-V10.md) | Advanced keyframe motion |

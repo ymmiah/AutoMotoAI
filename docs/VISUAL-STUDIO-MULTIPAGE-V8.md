@@ -1,6 +1,6 @@
 # Mewlith Visual Studio v8 — multi-page documents and slide decks
 
-**Development status:** feature branch `feature/visual-studio-v8-multipage-editor`, not a public or Microsoft Store release.
+**Status:** shipped in `main`.
 
 Visual Studio now treats a design as an ordered collection of **1–20 editable canvases**. Each page has its own independent source specification, layers, original image references, animation metadata and Undo/Redo history for the active editing session. Switching pages keeps the work on every page; saving a document preserves all pages and their names in one `schema:2` JSON draft.
 

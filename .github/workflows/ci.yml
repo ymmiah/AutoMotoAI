@@ -103,6 +103,43 @@ jobs:
           path: ui-screenshots/*.png
           if-no-files-found: ignore
 
+  visual-regression:
+    # Phase 4.0 (G8): the theme x layout matrix is compared against committed
+    # baselines; a visual regression FAILS this job, it is not just an artefact.
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "20"
+      - name: Install engine and browser tests
+        run: |
+          python -m pip install .
+          cd apps/desktop
+          npm ci --no-fund --no-audit
+          npx playwright install chromium
+      - name: Screenshot the theme x layout matrix
+        working-directory: apps/desktop
+        env:
+          VISUAL_SHOTS: ${{ github.workspace }}/visual-shots
+        run: node test/visual-regression.cjs
+      - name: Compare against committed baselines
+        run: python scripts/ci/compare_visual_baselines.py --shots visual-shots --baselines tests/visual-baselines --diff-out visual-diffs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: failure()
+        with:
+          name: mewlith-visual-diffs
+          path: |
+            visual-shots/*.png
+            visual-diffs/*.png
+          if-no-files-found: ignore
+
   office:
     # Office suite end to end with free LibreOffice + poppler: PDF export, TOC page numbers, recalc, renders;
     # plus archives / WordPress (php -l) / data files with the optional tools installed

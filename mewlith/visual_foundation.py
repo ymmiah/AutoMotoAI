@@ -82,10 +82,15 @@ def _rect(x,y,w,h,fill,stroke=None,radius=18,stroke_width=2,role=""):
             "fill":colour(fill),"stroke":colour(stroke) if stroke else None,
             "radius":radius,"stroke_width":stroke_width,"role":role}
 
-def _text(x,y,w,h,txt,size,ink,bold=False,role=""):
+def _text(x,y,w,h,txt,size,ink,bold=False,role="",font="default"):
+    # The font id is validated against the registry (Phase 4.1, G1); unknown
+    # ids are rejected here so no exporter can render an unresolvable face.
+    # Lazy import: visual_fonts imports VisualError from this module.
+    from mewlith.visual_fonts import font_for
+    font_for(font)
     return {"type":"text","x":round(x,2),"y":round(y,2),"w":round(w,2),"h":round(h,2),
             "text":bounded_text(txt,"text",1600),"size":size,"colour":colour(ink),
-            "bold":bool(bold),"role":role}
+            "bold":bool(bold),"role":role,"font":font}
 
 def _icon(x,y,size,name,ink):
     if name not in ICONS: raise VisualError(f"unsupported icon: {name}")
@@ -114,7 +119,7 @@ def _scene(spec:dict[str,Any]) -> dict:
     if not isinstance(spec,dict): raise VisualError("design spec must be a JSON object")
     # Limit dimensions for predictable memory and processing across hosts.
     w=int(number(spec.get("width",1280),"width",640,1920))
-    h=int(number(spec.get("height",720),"height",400,1080))
+    h=int(number(spec.get("height",720),"height",400,1920))
     if w*h>2_100_000: raise VisualError("canvas exceeds 2.1 megapixels")
     theme_name=str(spec.get("theme","illustrated-workflow"))
     if theme_name not in THEMES: raise VisualError("unknown theme: "+theme_name)
@@ -289,7 +294,8 @@ def _scene(spec:dict[str,Any]) -> dict:
                 if kind=="text":
                     e=_text(x,y,ew,eh,bounded_text(element.get("text",""),"text",1600),
                             number(element.get("font_size",25),"font_size",12,90),
-                            element.get("colour",t["ink"]),bool(element.get("bold")),"user-text")
+                            element.get("colour",t["ink"]),bool(element.get("bold")),"user-text",
+                            element.get("font","default"))
                 elif kind=="rect":
                     e=_rect(x,y,ew,eh,element.get("fill",t["card"]),
                             element.get("stroke",t["border"]),radius=number(element.get("radius",14),"radius",0,100))

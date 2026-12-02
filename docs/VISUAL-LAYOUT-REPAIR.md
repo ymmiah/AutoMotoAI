@@ -1,6 +1,6 @@
 # Visual Studio layout inspection and repair (v4)
 
-**Development status:** implemented on a separate branch, awaiting independent CI and browser validation; not an announced Microsoft Store release.
+**Status:** shipped in `main`.
 
 ## What this increment changes
 

@@ -7,3 +7,6 @@ mewlith/web/static/vendor/monaco/** -text
 tests/** text eol=lf
 # The vendored iPhone toolchain is scanned and hashed as LF text.
 third_party/ios-toolchain/** text=auto eol=lf
+# Visual-regression baselines are binary PNGs: never normalise line endings,
+# or the PNG signature and IDAT data lose 0x0D bytes and PIL cannot open them.
+tests/visual-baselines/** binary

@@ -35,6 +35,18 @@ let browser;
   }
   browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', reducedMotion: 'reduce' });
+  // Phase 4.1: starter templates load from the server, so choosing one is
+  // asynchronous. Wait for the Studio's completion signal instead of racing it.
+  const chooseVisualTemplate = async id => {
+    const select = page.locator('#vsTemplate');
+    await select.evaluate(el => { delete el.dataset.applied; });
+    await select.selectOption(id);
+    await page.waitForFunction(want => document.querySelector('#vsTemplate')?.dataset.applied === want, id);
+  };
+  const addVisualPage = async expected => {
+    await page.locator('#vsPageAdd').click();
+    await page.waitForFunction(n => document.querySelectorAll('#vsPageTabs [data-page-index]').length === n, expected);
+  };
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(`${base}/?launch=${token}`);
@@ -925,7 +937,7 @@ let browser;
   await page.screenshot({ path: path.join(output, 'visual-studio-repair-review.png') });
   // v5: repair choices are independent; a partial selection with an
   // unresolved contrast problem must never become applicable.
-  await page.locator('#vsTemplate').selectOption('blank');
+  await chooseVisualTemplate('blank');
   for (let i = 0; i < 2; i++) {
     await page.locator('#vsAddText').click();
     await page.locator('#vsProperties [data-key="colour"]').fill('#ffffff');
@@ -995,8 +1007,8 @@ let browser;
   // actual editor, not a duplicated test-only geometry implementation.
   const acceptV7CanvasReset=dialog=>dialog.accept();
   page.on('dialog',acceptV7CanvasReset);
-  await page.locator('#vsTemplate').selectOption('workflow');
-  await page.locator('#vsTemplate').selectOption('blank');
+  await chooseVisualTemplate('workflow');
+  await chooseVisualTemplate('blank');
   page.off('dialog',acceptV7CanvasReset);
   for (const [x, y] of [[140,120],[340,250],[550,400]]) {
     await page.locator('#vsAddIcon').click();
@@ -1043,13 +1055,13 @@ let browser;
   // PDF/PPTX mode, every canvas must be rendered, not just the current one.
   const acceptDocumentChanges=dialog=>dialog.accept();
   page.on('dialog',acceptDocumentChanges);
-  await page.locator('#vsTemplate').selectOption('workflow');
-  await page.locator('#vsTemplate').selectOption('blank');
+  await chooseVisualTemplate('workflow');
+  await chooseVisualTemplate('blank');
   page.off('dialog',acceptDocumentChanges);
   await page.locator('#vsAddText').click();
   await page.locator('#vsProperties [data-key="text"]').fill('First page');
   await page.locator('#vsProperties [data-key="text"]').press('Tab');
-  await page.locator('#vsPageAdd').click();
+  await addVisualPage(2);
   assert.equal(await page.locator('#vsPageTabs [data-page-index]').count(),2);
   assert.match(await page.locator('#vsPageCount').innerText(),/2 \/ 2/);
   await page.locator('#vsPageName').fill('Second page');
