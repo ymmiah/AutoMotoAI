@@ -297,12 +297,21 @@ def forget(ctx: ToolContext, id: int) -> str:
     return f"forgot #{id}" if _mem(ctx).forget(int(id)) else f"no memory #{id}"
 
 
-def load_skill(ctx: ToolContext, name: str) -> str:
+def load_skill(ctx: ToolContext, name: str, section: str = "") -> str:
     sk = ctx.skills or skills_mod.discover()
     s = sk.get(name) or next((v for k, v in sk.items() if k.lower() == str(name).lower()), None)
     if not s:
         raise ToolFailed(f"no skill '{name}'. Available: {', '.join(sk) or 'none'}")
-    return f"# Skill: {s.name}\n{s.body()}"
+    parts = s.sections()
+    if section:
+        try:
+            return f"# Skill: {s.name} - section {section}\n{s.section(section)}"
+        except KeyError:
+            raise ToolFailed(f"skill '{s.name}' has no section '{section}'. Sections: {', '.join(parts) or 'none'}") from None
+    text = f"# Skill: {s.name}\n{s.body()}"
+    if parts:
+        text += f"\n\nSections (load_skill(name='{s.name}', section=...)): " + ", ".join(parts)
+    return text
 
 
 # -- local apps (official CLI / scripting routes only) ------------------------------
@@ -401,7 +410,8 @@ CORE: list[Tool] = [
     Tool("remember", "Save a fact about the user or their projects to long-term memory.", _obj({"fact": S, "tags": S}, ["fact"]), "safe", remember, "memory"),
     Tool("recall", "Search long-term memory.", _obj({"query": S}), "safe", recall, "memory"),
     Tool("forget", "Delete one memory by id.", _obj({"id": I}, ["id"]), "risky", forget, "memory"),
-    Tool("load_skill", "Load the full instructions of a skill by name.", _obj({"name": S}, ["name"]), "safe", load_skill, "skills"),
+    Tool("load_skill", "Load the full instructions of a skill by name (section= loads one part of a long skill).",
+         _obj({"name": S, "section": S}, ["name"]), "safe", load_skill, "skills"),
     Tool("more_tools", "Get the tools for another kind of work if the ones listed aren't enough, e.g. need='spreadsheet', "
          "'slides', 'zip', 'data', 'web search', 'run a command', 'WordPress', 'images', 'video'.",
          _obj({"need": S}, ["need"]), "safe", more_tools, "skills"),
