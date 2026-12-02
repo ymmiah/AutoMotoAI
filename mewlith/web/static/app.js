@@ -2247,14 +2247,33 @@ function openPalette() {
 }
 function closePalette() { $("#palette").hidden = true; paletteFocus?.focus?.(); }
 $("#commandLaunch").onclick = openPalette;
+let themeCycleGen = 0;
 $("#quickTheme").onclick = async () => {
   // Cycles the stored theme, so it reaches "system" too (midnight -> cloud ->
   // violet -> system -> midnight); the resolved name is what dataset.theme shows.
+  // Advance state.settings.theme immediately, before the server save: two quick
+  // clicks must move two steps (otherwise both handlers read the same stored
+  // value and only the first step sticks). The localStorage cache is still
+  // written only after the server accepts the value. A stale save must not
+  // overwrite a newer click's settings.
   const stored = state.settings?.theme || localStorage.getItem("mewlith_theme") || "midnight";
   const order = ["midnight", "cloud", "violet", "system"];
-  const theme = order[(order.indexOf(stored) + 1) % order.length] || "midnight";
+  const theme = order[(Math.max(0, order.indexOf(stored)) + 1) % order.length];
+  const previous = stored;
   applyTheme(theme);
-  if (await saveSetting({ theme })) cacheTheme(theme);
+  state.settings = { ...(state.settings || {}), theme };
+  const gen = ++themeCycleGen;
+  try {
+    const saved = await api("/api/settings", { theme }, "PUT");
+    if (gen !== themeCycleGen) return;
+    state.settings = saved;
+    cacheTheme(theme);
+  } catch (e) {
+    toast(e.message, "bad");
+    if (gen !== themeCycleGen) return;
+    state.settings = { ...(state.settings || {}), theme: previous };
+    applyTheme(previous);
+  }
 };
 function drawPalette() {
   const q = $("#paletteInput").value.trim().toLowerCase();
