@@ -17,6 +17,10 @@ whether this computer has it. ``a|b`` means either one::
     env: GITHUB_TOKEN       # environment variables (only checked for presence)
     status: live            # live | unit | untested - how well the procedure is verified
 
+A long skill can keep its detail in ``sections/<id>.md`` next to ``SKILL.md`` (the short index); the
+agent calls ``load_skill(name, section=id)`` for just the part it needs. A user override of a bundled
+skill keeps the bundled sections unless it ships its own.
+
 Only the names + descriptions go into the system prompt; the agent calls
 ``load_skill`` to read the full text when a task matches. Your own skills live in
 ``~/.mewlith/skills/<name>/SKILL.md`` and override bundled ones with the same name.
@@ -32,6 +36,7 @@ from typing import Any
 from mewlith import home
 
 BUNDLED = Path(__file__).parent / "skills_bundled"
+SECTION_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,59}$")
 FM_RE = re.compile(r"^---\s*\n(.*?)\n---\s*\n?", re.S)
 
 
@@ -85,6 +90,29 @@ class Skill:
     def body(self) -> str:
         text = self.path.read_text(encoding="utf-8")
         return FM_RE.sub("", text, count=1).strip()
+
+    def _section_dir(self) -> Path | None:
+        own = self.path.parent / "sections"
+        if own.is_dir():
+            return own
+        bundled = BUNDLED / self.name / "sections"
+        return bundled if bundled.is_dir() else None
+
+    def sections(self) -> list[str]:
+        """Ids of the optional ``sections/<id>.md`` files, sorted."""
+        d = self._section_dir()
+        if d is None:
+            return []
+        return sorted(p.stem for p in d.glob("*.md") if p.is_file() and SECTION_RE.match(p.stem))
+
+    def section(self, section_id: str) -> str:
+        """The text of one section. Only ids from :meth:`sections` are read (no paths)."""
+        sid = (section_id or "").strip().lower().removesuffix(".md")
+        if sid not in self.sections():
+            raise KeyError(sid)
+        d = self._section_dir()
+        assert d is not None
+        return (d / f"{sid}.md").read_text(encoding="utf-8").strip()
 
 
 def _parse(path: Path, bundled: bool) -> Skill:

@@ -140,7 +140,17 @@ class Agent:
                  skills: dict[str, skills_mod.Skill] | None = None, desktop: bool = False,
                  extra_tools: list[tools_mod.Tool] | None = None, transport: Callable | None = None,
                  client: str = "cli", workspace: str | None = None, meter: Any = None,
-                 coding_budget: Any = None):
+                 coding_budget: Any = None, agent_id: str | None = None,
+                 active_agents: list[str] | None = None, session: str | None = None):
+        from mewlith import agents
+
+        if agent_id and agents.get(agent_id) is None:
+            raise ValueError(f"no agent '{agent_id}'")
+        self.agent_id = agent_id or None  # explicit single pick for every turn (None: route each request)
+        self.active_agents = agents.normalise(active_agents)  # AutoMoto + the agents the user turned on
+        self.session = session  # suggestions show at most once per topic per session
+        self.active_agent = agents.get(agent_id)  # who leads the current turn
+        self.team: list[Any] = []  # helpers this turn
         self.memory = memory if memory is not None else Memory()
         self.skills = skills if skills is not None else skills_mod.discover()
         self.tools = tools if tools is not None else tools_mod.build(desktop=desktop, extra=extra_tools)
@@ -153,16 +163,51 @@ class Agent:
         self.meter = meter  # hosted mode: usage quota (accounts.Meter) - checked before every model call
         self.coding_budget = coding_budget  # V52: optional local Developer Studio session limits
 
+    def _route(self, plan: Any, goal: str, emit: Callable[[dict[str, Any]], None]) -> Any:
+        """Pick who leads this turn among the active agents (agents.route), who helps, and whether to
+        suggest a specialist the user hasn't turned on. Never turns an agent on by itself."""
+        from mewlith import agents
+
+        r = agents.route(plan.capabilities if plan is not None else [], active=self.active_agents, text=goal,
+                         chosen=self.agent_id)
+        self.active_agent, self.team = r.lead, r.helpers
+        emit({"type": "agents", "lead": r.lead.id, "team": r.team(), "active": self.active_agents,
+              "forced": r.forced})
+        if r.suggest is not None and agents.should_suggest(r.suggest, r.topic, self.session):
+            emit(agents.suggestion(r.suggest, r.topic))
+        return self._specialise(plan)
+
+    def _specialise(self, plan: Any) -> Any:
+        """The lead's (then helpers') core skills go first; a specialist lead also gets its own tools offered.
+        Never new permissions: only tools already in this agent's registry, each still behind approval."""
+        who = self.active_agent
+        if plan is None or who is None:
+            return plan
+        core: list[str] = []
+        for a in [who, *self.team]:
+            core += [s for s in a.core_skills if s in self.skills and s not in core]
+        if core:
+            plan.skills = (core + [s for s in plan.skills if s not in core])[:2]
+        if not who.default:
+            extra = [n for n in who.tools if n in self.tools and not getattr(self.tools[n], "hidden", False)]
+            plan.tools = list(dict.fromkeys([*plan.tools, *extra]))
+        plan.agent = who.id
+        plan.team = [{"id": who.id, "name": who.name, "role": "lead"}] + [
+            {"id": h.id, "name": h.name, "role": "helper"} for h in self.team]
+        return plan
+
     def system(self, plan: Any = None) -> str:
         from mewlith import local_llm, planner
         from mewlith.agent import agent_system_prompt
 
+        who = self.active_agent
+        persona = {} if who is None or who.default else {"name": who.name, "persona": who.persona}
         if plan is None:
             prompt = agent_system_prompt(memory=self.memory.prompt_block(), skills=skills_mod.prompt_block(self.skills),
-                                         desktop=self.desktop, tool_names=list(tools_mod.offered(self.tools)))
+                                         desktop=self.desktop, tool_names=list(tools_mod.offered(self.tools)), **persona)
         else:
             prompt = agent_system_prompt(memory=self.memory.prompt_block(), desktop=self.desktop, tool_names=plan.tools,
-                                         task=planner.prompt_block(plan, self.skills))
+                                         task=planner.prompt_block(plan, self.skills), **persona)
         if local_llm.serving_locally():
             prompt += "\n\n" + local_llm.local_task_guide()
         if self.coding_budget is not None:
@@ -212,6 +257,8 @@ class Agent:
 
         def emit(ev: dict[str, Any]) -> None:
             ev = {"t": round(time.time(), 3), **ev}
+            if ev.get("type") in ("tool_call", "tool_result") and self.active_agent is not None:
+                ev.setdefault("agent", self.active_agent.id)  # shows which agent did each step
             events.append(ev)
             if on_event:
                 try:
@@ -248,6 +295,9 @@ class Agent:
             earlier = " ".join(m.get("content", "") for m in messages[:-1][-6:]
                                if m.get("role") == "user" and isinstance(m.get("content"), str))
             plan = planner.plan(goal_text, self.tools, files=planner.mentioned_files(earlier), skills=self.skills)
+        if self.coding_budget is None:  # V52/V53 bounded coding keeps its own fixed agent and tools
+            plan = self._route(plan, goal_text, emit)
+        if plan is not None:
             emit({"type": "plan", **plan.as_dict()})
         schemas = [self.tools[n].schema() for n in (plan.tools if plan else tools_mod.offered(self.tools))]
         extra_needs: list[str] = []
@@ -258,8 +308,8 @@ class Agent:
                 return []
             extra_needs.append(need)
             before = set(plan.tools)
-            plan = planner.plan(goal_text, self.tools, files=plan.files, extra=extra_needs, skills=self.skills,
-                                max_tools=40)
+            plan = self._specialise(planner.plan(goal_text, self.tools, files=plan.files, extra=extra_needs,
+                                                 skills=self.skills, max_tools=40))
             added = [n for n in plan.tools if n not in before]
             schemas[:] = [self.tools[n].schema() for n in plan.tools]
             if added:

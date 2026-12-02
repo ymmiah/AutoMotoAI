@@ -5,6 +5,8 @@ or .env, and every new UI string, page title, prompt and doc snippet follows (th
 names still work, see mewlith/legacy.py). The Python package, the ``mewlith`` command, env-var prefixes,
 installers and bundle IDs are deliberately NOT renamed by this.
 
+``PIPELINE_AGENT_NAME`` ("Mew") names the Developer Studio pipeline persona; ``AGENT_NAME`` stays the main agent.
+
 ``AGENT_NAME`` is the AI agent's display name - a one-line switch (the web UI reads it through the
 ``mewlith-brand-short`` meta tag; the VS Code extension has the same constant in apps/vscode/src/brand.ts).
 """
@@ -23,6 +25,10 @@ legacy.alias_env()
 DEFAULT_NAME = "Mewlith"
 AGENT_NAME = "AutoMoto"  # the AI agent (user decision: the agent keeps the AutoMoto name)
 DEFAULT_SHORT = AGENT_NAME
+# Developer Studio's pipeline persona (user decision: "call this agent Mew"). It is AutoMoto following the
+# bundled ``mew-pipeline`` skill - CI, red checks, security, claims, releases and deploys on any project.
+PIPELINE_AGENT_NAME = "Mew"
+PIPELINE_SKILL = "mew-pipeline"
 
 # Installer / Windows app branding (packaging/branding/generate.py reads these; re-run it after a change)
 PUBLISHER = "Yasin Mohammed Miah"

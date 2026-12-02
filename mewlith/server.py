@@ -26,7 +26,7 @@ import threading
 import time
 from collections import deque
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
@@ -59,18 +59,22 @@ MCP_TOOLS: list[tools_mod.Tool] = []
 MCP_ERRORS: list[str] = []
 
 
+# load_skill only reads SKILL.md text (bundled or the user's own); it lets a review - for example "Ask Mew" -
+# open one section of a long skill such as mew-pipeline. It can't write, run or send anything.
 STUDIO_REVIEW_TOOLS = frozenset({"project_inspect", "list_dir", "search_files",
-                                  "web_search", "fetch_url"})
+                                  "web_search", "fetch_url", "load_skill"})
 
 def _agent_factory(desktop: bool = False, client: str = "web", workspace: str | None = None,
                    local_apps: bool = False, meter: Any = None,
-                   review_only: bool = False, coding_budget: Any = None) -> Agent:
+                   review_only: bool = False, coding_budget: Any = None, agent_id: str | None = None,
+                   active_agents: list[str] | None = None, session: str | None = None) -> Agent:
     if tenancy.current() is not None:  # hosted user: tenant-specific safe tool registry and quota
         registry = hosted.hosted_tools()
         if review_only:
             registry = {n: t for n, t in registry.items()
                         if n in STUDIO_REVIEW_TOOLS and t.level == "safe"}
-        return Agent(tools=registry, desktop=False, client="web", workspace=None, meter=meter)
+        return Agent(tools=registry, desktop=False, client="web", workspace=None, meter=meter, agent_id=agent_id,
+                     active_agents=active_agents, session=session)
     tl = tools_mod.build(desktop=desktop, extra=MCP_TOOLS, local_apps=local_apps)
     if coding_budget is not None:
         # V53: fail-closed registry for bounded coding. None of the general
@@ -92,7 +96,9 @@ def _agent_factory(desktop: bool = False, client: str = "web", workspace: str | 
         tl = {n: t for n, t in tl.items()
               if n in STUDIO_REVIEW_TOOLS and t.level == "safe"}
     return Agent(tools=tl, desktop=desktop and not review_only, client=client,
-                 workspace=workspace, meter=meter, coding_budget=coding_budget)
+                 workspace=workspace, meter=meter, coding_budget=coding_budget,
+                 agent_id=None if coding_budget is not None else agent_id,
+                 active_agents=active_agents, session=session)
 
 
 def _local(request: Request) -> bool:
@@ -639,6 +645,9 @@ class AgentIn(BaseModel):
     client: str = "web"
     max_steps: int | None = Field(None, ge=1, le=50)
     coding: CodingRunIn | None = None  # local-only, plan-bound V52 session
+    agent: str | None = Field(None, max_length=40)  # force one agent (agents.py id or name) for this run
+    agents: list[str] | None = Field(None, max_length=12)  # active agents; None = the project's saved selection
+    session: str | None = Field(None, max_length=120)  # suggestion de-dupe key (defaults to the conversation)
 
 
 class ChatConvIn(BaseModel):
@@ -881,6 +890,14 @@ def agent_start(body: AgentIn, request: Request) -> dict[str, Any]:
         msgs = [m for m in body.messages if m.get("role") in ("user", "assistant")]
     if _count_images(msgs) > MAX_IMAGES:
         raise HTTPException(413, f"max {MAX_IMAGES} images per request")
+    from mewlith import agents as agents_mod
+
+    if body.agent and agents_mod.get(body.agent) is None:
+        raise HTTPException(422, f"no agent '{body.agent[:40]}'")
+    agent_id = agents_mod.get(body.agent).id if body.agent else None
+    unknown = [a for a in (body.agents or []) if agents_mod.get(a) is None]
+    if unknown:
+        raise HTTPException(422, f"no agent '{str(unknown[0])[:40]}'")
     workspace = None
     if body.workspace:
         if not _local(request):
@@ -901,7 +918,10 @@ def agent_start(body: AgentIn, request: Request) -> dict[str, Any]:
                            prefer=body.prefer, max_steps=coding_budget.max_steps if coding_budget else body.max_steps,
                            agent_kwargs={"desktop": desktop, "client": body.client, "workspace": workspace,
                                          "local_apps": _local_apps_ok(request, body.client), "meter": meter,
-                                         "coding_budget": coding_budget},
+                                         "coding_budget": coding_budget, "agent_id": agent_id,
+                                         "active_agents": (agents_mod.normalise(body.agents) if body.agents is not None
+                                                           else agents_mod.selection(workspace)),
+                                         "session": body.session or conv_id},
                            conversation_id=conv_id, on_done=on_done, owner=_owner(request),
                            coding_budget=coding_budget)
     return {"task_id": task.id, "status": task.status, "conversation_id": conv_id,
@@ -1309,6 +1329,89 @@ def help_guide(request: Request) -> dict[str, Any]:
     return guide()
 
 
+class AgentSelectionIn(BaseModel):
+    workspace: str | None = Field(None, max_length=1024)
+    agents: list[str] = Field(default_factory=list, max_length=12)
+
+
+class AgentSuggestionIn(BaseModel):
+    agent: str = Field(..., max_length=40)
+    topic: str = Field("", max_length=40)
+    session: str | None = Field(None, max_length=120)
+    action: Literal["add_once", "add_project", "dismiss", "never", "allow"]
+    workspace: str | None = Field(None, max_length=1024)
+
+
+@app.get("/api/agents")
+def agents_list(request: Request, workspace: str | None = None) -> dict[str, Any]:
+    """The agents users can pick (AutoMoto default and always on, plus specialists such as Mew) and the
+    selection remembered for this project."""
+    _authorise(request)
+    from mewlith import agents as agents_mod
+
+    return agents_mod.catalog((workspace or "")[:1024] or None)
+
+
+class AgentSuggestIn(BaseModel):
+    text: str = Field(..., max_length=4000)
+    agents: list[str] | None = Field(None, max_length=12)
+    session: str | None = Field(None, max_length=120)
+    workspace: str | None = Field(None, max_length=1024)
+
+
+@app.post("/api/agents/suggest")
+def agents_suggest(body: AgentSuggestIn, request: Request) -> dict[str, Any]:
+    """Would a specialist the user hasn't turned on fit this request? Returns the suggestion card or null.
+    Counts as shown (once per topic per session); never turns anything on."""
+    _authorise(request)
+    from mewlith import agents as agents_mod, planner
+
+    active = agents_mod.normalise(body.agents) if body.agents is not None else agents_mod.selection(body.workspace)
+    r = agents_mod.route(planner.classify(body.text), active=active, text=body.text)
+    card = None
+    if r.suggest is not None and agents_mod.should_suggest(r.suggest, r.topic, body.session):
+        card = agents_mod.suggestion(r.suggest, r.topic)
+    return {"lead": r.lead.id, "team": r.team(), "suggestion": card}
+
+
+@app.put("/api/agents/selection")
+def agents_select(body: AgentSelectionIn, request: Request) -> dict[str, Any]:
+    """Remember which agents are on for a project (AutoMoto always stays on)."""
+    _authorise(request)
+    from mewlith import agents as agents_mod
+
+    bad = [a for a in body.agents if agents_mod.get(a) is None]
+    if bad:
+        raise HTTPException(422, f"no agent '{str(bad[0])[:40]}'")
+    return {"active": agents_mod.save_selection(body.workspace, body.agents)}
+
+
+@app.post("/api/agents/suggestion")
+def agents_suggestion(body: AgentSuggestionIn, request: Request) -> dict[str, Any]:
+    """The user's answer to "X specialises in this". Only an explicit add turns an agent on."""
+    _authorise(request)
+    from mewlith import agents as agents_mod
+
+    spec = agents_mod.get(body.agent)
+    if spec is None or spec.default:
+        raise HTTPException(422, "no such specialist agent")
+    active = agents_mod.selection(body.workspace)
+    use = active
+    if body.action in ("add_once", "dismiss"):
+        agents_mod.dismiss(spec.id, body.topic, body.session)
+        if body.action == "add_once":
+            use = agents_mod.normalise([*active, spec.id])  # for this request only: nothing saved
+    elif body.action == "add_project":
+        agents_mod.dismiss(spec.id, body.topic, body.session)
+        active = use = agents_mod.save_selection(body.workspace, [*active, spec.id])
+    elif body.action == "never":
+        agents_mod.dismiss(spec.id, body.topic, body.session)
+        agents_mod.set_suggestions(spec.id, False)
+    else:  # allow: turn suggestions for this agent back on
+        agents_mod.set_suggestions(spec.id, True)
+    return {"active": active, "use_agents": use, "suggestions_off": sorted(agents_mod.suggestions_off())}
+
+
 @app.get("/api/skills")
 def skills_list(request: Request) -> dict[str, Any]:
     _authorise(request)
@@ -1325,7 +1428,7 @@ def skills_get(name: str, request: Request) -> dict[str, Any]:
     if not s:
         raise HTTPException(404, "no such skill")
     return {"name": s.name, "description": s.description, "bundled": s.bundled, "body": s.body(),
-            **s.requirements()}
+            "sections": s.sections(), **s.requirements()}
 
 
 @app.put("/api/skills/{name}")

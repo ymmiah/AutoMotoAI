@@ -10,6 +10,7 @@ import re
 from typing import Literal, Optional
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
+from mewlith import agents
 
 router=APIRouter(prefix="/api/agent/studios",tags=["agent-studios"])
 STUDIOS={
@@ -34,12 +35,29 @@ class HandoffIn(BaseModel):
     workspace:Optional[str]=Field(default=None,max_length=1024)
     confirmed:Literal[True]
     accept_agent_review_only:Literal[True]
+    # Active agents (mewlith/agents.py ids). AutoMoto is always on; None = the project's saved selection.
+    agents:Optional[list[str]]=Field(default=None,max_length=12)
+    session:Optional[str]=Field(default=None,max_length=120)  # suggestion de-dupe key for this page
+
+def _active(body:HandoffIn,workspace:str|None=None)->list[agents.AgentSpec]:
+    """The active agents for this hand-off; each must exist and be offered in this Studio."""
+    ids=agents.normalise(body.agents) if body.agents is not None else agents.selection(workspace)
+    if body.agents is not None and any(agents.get(a) is None for a in body.agents):
+        raise HTTPException(422,"Unknown agent.")
+    specs=[agents.get(i) for i in ids]
+    if any(s is None or body.studio not in s.studios for s in specs):
+        raise HTTPException(422,"That agent isn't available in this Studio.")
+    return specs
+
+def _title(body:HandoffIn)->str:
+    return STUDIOS[body.studio]["label"]+" · "+body.action.replace("_"," ")
 
 def _context(body:HandoffIn,workspace:str|None):
     note=body.request.strip()
     if not note or any(c in note for c in ("\x00","\u202e","\u202d")):
         raise HTTPException(422,"Give a plain-text request without control characters.")
     label=STUDIOS[body.studio]
+    team=_active(body,workspace)
     intro=(
        "User-initiated Mewlith Studio -> central agent REVIEW-ONLY hand-off.\n"
        "This is a review, NOT approval to deploy, publish, install, buy, send, "
@@ -49,6 +67,8 @@ def _context(body:HandoffIn,workspace:str|None):
        "Scope: "+label["scope"]+"\n"
        "Requested review: "+ACTIONS[body.action]+"\n"
     )
+    if len(team)>1:
+        intro+="Active agents: "+", ".join(a.name for a in team)+"\n"
     if workspace:
         intro+="Approved local Developer project: "+workspace+"\n"
     return intro+"\nUser's task:\n"+note
@@ -60,7 +80,11 @@ def catalog(request:Request):
     return {"central_agent":"AutoMoto Agent","schema_version":1,
             "studios":[{"id":identifier,**info,"connected":True}
                        for identifier,info in STUDIOS.items()],
-            "handoff_actions":list(ACTIONS),"automatic_deployment":False,
+            "handoff_actions":list(ACTIONS),
+            "default_agent":agents.DEFAULT_ID,
+            "agents":[a.as_dict() for a in agents.all_agents()
+                      if any(s in STUDIOS for s in a.studios)],
+            "automatic_deployment":False,
             "automatic_publication":False,"agent_tools_run_automatically":False,
             "requires_human_confirmation":True,
             "per_handoff_task_audit":True,"separate_release_acceptance_required":True}
@@ -80,22 +104,24 @@ def handoff(request:Request,body:HandoffIn):
     meter=server._hosted_gate(request)
     # Construct a saved, traceable agent conversation. No BYOK secrets or file
     # bytes from the Studio are transmitted as part of the bridge payload.
+    team=_active(body,workspace)
     prompt=_context(body,workspace)
     saved=server.Conversations().create(
-       title=STUDIOS[body.studio]["label"]+" · "+body.action.replace("_"," "),
+       title=_title(body),
        mode="agent")
     cid=saved["id"]
     server.Conversations().add_message(cid,"user",prompt)
     task=server.TASKS.start(
        [{"role":"user","content":prompt}],
        source="studio:"+body.studio,
-       title=STUDIOS[body.studio]["label"]+" · "+body.action.replace("_"," "),
+       title=_title(body),
        agent_kwargs={"desktop":False,"client":"web","workspace":workspace,
-                     "local_apps":False,"meter":meter,"review_only":True},
+                     "local_apps":False,"meter":meter,"review_only":True,
+                     "active_agents":[a.id for a in team],"session":body.session or cid},
        auto_deny=True,  # safety gate for all Studio-initiated agent workflows
        conversation_id=cid,on_done=server._saver(cid),
        owner=server._owner(request))
-    return {"linked":True,"studio":body.studio,"agent":"AutoMoto Agent",
+    return {"linked":True,"studio":body.studio,"agent":"AutoMoto Agent","active_agents":[a.id for a in team],
             "task_id":task.id,"conversation_id":cid,"task_status":task.status,
             "review_only":True,"deployment_started":False,
             "tools_auto_denied_if_risky":True}

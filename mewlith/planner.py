@@ -23,6 +23,26 @@ from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Iterable
 
+# Requests that are about a software delivery pipeline - specific phrases, so "press release", "sales
+# pipeline" or "security at school" don't trigger it.
+PIPELINE_WORDS = (
+    r"\b(ci|ci/cd|cicd|continuous (integration|delivery|deployment)|github actions?|gitlab[- ]ci|circleci|"
+    r"jenkins(file)?|azure pipelines?|bitbucket pipelines?|buildkite|travis( ci)?|"
+    r"(ci|build|deploy(ment)?|release|delivery) pipelines?|workflow (runs?|files?|jobs?|failed|failing)|"
+    r"(checks?|ci|builds?|pipelines?|tests?|jobs?|prs?|actions) (is |are )?(still )?(red|failing|failed|fails|broken)|"
+    r"red (checks?|ci|builds?|x)|(make|get|turn) (it|ci|the pr|the build|the checks?|checks?|everything) green|"
+    r"pull requests?|merge requests?|prs?|"
+    r"release (notes|process|branch|candidate|checklist|workflow|v?\d[\w.-]*)|(cut|make|ship|prepare|publish|do) "
+    r"(a |the )?(new )?release|version bump|bump (the )?version|changelog|semver|git tags?|"
+    r"deploy\w*|roll ?back|"
+    r"(app|play|microsoft|windows) store|partner center|testflight|app store connect|play console|pypi|"
+    r"npm publish|crates\.io|nuget|docker hub|ghcr|winget|homebrew|vs ?code marketplace|open ?vsx|"
+    r"security (review|audit|scan|check|hardening)|vulnerabilit\w*|cves?|dependabot|renovate|npm audit|"
+    r"pip-audit|cargo audit|secret scan\w*|leaked (keys?|secrets?|tokens?)|sbom|supply[- ]chain|"
+    r"branch protection|code ?owners|false claims?|claims? audit|overclaim\w*|code signing|notari[sz]\w*|"
+    r"flaky (tests?|checks?|ci|jobs?)|debug (the |a |my )?(ci|build|pipeline|workflow|release))\b"
+)
+
 ALWAYS = ("read_file", "list_dir", "write_file", "edit_file", "search_files", "remember", "recall", "load_skill",
           "more_tools")
 
@@ -86,6 +106,14 @@ CAPS: tuple[Capability, ...] = (
                skills=("wordpress-plugins-themes", "zip-archives"),
                how="Extract the zip, wp_validate + wp_security_review, fix with edit_file, wp_add_guard / "
                    "wp_bump_version, then wp_package."),
+    # Delivery pipeline: CI, PR checks, security, claims, releases and deploys. Mew (agents.py) specialises in
+    # it and brings the mew-pipeline skill when the user turns Mew on; otherwise AutoMoto answers with this guide
+    # (and may suggest Mew). Listed before "code" so it wins a tie on "fix the failing CI".
+    Capability("pipeline", "CI, releases and security", PIPELINE_WORDS, (),
+               ("run_shell", "project_inspect", "service_api", "list_apps", "run_app"),
+               how="Detect the project's CI and stack from its files first, read the real logs, fix on a branch with "
+                   "a test, verify before saying green. Never merge, force-push, tag, publish, submit to a store or "
+                   "deploy without the user's clear yes."),
     Capability("code", "Code and bug fixing", r"\b(code|coding|bug|fix|error|exception|traceback|stack ?trace|crash|"
                r"test|tests|pytest|unit test|refactor|function|class|script|program|compile|build|debug|lint|python|"
                r"javascript|typescript|node|react|java|golang|rust|c\+\+|html|css|api|repo|repository)\b",
@@ -260,13 +288,22 @@ class Plan:
     files: list[str] = field(default_factory=list)
     guide: str = ""
     goal: str = ""
+    agent: str = ""  # set by the loop: the agent (agents.py) leading this turn
+    team: list[dict[str, Any]] = field(default_factory=list)  # lead + helpers, for "who did what"
 
     def as_dict(self) -> dict[str, Any]:
         sync_studios()
         labels = [BY_ID[c].label for c in self.capabilities if c in BY_ID]
         summary = ("I'll take this from here: " + ", ".join(labels) + ".") if labels else "I'll take this from here."
-        return {"capabilities": self.capabilities, "labels": labels, "summary": summary,
-                "tools": self.tools, "skills": self.skills, "files": self.files}
+        out = {"capabilities": self.capabilities, "labels": labels, "summary": summary,
+               "tools": self.tools, "skills": self.skills, "files": self.files}
+        if self.agent:
+            from mewlith import agents
+
+            spec = agents.get(self.agent)
+            out["agent"] = {"id": self.agent, "name": spec.name if spec else self.agent}
+            out["team"] = self.team
+        return out
 
 
 def mentioned_files(text: str) -> list[str]:

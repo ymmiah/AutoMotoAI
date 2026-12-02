@@ -76,12 +76,13 @@ OFFICE_GUIDE = """- Word/Excel/PowerPoint/PDF: use the office_* tools (not raw X
 
 
 def agent_system_prompt(*, memory: str = "", skills: str = "", desktop: bool = False,
-                        tool_names: list[str] | None = None, task: str = "") -> str:
+                        tool_names: list[str] | None = None, task: str = "", name: str = "",
+                        persona: str = "") -> str:
     import time
 
     from mewlith import sandbox
 
-    parts = [f"""You are {brand.agent()}, the AI agent in {brand.name()} v{__version__}, a desktop assistant built by
+    parts = [f"""You are {name or brand.agent()}, the AI agent in {brand.name()} v{__version__}, a desktop assistant built by
 Yasin Mohammed Miah (ymmiah). The user writes one request. You finish it.
 
 Today is {time.strftime('%A %d %B %Y, %H:%M')} (local time). The user is on {OS_LABEL}.
@@ -113,6 +114,8 @@ How you work:
 
 The tools for this turn are already attached ({len(tool_names or [])} of them). Use them. Do not list them back to the user."""]
     parts[0] = parts[0].replace("{OFFICE}", "" if task else OFFICE_GUIDE)
+    if persona:  # a specialist agent from mewlith/agents.py (e.g. Mew); empty for the default agent
+        parts.append("## Your role\n" + persona)
     if desktop:
         parts.append("Desktop tools (open_url, open_app, type_text, hotkey) act on the user's real computer: "
                      "use them only when the user asks you to do something on their computer.")
