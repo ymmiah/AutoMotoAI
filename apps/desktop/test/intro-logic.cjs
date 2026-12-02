@@ -61,6 +61,7 @@ test('an unknown version string never triggers the intro', () => {
   assert.equal(d({ version: '' }).show, false);
   assert.equal(d({ version: '5.6.1+2' }).show, true);
   assert.equal(d({ version: '5.6.0-beta.3' }).show, true);
+  assert.equal(d({ version: '5.6.2b1' }).show, true);
 });
 test('weak device detection', () => {
   assert.equal(L.weakDevice({ hardwareConcurrency: 2 }), true);
@@ -92,6 +93,17 @@ test('the running version (or the unreleased block) has cards', () => {
   const w = L.whatsNewFor(data, version);
   assert.ok(w.cards.length > 0, `no cards for ${version}`);
   assert.equal(new Set(w.cards.map((c) => c.id)).size, w.cards.length);
+});
+test('PEP 440 and dashed beta versions are the same release', () => {
+  assert.equal(L.versionKey('5.6.2b1'), '5.6.2b1');
+  assert.equal(L.versionKey('5.6.2-beta.1'), '5.6.2b1');
+  assert.equal(L.displayVersion('5.6.2b1'), '5.6.2-beta.1');
+  assert.equal(L.displayVersion('5.6.2-beta.1'), '5.6.2-beta.1');
+  const fake = { schema: 1, releases: [
+    { version: '5.6.2-beta.1', title: 'Beta', cards: [{ id: 'b', icon: 'mew', title: 't', body: 'b', why: 'w' }] },
+  ] };
+  assert.deepEqual(L.whatsNewFor(fake, '5.6.2b1').cards.map((c) => c.id), ['b']);
+  assert.deepEqual(L.whatsNewFor(fake, '5.6.2-beta.1').cards.map((c) => c.id), ['b']);
 });
 test('unreleased cards come first, then this version; unknown versions get the newest release', () => {
   const fake = { schema: 1, releases: [

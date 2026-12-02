@@ -111,8 +111,8 @@ const AGENT_LINES = {
   m: ["Mew", "The GitHub and builds expert. It finds why checks fail."],
 };
 
-function overlayHtml(kind) {
-  const ver = kind === "first" ? "" : `Version ${VER}`;
+function overlayHtml(kind, shown = VER) {
+  const ver = kind === "first" ? "" : `Version ${shown}`;
   const letters = [...ver].map((ch, i) => `<span style="--i:${i}">${ch === " " ? "&nbsp;" : ch}</span>`).join("");
   return `
     <canvas class="mi-canvas" aria-hidden="true"></canvas>
@@ -147,7 +147,7 @@ function playIntro(ctx, decision) {
     el.setAttribute("aria-label", `Welcome to Mewlith`);
     el.setAttribute("aria-describedby", "miSummary");
     el.dataset.kind = decision.kind;
-    el.innerHTML = overlayHtml(decision.kind);
+    el.innerHTML = overlayHtml(decision.kind, L.displayVersion(VER));
     const before = document.activeElement;
     // Everything else is inert while the overlay is up, then exactly restored.
     const inerted = [...document.body.children].filter((n) => n !== el && !n.inert && n.tagName !== "SCRIPT");
@@ -158,7 +158,8 @@ function playIntro(ctx, decision) {
     el.style.setProperty("--mi-end", `${end}s`);
 
     const summary = el.querySelector("#miSummary");
-    const intro = decision.kind === "update" ? `Mewlith has been updated to version ${VER}.` : decision.kind === "first" ? "Welcome to Mewlith." : `Mewlith ${VER}.`;
+    const shown = L.displayVersion(VER);
+    const intro = decision.kind === "update" ? `Mewlith has been updated to version ${shown}.` : decision.kind === "first" ? "Welcome to Mewlith." : `Mewlith ${shown}.`;
     // Announce once, a beat after the dialog opens, so screen readers read it fully.
     setTimeout(() => { summary.textContent = `${intro} Two helpers work for you: ${AGENT_LINES.a[0]}, ${AGENT_LINES.a[1]} And ${AGENT_LINES.m[0]}, ${AGENT_LINES.m[1]} The intro closes by itself. Press Escape or any key to skip.`; }, 250);
     const skipBtn = el.querySelector(".mi-skip");

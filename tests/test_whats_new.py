@@ -18,7 +18,7 @@ from mewlith import __version__, help_guide, settings
 ROOT = Path(__file__).resolve().parents[1]
 STATIC = ROOT / "mewlith" / "web" / "static"
 DATA = json.loads((STATIC / "whats-new.json").read_text(encoding="utf-8"))
-VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]{1,24})?")
+VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:-beta\.\d+|b\d+)?(?:\+[0-9A-Za-z.]{1,16})?")
 BANNED_NAME = "Chat" + "GPT"  # product rule: this name never appears in Mewlith text
 ICONS = {"mew", "automoto", "palette", "layout", "wand", "touch", "sparkle", "gauge", "sidebar", "queue",
          "settings", "shield", "chip"}
@@ -56,9 +56,13 @@ def test_icons_match_the_js_list():
         assert re.search(rf"\b{name}: '", intro), f"intro.js has no drawing for icon {name}"
 
 
+def _version_key(v):
+    return re.sub(r"\+.*$", "", v.replace("-beta.", "b"))
+
+
 def test_running_version_has_cards():
-    have = {r["version"] for r in DATA["releases"]}
-    assert __version__ in have or "unreleased" in have
+    have = {_version_key(r["version"]) for r in DATA["releases"]}
+    assert _version_key(__version__) in have or "unreleased" in {r["version"] for r in DATA["releases"]}
 
 
 def test_plain_words_and_honest_names():
@@ -91,6 +95,7 @@ def test_intro_settings_defaults_and_validation():
     out = settings.update({"intro_on_updates": False, "intro_sound": False, "intro_seen_version": "5.6.1"})
     assert out["intro_on_updates"] is False and out["intro_sound"] is False and out["intro_seen_version"] == "5.6.1"
     assert settings.update({"intro_seen_version": "5.6.0-beta.3"})["intro_seen_version"] == "5.6.0-beta.3"
+    assert settings.update({"intro_seen_version": "5.6.2b1"})["intro_seen_version"] == "5.6.2b1"
     assert settings.update({"intro_seen_version": None})["intro_seen_version"] is None
     for bad in ({"intro_on_updates": "yes"}, {"intro_sound": 1}, {"intro_seen_version": "<script>"},
                 {"intro_seen_version": "v5"}, {"intro_seen_version": 5}):

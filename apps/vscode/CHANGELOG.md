@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.6.2 (pre-release, part of Mewlith 5.6.2-beta.1)
+- Packaged as `mewlith-5.6.2-beta.1.vsix` (VS Code pre-release). The engine in this beta adds the 3D launch intro, the What's new tour, the in-chat assistant orb, and the brand kit sounds.
+
 ## 5.6.0 (pre-release, part of AutoMoto AI 5.6.0-beta.3)
 - Packaged as `automoto-ai-5.6.0-beta.3.vsix`. An empty chat shows idea buttons (Explain this project, Fix a bug,
   Write tests, Summarise a file, Make a Word report, Research a topic) instead of asking you to know tool names.
