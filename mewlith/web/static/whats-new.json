@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
+  "releases": [
+    {
+      "version": "unreleased",
+      "title": "What's new in Mewlith",
+      "cards": [
+        {
+          "id": "meet-mew",
+          "icon": "mew",
+          "title": "Meet Mew, a new helper",
+          "body": "Mew knows GitHub and app builds. In Developer Studio, tick Mew in the Agents list. In an Assistant chat, type @Mew.",
+          "why": "When a project's checks fail or a release needs getting ready, Mew looks for the cause and suggests the fix."
+        },
+        {
+          "id": "automoto-stays",
+          "icon": "automoto",
+          "title": "AutoMoto is still your main helper",
+          "body": "Everyday requests work just like before. AutoMoto is always on, and in Developer Studio it can suggest Mew when a task is about GitHub.",
+          "why": "You don't have to learn anything new. Extra help appears only when it's useful."
+        },
+        {
+          "id": "easier-to-read",
+          "icon": "palette",
+          "title": "Easier to read",
+          "body": "Some colours are a little darker so text stands out more, and the default purple is slightly deeper.",
+          "why": "Words are clearer, especially on bright screens or in sunlight."
+        },
+        {
+          "id": "workbench-in-chats",
+          "icon": "layout",
+          "title": "Your task list stays in view",
+          "body": "If you use the Workbench layout, the side panel with your tasks and approvals now stays visible while you chat.",
+          "why": "You can see what's running and what's waiting for you without leaving the conversation."
+        },
+        {
+          "id": "visual-templates",
+          "icon": "wand",
+          "title": "More ready-made designs",
+          "body": "Visual Studio has 32 starter templates, 5 common sizes and 4 built-in fonts, and you can save your own design as a template.",
+          "why": "Start from something that already looks good, then make it yours."
+        },
+        {
+          "id": "touch-and-keyboard",
+          "icon": "touch",
+          "title": "Friendlier on phones and keyboards",
+          "body": "Buttons are easier to tap on small screens, and more of the app works with the keyboard alone.",
+          "why": "Use Mewlith comfortably on a phone, a tablet or without a mouse."
+        },
+        {
+          "id": "welcome-tour",
+          "icon": "sparkle",
+          "title": "A short welcome after each update",
+          "body": "After an update, a short animation plays and then this tour shows what changed. Press any key to skip it.",
+          "why": "To replay it, turn it off or turn the sound off, open Settings, then Appearance."
+        }
+      ]
+    },
+    {
+      "version": "5.6.1",
+      "title": "What's new in Mewlith 5.6.1",
+      "cards": [
+        {
+          "id": "tidy-sidebar",
+          "icon": "sidebar",
+          "title": "A tidier sidebar",
+          "body": "New chat, search and Quick commands stay at the top. Settings, Help and the version stay at the bottom. Everything else scrolls in between.",
+          "why": "The buttons you use most are always in the same place, even with lots of chats."
+        },
+        {
+          "id": "faster-settings",
+          "icon": "settings",
+          "title": "Settings open faster",
+          "body": "Settings shows your saved choices straight away. Slower details, like the offline model list, fill in a moment later.",
+          "why": "Less waiting when you just want to change one thing."
+        },
+        {
+          "id": "offline-tuned",
+          "icon": "chip",
+          "title": "Offline AI tuned to your computer",
+          "body": "The built-in offline AI sets itself up to suit your computer's processor, memory and graphics card, and marks the model that fits best.",
+          "why": "Answers without the internet come faster and the right model is easy to pick."
+        },
+        {
+          "id": "studio-queue",
+          "icon": "queue",
+          "title": "Studios keep working while you look around",
+          "body": "A studio task keeps running when you switch studios. A second task waits in a queue you can see, reorder or cancel.",
+          "why": "Start one job, line up the next, and carry on with something else."
+        }
+      ]
+    }
+  ]
+}

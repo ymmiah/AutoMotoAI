@@ -15,6 +15,12 @@ const BRAND_SHORT = document.querySelector('meta[name="mewlith-brand-short"]')?.
 const CSRF = document.querySelector('meta[name="mewlith-csrf"]')?.content || "";
 const HOSTED = document.querySelector('meta[name="mewlith-mode"]')?.content === "multiuser";
 const DESKTOP_SHELL = document.querySelector('meta[name="mewlith-shell"]')?.content === "desktop";
+// Launch intro: was this profile used before the intro existed? Read before boot
+// writes any cache, so an existing user's first intro counts as an update.
+const INTRO_PRIOR_USE = (() => {
+  try { return ["mewlith_theme", "mewlith_mode", "mewlith_layout"].some((k) => localStorage.getItem(k) !== null); }
+  catch { return false; }
+})();
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -206,6 +212,39 @@ function cacheLayout(layout) {
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
   if ((state.settings?.theme || localStorage.getItem("mewlith_theme") || "midnight") === "system") applyTheme("system");
 });
+// ---------------------------------------------------------------- launch intro / What's new
+// intro.js is loaded only when the intro or the tour actually opens. Browser
+// automation (navigator.webdriver) never loads it unless the URL has ?intro=force.
+const introModule = () => import("./intro.js?v=" + encodeURIComponent(VERSION));
+const introCtx = () => ({
+  settings: state.settings, hosted: HOSTED, priorUse: INTRO_PRIOR_USE,
+  saveQuiet: async (patch) => { state.settings = await api("/api/settings", patch, "PUT"); },
+});
+function maybeStartIntro() {
+  let param = "";
+  try { param = new URLSearchParams(location.search).get("intro") || ""; } catch { /* no URL */ }
+  if (param === "off" || (navigator.webdriver && !param.startsWith("force"))) return;
+  let seen = HOSTED ? "" : (state.settings?.intro_seen_version || "");
+  if (!seen) { try { seen = localStorage.getItem("mewlith_intro_seen") || ""; } catch { /* storage blocked */ } }
+  if (seen === VERSION && !param.startsWith("force")) return;
+  // Likely to play: cover the app with the intro's background straight away, so
+  // the main screen doesn't flash while intro.js loads. intro.js removes it.
+  const off = HOSTED ? localStorage.getItem("mewlith_intro_on_updates") === "0" : state.settings?.intro_on_updates === false;
+  let cover = null;
+  if (!(seen && off) || param.startsWith("force")) {
+    cover = document.createElement("div");
+    cover.className = "mi-cover";
+    cover.setAttribute("aria-hidden", "true");
+    cover.style.cssText = "position:fixed;inset:0;z-index:2147482999;background:#0D1117;transition:opacity .25s ease";
+    document.body.appendChild(cover);
+    setTimeout(() => cover.remove(), 4000); // never leave it up if something goes wrong
+  }
+  const uncover = () => { if (cover) { cover.style.opacity = "0"; setTimeout(() => cover.remove(), 260); } };
+  introModule().then((m) => m.maybePlayIntro({ ...introCtx(), onReady: uncover })).catch(uncover);
+}
+const openWhatsNew = () => introModule().then((m) => m.openWhatsNew(introCtx())).catch((e) => toast(`What's new could not open: ${e.message}`, "bad"));
+const replayIntro = () => introModule().then((m) => m.replayIntro(introCtx())).catch((e) => toast(`The intro could not play: ${e.message}`, "bad"));
+
 async function saveSetting(patch) {
   try { state.settings = await api("/api/settings", patch, "PUT"); return true; }
   catch (e) { toast(e.message, "bad"); return false; }
@@ -1798,6 +1837,14 @@ PAGES.settings = async () => {
             ${[["centred", "Centred"], ["workbench", "Workbench"]].map(([v, l]) => `<button type="button" role="radio" data-v="${v}" aria-checked="${layout === v}">${l}</button>`).join("")}</div></div>
           <div class="field" data-help="accent" title="Highlight colour for buttons and the open chat."><span>Accent</span><div class="swatches" id="swatches">${ACCENTS.map((c) => `<button type="button" class="swatch" style="background:${c}" data-c="${c}" aria-label="Accent ${c}" aria-pressed="${c === accent}"></button>`).join("")}
             <input type="color" id="accentPick" value="${esc(accent)}" aria-label="Custom accent colour"></div></div>
+          <div class="set-block" id="introSettings" data-help="intro" title="A short welcome animation on first launch and after an update, then a tour of what changed.">
+            <h4>Welcome animation</h4>
+            <label class="switch-row"><span><b>Play intro on updates</b><span class="set-hint">A short animation after each update, then a few cards about what changed.</span></span>
+              <input type="checkbox" id="introOnUpdates"></label>
+            <label class="switch-row"><span><b>Intro sound</b><span class="set-hint">A short original tune. You can also mute it while the intro plays.</span></span>
+              <input type="checkbox" id="introSound"></label>
+            <div class="row"><button type="button" class="btn sm" id="introReplay">Replay intro</button><button type="button" class="btn sm" id="whatsNewOpen">Show what's new</button></div>
+          </div>
         </section>
         <section class="set-panel" data-set-panel="folders" tabindex="-1" hidden>
           <h3>Folders</h3>
@@ -1896,6 +1943,18 @@ PAGES.settings = async () => {
   };
   segArrowKeys("#themeSeg");
   segArrowKeys("#layoutSeg");
+  // Welcome animation: the switches read the same preferences intro.js uses
+  // (server settings on a local install, this browser's copy when hosted).
+  introModule().then(({ introPrefs, saveIntroPref }) => {
+    const p = introPrefs(state.settings, HOSTED);
+    const onUpd = $("#introOnUpdates"), snd = $("#introSound");
+    if (!onUpd || !snd) return;
+    onUpd.checked = p.enabled; snd.checked = p.sound;
+    onUpd.onchange = async () => { if (await saveIntroPref(introCtx(), { intro_on_updates: onUpd.checked })) toast(onUpd.checked ? "The intro will play after updates" : "The intro won't play after updates"); };
+    snd.onchange = async () => { if (await saveIntroPref(introCtx(), { intro_sound: snd.checked })) toast(snd.checked ? "Intro sound on" : "Intro sound off"); };
+  }).catch(() => { $("#introSettings")?.setAttribute("hidden", ""); });
+  $("#introReplay").onclick = () => replayIntro();
+  $("#whatsNewOpen").onclick = () => openWhatsNew();
   const setAccent = (c) => { applyTheme(state.settings?.theme || document.documentElement.dataset.theme || "midnight", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
   $("#swatches").onclick = async (e) => { const b = e.target.closest(".swatch"); if (b) { setAccent(b.dataset.c); if (await saveSetting({ accent: b.dataset.c })) cacheTheme(undefined, b.dataset.c); } };
   $("#accentPick").oninput = (e) => setAccent(e.target.value);
@@ -2153,6 +2212,8 @@ const COMMANDS = [
   { t: "Toggle sidebar", i: "menu", k: "mod+B", run: () => toggleSidebar() },
   { t: "Toggle info panel", i: "panel", run: () => $("#toggleInfo").click() },
   { t: "Help / Guide", i: "info", run: () => (location.hash = "#/help") },
+  { t: "What's new", i: "sparkle", run: () => openWhatsNew() },
+  { t: "Replay intro", i: "sparkle", run: () => replayIntro() },
   { t: "Forget BYOK keys in this tab", i: "key", run: () => { sessionStorage.removeItem("mewlith_keys"); refreshStatus(); toast("Keys forgotten"); } },
 ];
 let palItems = [], palSel = 0;
@@ -2239,6 +2300,7 @@ PAGES.help = async () => {
   const cards = (items) => items.map((item) => `<article class="help-item"><h4>${esc(item.title || item.name)}</h4><p>${esc(item.text || item.description || "")}</p></article>`).join("");
   const tools = guide.tools.map((tool) => `<article class="help-item"><h4><code>${esc(tool.name)}</code> <span class="pill">${esc(tool.level)}</span></h4><p>${esc(tool.description)}</p></article>`).join("");
   page("Help", guide.intro, `
+    <div class="row help-new"><button type="button" class="btn sm primary" id="helpWhatsNew">What's new</button><button type="button" class="btn sm" id="helpReplay">Replay intro</button></div>
     <section class="help-sec"><h3>Around the app</h3>${cards(guide.pages)}</section>
     <section class="help-sec"><h3>Settings</h3>${cards(guide.settings)}</section>
     <section class="help-sec"><h3>Studios</h3>${cards(guide.studios)}</section>
@@ -2247,6 +2309,8 @@ PAGES.help = async () => {
       <p class="set-lead">You do not pick these. The assistant does. They stay out of the chat sidebar. Open Settings, then More, for the raw list.</p>
       ${tools}</section>
     <p class="muted small"><a href="${GUIDE_URL}" target="_blank" rel="noopener">Longer guide on the web</a> · <a href="https://github.com/ymmiah/AutoMotoAI/blob/main/docs/OFFLINE.md" target="_blank" rel="noopener">Offline AI</a></p>`);
+  $("#helpWhatsNew").onclick = () => openWhatsNew();
+  $("#helpReplay").onclick = () => replayIntro();
 };
 
 PAGES.documents = async () => {
@@ -2342,6 +2406,7 @@ async function boot() {
     applyLayout(s.layout || "centred", false);
     if (!localStorage.getItem("mewlith_mode")) state.mode = s.default_mode || "agent";
   } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
+  maybeStartIntro();
   setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);
   if (localStorage.getItem("mewlith_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");
