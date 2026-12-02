@@ -111,8 +111,7 @@ const step = (s) => console.log(`intro: ${s}`);
   await page.mouse.click(300, 300);
   const tour = page.locator('.wn');
   await tour.waitFor();
-  await overlayGone().catch(() => {}); // the tour is its own dialog; only the intro must be gone
-  assert.equal(await page.locator('.mi-intro').count(), 0);
+  await page.waitForFunction(() => !document.querySelector('.mi-intro')); // the tour is its own dialog
   const expected = [...whatsNew.releases.filter((r) => r.version === 'unreleased' || r.version === version)].flatMap((r) => r.cards);
   assert.ok(expected.length > 0);
   assert.equal(await page.locator('.wn-card').count(), expected.length);
@@ -139,16 +138,16 @@ const step = (s) => console.log(`intro: ${s}`);
   await page.waitForFunction(() => !document.querySelector('.wn-wrap') && ![...document.body.children].some((n) => n.inert));
   step('update intro, then What\'s new: Next, Back, arrows, swipe, Done');
 
-  // 5. The intro ends by itself in 6-8 s (fake clock), leaving the app as it was.
-  await page.clock.install();
+  // 5. The intro ends by itself in 6-8 s (real time), leaving the app as it was.
   await page.goto(`${base}/?intro=force`);
   await intro.waitFor();
-  await page.clock.runFor(8000);
-  await page.waitForFunction(() => !document.querySelector('.mi-intro'));
+  const shownAt = Date.now();
+  await page.waitForFunction(() => !document.querySelector('.mi-intro'), null, { timeout: 15000 });
+  const took = (Date.now() - shownAt) / 1000;
+  assert.ok(took > 5 && took < 10, `intro closed itself after ${took.toFixed(1)} s`);
   // the update kind opens the tour at the end too; close it with Escape
   await page.locator('.wn').waitFor();
   await page.keyboard.press('Escape');
-  await page.clock.runFor(500);
   await page.waitForFunction(() => !document.querySelector('.wn-wrap') && ![...document.body.children].some((n) => n.inert));
   assert.equal(await page.locator('.hero h2').innerText(), heroBefore);
   step('plays to the end by itself; Escape closes What\'s new');
