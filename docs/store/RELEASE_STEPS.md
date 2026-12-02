@@ -71,9 +71,10 @@ placeholder publisher.
 14. Press **Submit to the Store** only when you want certification to start. Certification is
     Microsoft's review, not something this repository can do.
 
-There is an optional manual workflow button, **store_upload**, which sends the same
-`.msixupload` as a **draft** if the Azure AD secrets are already in the repository. It does
-not press Submit. Prefer the upload above if those secrets are not set.
+A stable version tag sends the same `.msixupload` to Partner Center as a **draft** automatically,
+if the Azure AD secrets are already in the repository. A manual workflow run with **store_upload**
+ticked does the same (use it for a beta flight or a re-run). Neither presses Submit. Prefer the
+upload above if those secrets are not set.
 
 ## 3. Git tag and GitHub release, after you approve
 

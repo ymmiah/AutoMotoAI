@@ -68,10 +68,11 @@ Artifact Signing is configured.
   can be changed to public later, but not back) and, after the first publish, **package flights** for known-user
   groups. — [Visibility options](https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-app/msix/visibility-options),
   [Package flights](https://learn.microsoft.com/en-us/windows/apps/publish/package-flights)
-* **Optional automation:** a manual *Windows app* run with **store_upload** ticked uploads the package to Partner
-  Center as a **draft** (`msstore publish --noCommit`). It needs the secrets `AZURE_AD_TENANT_ID`,
+* **Automatic upload:** a stable version tag (`vX.Y.Z`) uploads the package to Partner Center as a **draft**
+  (`msstore publish --noCommit`); a manual *Windows app* run with **store_upload** ticked does the same (use it for
+  a beta flight or a re-run). It needs the secrets `AZURE_AD_TENANT_ID`,
   `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET`, `SELLER_ID` and the variable `MSSTORE_PRODUCT_ID`,
-  and works only after the first submission was published by hand. — [GitHub Actions for the Store](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/github-actions)
+  and works only after the first submission was published by hand. It skips with a notice when those are not set. — [GitHub Actions for the Store](https://learn.microsoft.com/en-us/windows/apps/publish/msstore-dev-cli/github-actions)
 * **Listing kit** (descriptions, keywords, age-rating answers, screenshots, certification notes):
   [`packaging/msstore/`](https://github.com/ymmiah/AutoMotoAI/tree/main/packaging/msstore). Privacy policy URL:
   <https://ymmiah.github.io/AutoMotoAI/PRIVACY.html>.
