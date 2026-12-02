@@ -205,7 +205,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   let spec=null,name="My visual design",selected=-1,undoStack=[],redoStack=[],dirty=false;
   let selectionKeys=new Set(),motionSelected=new Map();
   let pages=[],activePage=0;
-  let currentTemplateId="workflow",currentSizeId="";
+  let currentTemplateId="workflow",currentSizeId="",templateTicket=0;
   async function loadPresets(){
     try{
       const data=await api("/api/visual/studio/presets");
@@ -787,16 +787,26 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       e.target.value=currentTemplateId;return;
     }
     const id=e.target.value;
+    // Templates now load from the server, so two quick choices can resolve
+    // out of order. Only the most recent choice may replace the design.
+    const ticket=++templateTicket;
     try{
       // Choosing a template applies its size preset to the canvas: the
       // server spec already carries the preset dimensions.
-      spec=await loadTemplate(id,spec.theme);
+      const next=await loadTemplate(id,spec.theme);
+      if(ticket!==templateTicket)return;
+      spec=next;
       selected=-1;selectionKeys.clear();
       dirty=true;undoStack=[];redoStack=[];
       currentTemplateId=id;
       storePage();
       draw();schedule(0);
-    }catch(err){status("Could not open template: "+err.message,true);e.target.value=currentTemplateId;}
+      // Completion signal (also used by the browser regressions).
+      at("vsTemplate").dataset.applied=id;
+    }catch(err){
+      if(ticket!==templateTicket)return;
+      status("Could not open template: "+err.message,true);e.target.value=currentTemplateId;
+    }
   };
   at("vsSize").onchange=e=>{
     const preset=SIZE_PRESETS.find(p=>p.id===e.target.value);
@@ -1240,12 +1250,16 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     }
     pageBars();
   };
+  let addingPage=false;
   at("vsPageAdd").onclick=async()=>{
+    if(addingPage)return;
     if(pages.length>=20){toast("Document limit: 20 pages.","bad");return;}
     storePage();
     let blank;
+    addingPage=true;
     try{blank=await loadTemplate("blank",spec.theme);}
     catch(e){status("Could not start a blank page: "+e.message,true);return;}
+    finally{addingPage=false;}
     blank.width=spec.width;blank.height=spec.height;
     if(spec.artboard_only)blank.artboard_only=true;
     if(spec.colours)blank.colours=copy(spec.colours);
