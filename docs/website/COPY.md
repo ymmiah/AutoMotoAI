@@ -12,11 +12,11 @@ empty. Paste this over the `window.MEWLITH` object. No secrets go in this file.
 window.MEWLITH = {
   downloads: {
     windows: {
-      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe",
+      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-Setup-5.6.1-Windows-x64.exe",
       store: "https://apps.microsoft.com/detail/9N9J7FLSSFG8",
       status: "stable",
       file: "installer for Windows (.exe)",
-      sha256: "2b28aa812240363ecd5a4c3248de56189c81864de271ac9fd7af8cb5a61ae375"
+      sha256: "d742dbc2ef6c5c4fda65a35881564213d07981e7d452cd28b4e7dad6a1b83645"
     },
     macos:   { url: "", store: "", status: "soon", file: "app for macOS", sha256: "" },
     linux:   { url: "", store: "", status: "soon", file: "package for Linux", sha256: "" },

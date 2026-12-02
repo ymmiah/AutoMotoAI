@@ -27,7 +27,7 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'only edits the user PATH during -Uninstall')]
 [CmdletBinding()]
 param(
-    [string]$Version = "5.5.0",
+    [string]$Version = "5.6.1",
     [string]$Sha256 = "",
     [string]$Wheel = "",
     [switch]$FromSource,
@@ -54,6 +54,7 @@ $Pinned = @{
     "5.6.0b2" = "f4c1ab42003f2cf8964dfec783e005fa847a38831d5f22385b119d27922f68c5"   # beta (tag v5.6.0-beta.2)
     "5.6.0b3" = "48dbf3a3f08c95781221fef287b8377f80a7caecba79e9b07a15a04a6f488216"   # beta (tag v5.6.0-beta.3)
     "5.6.0"   = "f95bad6d29346839382a4e770e539e800109bc3ab28d91b9c99b48f7f7dc633e"   # stable (tag v5.6.0)
+    "5.6.1"   = "05c912fb57f3499d7a62c566e4c29f9937f93e09e09d2e47979b2b73d3301be3"   # stable (tag v5.6.1)
 }
 # When no Python 3.11+ is found, Mewlith can install this exact python.org build for the current user
 # (no admin rights, PATH left alone). SHA-256 from python.org's release file list; the Authenticode
@@ -223,10 +224,11 @@ if ($FromSource) {
     Say "Installing from https://github.com/$Repo @ $FromGit"
     & $VPy -m pip install --quiet --upgrade "mewlith$ExtraSpec @ git+https://github.com/$Repo.git@$FromGit"
 } else {
-    $PreRename = $Pinned.ContainsKey($Version)   # every pinned release so far shipped as automoto_ai (the old name)
+    # Releases through 5.6.0 shipped as automoto_ai-*.whl; 5.6.1 and later ship as mewlith-*.whl.
+    $PreRename = @("5.5.0", "5.6.0b1", "5.6.0b2", "5.6.0b3", "5.6.0") -contains $Version
     if (-not $Sha256) { $Sha256 = $Pinned[$Version] }
     if (-not $Sha256) { throw "No pinned checksum for $Version - pass -Sha256 <hash from the release page> or use -FromSource" }
-    # pip needs the wheel's own file name: releases before the Mewlith rename are automoto_ai-<version>-...
+    # pip needs the wheel's own file name (automoto_ai-* before the rename, mewlith-* from 5.6.1).
     $Name = if ($Wheel) { Split-Path -Leaf $Wheel } elseif ($PreRename) { "automoto_ai-$Version-py3-none-any.whl" } else { "mewlith-$Version-py3-none-any.whl" }
     $Tmp = Join-Path ([IO.Path]::GetTempPath()) ("mewlith-" + [Guid]::NewGuid().ToString("N"))
     New-Item -ItemType Directory -Path $Tmp | Out-Null

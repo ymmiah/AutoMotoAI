@@ -297,7 +297,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           bash scripts/install.sh --yes
-          ~/.local/bin/mewlith --version | grep -x "5.5.0"
+          ~/.local/bin/mewlith --version | grep -x "5.6.1"
           bash scripts/install.sh --from-source --yes
           ~/.local/bin/mewlith status | tee status.txt || true
           grep -q "^Settings read from: .*/\.mewlith/\.env$" status.txt
@@ -324,7 +324,7 @@ jobs:
           powershell -NoProfile -ExecutionPolicy Bypass -File scripts\install.ps1 -Yes
           if ($LASTEXITCODE) { exit 1 }
           $am = Join-Path $env:LOCALAPPDATA "mewlith\bin\mewlith.cmd"
-          $v = & $am --version; if ($v -ne "5.5.0") { throw "version $v" }
+          $v = & $am --version; if ($v -ne "5.6.1") { throw "version $v" }
           ./scripts/install.ps1 -FromSource -Yes
           $s = (& $am status) -join "`n"; $s
           if ($s -notmatch "Settings read from: .*\.mewlith\\\.env") { throw "the .env in the data folder was not read" }
