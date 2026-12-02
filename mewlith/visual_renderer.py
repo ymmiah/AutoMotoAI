@@ -15,15 +15,9 @@ from mewlith.visual_foundation import VisualError, compile_scene, colour
 def _hexrgb(s):
     return tuple(int(s[x:x+2],16) for x in (1,3,5))
 
-def _font(size, bold=False):
-    from PIL import ImageFont
-    names=(["DejaVuSans-Bold.ttf","LiberationSans-Bold.ttf","Arial Bold.ttf"]
-           if bold else ["DejaVuSans.ttf","LiberationSans-Regular.ttf","Arial.ttf"])
-    for name in names:
-        try: return ImageFont.truetype(name,max(8,round(float(size))))
-        except OSError: pass
-    # Missing Unicode fonts must not result in fake glyphs or invented text.
-    return ImageFont.load_default()
+def _font(size, bold=False, font_id="default"):
+    from mewlith.visual_fonts import raster_font
+    return raster_font(font_id, size, bold)
 
 def _wrap(text, font, width, draw):
     """Wrap by measured glyph widths while keeping the source text exactly unchanged."""
@@ -48,7 +42,7 @@ def _text_lines(e):
     from PIL import Image,ImageDraw
     im=Image.new("RGB",(2,2))
     d=ImageDraw.Draw(im)
-    f=_font(e["size"],e.get("bold",False))
+    f=_font(e["size"],e.get("bold",False),e.get("font","default"))
     lines=_wrap(e["text"],f,e["w"],d)
     line_h=max(float(e["size"])*1.26, 13)
     if len(lines)*line_h > e["h"]+2:
@@ -215,7 +209,7 @@ def _draw_element(im,draw,e,scale=1):
         draw.line(points,fill=e["colour"],width=max(1,round(e["width"]*scale)))
     elif t=="text":
         lines,font,line_h=_text_lines(e)
-        if scale!=1: font=_font(e["size"]*scale,e.get("bold",False))
+        if scale!=1: font=_font(e["size"]*scale,e.get("bold",False),e.get("font","default"))
         for index,line in enumerate(lines):
             draw.text((round(e["x"]*scale),round((e["y"]+index*line_h)*scale)),
                       line,font=font,fill=e["colour"])
@@ -251,10 +245,15 @@ def sequence_stages(scene:dict,config:dict) -> dict[str,float]:
     return seen
 
 
-def raster(scene,scale=1.0,progress=None,effect="flow",animation=None):
+def raster(scene,scale=1.0,progress=None,effect="flow",animation=None,transparent=False):
     from PIL import Image,ImageDraw
     w,h=scene["width"],scene["height"]
-    im=Image.new("RGB",(round(w*scale),round(h*scale)),scene["tokens"]["background"])
+    if transparent and progress is not None:
+        raise VisualError("transparent export is a still image; animated frames cannot be transparent")
+    if transparent:
+        im=Image.new("RGBA",(round(w*scale),round(h*scale)),(0,0,0,0))
+    else:
+        im=Image.new("RGB",(round(w*scale),round(h*scale)),scene["tokens"]["background"])
     draw=ImageDraw.Draw(im)
     elements=scene["elements"]
     if progress is not None and effect=="keyframes":
@@ -290,7 +289,12 @@ def raster(scene,scale=1.0,progress=None,effect="flow",animation=None):
             if any(c["x"]<=cx<=c["x"]+c["w"] and c["y"]<=cy<=c["y"]+c["h"] for c in card_rects):
                 _draw_element(im,draw,e,scale)
     else:
-        for e in elements:_draw_element(im,draw,e,scale)
+        for e in elements:
+            # Transparent export has no background fill: the compiler's
+            # full-canvas background rect is the canvas fill, not content.
+            if transparent and e.get("role") == "background":
+                continue
+            _draw_element(im,draw,e,scale)
     if progress is not None:
         if effect in {"flow","pulse","float"}:
             accent=scene["tokens"]["accent"]
@@ -363,8 +367,9 @@ def svg_string(scene):
         elif t=="icon":
             parts.append(_svg_icon(e))
         elif t=="text":
+            from mewlith.visual_fonts import font_for
             lines,_,line_h=_text_lines(e)
-            parts.append(f'<text fill="{e["colour"]}" font-family="DejaVu Sans, Arial, sans-serif" '
+            parts.append(f'<text fill="{e["colour"]}" font-family="{font_for(e.get("font","default"))["svg_family"]}" '
                          f'font-weight="{700 if e.get("bold") else 400}" font-size="{e["size"]}">')
             for k,line in enumerate(lines):
                 yy=e["y"]+e["size"]*.96+k*line_h
@@ -419,6 +424,7 @@ def _pptx_scenes(scenes:list[dict],path:Path):
                 add_icon(slide,e["name"],e["x"]*13.333/scene["width"],e["y"]*7.5/scene["height"],
                          size,e["colour"])
             elif t=="text":
+                from mewlith.visual_fonts import font_for
                 lines,_,_= _text_lines(e)
                 s=slide.shapes.add_textbox(X(e["x"]),Y(e["y"]),X(e["w"]),Y(e["h"]))
                 tf=s.text_frame;tf.word_wrap=True
@@ -428,7 +434,7 @@ def _pptx_scenes(scenes:list[dict],path:Path):
                 tf.text="\n".join(lines)
                 for paragraph in tf.paragraphs:
                     for run in paragraph.runs:
-                        run.font.name="Aptos"
+                        run.font.name=font_for(e.get("font","default"))["pptx_family"]
                         run.font.size=Pt(e["size"]*7.5*72/scene["height"])
                         run.font.bold=e.get("bold",False)
                         run.font.color.rgb=RGBColor(*_hexrgb(e["colour"]))
@@ -462,13 +468,107 @@ def _pptx_scenes(scenes:list[dict],path:Path):
     prs.core_properties.title=scenes[0]["title"][:250]
     prs.save(str(path))
 
-def render(scene:dict,path:Path,*,animation:dict|None=None,scenes:list[dict]|None=None):
-    """Write a file, validate output and keep the source assets unchanged."""
+def _pdf_vector_scenes(scenes: list[dict], path: Path, dpi: int):
+    """Real vector PDF: selectable text, vector shapes, embedded images.
+
+    One page per scene. Page size follows the requested DPI, so a 1280 px
+    canvas at 96 dpi is 13.33 x 7.5 in, exactly like the PPTX slide size.
+    Text uses the standard PDF Helvetica family (the design font is not
+    embedded); icons render as simplified vector marks, matching the
+    raster fallback for unknown icons.
+    """
+    from reportlab.lib.colors import HexColor
+    from reportlab.lib.utils import ImageReader
+    from reportlab.pdfgen import canvas as pdf_canvas
+    from PIL import Image as PILImage
+    if not 1 <= len(scenes) <= 20:
+        raise VisualError("vector PDF must contain 1 to 20 pages")
+    first = scenes[0]
+    page_w = first["width"] * 72 / dpi
+    page_h = first["height"] * 72 / dpi
+    c = pdf_canvas.Canvas(str(path), pagesize=(page_w, page_h))
+    c.setTitle(first.get("title", "Visual Studio export")[:250])
+    for scene in scenes:
+        if scene["width"] * 72 / dpi != page_w or scene["height"] * 72 / dpi != page_h:
+            raise VisualError("vector PDF pages must share one canvas size")
+        k = 72 / dpi  # points per design pixel
+        top = lambda y: page_h - y * k
+        for e in scene["elements"]:
+            t = e["type"]
+            if t == "rect":
+                c.setFillColor(HexColor(e["fill"]))
+                if e.get("stroke"):
+                    c.setStrokeColor(HexColor(e["stroke"]))
+                    c.setLineWidth(max(0.5, e.get("stroke_width", 1) * k))
+                else:
+                    c.setStrokeColor(HexColor(e["fill"]))
+                    c.setLineWidth(0)
+                c.roundRect(e["x"] * k, top(e["y"] + e["h"]), e["w"] * k, e["h"] * k,
+                            max(0, e["radius"] * k), stroke=1 if e.get("stroke") else 0, fill=1)
+            elif t == "line":
+                c.setStrokeColor(HexColor(e["colour"]))
+                c.setLineWidth(max(0.5, e["width"] * k))
+                c.setLineCap(1)
+                c.line(e["x1"] * k, top(e["y1"]), e["x2"] * k, top(e["y2"]))
+            elif t == "text":
+                lines, _, line_h = _text_lines(e)
+                c.setFillColor(HexColor(e["colour"]))
+                c.setFont("Helvetica-Bold" if e.get("bold") else "Helvetica", e["size"] * k)
+                for index, line in enumerate(lines):
+                    yy = e["y"] + e["size"] * 0.96 + index * line_h
+                    c.drawString(e["x"] * k, top(yy), line)
+            elif t == "icon":
+                c.setStrokeColor(HexColor(e["colour"]))
+                c.setLineWidth(max(0.75, e["w"] * 0.07 * k))
+                c.setLineCap(1)
+                cx, cy, r = (e["x"] + e["w"] / 2) * k, top(e["y"] + e["h"] / 2), e["w"] * 0.38 * k
+                if e["name"] == "check":
+                    p = c.beginPath()
+                    p.moveTo((e["x"] + e["w"] * 0.12) * k, top(e["y"] + e["h"] * 0.52))
+                    p.lineTo((e["x"] + e["w"] * 0.42) * k, top(e["y"] + e["h"] * 0.82))
+                    p.lineTo((e["x"] + e["w"] * 0.89) * k, top(e["y"] + e["h"] * 0.16))
+                    c.drawPath(p, stroke=1, fill=0)
+                else:
+                    c.circle(cx, cy, r, stroke=1, fill=0)
+            elif t == "image":
+                p = Path(e["path"])
+                with PILImage.open(p) as opened:
+                    iw, ih = opened.size
+                fit = min(e["w"] / iw, e["h"] / ih)
+                dw, dh = iw * fit * k, ih * fit * k
+                dx = e["x"] * k + (e["w"] * k - dw) / 2
+                dy = top(e["y"] + e["h"]) + (e["h"] * k - dh) / 2
+                c.drawImage(ImageReader(str(p)), dx, dy, width=dw, height=dh,
+                            preserveAspectRatio=True, mask="auto")
+        c.showPage()
+    c.save()
+
+
+def render(scene:dict,path:Path,*,animation:dict|None=None,scenes:list[dict]|None=None,
+           scale:int=1,dpi:int=96,transparent:bool=False,pdf_vector:bool=False):
+    """Write a file, validate output and keep the source assets unchanged.
+
+    Export options: ``scale`` 1-3 renders raster formats at width*scale x
+    height*scale; ``dpi`` 96/150/300 sets PDF resolution and PNG/JPEG DPI
+    metadata; ``transparent`` renders a PNG on an RGBA canvas with no
+    background fill; ``pdf_vector`` writes real vector text/shapes instead
+    of flattened raster PDF pages. Defaults keep today's behaviour.
+    """
     from PIL import Image
     ext=path.suffix.lower()
-    if path.exists():raise VisualError("output already exists; choose a new filename")
     if ext not in {".png",".jpg",".jpeg",".gif",".svg",".pptx",".pdf"}:
         raise VisualError("output must be PNG, JPEG, GIF, SVG, PPTX or PDF")
+    if isinstance(scale,bool) or not isinstance(scale,int) or scale not in {1,2,3}:
+        raise VisualError("export scale must be 1, 2 or 3")
+    if isinstance(dpi,bool) or not isinstance(dpi,int) or dpi not in {96,150,300}:
+        raise VisualError("export DPI must be 96, 150 or 300")
+    if transparent and ext != ".png":
+        raise VisualError("transparent export is PNG only")
+    if pdf_vector and ext != ".pdf":
+        raise VisualError("vector PDF is PDF only")
+    if ext == ".gif" and scene["width"] * scale * scene["height"] * scale > 1_000_000:
+        raise VisualError("GIF canvas exceeds 1 megapixel after scaling; reduce the scale or dimensions")
+    if path.exists():raise VisualError("output already exists; choose a new filename")
     if ext not in {".pptx", ".pdf"} and scenes is not None and len(scenes)>1:
         raise VisualError("multiple scenes require PowerPoint or PDF")
     findings=[]
@@ -486,8 +586,8 @@ def render(scene:dict,path:Path,*,animation:dict|None=None,scenes:list[dict]|Non
         elif ext==".pptx":
             _pptx_scenes(selected,path)
         elif ext==".gif":
-            if scene["width"]*scene["height"]>1_000_000:
-                raise VisualError("GIF canvas exceeds 1 megapixel; reduce the dimensions")
+            if scene["width"]*scale*scene["height"]*scale>1_000_000:
+                raise VisualError("GIF canvas exceeds 1 megapixel after scaling; reduce the scale or dimensions")
             config=animation or {}
             if not isinstance(config,dict):raise VisualError("animation must be an object")
             frames=int(config.get("frames",20))
@@ -505,7 +605,7 @@ def render(scene:dict,path:Path,*,animation:dict|None=None,scenes:list[dict]|Non
                 validate_keyframes(scene,config)
             images=[]
             for index in range(frames):
-                images.append(raster(scene,progress=index/(frames-1) if effect=="keyframes" else index/frames,
+                images.append(raster(scene,scale=scale,progress=index/(frames-1) if effect=="keyframes" else index/frames,
                                      effect=effect,animation=config))
             # Single palette avoids visible colour flicker between GIF frames.
             palette=images[-1].quantize(colors=192)
@@ -516,14 +616,18 @@ def render(scene:dict,path:Path,*,animation:dict|None=None,scenes:list[dict]|Non
                 if getattr(check,"n_frames",1)<2:
                     raise VisualError("GIF output is static: the animation was not rendered")
         elif ext==".pdf":
-            # Each compiled canvas is a real page. PDF is deliberately
-            # flattened; choose PPTX for native editable shape/text slides.
-            pages=[raster(item) for item in selected]
-            pages[0].save(str(path),format="PDF",save_all=True,
-                          append_images=pages[1:],resolution=96)
+            if pdf_vector:
+                _pdf_vector_scenes(selected,path,dpi)
+            else:
+                # Flattened raster pages at the requested resolution; scale
+                # does not apply here — the page size follows the DPI.
+                pages=[raster(item) for item in selected]
+                pages[0].save(str(path),format="PDF",save_all=True,
+                              append_images=pages[1:],resolution=dpi)
         else:
             fmt="JPEG" if ext in {".jpeg",".jpg"} else "PNG"
-            raster(scene).save(str(path),format=fmt,quality=93)
+            raster(scene,scale=scale,transparent=transparent).save(
+                str(path),format=fmt,quality=93,dpi=(dpi,dpi))
         if not path.exists() or path.stat().st_size==0:raise VisualError("export is empty")
         for name,digest in source_hashes.items():
             if __import__("hashlib").sha256(Path(name).read_bytes()).hexdigest()!=digest:

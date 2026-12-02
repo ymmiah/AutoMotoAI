@@ -136,9 +136,9 @@ Animated GIF contains real changing frames with Pillow `save_all=True`, `append_
 
 The first build provides a **working visual production engine**, not a complete Canva/Figma-like editor. It does not yet include every part of the long-term roadmap:
 
-1. Drag-and-drop browser editor with object grouping/undo history.
+1. Drag-and-drop browser editor with object grouping/undo history — shipped in v2 (layers, undo/redo) and v7 (multi-select, grouping).
 2. Semantic shape-to-shape snapping and arbitrary path animations, complex character rigging and video exports.
-3. Full automated screenshot critique and element-by-element AI visual repair.
+3. Fully automated aesthetic critique and self-repair — v4/v5 provide deterministic repair proposals with human review, and v6 adds advisory local AI review; none of them auto-apply.
 4. Full PDF accessibility/tagging and exhaustive font-shaping checks across languages.
 5. Installer-managed local diffusion models and masked generative image editing.
 6. Frame-accurate animations inside PowerPoint: GIFs are separate exports and cannot be assumed to play as native PPTX animations.
@@ -151,4 +151,4 @@ Run `python -m pytest -q tests/test_visual_foundation.py tests/test_visual_desig
 
 The GitHub CI `visual-foundation` job produces a downloadable `mewlith-visual-showcase` artifact if tests and rendering pass.
 
-**Release policy:** change is isolated in PR #11 until approval and successful checks. Packaging, signing, Microsoft Partner Center upload and publication are separate actions.
+**Release policy:** the engine is merged to `main`. Packaging, signing, Microsoft Partner Center upload and publication are separate actions.

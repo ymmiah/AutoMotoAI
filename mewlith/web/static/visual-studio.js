@@ -8,73 +8,35 @@ import {BRAND_COLOUR_KEYS,paletteFromKit,applyBrandKit,brandTextRole}
   from "./visual-studio-brands.js";
 import {normaliseMotion,addMotionKey,removeMotionKey,editMotionKey,MOTION_FIELDS,MOTION_EASINGS}
   from "./visual-studio-motion.js";
+import {ILLUSTRATIONS} from "./visual-studio-illustrations.js";
 const Q=(s,r=document)=>r.querySelector(s);
 const QA=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const copy=v=>JSON.parse(JSON.stringify(v));
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const NS="http://www.w3.org/2000/svg";
-const PALETTES={
-  "illustrated-workflow":{background:"#FAFAF6",accent:"#6350A4",ink:"#22252C",muted:"#5A606B",card:"#FFFFFF",border:"#25252D",tones:["#E8DBFA","#D6E9FF","#FFF1AA"]},
-  "editorial-light":{background:"#F8F9F7",accent:"#246D83",ink:"#172638",muted:"#526476",card:"#FFFFFF",border:"#DCE5E9",tones:["#E8F3F1","#E7ECFB","#FFF0CF"]},
-  "premium-tech":{background:"#0D1729",accent:"#56B2FA",ink:"#F8FAFC",muted:"#C3D0E1",card:"#19283E",border:"#34465E",tones:["#203D64","#234E51","#534267"]},
-  "commercial":{background:"#FBF7F0",accent:"#A65B42",ink:"#2C2520",muted:"#61594F",card:"#FFFFFF",border:"#E6D8CB",tones:["#F6E3D5","#EDE1D1","#F6D9D7"]}
-};
-const ICONS=["check","shield","idea","chart","users","clock","target","cloud","file","image","sparkle","globe","code","lock","settings"];
+/* Phase 4.1 (G3/G10): palettes, icons, fonts, templates and sizes come from
+   GET /api/visual/studio/presets — the server is the single source of truth
+   and nothing visual is hardcoded here any more. The hardcoded PALETTES (3
+   tones each) and ICONS (15 names) are gone; the server's 6 tones per theme
+   and 21 icons win. */
+let PALETTES={};
+let ICON_NAMES=[];
+let FONT_OPTIONS=[];
+let TEMPLATE_OPTIONS=[];
+let SIZE_PRESETS=[];
+const THEME_LABELS={"illustrated-workflow":"Illustrated","editorial-light":"Editorial light",
+  "premium-tech":"Premium tech","commercial":"Commercial"};
+const TEMPLATE_CATEGORY_LABELS={diagrams:"Diagrams",presentations:"Presentations",
+  social:"Social",posters:"Posters",brand:"Brand",user:"Your templates"};
 
-function template(kind,theme){
-  const p=PALETTES[theme],a=[];
-  const spec={layout:"canvas",width:1280,height:720,theme,title:"Visual storytelling",
-              subtitle:"Original, editable components",elements:a};
-  if(kind==="blank"){spec.title="Blank canvas";return spec;}
-  const makeCard=(id,x,y,w,h,title,body,ico,i)=>{
-    a.push({type:"rect",group:id,x,y,w,h,fill:p.card,stroke:p.border,radius:23,auto_fill:"card",auto_stroke:"border"});
-    a.push({type:"rect",group:id,x:x+20,y:y+20,w:79,h:74,fill:p.tones[i%3],radius:18,auto_fill:"tone"+(i%3)});
-    a.push({type:"icon",group:id,x:x+39,y:y+35,w:43,h:43,name:ico,colour:p.ink,auto_colour:"ink"});
-    a.push({type:"text",group:id,x:x+22,y:y+110,w:w-44,h:46,text:title,font_size:27,style_role:"heading",bold:true,colour:p.ink,auto_colour:"ink"});
-    a.push({type:"text",group:id,x:x+22,y:y+163,w:w-44,h:39,text:body,font_size:18,style_role:"body",colour:p.muted,auto_colour:"muted"});
-  };
-  if(kind==="cards"){
-    spec.title="Four powerful capabilities";
-    spec.subtitle="Design, preserve, validate and publish";
-    const cards=[["Design system","Consistent visual language","target"],
-      ["Your assets","Preserve original identity","image"],
-      ["Editable output","Native shapes and text","chart"],
-      ["Animation","Genuine animated GIF","sparkle"]];
-    for(let i=0;i<4;i++)makeCard("card"+i,70+(i%2)*575,210+Math.floor(i/2)*220,542,205,...cards[i],i);
-  }else if(kind==="brand-launch"){
-    spec.title="A confident brand introduction";
-    spec.subtitle="What we believe in, beautifully presented";
-    makeCard("story",72,254,538,248,"Our purpose","A clear message that matters.","target",0);
-    makeCard("values",669,254,538,248,"Our promise","Thoughtful details. Real value.","sparkle",1);
-  }else if(kind==="executive-brief"){
-    spec.title="Executive performance brief";
-    spec.subtitle="The decisions, evidence and next actions";
-    makeCard("outcome",65,275,367,238,"Outcomes","Highlights that matter.","chart",0);
-    makeCard("evidence",458,275,367,238,"Evidence","Measured and accountable.","shield",1);
-    makeCard("next",851,275,367,238,"Next steps","Clear ownership and action.","target",2);
-  }else if(kind==="poster"){
-    spec.title="Original editorial poster";
-    makeCard("poster",95,250,700,275,"A more visual idea","Give your message space to stand out.","idea",0);
-    a.push({type:"rect",group:"feature",x:855,y:250,w:330,h:290,fill:p.tones[1],radius:30,auto_fill:"tone1"});
-    a.push({type:"icon",group:"feature",x:953,y:335,w:115,h:115,name:"sparkle",colour:p.ink,auto_colour:"ink"});
-  }else{
-    spec.title="Intelligent processing workflow";
-    spec.subtitle="From the original input to a verified result";
-    const cards=[["Receive","Original document","file"],["Process","Extract information","idea"],["Validate","Check the evidence","shield"]];
-    a.push({type:"line",x1:365,y1:393,x2:490,y2:393,colour:p.ink,auto_colour:"ink",
-            from_group:"stage0",to_group:"stage1",stroke_width:4});
-    a.push({type:"line",x1:790,y1:393,x2:915,y2:393,colour:p.ink,auto_colour:"ink",
-            from_group:"stage1",to_group:"stage2",stroke_width:4});
-    for(let i=0;i<3;i++)makeCard("stage"+i,65+i*425,280,300,230,...cards[i],i);
-  }
-  return spec;
-}
 function themeElements(spec,name){
-  const p=PALETTES[name];spec.theme=name;
+  const p=PALETTES[name];if(!p)return;spec.theme=name;
   for(const e of spec.elements){
     for(const [a,b] of [["fill","auto_fill"],["stroke","auto_stroke"],["colour","auto_colour"]]){
       const tag=e[b];if(!tag)continue;
-      e[a]=tag.startsWith("tone")?p.tones[Number(tag.slice(4))%3]:p[tag];
+      // The server serves six tones per theme; honour the palette's own
+      // length so tone3-tone5 survive a theme switch.
+      e[a]=tag.startsWith("tone")?p.tones[Number(tag.slice(4))%p.tones.length]:p[tag];
     }
   }
 }
@@ -113,8 +75,9 @@ function relink(spec){
 export async function mountVisualStudio({api,page,toast,esc,icon}){
   const html='<div class="vs-studio">'+
     '<div class="vs-toolbar"><input class="input vs-name" id="vsName" value="My visual design" maxlength="100" aria-label="Design name">'+
-    '<label>Template <select class="input" id="vsTemplate"><option value="workflow">Workflow</option><option value="cards">Feature cards</option><option value="poster">Poster</option><option value="brand-launch">Brand launch</option><option value="executive-brief">Executive brief</option><option value="blank">Blank canvas</option></select></label>'+
-    '<label>Theme <select class="input" id="vsTheme"><option value="illustrated-workflow">Illustrated</option><option value="editorial-light">Editorial light</option><option value="premium-tech">Premium tech</option><option value="commercial">Commercial</option></select></label>'+
+    '<label>Template <select class="input" id="vsTemplate" aria-label="Template library"></select></label>'+
+    '<label>Size <select class="input" id="vsSize" aria-label="Canvas size preset"></select></label>'+
+    '<label>Theme <select class="input" id="vsTheme"></select></label>'+
     '<button class="btn" id="vsUndo">Undo</button><button class="btn" id="vsRedo">Redo</button>'+
     '<button class="btn" id="vsInspect">'+icon("check")+' Inspect & repair</button>'+
     '<button class="btn" id="vsAIReview" title="Explicitly review with a downloaded local Ollama vision model; no cloud fallback">'+icon("sparkle")+' Local AI design review</button>'+
@@ -124,9 +87,13 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<button class="btn" id="vsAddIcon">'+icon("sparkle")+' Icon</button>'+
     '<select class="input vs-asset" id="vsAssets" aria-label="Uploaded original image"><option value="">Choose uploaded image</option></select>'+
     '<button class="btn" id="vsAddImage">'+icon("image")+' Place image</button>'+
+    '<select class="input vs-asset" id="vsIllustration" aria-label="Built-in illustration"></select>'+
+    '<button class="btn" id="vsAddIllustration">'+icon("sparkle")+' Illustration</button>'+
     '<a class="btn" href="#/files">'+icon("folder")+' Files</a>'+
     '<span class="spacer"></span><select class="input vs-asset" id="vsDraft" aria-label="Saved designs"><option value="">Saved designs…</option></select>'+
-    '<button class="btn" id="vsLoad">Open</button></div>'+
+    '<button class="btn" id="vsLoad">Open</button>'+
+    '<input class="input" id="vsTemplateName" maxlength="80" placeholder="Template name" aria-label="New template name" style="max-width:170px">'+
+    '<button class="btn" id="vsSaveTemplate">Save as template</button></div>'+
     '<div class="vs-toolbar"><input id="vsTitle" class="input" aria-label="Design title" maxlength="130" placeholder="Title" style="flex:1;min-width:160px">'+
     '<input id="vsSubtitle" class="input" aria-label="Design subtitle" maxlength="250" placeholder="Subtitle" style="flex:1;min-width:160px"></div>'+
     '<section class="vs-brands" aria-label="Reusable brand kits">'+
@@ -207,6 +174,10 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<option value="flat">Single finished file</option><option value="layered">Editable layers + file</option></select></label>'+
     '<label>Format <select id="vsFormat"><option value="png">PNG image</option><option value="svg">Editable SVG</option>'+
     '<option value="pptx">Editable PowerPoint</option><option value="pdf">PDF</option><option value="jpg">JPEG</option><option value="gif">Animated GIF</option></select></label>'+
+    '<label class="vs-raster-settings">Scale <select id="vsScale" aria-label="Export scale"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>'+
+    '<label class="vs-dpi-settings">Resolution <select id="vsDpi" aria-label="Export resolution"><option value="96">96 dpi</option><option value="150">150 dpi</option><option value="300">300 dpi</option></select></label>'+
+    '<label class="vs-png-settings" style="display:none;align-items:center;gap:6px"><input type="checkbox" id="vsTransparent"> Transparent PNG</label>'+
+    '<label class="vs-pdf-settings" style="display:none;align-items:center;gap:6px"><input type="checkbox" id="vsVectorPdf"> Vector PDF (selectable text)</label>'+
     '<label class="vs-gif-settings" hidden>Motion <select id="vsEffect"><option value="flow">Flow</option><option value="pulse">Pulse</option>'+
     '<option value="reveal">Reveal</option><option value="float">Float</option><option value="sequence">Layer timeline</option>'+
     '<option value="keyframes">Keyframe motion</option></select></label>'+
@@ -231,9 +202,56 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
        "Edit a premium visual composition, keep source photographs intact, and export a genuine animated GIF or an editable PowerPoint.",html);
   root.classList.add("vs-page");
   const at=id=>Q("#"+id,root),overlay=at("vsOverlay"),stage=at("vsStage");
-  let spec=template("workflow","illustrated-workflow"),name="My visual design",selected=-1,undoStack=[],redoStack=[],dirty=false;
+  let spec=null,name="My visual design",selected=-1,undoStack=[],redoStack=[],dirty=false;
   let selectionKeys=new Set(),motionSelected=new Map();
-  let pages=[{name:"Page 1",spec}],activePage=0;
+  let pages=[],activePage=0;
+  let currentTemplateId="workflow",currentSizeId="";
+  async function loadPresets(){
+    try{
+      const data=await api("/api/visual/studio/presets");
+      PALETTES=data.palettes||{};
+      ICON_NAMES=Array.isArray(data.icons)?data.icons:[];
+      FONT_OPTIONS=Array.isArray(data.fonts)?data.fonts:[];
+      TEMPLATE_OPTIONS=Array.isArray(data.templates)?data.templates:[];
+      SIZE_PRESETS=Array.isArray(data.size_presets)?data.size_presets:[];
+    }catch(e){status("Could not load Visual Studio presets: "+e.message,true);}
+  }
+  /* Phase 4.1 (G3): starters live server-side now; this fetches the spec for
+     one template in the current theme (built-ins and user:<slug> alike). */
+  async function loadTemplate(id,theme){
+    const data=await api("/api/visual/studio/templates/"+encodeURIComponent(id)+
+      "?theme="+encodeURIComponent(theme));
+    return data.spec;
+  }
+  function fillThemeSelect(){
+    at("vsTheme").innerHTML=Object.keys(PALETTES).map(id=>
+      '<option value="'+id+'">'+esc(THEME_LABELS[id]||id)+'</option>').join("");
+  }
+  function fillTemplateSelect(){
+    const order=["diagrams","presentations","social","posters","brand","user"];
+    at("vsTemplate").innerHTML=order.map(cat=>{
+      const items=TEMPLATE_OPTIONS.filter(t=>t.category===cat);
+      if(!items.length)return "";
+      return '<optgroup label="'+esc(TEMPLATE_CATEGORY_LABELS[cat]||cat)+'">'+
+        items.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join("")+
+        '</optgroup>';
+    }).join("");
+    if(TEMPLATE_OPTIONS.some(t=>t.id===currentTemplateId))at("vsTemplate").value=currentTemplateId;
+  }
+  function fillSizeSelect(){
+    at("vsSize").innerHTML='<option value="">Custom size</option>'+
+      SIZE_PRESETS.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+p.width+'×'+p.height+'</option>').join("");
+    syncSizeSelect();
+  }
+  function fillIllustrationSelect(){
+    at("vsIllustration").innerHTML=ILLUSTRATIONS.map(i=>
+      '<option value="'+esc(i.id)+'">'+esc(i.name)+'</option>').join("");
+  }
+  function syncSizeSelect(){
+    const match=SIZE_PRESETS.find(p=>spec&&p.width===spec.width&&p.height===spec.height);
+    currentSizeId=match?match.id:"";
+    at("vsSize").value=currentSizeId;
+  }
   let pendingRepair=null,repairRequest=0,inspectionRequest=0;
   let previewSequence=0,previewTimer=null,drag=null;
   const status=(message,bad=false)=>{at("vsStatus").textContent=message;at("vsStatus").classList.toggle("bad",bad);};
@@ -493,6 +511,11 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       if(e.type==="text"){
         html+='<label class="full">Exact wording<textarea data-key="text" maxlength="1600">'+esc(e.text)+'</textarea></label>';
         field("font_size","Font size",e.font_size||22);
+        if(FONT_OPTIONS.length){
+          html+='<label class="full">Font<select data-key="font">'+
+            FONT_OPTIONS.map(f=>'<option value="'+esc(f.id)+'"'+((e.font||"default")===f.id?' selected':'')+'>'+
+            esc(f.label)+'</option>').join("")+'</select></label>';
+        }
         html+='<label class="full">Brand typography role<select data-key="style_role">'+
           [['manual','Manual (preserve size)'],['heading','Heading'],['body','Body']].map(([value,label])=>
           '<option value="'+value+'"'+((e.style_role||'manual')===value?' selected':'')+'>'+
@@ -503,7 +526,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
         field("stroke","Outline",e.stroke||"#25252D","color");
         field("radius","Corners",e.radius||15);
       }else if(e.type==="icon"){
-        html+='<label class="full">Icon<select data-key="name">'+ICONS.map(n=>
+        html+='<label class="full">Icon<select data-key="name">'+ICON_NAMES.map(n=>
           '<option value="'+n+'"'+(n===e.name?' selected':'')+'>'+n+'</option>').join("")+'</select></label>';
         field("colour","Colour",e.colour||"#22252C","color");
       }else if(e.type==="image"){
@@ -564,6 +587,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     at("vsDuplicate").disabled=units.length!==1||selected<0||isLocked();
     at("vsElement").disabled=false;
     inspector();drawLayers();highlight();buttons();drawTimeline();pageBars();
+    if(SIZE_PRESETS.length)syncSizeSelect();
   }
   function schedule(ms=450){
     // A pending proposal belongs to an exact snapshot. Any editor change,
@@ -601,6 +625,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     if(!place){toast("No empty space for this object. Move or remove an existing object, or start a Blank canvas.","bad");return;}
     change(()=>{
       const {x,y}=place,p=PALETTES[spec.theme];
+      if(!p){toast("Visual Studio presets are unavailable; reload the page.","bad");return;}
       let e;
       if(type==="text")e={type,x,y,w:400,h:70,text:"Your headline",font_size:34,style_role:"heading",colour:p.ink,auto_colour:"ink",bold:true};
       if(type==="rect")e={type,x,y,w:250,h:150,fill:p.tones[0],stroke:p.border,radius:18,auto_fill:"tone0",auto_stroke:"border"};
@@ -622,7 +647,9 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     }catch{ /* Uploads folder may not exist yet. */ }
   }
   function captureBrandForm(){
-    const theme=PALETTES[spec.theme],overrides=spec.colours||{};
+    const theme=PALETTES[spec.theme];
+    if(!theme)return;
+    const overrides=spec.colours||{};
     const values={...theme,...overrides};
     for(const key of BRAND_COLOUR_KEYS){
       const source=key.startsWith("tone")?theme.tones[Number(key.slice(4))]:values[key];
@@ -755,12 +782,69 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
         '<option value="'+esc(d.path)+'">'+esc(d.name)+'</option>').join("");
     }catch(e){status("Cannot list drafts: "+e.message,true);}
   }
-  at("vsTemplate").onchange=e=>{
-    if(dirty&&!window.confirm("Replace this design? Save your draft first if you want to keep it."))return;
-    spec=template(e.target.value,spec.theme);selected=-1;selectionKeys.clear();
-    dirty=true;undoStack=[];redoStack=[];
-    storePage();
-    draw();schedule(0);
+  at("vsTemplate").onchange=async e=>{
+    if(dirty&&!window.confirm("Replace this design? Save your draft first if you want to keep it.")){
+      e.target.value=currentTemplateId;return;
+    }
+    const id=e.target.value;
+    try{
+      // Choosing a template applies its size preset to the canvas: the
+      // server spec already carries the preset dimensions.
+      spec=await loadTemplate(id,spec.theme);
+      selected=-1;selectionKeys.clear();
+      dirty=true;undoStack=[];redoStack=[];
+      currentTemplateId=id;
+      storePage();
+      draw();schedule(0);
+    }catch(err){status("Could not open template: "+err.message,true);e.target.value=currentTemplateId;}
+  };
+  at("vsSize").onchange=e=>{
+    const preset=SIZE_PRESETS.find(p=>p.id===e.target.value);
+    if(!preset)return;
+    // Refuse a size that would push existing elements outside the canvas;
+    // the server would reject the design on preview.
+    const fits=spec.elements.every(el=>{
+      if(el.type==="line")return Math.min(el.x1,el.x2)>=0&&Math.max(el.x1,el.x2)<=preset.width&&
+        Math.min(el.y1,el.y2)>=0&&Math.max(el.y1,el.y2)<=preset.height;
+      return el.x>=0&&el.y>=0&&el.x+(el.w||0)<=preset.width&&el.y+(el.h||0)<=preset.height;
+    });
+    if(!fits){
+      toast("This size would push existing elements outside the canvas. Move or remove them first, or start from a template.","bad");
+      e.target.value=currentSizeId;return;
+    }
+    change(()=>{spec.width=preset.width;spec.height=preset.height;});
+    currentSizeId=preset.id;
+  };
+  at("vsSaveTemplate").onclick=async()=>{
+    const name=at("vsTemplateName").value.trim();
+    if(!name){status("Give the template a name first.",true);return;}
+    const button=at("vsSaveTemplate");button.disabled=true;
+    try{
+      const out=await api("/api/visual/studio/templates/save",{name,spec});
+      await loadPresets();fillTemplateSelect();
+      at("vsTemplate").value=out.id;currentTemplateId=out.id;
+      toast("Template saved");
+    }catch(err){status("Template not saved: "+err.message,true);}
+    finally{button.disabled=false;}
+  };
+  at("vsAddIllustration").onclick=()=>{
+    const choice=ILLUSTRATIONS.find(i=>i.id===at("vsIllustration").value);
+    const p=PALETTES[spec.theme];
+    if(!choice||!p)return;
+    const parts=choice.build(p,0,0,340);
+    if(spec.elements.length+parts.length>40){
+      toast("Adding this illustration would exceed the 40-object canvas limit.","bad");return;
+    }
+    const place=freePosition(spec,340,220);
+    if(!place){toast("No empty space for this illustration. Move or remove an existing object, or start a Blank canvas.","bad");return;}
+    change(()=>{
+      const group="illus-"+choice.id+"-"+Date.now().toString(36);
+      const parts=choice.build(p,place.x,place.y,340);
+      for(const el of parts)el.group=group;
+      spec.elements.push(...parts);
+      selected=spec.elements.length-1;
+      selectionKeys=new Set(["group:"+group]);
+    });
   };
   at("vsTheme").onchange=e=>{
     change(()=>themeElements(spec,e.target.value));
@@ -1156,10 +1240,12 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     }
     pageBars();
   };
-  at("vsPageAdd").onclick=()=>{
+  at("vsPageAdd").onclick=async()=>{
     if(pages.length>=20){toast("Document limit: 20 pages.","bad");return;}
     storePage();
-    const blank=template("blank",spec.theme);
+    let blank;
+    try{blank=await loadTemplate("blank",spec.theme);}
+    catch(e){status("Could not start a blank page: "+e.message,true);return;}
     blank.width=spec.width;blank.height=spec.height;
     if(spec.artboard_only)blank.artboard_only=true;
     if(spec.colours)blank.colours=copy(spec.colours);
@@ -1200,9 +1286,25 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     closeRepair();draw();schedule(0);
   };
 
+  // Phase 4.1: show only the export options that apply to the chosen format.
+  // Scale applies to raster formats, DPI to PNG/JPEG/PDF, transparency to
+  // PNG only and vector output to PDF only. Defaults are today's behaviour.
+  function syncExportOptions(){
+    const fmt=at("vsFormat").value;
+    const raster=["png","jpg","gif"].includes(fmt);
+    QA(".vs-raster-settings",root).forEach(el=>{el.style.display=raster?"":"none";});
+    QA(".vs-dpi-settings",root).forEach(el=>{el.style.display=["png","jpg","pdf"].includes(fmt)?"":"none";});
+    QA(".vs-png-settings",root).forEach(el=>{el.style.display=fmt==="png"?"flex":"none";});
+    QA(".vs-pdf-settings",root).forEach(el=>{el.style.display=fmt==="pdf"?"flex":"none";});
+  }
+  function exportOptions(){
+    return {scale:Number(at("vsScale").value)||1,dpi:Number(at("vsDpi").value)||96,
+            transparent:at("vsTransparent").checked,pdf_vector:at("vsVectorPdf").checked};
+  }
   at("vsFormat").onchange=()=>{
     const gif=at("vsFormat").value==="gif";
     QA(".vs-gif-settings",root).forEach(el=>{el.hidden=!gif;});
+    syncExportOptions();
     if(gif && spec.animation){
       at("vsEffect").value=spec.animation.effect||"flow";
       at("vsFrames").value=spec.animation.frames||20;
@@ -1211,6 +1313,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     }
     drawTimeline();pageBars();schedule();
   };
+  syncExportOptions();
   at("vsSave").onclick=async()=>{
     const btn=at("vsSave");btn.disabled=true;
     try{
@@ -1247,12 +1350,16 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     const output_mode=at("vsOutputMode").value;
     const wholeDocument=pages.length>1 && (fmt==="pdf"||fmt==="pptx");
     const exportName=wholeDocument?name:name+(pages.length>1?" - "+pages[activePage].name:"");
+    const opts=exportOptions();
     try{
       const out=wholeDocument
         ? await api("/api/visual/studio/document/export",{
-            name:exportName,pages:documentPages(),format:fmt,output_mode})
+            name:exportName,pages:documentPages(),format:fmt,output_mode,
+            dpi:opts.dpi,pdf_vector:opts.pdf_vector})
         : await api("/api/visual/studio/export",{
-            spec,name:exportName,format:fmt,animation,output_mode});
+            spec,name:exportName,format:fmt,animation,output_mode,
+            scale:opts.scale,dpi:opts.dpi,transparent:opts.transparent,
+            pdf_vector:opts.pdf_vector});
       const file="/api/files/download?path="+encodeURIComponent(out.path);
       const preview="/api/files/preview?path="+encodeURIComponent(out.path);
       const box=at("vsOutput");box.hidden=false;
@@ -1343,6 +1450,15 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       change(()=>{if(translateLayerUnits(spec,[...selectionKeys],delta[0]*amount,delta[1]*amount))relink(spec);});
     }
   });
+  await loadPresets();
+  fillThemeSelect();fillTemplateSelect();fillSizeSelect();fillIllustrationSelect();
+  try{spec=await loadTemplate("workflow","illustrated-workflow");}
+  catch(e){
+    status("Could not open the Workflow starter: "+e.message+"; starting blank.",true);
+    spec={layout:"canvas",width:1280,height:720,theme:"illustrated-workflow",
+          title:"Blank canvas",subtitle:"",elements:[]};
+  }
+  pages=[{name:"Page 1",spec}];
   captureBrandForm();draw();schedule(0);
   await Promise.all([loadAssets(),loadDrafts(),loadBrandKits()]);
   const openImage=sessionStorage.getItem("mewlith_visual_open_image");

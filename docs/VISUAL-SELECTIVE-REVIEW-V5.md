@@ -1,6 +1,6 @@
 # Visual Studio v5 — selective layout repair review
 
-**Status:** source branch `feature/visual-studio-selective-review-v5`. This is not a Microsoft Store publication.
+**Status:** shipped in `main`.
 
 ## What v5 adds
 

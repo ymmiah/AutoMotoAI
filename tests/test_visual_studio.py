@@ -12,6 +12,8 @@ from PIL import Image, ImageChops
 
 from mewlith import sandbox, server
 from mewlith.hosted import path_allowed
+from mewlith.visual_foundation import ICONS, THEMES
+from mewlith.visual_studio import FORMATS
 
 H={"X-Mewlith-Token":server.SESSION_TOKEN}
 
@@ -36,6 +38,34 @@ def spec():
             {"type":"text","x":529,"y":314,"w":165,"h":70,"text":"Verify","font_size":28,"colour":"#22252C","bold":True},
         ]
     }
+
+
+def test_presets_phase4_single_source_of_truth(client):
+    # G7: /presets is the server truth for fonts, templates, sizes, icons and
+    # export options, served from the real registries (visual_fonts,
+    # visual_templates). Canvas height is 400-1920: B extended the bound for
+    # the social-story and flyer size presets (no silent clamping).
+    r = client.get("/api/visual/studio/presets", headers=H)
+    assert r.status_code == 200, r.text
+    data = r.json()
+    assert data["themes"] == list(THEMES)
+    assert data["layouts"] == ["workflow", "cards", "hero", "canvas"]
+    assert data["formats"] == sorted(FORMATS)
+    assert data["size_limits"] == {"width": [640, 1920], "height": [400, 1920], "gif_pixels": 1_000_000}
+    # Icons must equal the Python ICONS set exactly (fixes the 15-vs-21 drift).
+    assert data["icons"] == sorted(ICONS)
+    assert len(data["icons"]) == 21
+    assert any(f["id"] == "default" and f["svg_family"] == "DejaVu Sans, Arial, sans-serif"
+               and f["pptx_family"] == "Aptos" for f in data["fonts"])
+    for f in data["fonts"]:
+        assert {"id", "label", "svg_family", "pptx_family"} <= set(f)
+    assert {"id": "slide-16x9", "name": "Slide 16:9", "width": 1280, "height": 720} in data["size_presets"]
+    for s in data["size_presets"]:
+        assert {"id", "name", "width", "height"} <= set(s)
+    for t in data["templates"]:
+        assert {"id", "name", "category", "size"} <= set(t)
+    assert data["export_options"] == {"scales": [1, 2, 3], "dpis": [96, 150, 300],
+                                      "transparent_png": True, "vector_pdf": True}
 
 
 def test_editor_requires_auth(client):

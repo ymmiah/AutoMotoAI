@@ -1,6 +1,6 @@
-# Visual Studio v7 — advanced layer controls (internal development)
+# Visual Studio v7 — advanced layer controls
 
-**Status:** feature branch only. Microsoft Store publication remains on hold until the wider Mewlith roadmap is complete.
+**Status:** shipped in `main`.
 
 ## Implemented in v7
 

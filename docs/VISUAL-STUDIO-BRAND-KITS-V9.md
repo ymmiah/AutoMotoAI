@@ -1,6 +1,6 @@
 # Visual Studio v9 — private brand kits and premium templates
 
-**Internal development only. No Microsoft Store publication.**
+**Status:** shipped in `main`.
 
 ## Reusable brand-kit library
 

@@ -256,3 +256,37 @@ def test_desktop_workflow_signs_before_updater_and_skips_msix():
     assert "files-folder-filter: exe,msi" in sign_block
     assert "msix" not in sign_block.lower()
     assert "docs/signing/TRUSTED_SIGNING_SETUP.md" in text
+
+
+# -- Phase 4.0 visual regression (G8) ----------------------------------------------
+def test_visual_regression_job_compares_baselines_and_fails():
+    """The theme x layout matrix must be compared in CI, and a mismatch must
+    fail the job (no `|| true`, no continue-on-error on the compare step)."""
+    text = (WORKFLOWS / "ci.yml").read_text(encoding="utf-8")
+    jobs = dict(_jobs(text))
+    assert "visual-regression" in jobs, "ci.yml has no visual-regression job"
+    body = jobs["visual-regression"]
+    assert "timeout-minutes:" in body
+    assert "test/visual-regression.cjs" in body
+    assert "compare_visual_baselines.py" in body
+    assert "tests/visual-baselines" in body
+    assert "continue-on-error" not in body
+    assert "|| true" not in body
+    baselines = sorted((ROOT / "tests" / "visual-baselines").glob("*.png"))
+    expected = {f"theme-{t}-layout-{l}.png"
+                for t in ("midnight", "cloud", "violet")
+                for l in ("centred", "workbench")}
+    assert {p.name for p in baselines} == expected
+
+
+def test_package_json_ui_checks_theme_scripts_and_css():
+    """node --check covers shell.js, theme-boot.js and visual-studio.js, and
+    the zero-dependency CSS + theme-boot checks run in test:ui."""
+    import json
+
+    pkg = json.loads((ROOT / "apps" / "desktop" / "package.json").read_text(encoding="utf-8"))
+    test_ui = pkg["scripts"]["test:ui"]
+    for script in ("shell.js", "theme-boot.js", "visual-studio.js"):
+        assert f"node --check ../../mewlith/web/static/{script}" in test_ui, script
+    assert "node test/css-check.cjs" in test_ui
+    assert "node test/theme-boot.cjs" in test_ui
