@@ -26,8 +26,16 @@
   const REDUCED_END = 4.6;
 
   // Strict-enough version test for "did the app change version?". Accepts
-  // 5.6.1, 5.6.0-beta.3, 5.6.1+2. Anything else is treated as unknown.
-  const VERSION_RE = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]{1,24})?$/;
+  // 5.6.1, 5.6.0-beta.3, the PEP 440 form 5.6.2b1, 5.6.1+2. Anything else is unknown.
+  const VERSION_RE = /^\d+\.\d+\.\d+(?:-beta\.\d+|b\d+)?(?:\+[0-9A-Za-z.]{1,16})?$/;
+  /** 5.6.2b1 and 5.6.2-beta.1 are the same release; build suffixes are ignored. */
+  function versionKey(v) {
+    return String(v || "").replace(/-beta\./, "b").replace(/\+.*$/, "");
+  }
+  /** The form shown to people: 5.6.2b1 -> 5.6.2-beta.1. */
+  function displayVersion(v) {
+    return String(v || "").replace(/(\d+\.\d+\.\d+)b(\d+)/, "$1-beta.$2");
+  }
 
   /**
    * Should the intro play on this page load, and how?
@@ -146,7 +154,8 @@
    */
   function whatsNewFor(data, version) {
     const rels = (data && Array.isArray(data.releases)) ? data.releases : [];
-    const pick = rels.filter((r) => r && (r.version === "unreleased" || r.version === version));
+    const key = versionKey(version);
+    const pick = rels.filter((r) => r && (r.version === "unreleased" || versionKey(r.version) === key));
     const chosen = pick.length ? pick : rels.filter((r) => r && r.version !== "unreleased").slice(0, 1);
     const cards = [];
     chosen.forEach((r) => (r.cards || []).forEach((c) => cards.push(c)));
@@ -232,6 +241,6 @@
   return {
     TIMELINE, REDUCED_END, VERSION_RE, WHATS_NEW_ICONS, LIMITS, CAT_PATHS,
     decideIntro, renderMode, weakDevice, fpsTooLow, isSkipKey,
-    validateWhatsNew, whatsNewFor, pathSegments, sampleCatMark, rng,
+    validateWhatsNew, whatsNewFor, versionKey, displayVersion, pathSegments, sampleCatMark, rng,
   };
 });

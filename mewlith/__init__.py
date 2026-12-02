@@ -4,6 +4,6 @@ skills and routines on top of a multi-AI router with auto-failover and vision ro
 Built by Yasin Mohammed Miah (ymmiah), Student of BCU, BSc Computing Top-Up (Hons).
 """
 
-__version__ = "5.6.1"
+__version__ = "5.6.2b1"
 APP_NAME = "Mewlith"  # default display name; runtime code uses mewlith.brand.name() (env-overridable)
 CODENAME = "Agent"

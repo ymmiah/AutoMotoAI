@@ -38,8 +38,8 @@ DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": 
                             "intro_on_updates": True, "intro_sound": True, "intro_seen_version": None,
                             "orb_enabled": True}
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
-# Same shape the app accepts as a version: 5.6.1, 5.6.0-beta.3, 5.6.1+2.
-VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]{1,24})?")
+# Same shape the app accepts as a version: 5.6.1, 5.6.0-beta.3, 5.6.2b1, 5.6.1+2.
+VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:-beta\.\d+|b\d+)?(?:\+[0-9A-Za-z.]{1,16})?")
 
 
 class SettingsError(ValueError):
