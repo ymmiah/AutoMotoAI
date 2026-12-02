@@ -2,6 +2,7 @@
 // resizable preview panel and composer extras. app.js passes its helpers in
 // through initShell(); nothing here talks to providers directly.
 import { icon, hydrateIcons } from "./icons.js";
+import { orbSignal } from "./orb-bridge.js";
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -652,13 +653,18 @@ function dictate(btn) {
   recog = new SR();
   recog.interimResults = true; recog.continuous = false; recog.lang = navigator.language || "en-GB";
   btn.classList.add("listening"); btn.setAttribute("aria-pressed", "true");
+  // The assistant orb listens along: it rises above the message box and pulses with your voice.
+  const session = recog;
+  orbSignal({ type: "listen-start", id: session, stop: () => session.stop() });
+  recog.onsoundstart = recog.onspeechstart = () => orbSignal({ type: "voice-pulse" });
   recog.onresult = (e) => {
+    orbSignal({ type: "voice-pulse" });
     const said = [...e.results].map((r) => r[0].transcript).join("");
     ta.value = (start ? start.replace(/\s*$/, " ") : "") + said;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   };
   recog.onerror = (e) => { if (e.error !== "aborted") ctx.toast(`Voice typing stopped: ${e.error}`, "warn"); };
-  recog.onend = () => { recog = null; btn.classList.remove("listening"); btn.setAttribute("aria-pressed", "false"); ta.focus(); };
+  recog.onend = () => { orbSignal({ type: "listen-end", id: session }); recog = null; btn.classList.remove("listening"); btn.setAttribute("aria-pressed", "false"); ta.focus(); };
   recog.start();
 }
 
@@ -668,7 +674,10 @@ export function speak(text, btn) {
   if (speechSynthesis.speaking) { speechSynthesis.cancel(); $$(".msg-actions [aria-pressed='true']").forEach((b) => b.setAttribute("aria-pressed", "false")); if (btn?.dataset.speaking) { delete btn.dataset.speaking; return; } }
   const u = new SpeechSynthesisUtterance(String(text || "").replace(/[#*_`>|]/g, " ").slice(0, 8000));
   btn?.setAttribute("aria-pressed", "true"); if (btn) btn.dataset.speaking = "1";
-  u.onend = u.onerror = () => { btn?.setAttribute("aria-pressed", "false"); if (btn) delete btn.dataset.speaking; };
+  u.onend = u.onerror = () => { orbSignal({ type: "speak-end", id: u }); btn?.setAttribute("aria-pressed", "false"); if (btn) delete btn.dataset.speaking; };
+  // The assistant orb reads along: it pulses on each word (browsers don't expose the speech audio itself).
+  u.onboundary = () => orbSignal({ type: "voice-pulse" });
+  orbSignal({ type: "speak-start", id: u, stop: () => speechSynthesis.cancel() });
   speechSynthesis.speak(u);
 }
 export function moreMenu(btn, items) {

@@ -4,6 +4,7 @@ import { copyButton, copyText as copyToClipboard, flash as flashCopied, installC
 import * as shell from "./shell.js";
 import { mountStudioAgentBridge } from "./studio-agent-bridge.js";
 import { attachStudioDrop, bindStudioQueue, enqueueStudioTask } from "./studio-queue.js";
+import { orbSignal, configureOrb, orbSetting, rememberOrbSetting } from "./orb-bridge.js";
 
 // Auth: the HttpOnly session cookie set by the one-time launch link (the page never sees a token).
 const TOKEN = document.querySelector('meta[name="mewlith-token"]')?.content || "";
@@ -810,7 +811,9 @@ function renderEvent(ctx, ev) {
     case "say": {
       const n = document.createElement("div"); n.className = "note"; n.appendChild(renderMarkdown(ev.text)); steps.appendChild(n); break;
     }
+    case "agents": if (ctx.live) orbSignal({ type: "run-agents", el: ctx.el, agents: ev.team || [ev.lead] }); break;
     case "tool_call": {
+      if (ctx.live && ev.agent) orbSignal({ type: "run-step", el: ctx.el, agent: ev.agent });
       const c = stepCard(ev); steps.appendChild(c);
       ctx.steps.push({ id: ev.id, name: ev.name, label: ev.label, cls: "run" });
       if (st) st.textContent = `${ev.label || stepLabel(ev.name, ev.args)}…`;
@@ -882,7 +885,7 @@ function renderEvent(ctx, ev) {
     }
     case "error": ctx.error = ev.error; break;
   }
-  if (ctx.live) updateInfo(ctx);
+  if (ctx.live) { updateInfo(ctx); if (st) orbSignal({ type: "run-label", el: ctx.el, label: st.textContent }); }
   scrollDown();
 }
 function metaHtml(m) {
@@ -906,6 +909,7 @@ function retryFrom(el) {
   ta.value = text; autosize(); send();
 }
 function finishBot(el, text, meta = {}, { error = false } = {}) {
+  orbSignal({ type: "run-end", el });
   const ans = $(".answer", el);
   ans.innerHTML = "";
   ans.appendChild(renderMarkdown(text || "(no answer)"));
@@ -973,6 +977,7 @@ let activeCtx = null;
 async function streamTask(tid, el, convId) {
   const ctx = { el, tid, live: true, steps: [], switched: [], convId };
   activeCtx = ctx;
+  orbSignal({ type: "run-start", el, label: $(".st-text", el)?.textContent });
   setBusy(true);
   let since = 0, misses = 0, t;
   while (true) {
@@ -1182,6 +1187,7 @@ async function send() {
     refreshMe();
   } else {
     setBusy(true); $(".st-text", el).textContent = "Writing…";
+    orbSignal({ type: "run-start", el, label: "Writing…" });
     const ctrl = { cancelled: false, abort: null }; activeCtx = { el, tid: null, steps: [], switched: [], chat: ctrl };
     const streamLocal = !!(state.settings?.offline || prefer() === "local" || state.settings?.gguf_model);
     try {
@@ -1845,6 +1851,11 @@ PAGES.settings = async () => {
               <input type="checkbox" id="introSound"></label>
             <div class="row"><button type="button" class="btn sm" id="introReplay">Replay intro</button><button type="button" class="btn sm" id="whatsNewOpen">Show what's new</button></div>
           </div>
+          <div class="set-block" id="orbSettings" data-help="orb" title="The AutoMoto and Mew orb that moves while the assistant works, listens or reads aloud.">
+            <h4>Assistant animation</h4>
+            <label class="switch-row"><span><b>Animated assistant orb</b><span class="set-hint">AutoMoto's sphere and Mew's ring move while a reply is being worked on, and follow your voice when you use voice typing or read aloud.</span></span>
+              <input type="checkbox" id="orbEnabled"></label>
+          </div>
         </section>
         <section class="set-panel" data-set-panel="folders" tabindex="-1" hidden>
           <h3>Folders</h3>
@@ -1953,6 +1964,17 @@ PAGES.settings = async () => {
     onUpd.onchange = async () => { if (await saveIntroPref(introCtx(), { intro_on_updates: onUpd.checked })) toast(onUpd.checked ? "The intro will play after updates" : "The intro won't play after updates"); };
     snd.onchange = async () => { if (await saveIntroPref(introCtx(), { intro_sound: snd.checked })) toast(snd.checked ? "Intro sound on" : "Intro sound off"); };
   }).catch(() => { $("#introSettings")?.setAttribute("hidden", ""); });
+  const orbBox = $("#orbEnabled");
+  if (orbBox) {
+    orbBox.checked = orbSetting(state.settings, HOSTED);
+    orbBox.onchange = async () => {
+      const on = orbBox.checked;
+      rememberOrbSetting(on);
+      if (!HOSTED && !(await saveSetting({ orb_enabled: on }))) { orbBox.checked = !on; rememberOrbSetting(!on); return; }
+      configureOrb({});
+      toast(on ? "Assistant orb on" : "Assistant orb off");
+    };
+  }
   $("#introReplay").onclick = () => replayIntro();
   $("#whatsNewOpen").onclick = () => openWhatsNew();
   const setAccent = (c) => { applyTheme(state.settings?.theme || document.documentElement.dataset.theme || "midnight", c); $$(".swatch").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.c === c))); $("#accentPick").value = c; };
@@ -2406,6 +2428,7 @@ async function boot() {
     applyLayout(s.layout || "centred", false);
     if (!localStorage.getItem("mewlith_mode")) state.mode = s.default_mode || "agent";
   } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
+  configureOrb({ settings: () => state.settings, hosted: HOSTED });
   maybeStartIntro();
   setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);

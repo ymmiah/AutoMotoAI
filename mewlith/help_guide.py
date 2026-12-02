@@ -30,6 +30,8 @@ SETTINGS: tuple[dict[str, str], ...] = (
      "text": "Dark, light, or match the Windows theme. This is saved on this computer."},
     {"id": "intro", "title": "Welcome animation and What's new",
      "text": "A short animation plays the first time you open Mewlith and after each update, then a few cards explain what changed in plain words. Press any key, click, or press Skip to close it. In Settings > Appearance you can turn it off for updates, turn its sound off, replay it, or open What's new again. Help also has a What's new button."},
+    {"id": "orb", "title": "Animated assistant orb",
+     "text": "While a reply is being worked on, a small orb replaces the three dots: AutoMoto's violet sphere, Mew's blue ring, or both, swirling next to the current step such as Searching the web. When you use voice typing or Read aloud, a larger orb appears above the message box and moves with your voice or the reading, with a Stop button. Turn it off in Settings > Appearance. With reduced motion on, it stays still."},
     {"id": "accent", "title": "Accent",
      "text": "The highlight colour for buttons and the current chat. Pick a swatch or a custom colour."},
     {"id": "folders", "title": "Folders",
