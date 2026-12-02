@@ -8,6 +8,15 @@
 //   UPDATE_VISUAL_BASELINES=1 node test/visual-regression.cjs
 //                                              # rewrite tests/visual-baselines
 // No provider keys or model requests. PYTHON selects the engine interpreter.
+//
+// Baselines are pixel-exact only for the runner that made them: text is
+// rasterised with the system fonts, so shots made on Windows/macOS or a
+// different Linux image differ from CI by about 5% of pixels. The committed
+// baselines therefore come from the CI job itself. To refresh them after an
+// intended visual change: let the visual-regression job fail once, download
+// its `mewlith-visual-diffs` artifact, check the images by eye, and copy
+// visual-shots/*.png into tests/visual-baselines/. Do not raise the
+// thresholds in scripts/ci/compare_visual_baselines.py to hide a diff.
 const { chromium } = require('playwright');
 const assert = require('node:assert/strict');
 const { spawn } = require('node:child_process');
