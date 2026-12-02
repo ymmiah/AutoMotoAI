@@ -54,6 +54,13 @@
           "title": "A short welcome after each update",
           "body": "After an update, a short animation plays and then this tour shows what changed. Press any key to skip it.",
           "why": "To replay it, turn it off or turn the sound off, open Settings, then Appearance."
+        },
+        {
+          "id": "live-orb",
+          "icon": "sparkle",
+          "title": "A live orb shows what's happening",
+          "body": "While a reply is being worked on, a small glowing orb swirls next to the step, like Searching the web. When you use voice typing or Read aloud, a bigger orb moves with your voice or the reading.",
+          "why": "You can see at a glance that the assistant is listening, working or speaking. You can turn it off in Settings, under Appearance."
         }
       ]
     },

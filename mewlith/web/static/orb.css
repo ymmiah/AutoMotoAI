@@ -15,9 +15,10 @@
 .orb-stage.centred { transform: translate(-50%, -50%) scale(.92); }
 .orb-stage.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
 .orb-stage.centred.on { transform: translate(-50%, -50%) scale(1); }
-.orb-stage-glow { position: absolute; left: 50%; top: 96px; width: 300px; height: 300px; transform: translate(-50%, -50%);
+.orb-stage-glow { position: absolute; left: 50%; top: 96px; width: 320px; height: 320px; transform: translate(-50%, -50%);
   border-radius: 50%; pointer-events: none;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--bg, #0D1117) 88%, transparent) 0%, color-mix(in srgb, var(--bg, #0D1117) 70%, transparent) 55%, transparent 100%); }
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--bg, #0D1117) 88%, transparent) 0%, color-mix(in srgb, var(--bg, #0D1117) 70%, transparent) 50%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }
 .orb-s { position: relative; width: 192px; height: 192px; display: block; }
 .orb-stage-label { position: relative; margin: -6px 0 0; font-size: 14px; font-weight: 600; letter-spacing: .01em; color: var(--text, #F3F4F6); }
 .orb-stage[data-state="listening"] .orb-stage-label { color: #c4b5fd; }
@@ -34,7 +35,7 @@
 
 @media (max-width: 600px) {
   .orb-s { width: 156px; height: 156px; }
-  .orb-stage-glow { top: 78px; width: 250px; height: 250px; }
+  .orb-stage-glow { top: 78px; width: 260px; height: 260px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .orb-stage, .orb-stage.on { transition: opacity .2s linear; }

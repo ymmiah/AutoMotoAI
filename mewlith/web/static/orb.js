@@ -173,8 +173,10 @@ function placeStage() {
 }
 
 // ---------------------------------------------------------------- render loop
+// Only views that move need frames: reduced motion draws one still frame and no loop.
+const animated = () => [compact?.view, stage?.view].some((v) => v && v.mode !== "reduced");
 function kick() {
-  if (raf || document.hidden || !(compact || stage)) return;
+  if (raf || document.hidden || !animated()) return;
   raf = requestAnimationFrame(tick);
 }
 function pause() { if (raf) cancelAnimationFrame(raf); raf = 0; lastDraw = NaN; anim.last = NaN; }
@@ -191,7 +193,7 @@ function tick(ms) {
     step(frameMs / 1000);
     for (const v of [compact?.view, stage?.view]) if (v && v.mode !== "reduced") v.draw(anim, frameMs);
   }
-  if (!raf) raf = requestAnimationFrame(tick);
+  if (!raf && animated()) raf = requestAnimationFrame(tick);
 }
 
 function step(dt) {
@@ -264,7 +266,10 @@ function makeView(canvas, kind) {
         }
       } else flat.render(a);
     },
-    drawStill() { flat.render({ ...anim, level: 0, swirl: 0, phaseA: 0.6, phaseS: 0, t: 0 }); },
+    drawStill() {
+      const ag = L.views(model).agents, hasM = ag.includes("mew"), hasA = ag.includes("automoto") || !hasM;
+      flat.render({ level: 0, swirl: 0, a: hasA ? 1 : 0, m: hasM ? 1 : 0, phaseA: 0.6, phaseS: 0, t: 0 });
+    },
     dispose() { scene?.dispose(); scene = null; },
   };
   if (m === "reduced") requestAnimationFrame(() => view.drawStill());
@@ -312,7 +317,7 @@ void main(){
   float band = pow(.5 + .5 * sin(atan(f.z, f.x) * 2. - uPhaseS * 5.), 6.) * uSwirl;
   vec3 col = base * (.35 + .85 * lam) + vec3(spec) * .55 + base * band * .9 + vec3(.25) * uLevel * wob;
   float vis = isM > .5 ? uM : uA;
-  vCol = col; vAlpha = vis * (.75 + .25 * aRand.y); vShard = 0.;
+  vCol = col * 1.25; vAlpha = vis * (.8 + .2 * aRand.y); vShard = 0.;
   vec4 mv = uView * vec4(p, 1.);
   gl_Position = uProj * mv;
   gl_PointSize = uPx * (1.6 + aRand.w * 1.5) / max(-mv.z, .3) * step(.01, vis);
@@ -323,7 +328,7 @@ function makeScene(canvas, kind, strict) {
   if (!gl) return null;
   const prog = program(gl, VS, GLOW_FS);
   const big = kind === "stage";
-  const N = big ? 1800 : 520;
+  const N = big ? 1600 : 300;
   const form = new Float32Array(N * 3), norm = new Float32Array(N * 3), rnd = new Float32Array(N * 4), kd = new Float32Array(N);
   let s = 0x2545f491;
   const rand = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
@@ -345,7 +350,7 @@ function makeScene(canvas, kind, strict) {
       const [w, h] = sizeCanvas(canvas);
       gl.viewport(0, 0, w, h);
       gl.uniformMatrix4fv(U("uProj"), false, mat4Persp(0.9, w / Math.max(h, 1), 0.05, 20));
-      gl.uniform1f(U("uPx"), h * (big ? 0.0105 : 0.028));
+      gl.uniform1f(U("uPx"), h * (big ? 0.03 : 0.07));
       gl.uniform1f(U("uT"), a.t || 0); gl.uniform1f(U("uLevel"), a.level); gl.uniform1f(U("uSwirl"), a.swirl);
       gl.uniform1f(U("uA"), a.a); gl.uniform1f(U("uM"), a.m);
       gl.uniform1f(U("uPhaseA"), a.phaseA); gl.uniform1f(U("uPhaseS"), a.phaseS);
@@ -376,7 +381,7 @@ function makeFlat(canvas, kind) {
         g.fillStyle = halo; g.beginPath(); g.arc(cx, cy, R * 2.1, 0, Math.PI * 2); g.fill();
         const hx = cx - R * 0.35 + Math.cos(a.phaseA) * R * 0.12, hy = cy - R * 0.35;
         const ball = g.createRadialGradient(hx, hy, R * 0.05, cx, cy, R);
-        ball.addColorStop(0, "#ffffff"); ball.addColorStop(0.3, "#c4b5fd"); ball.addColorStop(0.75, AGENT_CSS.automoto); ball.addColorStop(1, "rgba(76,29,149,.2)");
+        ball.addColorStop(0, "#ede9fe"); ball.addColorStop(0.35, "#a78bfa"); ball.addColorStop(0.75, AGENT_CSS.automoto); ball.addColorStop(1, "rgba(76,29,149,.2)");
         g.fillStyle = ball; g.beginPath(); g.arc(cx, cy, R, 0, Math.PI * 2); g.fill();
       }
       if (a.m > 0.01) {
