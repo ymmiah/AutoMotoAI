@@ -28,8 +28,10 @@ optionally Authenticode-signs the app executable and the `.exe`/`.msi` with **Az
 when those secrets are set (skipped with a notice otherwise; never signs the Store package — see
 [Trusted Signing setup](signing/TRUSTED_SIGNING_SETUP.md)), builds the **Microsoft Store package**
 (`mewlith-msstore` artifact, see [Windows distribution](WINDOWS-DISTRIBUTION.md)), and on a tag
-attaches the installers plus `latest.json` and `SHA256SUMS.txt` to the release. Updater `.sig` files
-and checksums are written after Authenticode signing so they match the files people download.
+attaches the installers plus `latest.json` to the release. Updater `.sig` files
+are written after Authenticode signing so they match the files people download. The Publish
+workflow then attaches the `.vsix`, wheel and sdist, waits until every expected asset is present,
+and writes `SHA256SUMS.txt` covering all of them (not only the Windows files).
 
 **Release file names** (from 5.6.0 Beta 4 on; older releases keep their names):
 

@@ -39,7 +39,9 @@ def test_table_and_checksums():
     assert t.index("Get it from Microsoft") < t.index("Advanced")
     assert "May show a SmartScreen warning until signed." in t
     assert "releases/download/v5.6.0-beta.4/Mewlith-Setup-5.6.0-beta.4-Windows-x64.exe" in t
-    assert "Windows-x64.msi" in t and "VSCode.vsix" in t and "pip install" in t and "START.html" in t
+    assert "Windows-x64.msi" in t and "VSCode.vsix" in t and "pip install" in t
+    assert "https://ymmiah.github.io/AutoMotoAI/START.html" in t
+    assert "mewlith.com/START.html" not in t
     c = rn.checksums(files)
     assert "ab" * 32 + "  Mewlith-5.6.0-beta.4-Windows-x64.msi" in c
     assert ".sig" not in c
@@ -68,3 +70,18 @@ def test_branding_text_files_up_to_date():
     r = subprocess.run([sys.executable, "packaging/branding/generate.py", "--check"], cwd=ROOT,
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_start_here_link_matches_docs_site():
+    """The 'pick your device' link must be the published docs page, not mewlith.com/START.html (404)."""
+    mkdocs = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
+    site = None
+    for line in mkdocs.splitlines():
+        if line.startswith("site_url:"):
+            site = line.split(":", 1)[1].strip().strip("\"'").rstrip("/")
+            break
+    assert site == rn.DOCS_SITE
+    files = [{"name": x, "size": 1, "digest": "ab" * 32} for x in rn.names("5.6.0-beta.4").values()]
+    t = rn.table("o/r", "v5.6.0-beta.4", files)
+    assert f"[Start here: pick your device]({site}/START.html)" in t
+

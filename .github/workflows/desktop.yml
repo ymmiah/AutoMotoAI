@@ -1,10 +1,11 @@
 name: Windows app
 # Builds the Windows installers (.exe NSIS + .msi) on every change to the app or the engine, smoke-tests them
 # on a clean runner (silent install, launch, local engine health, close, uninstall), and on a version tag
-# attaches them plus the signed updater manifest (latest.json) to that tag's GitHub Release.
+# attaches them plus the signed updater manifest (latest.json) to that tag's GitHub Release
+# (the complete SHA256SUMS.txt is written later by the Publish workflow, once every asset is attached).
 # Also builds the Microsoft Store package (.msixupload, unsigned: the Store signs it) and test-installs it.
 # Optional Azure Artifact Signing (formerly Trusted Signing) Authenticode-signs the app executable, then the
-# .exe/.msi, then the Tauri updater .sig files and SHA256SUMS are written for those final files. Skipped
+# .exe/.msi, then the Tauri updater .sig files are written for those final files. Skipped
 # with a notice when the AZURE_* secrets / TRUSTED_SIGNING_* variables are absent (see
 # docs/signing/TRUSTED_SIGNING_SETUP.md). The Store MSIX is never signed here.
 # Optional: a manual run with "store_upload" ticked sends it to Partner Center as a DRAFT submission (needs the
@@ -193,7 +194,7 @@ jobs:
         shell: pwsh
         # The updater signing key signs every auto-update: only this step gets it, so a compromised
         # action or npm install script in another step can't read it. Must run after Authenticode
-        # signing so the .sig files and SHA256SUMS match the files that are uploaded.
+        # signing so the .sig files match the files that are uploaded.
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}

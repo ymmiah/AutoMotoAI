@@ -24,10 +24,12 @@ $manifest = [ordered]@{
   platforms = $plat
 }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -Encoding utf8NoBOM "$Dir/latest.json"
-./scripts/ci/collect-windows.ps1 -Out $Dir -HashOnly | Out-Null   # SHA256SUMS.txt covers latest.json too
+./scripts/ci/collect-windows.ps1 -Out $Dir -HashOnly | Out-Null   # local SHA256SUMS.txt for the out/ folder
 python scripts/ci/release_notes.py ensure --repo $Repo --tag $Tag
 if ($LASTEXITCODE) { throw "could not create the release" }
-gh release upload $Tag --repo $Repo --clobber (Get-ChildItem $Dir -File | ForEach-Object FullName)
+# Do not attach the Windows-only SHA256SUMS.txt. The Publish workflow downloads every asset
+# (installers, .vsix, wheel, sdist, latest.json, .sig files) and writes the complete file.
+gh release upload $Tag --repo $Repo --clobber (Get-ChildItem $Dir -File | Where-Object Name -ne "SHA256SUMS.txt" | ForEach-Object FullName)
 if ($LASTEXITCODE) { throw "upload failed" }
 "attached: $((Get-ChildItem $Dir -File).Name -join ', ')"
 python scripts/ci/release_notes.py notes --repo $Repo --tag $Tag --out release-notes.md

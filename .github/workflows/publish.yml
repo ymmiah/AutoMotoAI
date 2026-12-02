@@ -106,6 +106,29 @@ jobs:
           python scripts/ci/release_notes.py notes --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --out notes.md
           gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --notes-file notes.md
 
+  release-checksums:
+    # The Windows installers are attached by the Windows app workflow, so SHA256SUMS.txt is written
+    # here only after every expected asset is on the release. The file covers the .exe, .msi,
+    # .vsix, wheel, sdist, latest.json and any .sig files. Job names used as required checks
+    # (ci.yml / desktop.yml) are unchanged.
+    needs: [release-assets]
+    if: ${{ startsWith(github.ref, 'refs/tags/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Write SHA256SUMS.txt for every release asset
+        run: python scripts/ci/write_release_sums.py release --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --wait-minutes 80 --notes
+
   pypi:
     # optional: PyPI "trusted publishing" (no token stored). Turn on with the repository variable PYPI_PUBLISH=true
     # after adding this repo as a trusted publisher on pypi.org (environment "pypi").
