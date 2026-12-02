@@ -20,7 +20,8 @@
   background: radial-gradient(closest-side, color-mix(in srgb, var(--bg, #0D1117) 88%, transparent) 0%, color-mix(in srgb, var(--bg, #0D1117) 70%, transparent) 50%, transparent 100%);
   -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }
 .orb-s { position: relative; width: 192px; height: 192px; display: block; }
-.orb-stage-label { position: relative; margin: -6px 0 0; font-size: 14px; font-weight: 600; letter-spacing: .01em; color: var(--text, #F3F4F6); }
+.orb-stage-label { position: relative; margin: -6px 0 0; padding: 2px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; letter-spacing: .01em;
+  color: var(--text, #F3F4F6); background: color-mix(in srgb, var(--bg, #0D1117) 85%, transparent); }
 .orb-stage[data-state="listening"] .orb-stage-label { color: #c4b5fd; }
 .orb-stage[data-state="speaking"] .orb-stage-label { color: #7dd3fc; }
 .orb-stop { position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 32px;
