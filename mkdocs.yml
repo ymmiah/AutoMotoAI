@@ -29,6 +29,7 @@ nav:
   - Hosting: HOSTING.md
   - Windows app distribution: WINDOWS-DISTRIBUTION.md
   - Azure Artifact Signing setup: signing/TRUSTED_SIGNING_SETUP.md
+  - Brand kit: assets/brand/README.md
   - Privacy policy: PRIVACY.md
   - Publishing: PUBLISHING.md
 theme:
