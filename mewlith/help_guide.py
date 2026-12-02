@@ -28,6 +28,8 @@ SETTINGS: tuple[dict[str, str], ...] = (
      "text": "Optional. If you already installed Ollama, you can pick one of its models here. It is not required."},
     {"id": "theme", "title": "Theme",
      "text": "Dark, light, or match the Windows theme. This is saved on this computer."},
+    {"id": "intro", "title": "Welcome animation and What's new",
+     "text": "A short animation plays the first time you open Mewlith and after each update, then a few cards explain what changed in plain words. Press any key, click, or press Skip to close it. In Settings > Appearance you can turn it off for updates, turn its sound off, replay it, or open What's new again. Help also has a What's new button."},
     {"id": "accent", "title": "Accent",
      "text": "The highlight colour for buttons and the current chat. Pick a swatch or a custom colour."},
     {"id": "folders", "title": "Folders",

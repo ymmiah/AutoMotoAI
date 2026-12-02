@@ -66,7 +66,7 @@ automoto = "automoto.__main__:legacy_main"
 include = ["mewlith*", "automoto"]  # automoto = thin compatibility shim (see automoto/__init__.py)
 
 [tool.setuptools.package-data]
-mewlith = ["web/*.html", "web/static/*.js", "web/static/*.css", "web/static/vendor/*", "web/static/vendor/monaco/*", "web/static/vendor/monaco/assets/*", "web/static/brand/*", "skills_bundled/*/SKILL.md", "skills_bundled/*/sections/*.md"]
+mewlith = ["web/*.html", "web/static/*.js", "web/static/*.css", "web/static/*.json", "web/static/vendor/*", "web/static/vendor/monaco/*", "web/static/vendor/monaco/assets/*", "web/static/brand/*", "skills_bundled/*/SKILL.md", "skills_bundled/*/sections/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
