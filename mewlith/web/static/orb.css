@@ -1,0 +1,45 @@
+/* Animated assistant orb (orb.js). Loaded only when the orb first shows. Nothing
+   here changes the layout: the compact orb sits over the existing working dots
+   (same box), and the voice orb floats above the message box. */
+
+/* Compact orb: in the reply's working line, in place of the three dots. */
+.typing.orb-on { position: relative; }
+.typing.orb-on i { visibility: hidden; animation: none; }
+.orb-c { position: absolute; left: 50%; top: 50%; width: 40px; height: 40px; transform: translate(-50%, -50%);
+  pointer-events: none; display: block; }
+
+/* Voice orb: above the message box while voice typing or read aloud is on. */
+.orb-stage { position: fixed; z-index: 45; transform: translate(-50%, 8px) scale(.92); opacity: 0;
+  display: grid; justify-items: center; gap: 6px; pointer-events: none;
+  transition: opacity .25s ease, transform .35s cubic-bezier(.2, .8, .2, 1); }
+.orb-stage.centred { transform: translate(-50%, -50%) scale(.92); }
+.orb-stage.on { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.orb-stage.centred.on { transform: translate(-50%, -50%) scale(1); }
+.orb-stage-glow { position: absolute; left: 50%; top: 96px; width: 320px; height: 320px; transform: translate(-50%, -50%);
+  border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--bg, #0D1117) 88%, transparent) 0%, color-mix(in srgb, var(--bg, #0D1117) 70%, transparent) 50%, transparent 100%);
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); mask-image: radial-gradient(closest-side, #000 55%, transparent 100%); }
+.orb-s { position: relative; width: 192px; height: 192px; display: block; }
+.orb-stage-label { position: relative; margin: -6px 0 0; padding: 2px 12px; border-radius: 999px; font-size: 14px; font-weight: 600; letter-spacing: .01em;
+  color: var(--text, #F3F4F6); background: color-mix(in srgb, var(--bg, #0D1117) 85%, transparent); }
+.orb-stage[data-state="listening"] .orb-stage-label { color: #c4b5fd; }
+.orb-stage[data-state="speaking"] .orb-stage-label { color: #7dd3fc; }
+.orb-stop { position: relative; pointer-events: auto; display: inline-flex; align-items: center; gap: 7px; min-height: 32px;
+  padding: 5px 14px; border-radius: 999px; border: 1px solid var(--line2, rgba(255,255,255,.18));
+  background: var(--panel, #161b22); color: var(--text, #F3F4F6); font: inherit; font-size: 13px; cursor: pointer; }
+.orb-stop span { width: 9px; height: 9px; border-radius: 2px; background: currentColor; }
+.orb-stop:hover { background: var(--panel2, #1f2630); }
+.orb-stop:focus-visible { outline: 2px solid var(--accent, #7C3AED); outline-offset: 2px; }
+.orb-stop[hidden] { display: none; }
+
+.orb-sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@media (max-width: 600px) {
+  .orb-s { width: 156px; height: 156px; }
+  .orb-stage-glow { top: 78px; width: 260px; height: 260px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .orb-stage, .orb-stage.on { transition: opacity .2s linear; }
+  .orb-stage, .orb-stage.on { transform: translate(-50%, 0); }
+  .orb-stage.centred, .orb-stage.centred.on { transform: translate(-50%, -50%); }
+}

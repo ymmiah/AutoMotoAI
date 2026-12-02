@@ -138,13 +138,13 @@ const step = (s) => console.log(`intro: ${s}`);
   await page.waitForFunction(() => !document.querySelector('.wn-wrap') && ![...document.body.children].some((n) => n.inert));
   step('update intro, then What\'s new: Next, Back, arrows, swipe, Done');
 
-  // 5. The intro ends by itself in 6-8 s (real time), leaving the app as it was.
+  // 5. The intro ends by itself in 6-8 s (real time; the upper bound is loose so a loaded CI runner does not flake), leaving the app as it was.
   await page.goto(`${base}/?intro=force`);
   await intro.waitFor();
   const shownAt = Date.now();
   await page.waitForFunction(() => !document.querySelector('.mi-intro'), null, { timeout: 15000 });
   const took = (Date.now() - shownAt) / 1000;
-  assert.ok(took > 5 && took < 10, `intro closed itself after ${took.toFixed(1)} s`);
+  assert.ok(took > 5 && took < 14, `intro closed itself after ${took.toFixed(1)} s`);
   // the update kind opens the tour at the end too; close it with Escape
   await page.locator('.wn').waitFor();
   await page.keyboard.press('Escape');

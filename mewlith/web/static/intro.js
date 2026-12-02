@@ -12,6 +12,8 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only (commercial licence available; see COMMERCIAL-LICENSE.md)
 
+import { GLSL_COMMON, GLOW_FS, glowContext, program, attribute, glowBlend, disposeGl, spherePoint, torusPoint, mat4Persp, mat4LookAt } from "./particles.js";
+
 const VER = document.querySelector('meta[name="mewlith-version"]')?.content || "";
 const q = (s) => encodeURIComponent(s);
 let logicPromise = null;
@@ -284,9 +286,7 @@ const VS = `
 attribute vec3 aStart; attribute vec3 aLogo; attribute vec3 aForm; attribute vec3 aCenter; attribute vec4 aRand; attribute float aKind; attribute vec3 aNorm;
 uniform float uT; uniform mat4 uProj; uniform mat4 uView; uniform float uPx; uniform float uFlyEnd; uniform float uSplit; uniform float uMerge; uniform float uDissolve;
 varying vec3 vCol; varying float vAlpha; varying float vShard;
-float ease(float x){ x = clamp(x,0.,1.); return x<.5 ? 4.*x*x*x : 1.-pow(-2.*x+2.,3.)/2.; }
-mat3 rotY(float a){ float c=cos(a), s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
-mat3 rotX(float a){ float c=cos(a), s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
+${GLSL_COMMON}
 void main(){
   float r = aRand.x;
   vec3 p; vec3 n; vec3 col; float alpha = 1.;
@@ -329,44 +329,10 @@ void main(){
   gl_PointSize = uPx * (aKind > 1.5 ? 1.4 : (1.9 + aRand.w*1.6)) / max(-mv.z, .3);
   vCol = col; vAlpha = alpha;
 }`;
-const FS = `
-precision mediump float;
-varying vec3 vCol; varying float vAlpha; varying float vShard;
-void main(){
-  vec2 c = gl_PointCoord - .5;
-  float rd = length(c) * 2.;
-  float dm = (abs(c.x) + abs(c.y)) * 2.;
-  float d = mix(rd, dm, vShard);
-  if (d > 1.) discard;
-  float glow = pow(1. - d, 1.6);
-  float a = glow * vAlpha;
-  gl_FragColor = vec4(vCol * a, a);
-}`;
-
-function mat4Persp(fov, aspect, near, far) {
-  const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
-  return new Float32Array([f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) * nf, -1, 0, 0, 2 * far * near * nf, 0]);
-}
-function mat4LookAt(eye, target) {
-  const [ex, ey, ez] = eye;
-  let zx = ex - target[0], zy = ey - target[1], zz = ez - target[2];
-  let l = Math.hypot(zx, zy, zz); zx /= l; zy /= l; zz /= l;
-  let xx = zz, xy = 0, xz = -zx; // up = (0,1,0) cross z
-  l = Math.hypot(xx, xy, xz) || 1; xx /= l; xy /= l; xz /= l;
-  const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
-  return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
-    -(xx * ex + xy * ey + xz * ez), -(yx * ex + yy * ey + yz * ez), -(zx * ex + zy * ey + zz * ez), 1]);
-}
-
 function makeScene(canvas, L, strict) {
-  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, premultipliedAlpha: true, failIfMajorPerformanceCaveat: strict });
+  const gl = glowContext(canvas, strict);
   if (!gl) return null;
-  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
-  const prog = gl.createProgram();
-  gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
-  gl.linkProgram(prog);
-  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
-  gl.useProgram(prog);
+  const prog = program(gl, VS, GLOW_FS);
 
   const small = Math.min(innerWidth, innerHeight) < 600;
   const N = small ? 1500 : 2600, D = small ? 350 : 700;
@@ -385,18 +351,10 @@ function makeScene(canvas, L, strict) {
       const th = rand() * Math.PI * 2, ph = Math.acos(2 * rand() - 1), rad = 2.2 + rand() * 2.5;
       start.set([Math.sin(ph) * Math.cos(th) * rad * 1.4, Math.sin(ph) * Math.sin(th) * rad, Math.cos(ph) * rad - 1.5], i * 3);
       lg.set([logo[i][0] * 0.6, logo[i][1] * 0.6 + 0.2, logo[i][2]], i * 3);
-      if (i % 2 === 0) { // AutoMoto: a lit sphere (Fibonacci points)
-        const k = i / 2, n = N / 2, y = 1 - (k / (n - 1)) * 2, rr = Math.sqrt(1 - y * y), a = k * 2.399963;
-        const R = 0.36;
-        form.set([Math.cos(a) * rr * R, y * R, Math.sin(a) * rr * R], i * 3);
-        norm.set([Math.cos(a) * rr, y, Math.sin(a) * rr], i * 3);
-        center.set(cA, i * 3); kind[i] = 0;
-      } else { // Mew: a lit torus
-        const u = rand() * Math.PI * 2, v = rand() * Math.PI * 2, R = 0.30, r = 0.11;
-        form.set([(R + r * Math.cos(v)) * Math.cos(u), r * Math.sin(v), (R + r * Math.cos(v)) * Math.sin(u)], i * 3);
-        norm.set([Math.cos(v) * Math.cos(u), Math.sin(v), Math.cos(v) * Math.sin(u)], i * 3);
-        center.set(cM, i * 3); kind[i] = 1;
-      }
+      // AutoMoto: a lit sphere; Mew: a lit torus (shapes shared with the chat orb).
+      const [f, nn] = i % 2 === 0 ? spherePoint(i / 2, N / 2, 0.36) : torusPoint(rand, 0.30, 0.11);
+      form.set(f, i * 3); norm.set(nn, i * 3);
+      center.set(i % 2 === 0 ? cA : cM, i * 3); kind[i] = i % 2 === 0 ? 0 : 1;
     } else {
       start.set([(rand() - 0.5) * 7, (rand() - 0.5) * 4.5, -rand() * 4 + 0.5], i * 3);
       norm.set([0, 0, 1], i * 3);
@@ -404,19 +362,12 @@ function makeScene(canvas, L, strict) {
     }
   }
   const bufs = [];
-  const attr = (name, data, size) => {
-    const loc = gl.getAttribLocation(prog, name);
-    if (loc < 0) return;
-    const b = gl.createBuffer(); bufs.push(b);
-    gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, size, gl.FLOAT, false, 0, 0);
-  };
+  const attr = (name, data, size) => attribute(gl, prog, bufs, name, data, size);
   attr("aStart", start, 3); attr("aLogo", lg, 3); attr("aForm", form, 3); attr("aCenter", center, 3); attr("aRand", rnd, 4); attr("aKind", kind, 1); attr("aNorm", norm, 3);
   const U = (n) => gl.getUniformLocation(prog, n);
   const T = L.TIMELINE;
   gl.uniform1f(U("uFlyEnd"), T.flyEnd); gl.uniform1f(U("uSplit"), T.split); gl.uniform1f(U("uMerge"), T.merge); gl.uniform1f(U("uDissolve"), T.dissolve);
-  gl.disable(gl.DEPTH_TEST);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); // additive glow, premultiplied
+  glowBlend(gl); // additive glow, premultiplied
   const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
   const resize = () => {
     const w = Math.round(canvas.clientWidth * dpr), h = Math.round(canvas.clientHeight * dpr);
@@ -441,9 +392,7 @@ function makeScene(canvas, L, strict) {
     },
     dispose() {
       removeEventListener("resize", resize);
-      bufs.forEach((b) => gl.deleteBuffer(b));
-      gl.deleteProgram(prog);
-      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      disposeGl(gl, prog, bufs);
     },
   };
 }

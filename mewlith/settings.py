@@ -17,7 +17,8 @@ Settings that change behaviour:
 UI-only: ``theme`` (midnight | cloud | violet | system), ``accent`` (#rrggbb), ``default_mode`` (agent | chat),
 ``layout`` (centred | workbench), and the launch intro: ``intro_on_updates`` (play the intro after an
 update, default on), ``intro_sound`` (the intro's sound, default on) and ``intro_seen_version`` (the
-version the intro last played for; set by the app, never secret).
+version the intro last played for; set by the app, never secret), and ``orb_enabled`` (the animated
+assistant orb in the chat, default on).
 """
 
 from __future__ import annotations
@@ -34,7 +35,8 @@ _LOCK = threading.Lock()
 DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": "#7C3AED", "default_mode": "agent",
                             "approval_mode": None, "provider_order": [], "allowed_roots": [],
                             "offline": False, "local_model": None, "gguf_model": None, "auto_memory": True,
-                            "intro_on_updates": True, "intro_sound": True, "intro_seen_version": None}
+                            "intro_on_updates": True, "intro_sound": True, "intro_seen_version": None,
+                            "orb_enabled": True}
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
 # Same shape the app accepts as a version: 5.6.1, 5.6.0-beta.3, 5.6.1+2.
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.+-]{1,24})?")
@@ -134,7 +136,7 @@ def validate(patch: dict[str, Any]) -> dict[str, Any]:
             raise SettingsError("auto_memory must be true or false")
         if k == "offline" and not isinstance(v, bool):
             raise SettingsError("offline must be true or false")
-        if k in ("intro_on_updates", "intro_sound") and not isinstance(v, bool):
+        if k in ("intro_on_updates", "intro_sound", "orb_enabled") and not isinstance(v, bool):
             raise SettingsError(f"{k} must be true or false")
         if k == "intro_seen_version" and v is not None and not (isinstance(v, str) and VERSION_RE.fullmatch(v)):
             raise SettingsError("intro_seen_version must be a version like 5.6.1")
