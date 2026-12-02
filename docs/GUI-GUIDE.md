@@ -490,7 +490,7 @@ Click **Settings**.
 |---|---|
 | **Assistant** | How new chats start, and **Approval**: *Ask* (recommended), *Read-only*, or *Auto* (no questions — only in a throwaway sandbox). You write the request; Mewlith does the steps. |
 | **Offline AI** | Built-in models on this PC: download, switch, test, delete, import a GGUF file, disk and memory needs, and **Offline only**. Ollama is optional and tucked away. |
-| **Appearance** | Dark / Light / System theme and an accent colour. |
+| **Appearance** | Three themes (Midnight, Cloud, Electric Violet, or System) and two chat layouts (Centred, Workbench). |
 | **Folders** | Add project folders the assistant may also use (it still asks before touching them). |
 | **Providers** | Which AI *Auto* tries first, keys for this tab only, and **Test keys**. |
 | **More** | Connectors (enable, then **Reconnect now**), and links to Tools and Skills if you want to look under the hood. You never need those lists: AutoMoto picks them. |
