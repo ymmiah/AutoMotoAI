@@ -126,6 +126,8 @@ wait for your approval. Full list: **[Privacy policy](docs/PRIVACY.md)**.
 </tr>
 </table>
 
+**Make it yours.** Three themes — Midnight, Cloud and Electric Violet — and two chat layouts, Centred and Workbench, in Settings → Appearance.
+
 ## Screenshots
 
 | Chat-first layout | Settings → Offline AI |
