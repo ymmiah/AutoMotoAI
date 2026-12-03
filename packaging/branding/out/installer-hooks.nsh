@@ -9,7 +9,7 @@ VIAddVersionKey "Comments" "Build. Automate. Evolve."
 !define MUI_FINISHPAGE_TITLE "Mewlith is ready"
 !define MUI_FINISHPAGE_TEXT "Mewlith is installed.$\r$\n$\r$\nSign in to your account to see the same chats on every device, or choose Local mode to run everything on this PC."
 !define MUI_FINISHPAGE_LINK "Getting started guide"
-!define MUI_FINISHPAGE_LINK_LOCATION "https://mewlith.com/START.html"
+!define MUI_FINISHPAGE_LINK_LOCATION "https://ymmiah.github.io/AutoMotoAI/START.html"
 !define MUI_FINISHPAGE_LINK_COLOR "8B5CF6"
 
 !macro NSIS_HOOK_POSTINSTALL

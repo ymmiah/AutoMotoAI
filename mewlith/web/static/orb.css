@@ -43,3 +43,9 @@
   .orb-stage, .orb-stage.on { transform: translate(-50%, 0); }
   .orb-stage.centred, .orb-stage.centred.on { transform: translate(-50%, -50%); }
 }
+
+/* Touch: the orbs react to a finger or mouse press (gravity pull, spring back, tap pulse).
+   Only when the orb animates; under reduced motion the canvases stay non-interactive. */
+.orb-s.orb-live { pointer-events: auto; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.orb-s.orb-live.is-touched { cursor: grabbing; }
+.orb-c.orb-live { pointer-events: auto; touch-action: pan-y; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }

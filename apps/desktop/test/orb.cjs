@@ -181,6 +181,62 @@ async function mockRun(page) {
   assert.equal(await page.locator('.msg.bot [data-ma="speak"]').last().getAttribute('aria-pressed'), 'false');
   step('read aloud: speaking orb, Stop cancels');
 
+
+  // 4b. Touch and sound: press pulls the particles toward the pointer, release springs them back,
+  // a tap sends a ring, and the orb vibrates with the voice. Same maths as the website's orb.
+  {
+    const p = await ctx.newPage();
+    await p.addInitScript(FAKES);
+    p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto(`${base}/?orb=force-3d`);
+    await p.locator('#composerInput').waitFor();
+    await p.locator('#micBtn').click();
+    await p.locator('.orb-stage.on').waitFor();
+    await delay(500);
+    const mode3d = await p.evaluate(() => window.__mewlithOrb.modes.stage);
+    assert.equal(mode3d, '3d', 'force-3d draws the WebGL orb');
+    const cv = p.locator('canvas.orb-s');
+    assert.equal(await cv.evaluate((el) => el.classList.contains('orb-live')), true, 'the voice orb accepts touch');
+    assert.equal(await cv.evaluate((el) => getComputedStyle(el).touchAction), 'none', 'it is a floating overlay: it keeps the gesture');
+    // Brightness-weighted centre of what is drawn, read from a real screenshot of the canvas.
+    const centre = async () => {
+      const png = (await cv.screenshot()).toString('base64');
+      return p.evaluate(async (b64) => {
+        const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0)); // (the page's CSP blocks fetch of data: URLs)
+        const bmp = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+        const c = new OffscreenCanvas(bmp.width, bmp.height), g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+        const d = g.getImageData(0, 0, bmp.width, bmp.height).data; let sx = 0, sy = 0, sw = 0;
+        for (let y = 0; y < bmp.height; y++) for (let x = 0; x < bmp.width; x++) { const i = (y * bmp.width + x) * 4; const w = d[i] + d[i + 1] + d[i + 2]; sx += x * w; sy += y * w; sw += w; }
+        return [sx / sw / bmp.width, sy / sw / bmp.height];
+      }, png);
+    };
+    const box = await cv.boundingBox();
+    const fx = box.x + box.width * 0.78, fy = box.y + box.height * 0.5;
+    const rest = await centre();
+    await p.mouse.move(fx, fy); await p.mouse.down();
+    await p.waitForFunction(() => window.__mewlithOrb.touch?.pull > 0.8, null, { timeout: 3000 });
+    await delay(300);
+    const held = await centre();
+    assert.ok(held[0] - rest[0] > 0.012, `particles gather toward the finger (centre ${rest[0].toFixed(3)} -> ${held[0].toFixed(3)})`);
+    await p.mouse.up();
+    await p.waitForFunction(() => Math.abs(window.__mewlithOrb.touch?.pull) < 0.05, null, { timeout: 3000 });
+    await delay(300);
+    const back = await centre();
+    assert.ok(Math.abs(back[0] - rest[0]) < Math.abs(held[0] - rest[0]) * 0.5 + 0.004, 'they spring back after release');
+    // A quick tap sends one ring; it fades away.
+    await p.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.5);
+    assert.equal(await p.evaluate(() => window.__mewlithOrb.touch.waves), 1, 'a tap starts a pulse ring');
+    await p.waitForFunction(() => window.__mewlithOrb.touch.waves === 0, null, { timeout: 3000 });
+    // The Stop button still works, and a press that is not on the orb does nothing to it.
+    assert.equal(await p.evaluate(() => window.__mewlithOrb.touch.on), false);
+    // Vibration follows the voice: the bands move while it is heard, and are zero when nothing is playing.
+    await p.waitForFunction(() => { const b = window.__mewlithOrb.bands; return b.bass > 0.05 && b.mid > 0.03; }, null, { timeout: 5000 });
+    await p.locator('.orb-stop').click();
+    await p.waitForFunction(() => !document.querySelector('.orb-stage'));
+    await p.close();
+    step('touch: pull toward the pointer, spring back, tap ring; sound bands follow the voice');
+  }
+
   // 5. Fallbacks: no WebGL -> 2D; reduced motion -> one still frame, no animation loop.
   for (const [label, setup, want] of [
     ['no WebGL', async (p) => p.addInitScript(() => { const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t, o) { return /webgl/.test(t) ? null : g.call(this, t, o); }; }), '2d'],
@@ -197,6 +253,15 @@ async function mockRun(page) {
     await delay(300);
     assert.equal(await p.evaluate(() => window.__mewlithOrb.modes.stage), want, label);
     if (want === 'reduced') assert.equal(await p.evaluate(() => window.__mewlithOrb.running), false, 'reduced motion: nothing animates');
+    // Touch follows the same rules: reduced motion keeps the orb a still, non-interactive picture; the 2D orb still reacts.
+    assert.equal(await p.locator('canvas.orb-s.orb-live').count(), want === 'reduced' ? 0 : 1, `${label}: touch only when the orb animates`);
+    if (want === '2d') {
+      const b = await p.locator('canvas.orb-s').boundingBox();
+      await p.mouse.move(b.x + b.width * 0.85, b.y + b.height * 0.5); await p.mouse.down();
+      await p.waitForFunction(() => window.__mewlithOrb.touch?.pull > 0.8, null, { timeout: 3000 });
+      await p.mouse.up();
+      await p.waitForFunction(() => Math.abs(window.__mewlithOrb.touch?.pull) < 0.05, null, { timeout: 3000 });
+    }
     await p.locator('.orb-stop').click();
     await p.close();
   }

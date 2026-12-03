@@ -103,3 +103,41 @@ export function mat4LookAt(eye, target) {
   return new Float32Array([xx, yx, zx, 0, xy, yy, zy, 0, xz, yz, zz, 0,
     -(xx * ex + xy * ey + xz * ez), -(yx * ex + yy * ey + yz * ez), -(zx * ex + zy * ey + zz * ez), 1]);
 }
+
+// ----------------------------------------------------------------- touch and sound
+// Shader twins of touch-logic.js (pullOffset, waveOffset, bassOffset, vibration). They are
+// built from the same TUNING numbers, so the website, the orb and the intro feel alike.
+const gf = (x) => Number(x).toFixed(5);
+
+/** Vibration with the sound: uniforms uBass/uMid/uHigh (0..1), vibe(t, r) and thump(ndc, R, r, t). */
+export const glslSound = (T) => `
+uniform float uBass; uniform float uMid; uniform float uHigh;
+float vibe(float t, float r){ return 1. + (sin(t*38. + r*18.84) * uHigh * ${gf(T.vibe)} + sin(t*17. + r*6.28) * uMid * ${gf(T.vibe)}) * 1.2; }
+vec2 thump(vec2 ndc, float R, float r, float t){
+  float rd = length(ndc) + 1e-4;
+  return ndc / rd * uBass * ${gf(T.bass)} * R * (.6 + .4 * sin(r*6.283 + t*9.));
+}
+`;
+
+/** Gravity well and tap rings: uniforms uPtr (clip space), uPull (spring value), uWaves[3] (x, y, age; age < 0 = unused). */
+export const glslTouch = (T) => `
+uniform vec2 uPtr; uniform float uPull; uniform vec3 uWaves[${T.maxWaves}];
+vec2 touchOffset(vec2 ndc, float R){
+  vec2 off = vec2(0.);
+  if (abs(uPull) > .001) {
+    vec2 d = uPtr - ndc; float dist = length(d) + 1e-4;
+    float well = clamp(abs(uPull), .05, 1.) * ${gf(T.well)} * R;
+    off += d / dist * uPull * ${gf(T.pull)} * R * min(1., dist / (${gf(T.core)} * R)) / (1. + dist * dist / (well * well + 1e-9));
+  }
+  for (int i = 0; i < ${T.maxWaves}; i++) {
+    vec3 w = uWaves[i];
+    if (w.z >= 0. && w.z < ${gf(T.waveLife)}) {
+      vec2 rr = ndc - w.xy; float rd = length(rr) + 1e-4;
+      float dd = rd - w.z * R * ${gf(T.waveSpeed)};
+      float band = exp(-(dd * dd) / (R * R * ${gf(T.waveBand)}));
+      off += rr / rd * band * (${gf(T.waveLife)} - w.z) * R * ${gf(T.waveGain)};
+    }
+  }
+  return off;
+}
+`;

@@ -30,6 +30,22 @@ Mewlith doesn't add a new microphone feature or a new permission prompt:
 Read aloud uses the browser's speech synthesis, which doesn't let pages hear its audio, so the
 orb pulses on each word the browser reports, over a gentle rhythm.
 
+## Touch it, and it moves with sound
+
+- **Press, drag or touch the orb** and its particles gravitate toward your finger or pointer
+  (a gravity well), then spring back with a small bounce when you let go. A **quick tap** sends
+  a ring pulse outward, and on a phone with a vibration motor it adds a very short buzz.
+  The big voice orb keeps the gesture to itself; the small one in the message list still lets
+  the page scroll (it only reacts to presses that stay on it).
+- **It vibrates with the sound.** While you use voice typing and the browser already has
+  microphone permission, the orb follows the bass, mids and highs of your voice. Otherwise, and
+  while a reply is read aloud, it follows the same gentle rhythm and word pulses as before and
+  shakes with them. The launch intro does the same with its own sting (tapping the intro still skips it).
+- The strength is the one tuned on the website's orb (`TUNING` in `touch-logic.js`). Because the chat orb
+  sits in a bigger canvas than the website's, its reference radius is 1.5 times the sphere's.
+- Not under reduced motion (the orb is a still picture with no touch handling), and the 2D
+  fallback leans toward the finger and pulses too. Turning the orb off removes all of it.
+
 ## Comfort, speed and accessibility
 
 - **Reduced motion** (your system setting): the orb is drawn once and doesn't move.
@@ -51,6 +67,9 @@ account the choice is kept in this browser.
 
 - `mewlith/web/static/particles.js`: the WebGL helpers shared with the intro (glow sprite,
   sphere and ring shapes, colours, camera maths).
+- `touch-logic.js`: the pure maths for the gravity pull, finger spring, tap ring and the bass/mid/high
+  bands, with the tuning numbers. `particles.js` builds the shader code from them (`glslTouch`, `glslSound`),
+  so the chat orb and the launch intro share one set. Unit tests: `apps/desktop/test/touch-logic.cjs`.
 - `orb-logic.js`: the pure rules (state machine, which view shows, announcements, fallbacks,
   microphone source, levels, frame cap). Unit tests: `apps/desktop/test/orb-logic.cjs`.
 - `orb.js` and `orb.css`: the renderer and views, loaded on first use by `orb-bridge.js`, which is

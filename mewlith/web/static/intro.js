@@ -12,7 +12,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only (commercial licence available; see COMMERCIAL-LICENSE.md)
 
-import { GLSL_COMMON, GLOW_FS, glowContext, program, attribute, glowBlend, disposeGl, spherePoint, torusPoint, mat4Persp, mat4LookAt } from "./particles.js";
+import { GLSL_COMMON, glslSound, GLOW_FS, glowContext, program, attribute, glowBlend, disposeGl, spherePoint, torusPoint, mat4Persp, mat4LookAt } from "./particles.js";
 
 const VER = document.querySelector('meta[name="mewlith-version"]')?.content || "";
 const q = (s) => encodeURIComponent(s);
@@ -31,6 +31,22 @@ function loadLogic() {
     });
   }
   return logicPromise;
+}
+
+// Sound maths (bass, mids, highs) shared with the chat orb; the intro still plays without it.
+let soundLogicPromise = null;
+function loadSoundLogic() {
+  if (window.MewlithTouchLogic) return Promise.resolve(window.MewlithTouchLogic);
+  if (!soundLogicPromise) {
+    soundLogicPromise = new Promise((resolve) => {
+      const s = document.createElement("script");
+      s.src = `/static/touch-logic.js?v=${q(VER)}`;
+      s.onload = () => resolve(window.MewlithTouchLogic);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+  }
+  return soundLogicPromise;
 }
 
 function loadCss() {
@@ -138,6 +154,7 @@ function playIntro(ctx, decision) {
   if (running) return running;
   running = (async () => {
     const L = await loadLogic();
+    const TL = await loadSoundLogic();
     await loadCss();
     const T = L.TIMELINE;
     const el = document.createElement("div");
@@ -183,7 +200,7 @@ function playIntro(ctx, decision) {
     const forced3d = urlParam() === "force-3d";
     const canvas = el.querySelector("canvas");
     if (mode === "3d") {
-      try { scene = makeScene(canvas, L, !forced3d); } catch { scene = null; }
+      try { scene = TL ? makeScene(canvas, L, !forced3d, TL) : null; } catch { scene = null; }
       if (!scene) mode = "2d";
     }
     const setMode = (m) => { mode = m; el.classList.remove("mi-3d", "mi-2d", "mi-reduced"); el.classList.add(`mi-${m}`); el.dataset.mode = m; };
@@ -247,14 +264,17 @@ function playIntro(ctx, decision) {
 
     // Timeline
     const frames = [];
-    let last = performance.now();
+    const sb = { level: 0, bass: 0, mid: 0, high: 0 };
+    let last = performance.now(), last0 = last;
     const tick = (now) => {
       if (finished) return;
       const t = elapsed();
       if (t >= 0.3 && t <= 1.4) frames.push(now - last);
       last = now;
       if (scene && mode === "3d") {
-        scene.render(t);
+        // Follow the sting: bass, mids and highs of what is playing (zero while muted).
+        TL.easeBands(sb, TL.bandsFromBytes(sound.freq()), Math.min(0.05, (now - last0) / 1000)); last0 = now;
+        scene.render(t, sb);
         if (t > 1.4 && frames.length && !forced3d && L.fpsTooLow(frames)) { scene.dispose(); scene = null; setMode("2d"); frames.length = 0; }
         else if (t > 1.4) frames.length = 0;
       }
@@ -283,11 +303,13 @@ function phaseAt(t, T, mode) {
 }
 
 // ------------------------------------------------------------------- the scene
-const VS = `
+const vertexShader = (TL) => `
 attribute vec3 aStart; attribute vec3 aLogo; attribute vec3 aForm; attribute vec3 aCenter; attribute vec4 aRand; attribute float aKind; attribute vec3 aNorm;
 uniform float uT; uniform mat4 uProj; uniform mat4 uView; uniform float uPx; uniform float uFlyEnd; uniform float uSplit; uniform float uMerge; uniform float uDissolve;
 varying vec3 vCol; varying float vAlpha; varying float vShard;
+uniform float uLevel;
 ${GLSL_COMMON}
+${glslSound(TL.TUNING)}
 void main(){
   float r = aRand.x;
   vec3 p; vec3 n; vec3 col; float alpha = 1.;
@@ -325,15 +347,18 @@ void main(){
     col += vec3(1.) * (1.-fly) * .25;
     vShard = 1. - fly;
   }
+  // The sting shakes the particles: a fast radial shake with the mids and highs, a thump with the bass.
+  if (aKind < 1.5) p += n * (vibe(uT, r) - 1.) * 1.2;
   vec4 mv = uView * vec4(p, 1.);
   gl_Position = uProj * mv;
-  gl_PointSize = uPx * (aKind > 1.5 ? 1.4 : (1.9 + aRand.w*1.6)) / max(-mv.z, .3);
+  if (aKind < 1.5) gl_Position.xy += thump(gl_Position.xy / gl_Position.w, .35, r, uT) * gl_Position.w;
+  gl_PointSize = uPx * (aKind > 1.5 ? 1.4 : (1.9 + aRand.w*1.6)) * (1. + uLevel * .35) / max(-mv.z, .3);
   vCol = col; vAlpha = alpha;
 }`;
-function makeScene(canvas, L, strict) {
+function makeScene(canvas, L, strict, TL) {
   const gl = glowContext(canvas, strict);
   if (!gl) return null;
-  const prog = program(gl, VS, GLOW_FS);
+  const prog = program(gl, vertexShader(TL), GLOW_FS);
 
   const small = Math.min(innerWidth, innerHeight) < 600;
   const N = small ? 1500 : 2600, D = small ? 350 : 700;
@@ -381,13 +406,15 @@ function makeScene(canvas, L, strict) {
   addEventListener("resize", resize);
   const ease = (x) => { x = Math.min(1, Math.max(0, x)); return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
   return {
-    render(t) {
+    render(t, sb) {
       // Close on the mark, then pull back (and orbit a little) to reveal both agents.
       const pull = ease((t - T.pullBack) / 1.4) * (1 - ease((t - T.merge - 0.3) / 1.2) * 0.45);
       const z = (tall ? 2.6 : 2.0) + pull * (tall ? 1.4 : 1.1);
       const yaw = Math.sin(t * 0.35) * 0.12 + pull * 0.08;
       gl.uniformMatrix4fv(U("uView"), false, mat4LookAt([Math.sin(yaw) * z, 0.05, Math.cos(yaw) * z], [0, 0, 0]));
       gl.uniform1f(U("uT"), t);
+      gl.uniform1f(U("uLevel"), sb ? sb.level : 0); gl.uniform1f(U("uBass"), sb ? sb.bass : 0);
+      gl.uniform1f(U("uMid"), sb ? sb.mid : 0); gl.uniform1f(U("uHigh"), sb ? sb.high : 0);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.POINTS, 0, total);
     },
@@ -404,9 +431,10 @@ function makeScene(canvas, L, strict) {
 // D add9 chord when the mark locks, a warm pad under the agent reveal with a
 // three-note motif each for AutoMoto and Mew, a swell as they merge, and a
 // final bell chord as the mark dissolves.
+const NO_BYTES = new Uint8Array(0);
 function makeSound(initialOn) {
   const AC = window.AudioContext || window.webkitAudioContext;
-  const state = { on: !!initialOn, blocked: false, ctx: null, master: null, scheduledFrom: null };
+  const state = { on: !!initialOn, blocked: false, ctx: null, master: null, scheduledFrom: null, analyser: null, bytes: null };
   const level = 0.7;
   const api = {
     get on() { return state.on; },
@@ -447,10 +475,22 @@ function makeSound(initialOn) {
       } catch { /* already closed */ }
     },
     get scheduled() { return state.scheduledFrom !== null; },
+    /** Frequency bytes of what is playing (all zero until the sting is audible). Reused buffer. */
+    freq() {
+      if (!state.analyser) return NO_BYTES;
+      state.analyser.getByteFrequencyData(state.bytes);
+      return state.bytes;
+    },
   };
   function schedule(offset) {
     state.scheduledFrom = offset;
     state.master = scheduleSting(state.ctx, offset, state.on ? level : 0);
+    try { // a read-only tap on the master gain for the particles; it is not connected to the speakers
+      state.analyser = state.ctx.createAnalyser();
+      state.analyser.fftSize = 512; state.analyser.smoothingTimeConstant = 0.5;
+      state.bytes = new Uint8Array(state.analyser.frequencyBinCount);
+      state.master.connect(state.analyser);
+    } catch { state.analyser = null; }
   }
   return api;
 }

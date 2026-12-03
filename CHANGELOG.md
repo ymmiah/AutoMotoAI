@@ -2,6 +2,11 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
+## Unreleased — Touch the orb
+
+- **The chat orb reacts to touch and sound** (see `docs/CHAT-ORB.md`). Press, drag or touch the orb and its particles gravitate toward your finger or pointer, then spring back when you let go; a quick tap sends a ring pulse (and a short buzz on a phone that supports it). The orb also vibrates with the sound: it follows the microphone's bass, mids and highs while you use voice typing, and the voice level and word pulses while a reply is read aloud. The launch intro's particles follow its own sting the same way (tapping the intro still skips it). The strength is the one tuned on the website's orb. Nothing changes when "Animated assistant orb" is off or your device asks for reduced motion (no touch, a still picture), and the 2D fallback for weak graphics leans and pulses too. The shared maths is in `mewlith/web/static/touch-logic.js`, unit-tested by `apps/desktop/test/touch-logic.cjs`.
+- **Windows installer:** the last page's "Getting started guide" link now opens the published guide (`https://ymmiah.github.io/AutoMotoAI/START.html`); `mewlith.com/START.html` does not exist.
+
 ## 5.6.2-beta.1 — Welcome intro, What's new, chat orb and brand kit
 
 - **Animated assistant orb in the chat** (see `docs/CHAT-ORB.md`). The intro's look now lives in the chat: AutoMoto's violet particle sphere and Mew's blue ring (circling the sphere when both work). While a reply is worked on, a compact orb replaces the three working dots, in the same box so nothing moves, and swirls beside the current step ("Searching the web…"). While voice typing or Read aloud is on, a larger orb rises above the message box with Listening… / Reading aloud… and a Stop button. It follows the microphone level only when the browser already has microphone permission (never a new prompt, never on Android); otherwise it pulses on the speech recogniser's events, and on each spoken word for Read aloud. Same fallbacks as the intro (2D, still frame for reduced motion), 30 FPS cap, paused when hidden, lazy-loaded, no library. The WebGL helpers are shared with the intro in `particles.js`. New setting `orb_enabled` (Settings > Appearance > Animated assistant orb). Browser automation never sees it unless the URL has `?orb=force`.

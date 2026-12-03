@@ -43,6 +43,13 @@ shows **Tap for sound**.
 - Without WebGL, on a software-only graphics driver, on a low-power device, or if the 3D scene
   runs below about 24 frames a second, the intro switches to a simple 2D version.
 
+## The particles follow the sound
+
+The sting is tapped by a Web Audio analyser (not connected to the speakers), and the intro's
+particles shake with its mids and highs and thump with its bass, using the same maths as the
+chat orb (`touch-logic.js`). While sound is off or blocked the bands are zero, so nothing
+shakes. Tapping or pressing a key still skips the intro, so there is no touch pull here.
+
 ## For maintainers
 
 - Code: `mewlith/web/static/intro.js` (scene, sound, overlay and cards), `intro-logic.js`
