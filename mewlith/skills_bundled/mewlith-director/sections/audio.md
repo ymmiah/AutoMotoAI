@@ -8,10 +8,10 @@ Licences and URLs for every model named here are in section `models`. Output goe
 | Language | Engine | How |
 |---|---|---|
 | English, Spanish, French, Italian, Hindi, Japanese, Portuguese (BR), Mandarin | **Kokoro-82M** (Apache-2.0) | `pip install kokoro soundfile` + `espeak-ng`; `KPipeline(lang_code='a')` (a=US, b=UK, e=es, f=fr, h=hi, i=it, j=ja, p=pt-br, z=zh); the lang code must match the voice id. Save per shot: `audio/<shot_id>_vo.wav`. |
-| **Bangla** | **Piper `bn_BD-google-medium`** (16 speakers) - voice licence caveat in section `models` (OpenSLR-37 CC-BY-SA-4.0 + CMU) | `piper -m bn_BD-google-medium.onnx -f audio/S01-02_vo.wav < text.txt` (Piper >= 1.5 required by the voice card; run as an external CLI, engine is GPL-3.0). Credit the dataset in CREDITS.md. |
-| Arabic, Urdu, Hindi | Piper voices (`ar_JO`, `ur`, `hi`) | Same CLI. Arabic: unvocalised text is ambiguous: ask the user for diacritised text for scripture/names. |
-| Sylheti | **No open TTS exists** (not verified in any model card). Write Sylheti dialogue in Bangla script as the user dictates; either the user **records it** (their own voice = best result) or use standard Bangla TTS and say it is standard Bangla. Never present standard-Bangla TTS as Sylheti. |
-| Other | Chatterbox Multilingual (23 langs, see section `models`) | stock voice only; not for Bangla/Urdu. |
+| Bengali (example of a share-alike-only language) | **Piper `bn_BD-google-medium`** (16 speakers) - voice licence caveat in section `models` (OpenSLR-37 CC-BY-SA-4.0 + CMU) | `piper -m bn_BD-google-medium.onnx -f audio/S01-02_vo.wav < text.txt` (Piper >= 1.5 required by the voice card; run as an external CLI, engine is GPL-3.0). Credit the dataset in CREDITS.md. |
+| Any other language | Check `director_tts_voices(lang)` / the "Voice coverage" table in section `models`: it lists, per language, Kokoro, Chatterbox Multilingual and every Piper voice with its **own licence verdict** (OK / share-alike / unverified / excluded) | Same Piper CLI. Arabic: unvocalised text is ambiguous: ask the user for diacritised text for religious text and names. **No open voice** (Urdu, Thai, Georgian, ...): subtitles only, the person records it, or a hosted voice they choose (section `providers`) - say so; never pretend. |
+| Dialects without a model (example: Sylheti) | **No open TTS exists** (not verified in any model card). Write the dialogue in the standard script as the person dictates; either they **record it** (their own voice = best result) or use the standard language's TTS and say it is the standard language. Never present it as the dialect. |
+| 23 languages | Chatterbox Multilingual (see section `models`; retired research, MIT) | stock voice only unless the consent gate allows cloning; no Bengali or Urdu. |
 
 Per-line tips: write numbers/abbreviations out in the language; split at sentence ends; 1-2 retakes then pick; always listen to the join between lines (clicks, breath, pitch jumps). Leave 0.15-0.3 s of air before/after each VO.
 Transcribe the finished VO with faster-whisper and diff it against the script: catches dropped/garbled words in TTS (it is the cheapest QC).
@@ -29,7 +29,7 @@ Transcribe the finished VO with faster-whisper and diff it against the script: c
    import torchaudio as ta
    from chatterbox.tts_turbo import ChatterboxTurboTTS      # English, 350M. Multilingual: from chatterbox.mtl_tts import ChatterboxMultilingualTTS; .generate(text, language_id="fr", audio_prompt_path=...)
    m = ChatterboxTurboTTS.from_pretrained(device="cuda")   # Nano (110M, CPU ok): from_pretrained(device="cpu", nano=True)
-   wav = m.generate("Text to say.", audio_prompt_path="consent/yasin/reference_voice.wav")
+   wav = m.generate("Text to say.", audio_prompt_path="consent/<speaker>/reference_voice.wav")
    ta.save("audio/S01-01_vo.wav", wav, m.sr)
    ```
 6. **Log each output:** `consent_gate.py log-output --project <ProjectDir> --speaker "<Name>" --output audio/S01-01_vo.wav --engine chatterbox --watermarked yes`. (It refuses `--watermarked no`.) Verify the watermark is really there (Perth: `perth.PerthImplicitWatermarker().get_watermark(audio, sample_rate=sr)` -> 1.0 = present, per the Chatterbox README) before saying "yes".

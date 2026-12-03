@@ -1,0 +1,192 @@
+# Piper voices (rhasspy/piper-voices, checked 2026-12-03 from each voice MODEL_CARD). Verdicts: OK = commercial use allowed (CC-BY: credit the dataset); SHARE-ALIKE = commercial use allowed but derivatives (and possibly the voice outputs' dataset credit) carry the same licence - read it; EXCLUDE = non-commercial or no licence; UNVERIFIED = card does not state a clear licence - treat as not usable until checked. The licence is per voice, not per Piper.
+voice	lang	language	quality	speakers	verdict	licence_text	dataset_url
+af_ZA-google-medium	af_ZA	Afrikaans	medium	9	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	https://openslr.org/32/
+ar_JO-clartts-medium	ar_JO	Arabic	medium	1	OK	Attribution 4.0 International	https://www.clartts.com/
+ar_JO-kareem-low	ar_JO	Arabic	low	1	UNVERIFIED	See URL	https://github.com/AliMokhammad/arabicttstrain/
+ar_JO-kareem-medium	ar_JO	Arabic	medium	1	UNVERIFIED	See URL	https://github.com/AliMokhammad/arabicttstrain/
+bg_BG-dimitar-medium	bg_BG	Bulgarian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+bn_BD-google-medium	bn_BD	Bengali	medium	16	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	http://www.openslr.org/37/
+ca_ES-upc_ona-medium	ca_ES	Catalan	medium	1	SHARE-ALIKE	CC BY-SA 3.0 ES	https://collectivat.cat/asr#upc-festcat-tts-corpora
+ca_ES-upc_ona-x_low	ca_ES	Catalan	x_low	1	SHARE-ALIKE	CC BY-SA 3.0 ES	https://collectivat.cat/asr#upc-festcat-tts-corpora
+ca_ES-upc_pau-x_low	ca_ES	Catalan	x_low	1	SHARE-ALIKE	CC BY-SA 3.0 ES	https://collectivat.cat/asr#upc-festcat-tts-corpora
+cs_CZ-jirka-low	cs_CZ	Czech	low	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+cs_CZ-jirka-medium	cs_CZ	Czech	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+cs_CZ-kasandra-medium	cs_CZ	Czech	medium	1	OK	Creative Commons Attribution 4.0 International (CC BY 4.0)	https://huggingface.co/ondrazarici/Cassandra-Kasandra-piper-cz
+cy_GB-bu_tts-medium	cy_GB	Welsh	medium	7	OK	CC-BY	https://huggingface.co/datasets/techiaith/bu-tts-cy-en
+cy_GB-gwryw_gogleddol-medium	cy_GB	Welsh	medium	1	UNVERIFIED	See URL	https://git.techiaith.bangor.ac.uk/data-porth-technolegau-iaith/corpws-talentau-llais
+da_DK-talesyntese-medium	da_DK	Danish	medium	1	OK	CC0	https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-21/
+de_DE-eva_k-x_low	de_DE	German	x_low	1	UNVERIFIED	See URL	https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/
+de_DE-karlsson-low	de_DE	German	low	1	UNVERIFIED	See URL	https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/
+de_DE-kerstin-low	de_DE	German	low	1	OK	CC0	https://github.com/rhasspy/dataset-voice-kerstin
+de_DE-kerstin-medium	de_DE	German	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+de_DE-mls-medium	de_DE	German	medium	236	OK	CC-BY 4.0	http://openslr.org/94/
+de_DE-pavoque-low	de_DE	German	low	1	EXCLUDE	http://creativecommons.org/licenses/by-nc-sa/4.0/	https://github.com/marytts/pavoque-data
+de_DE-ramona-low	de_DE	German	low	1	UNVERIFIED	See URL	https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/
+de_DE-thorsten-high	de_DE	German	high	1	OK	CC0	https://github.com/thorstenMueller/Thorsten-Voice
+de_DE-thorsten-low	de_DE	German	low	1	OK	CC0	https://github.com/thorstenMueller/Thorsten-Voice
+de_DE-thorsten-medium	de_DE	German	medium	1	OK	CC0	https://github.com/thorstenMueller/Thorsten-Voice
+de_DE-thorsten_emotional-medium	de_DE	German	medium	8	OK	CC0	https://github.com/thorstenMueller/Thorsten-Voice
+el_GR-joy-medium	el_GR	Greek	medium	1	EXCLUDE	CC BY-NC 4.0	
+el_GR-rapunzelina-low	el_GR	Greek	low	1	OK	CC0	https://www.kaggle.com/datasets/bryanpark/greek-single-speaker-speech-dataset
+el_GR-rapunzelina-medium	el_GR	Greek	medium	1	OK	CC0	https://www.kaggle.com/datasets/bryanpark/greek-single-speaker-speech-dataset
+en_GB-alan-low	en_GB	English	low	1	EXCLUDE	"All rights reserved (""Copyright 2022 Mycroft AI, All Rights Reserved"" in the voice's LICENSE file). **Not licensed for c"	https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low
+en_GB-alan-medium	en_GB	English	medium	1	EXCLUDE	"All rights reserved (""Copyright 2022 Mycroft AI, All Rights Reserved"" in the voice's LICENSE file). **Not licensed for c"	https://github.com/MycroftAI/mimic3-voices/blob/master/voices/en_UK/apope_low
+en_GB-alba-medium	en_GB	English	medium	1	OK	https://creativecommons.org/licenses/by/4.0/	https://datashare.ed.ac.uk/handle/10283/3270
+en_GB-aru-medium	en_GB	English	medium	12	OK	https://creativecommons.org/licenses/by/4.0/	https://www.liverpool.ac.uk/architecture/research/acoustics-research-unit/speech-corpus/
+en_GB-cori-high	en_GB	English	high	1	OK	public domain	https://librivox.org
+en_GB-cori-medium	en_GB	English	medium	1	OK	CC BY 4.0 (Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA Corporation)	https://www.openslr.org/109/
+en_GB-jenny_dioco-medium	en_GB	English	medium	1	UNVERIFIED	See URL	https://github.com/dioco-group/jenny-tts-dataset
+en_GB-northern_english_male-medium	en_GB	English	medium	1	SHARE-ALIKE	CC-BY-SA 4.0 International	http://www.openslr.org/83/
+en_GB-semaine-medium	en_GB	English	medium	4	EXCLUDE	http://creativecommons.org/licenses/by-nc-sa/4.0/	https://github.com/marytts/dfki-semaine-data
+en_GB-southern_english_female-low	en_GB	English	low	1	SHARE-ALIKE	CC-BY-SA 4.0 International	http://www.openslr.org/83/
+en_GB-vctk-medium	en_GB	English	medium	109	OK	https://creativecommons.org/licenses/by/4.0/	https://datashare.ed.ac.uk/handle/10283/3443
+en_US-amy-low	en_US	English	low	1	UNVERIFIED	See URL	https://github.com/MycroftAI/mimic3-voices
+en_US-amy-medium	en_US	English	medium	1	UNVERIFIED	See URL	https://github.com/MycroftAI/mimic3-voices
+en_US-arctic-medium	en_US	English	medium	18	UNVERIFIED	The seven original CMU ARCTIC speakers (awb, bdl, clb, jmk, ksp, rms, slt) are under the CMU license below, which permit	http://www.festvox.org/cmu_arctic/
+en_US-bryce-medium	en_US	English	medium	1	OK	public domain	
+en_US-danny-low	en_US	English	low	1	UNVERIFIED	See URL	https://github.com/MycroftAI/mimic3-voices
+en_US-hfc_female-medium	en_US	English	medium	1	EXCLUDE	https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en	https://ast-astrec.nict.go.jp/en/release/hi-fi-captain/
+en_US-hfc_male-medium	en_US	English	medium	1	EXCLUDE	https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en	https://ast-astrec.nict.go.jp/en/release/hi-fi-captain/
+en_US-hifi_tts_92-medium	en_US	English	medium	1	OK	CC BY 4.0 (Hi-Fi Multi-Speaker English TTS Dataset, NVIDIA Corporation)	https://www.openslr.org/109/
+en_US-joe-medium	en_US	English	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+en_US-john-medium	en_US	English	medium	1	OK	public domain	https://librivox.org
+en_US-kathleen-low	en_US	English	low	1	OK	CC0	https://github.com/rhasspy/dataset-voice-kathleen
+en_US-kathleen-medium	en_US	English	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+en_US-kristin-medium	en_US	English	medium	1	OK	public domain	https://librivox.org
+en_US-kusal-medium	en_US	English	medium	1	UNVERIFIED	See URL	https://github.com/MycroftAI/mimic2
+en_US-l2arctic-medium	en_US	English	medium	24	EXCLUDE	https://creativecommons.org/licenses/by-nc/4.0/	https://www.isca-speech.org/archive/interspeech_2018/zhao18b_interspeech.html
+en_US-lessac-high	en_US	English	high	1	UNVERIFIED	https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html	https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/
+en_US-lessac-low	en_US	English	low	1	UNVERIFIED	https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html	https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/
+en_US-lessac-medium	en_US	English	medium	1	UNVERIFIED	https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/license.html	https://www.cstr.ed.ac.uk/projects/blizzard/2013/lessac_blizzard2013/
+en_US-libritts-high	en_US	English	high	904	OK	CC BY 4.0	http://www.openslr.org/60/
+en_US-libritts_r-medium	en_US	English	medium	904	OK	CC BY 4.0	http://www.openslr.org/141/
+en_US-ljspeech-high	en_US	English	high	1	OK	public domain	https://keithito.com/LJ-Speech-Dataset/
+en_US-ljspeech-medium	en_US	English	medium	1	OK	public domain	https://keithito.com/LJ-Speech-Dataset/
+en_US-mike-medium	en_US	English	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+en_US-norman-medium	en_US	English	medium	1	OK	public domain	https://librivox.org
+en_US-reza_ibrahim-medium	en_US	English	medium	1	OK	CC0	https://huggingface.co/datasets/mah92/Hedayatfar-Persian-Quran-Audio-Dataset
+en_US-ryan-high	en_US	English	high	1	EXCLUDE	CC BY-NC-SA 4.0	https://www.kaggle.com/datasets/roholazandie/ryanspeech
+en_US-ryan-low	en_US	English	low	1	EXCLUDE	CC BY-NC-SA 4.0	https://www.kaggle.com/datasets/roholazandie/ryanspeech
+en_US-ryan-medium	en_US	English	medium	1	EXCLUDE	CC BY-NC-SA 4.0	https://www.kaggle.com/datasets/roholazandie/ryanspeech
+en_US-sam-medium	en_US	English	medium	1	OK	https://www.apache.org/licenses/LICENSE-2.0.txt	https://github.com/Sam-Accenture-Non-Binary-Voice/non-binary-voice-files
+es_AR-daniela-high	es_AR	Spanish	high	1	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	https://www.openslr.org/61/
+es_ES-carlfm-x_low	es_ES	Spanish	x_low	1	OK	Public domain	https://github.com/carlfm01/my-speech-datasets
+es_ES-davefx-medium	es_ES	Spanish	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+es_ES-mls_10246-low	es_ES	Spanish	low	1	OK	CC BY 4.0	http://www.openslr.org/94/
+es_ES-mls_9972-low	es_ES	Spanish	low	1	OK	CC BY 4.0	http://www.openslr.org/94/
+es_ES-sharvard-medium	es_ES	Spanish	medium	2	OK	http://creativecommons.org/licenses/by/3.0/	https://datashare.ed.ac.uk/handle/10283/574
+es_MX-ald-medium	es_MX	Spanish	medium	1	OK	http://unlicense.org	https://huggingface.co/datasets/rmcpantoja/Ald_Mexican_Spanish_speech_dataset
+es_MX-ald-x_low	es_MX	Spanish	x_low	1	UNVERIFIED		
+es_MX-claude-high	es_MX	Spanish	high	1	OK	apache-2.0	https://huggingface.co/spaces/HirCoir/Piper-TTS-Spanish
+et_EE-news-medium	et_EE	Estonian	medium	4	OK	"CC-BY (META-SHARE ""Available - Unrestricted Use"")"	https://metashare.ut.ee/repository/browse/speech-corpus-of-estonian-news-sentences/37b7c5d6a0d411eebb4773db10791bcfb0c0cf788d2d4030bfaf2f2e6e55dd8d/
+eu_ES-antton-medium	eu_ES	Basque	medium	1	OK	Creative Commons Attribution 4.0	https://huggingface.co/datasets/itzune/antton-dataset
+eu_ES-maider-medium	eu_ES	Basque	medium	1	OK	Creative Commons Attribution 4.0	https://huggingface.co/datasets/itzune/maider-dataset
+fa_IR-amir-medium	fa_IR	Farsi	medium	1	OK	CC0	https://datacula.com/tts-databases
+fa_IR-ganji-medium	fa_IR	Farsi	medium	1	OK	CC0	https://tts.datacula.com/
+fa_IR-ganji_adabi-medium	fa_IR	Farsi	medium	1	OK	CC0	https://tts.datacula.com/
+fa_IR-gyro-medium	fa_IR	Farsi	medium	1	UNVERIFIED	See URL	https://github.com/gyroing
+fa_IR-magnoliasis-medium	fa_IR	Farsi	medium	1	EXCLUDE	"**None.** The dataset has no license: its Kaggle page lists the license as ""Unknown"", and it does not say who the speake"	https://www.kaggle.com/datasets/magnoliasis/persian-tts-dataset
+fa_IR-reza_ibrahim-medium	fa_IR	Farsi	medium	1	OK	CC0	https://huggingface.co/datasets/mah92/Hedayatfar-Persian-Quran-Audio-Dataset
+fi_FI-harri-low	fi_FI	Finnish	low	1	OK	CC0	https://www.kaggle.com/bryanpark/finnish-single-speaker-speech-dataset
+fi_FI-harri-medium	fi_FI	Finnish	medium	1	OK	CC0	https://www.kaggle.com/bryanpark/finnish-single-speaker-speech-dataset
+fr_FR-gilles-low	fr_FR	French	low	1	OK	CC0	https://www.kaggle.com/datasets/bryanpark/french-single-speaker-speech-dataset
+fr_FR-mls-medium	fr_FR	French	medium	125	OK	CC-BY 4.0	http://openslr.org/94/
+fr_FR-mls_1840-low	fr_FR	French	low	1	OK	CC BY 4.0	http://www.openslr.org/94/
+fr_FR-siwis-low	fr_FR	French	low	1	OK	CC-BY 4.0	https://datashare.is.ed.ac.uk/handle/10283/2353
+fr_FR-siwis-medium	fr_FR	French	medium	1	OK	CC-BY 4.0	https://datashare.is.ed.ac.uk/handle/10283/2353
+fr_FR-tom-medium	fr_FR	French	medium	1	SHARE-ALIKE	AGPLv3	https://git.bksp.space/Tjiho/French-tts-model-piper
+fr_FR-upmc-medium	fr_FR	French	medium	2	SHARE-ALIKE	http://creativecommons.org/licenses/by-sa/4.0/	https://github.com/marytts/upmc-jessica-data
+gu_IN-google-medium	gu_IN	Gujarati	medium	35	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	https://openslr.org/78/
+he_IL-saspeech-medium	he_IL	Hebrew	medium	1	UNVERIFIED	See dataset URL	https://www.openslr.org/134
+hi_IN-pratham-medium	hi_IN	Hindi	medium	1	EXCLUDE	http://creativecommons.org/licenses/by-nc-sa/4.0/	
+hi_IN-priyamvada-medium	hi_IN	Hindi	medium	1	EXCLUDE	http://creativecommons.org/licenses/by-nc-sa/4.0/	
+hi_IN-rohan-medium	hi_IN	Hindi	medium	1	UNVERIFIED	https://www.iitm.ac.in/donlab/indictts/downloads/license.pdf	https://www.iitm.ac.in/donlab/indictts
+hu_HU-anna-medium	hu_HU	Hungarian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+hu_HU-berta-medium	hu_HU	Hungarian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+hu_HU-imre-medium	hu_HU	Hungarian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+hy_AM-gor-medium	hy_AM	Armenian	medium	1	SHARE-ALIKE	GPL 2.0	https://huggingface.co/davit312/piper-TTS-Armenian
+id_ID-news_tts-medium	id_ID	Indonesian	medium	1	UNVERIFIED	See URL	https://www.kaggle.com/code/mpwolke/indic-tts-malayalam-speech-corpus
+is_IS-bui-medium	is_IS	Icelandic	medium	1	UNVERIFIED	See URL	http://hdl.handle.net/20.500.12537/104
+is_IS-salka-medium	is_IS	Icelandic	medium	1	UNVERIFIED	See URL	http://hdl.handle.net/20.500.12537/104
+is_IS-steinn-medium	is_IS	Icelandic	medium	1	UNVERIFIED	See URL	http://hdl.handle.net/20.500.12537/104
+is_IS-ugla-medium	is_IS	Icelandic	medium	1	UNVERIFIED	See URL	http://hdl.handle.net/20.500.12537/104
+it_IT-paola-medium	it_IT	Italian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+it_IT-riccardo-x_low	it_IT	Italian	x_low	1	UNVERIFIED	See URL	https://www.caito.de/2019/01/03/the-m-ailabs-speech-dataset/
+it_IT-serena-high	it_IT	Italian	high	1	OK	CC-BY-4.0	https://huggingface.co/datasets/committa/serena-synthetic-it-27h
+it_IT-serena-medium	it_IT	Italian	medium	1	OK	CC-BY-4.0	https://huggingface.co/datasets/committa/serena-synthetic-it-27h
+ja_JP-hi_fi_captain-medium	ja_JP	Japanese	medium	2	EXCLUDE	https://creativecommons.org/licenses/by-nc-sa/4.0/deed.en	https://ast-astrec.nict.go.jp/en/release/hi-fi-captain/
+ka_GE-natia-medium	ka_GE	Georgian	medium	1	UNVERIFIED	See LICENSE file	http://github.com/Olga-Yakovleva/RHVoice
+kk_KZ-iseke-x_low	kk_KZ	Kazakh	x_low	1	OK	CC-BY-4.0	https://github.com/IS2AI/Kazakh_TTS
+kk_KZ-issai-high	kk_KZ	Kazakh	high	6	OK	CC-BY-4.0	https://github.com/IS2AI/Kazakh_TTS
+kk_KZ-raya-x_low	kk_KZ	Kazakh	x_low	1	OK	CC-BY-4.0	https://github.com/IS2AI/Kazakh_TTS
+kn_IN-google-medium	kn_IN	Kannada	medium	45	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	https://openslr.org/79/
+ko_KR-kss-medium	ko_KR	Korean	medium	1	EXCLUDE	https://creativecommons.org/licenses/by-nc-sa/4.0/	https://www.kaggle.com/datasets/bryanpark/korean-single-speaker-speech-dataset
+ku_TR-berfin_renas-medium	ku_TR	Kurmanji Kurdish	medium	2	UNVERIFIED		
+lb_LU-marylux-medium	lb_LU	Luxembourgish	medium	1	EXCLUDE	http://creativecommons.org/licenses/by-nc-sa/4.0/	https://github.com/marytts/marylux-data
+lt_LT-ingute-medium	lt_LT	Lithuanian	medium	1	UNVERIFIED	NewGenLTU Open RAIL-D License 1.0	https://sitti.vdu.lt/newgenltu-openrail-d-license/
+lt_LT-reginute1-medium	lt_LT	Lithuanian	medium	1	OK	CC-BY-4.0	https://huggingface.co/datasets/meldynamics/liepa-tts
+lv_LV-aivars-medium	lv_LV	Latvian	medium	1	OK	CC0 1.0 Universal	https://huggingface.co/RaivisDejus/Piper-lv_LV-Aivars-medium
+ml_IN-arjun-medium	ml_IN	Malayalam	medium	1	UNVERIFIED	See URL	https://www.kaggle.com/code/mpwolke/indic-tts-malayalam-speech-corpus
+ml_IN-meera-medium	ml_IN	Malayalam	medium	1	UNVERIFIED	See URL	https://www.kaggle.com/code/mpwolke/indic-tts-malayalam-speech-corpus
+mr_IN-google-medium	mr_IN	Marathi	medium	9	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	https://openslr.org/64/
+ne_NP-chitwan-medium	ne_NP	Nepali	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+ne_NP-google-medium	ne_NP	Nepali	medium	18	SHARE-ALIKE	CC-BY-SA-4.0 International	http://www.openslr.org/43/
+ne_NP-google-x_low	ne_NP	Nepali	x_low	18	SHARE-ALIKE	CC-BY-SA-4.0 International	http://www.openslr.org/43/
+nl_BE-flemishguy-medium	nl_BE	Dutch	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+nl_BE-nathalie-medium	nl_BE	Dutch	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+nl_BE-nathalie-x_low	nl_BE	Dutch	x_low	1	OK	CC0	https://github.com/rhasspy/dataset-voice-nathalie
+nl_BE-rdh-medium	nl_BE	Dutch	medium	1	OK	CC0 1.0 Universal	https://github.com/r-dh/dutch-vl-tts
+nl_BE-rdh-x_low	nl_BE	Dutch	x_low	1	OK	CC0 1.0 Universal	https://github.com/r-dh/dutch-vl-tts
+nl_NL-alex-medium	nl_NL	Dutch	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+nl_NL-mls-medium	nl_NL	Dutch	medium	52	OK	CC-BY 4.0	http://openslr.org/94/
+nl_NL-mls_5809-low	nl_NL	Dutch	low	1	OK	CC BY 4.0	http://www.openslr.org/94/
+nl_NL-mls_7432-low	nl_NL	Dutch	low	1	OK	CC BY 4.0	http://www.openslr.org/94/
+nl_NL-pim-medium	nl_NL	Dutch	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+nl_NL-ronnie-medium	nl_NL	Dutch	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+no_NO-nvcc-medium	no_NO	Norwegian	medium	10	OK	CC0	https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-75/
+no_NO-talesyntese-medium	no_NO	Norwegian	medium	1	OK	CC0	https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-15/
+pl_PL-bass-high	pl_PL	Polish	high	1	UNVERIFIED		
+pl_PL-darkman-medium	pl_PL	Polish	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+pl_PL-gosia-medium	pl_PL	Polish	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+pl_PL-mc_speech-medium	pl_PL	Polish	medium	1	OK	CC0	https://www.kaggle.com/datasets/czyzi0/the-mc-speech-dataset
+pl_PL-mls_6892-low	pl_PL	Polish	low	1	OK	CC BY 4.0	http://www.openslr.org/94/
+pt_BR-cadu-medium	pt_BR	Portuguese	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+pt_BR-edresson-low	pt_BR	Portuguese	low	1	OK	CC BY 4.0	https://github.com/Edresson/TTS-Portuguese-Corpus
+pt_BR-faber-medium	pt_BR	Portuguese	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+pt_BR-jeff-medium	pt_BR	Portuguese	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+pt_PT-tugão-medium	pt_PT	Portuguese	medium	1	UNVERIFIED		
+ro_RO-mihai-medium	ro_RO	Romanian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+ru_RU-denis-medium	ru_RU	Russian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+ru_RU-dmitri-medium	ru_RU	Russian	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+ru_RU-irina-medium	ru_RU	Russian	medium	1	UNVERIFIED	Unknown	https://github.com/RHVoice/RHVoice
+ru_RU-ruslan-medium	ru_RU	Russian	medium	1	EXCLUDE	https://creativecommons.org/licenses/by-nc-sa/4.0/	https://ruslan-corpus.github.io/
+si_LK-google-medium	si_LK	Sinhala	medium	11	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	https://openslr.org/30/
+sk_SK-lili-medium	sk_SK	Slovak	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+sl_SI-artur-medium	sl_SI	Slovenian	medium	1	OK	https://creativecommons.org/licenses/by/4.0/	https://huggingface.co/datasets/ppisljar/artur_studio_tts/
+sq_AL-edon-medium	sq_AL	Albanian	medium	1	OK	CC0	https://huggingface.co/edonseki/folsh.ai
+sr_RS-serbski_institut-medium	sr_RS	Serbian	medium	2	EXCLUDE	https://creativecommons.org/licenses/by-nc-sa/4.0/	https://github.com/marytts/serbski-institut-dsb-data
+sv_SE-alma-medium	sv_SE	Swedish	medium	1	UNVERIFIED		https://huggingface.co/yeagersthlm/piper-voice-sv-alma
+sv_SE-lisa-medium	sv_SE	Swedish	medium	1	UNVERIFIED		
+sv_SE-nst-medium	sv_SE	Swedish	medium	1	OK	CC0	https://www.nb.no/sprakbanken/en/resource-catalogue/oai-nb-no-sbr-17/
+sw_CD-lanfrica-medium	sw_CD	Swahili	medium	1	UNVERIFIED	See URL	https://lanfrica.com/record/kiswahili-tts-dataset
+ta_IN-google-medium	ta_IN	Tamil	medium	40	SHARE-ALIKE	Attribution-ShareAlike 4.0 International	https://openslr.org/65/
+te_IN-maya-medium	te_IN	Telugu	medium	1	UNVERIFIED	www.iitm.ac.in/donlab/indictts/downloads/license.pdf	https://www.iitm.ac.in/donlab/indictts
+te_IN-padmavathi-medium	te_IN	Telugu	medium	1	OK	CC-BY-4.0	https://huggingface.co/datasets/ai4bharat/indicvoices_r
+te_IN-venkatesh-medium	te_IN	Telugu	medium	1	OK	CC-BY-4.0	https://huggingface.co/datasets/ai4bharat/indicvoices_r
+th_TH-tsync2-medium	th_TH	Thai	medium	1	EXCLUDE	CC BY-NC-SA 3.0 (**non-commercial**)	https://huggingface.co/datasets/dubbing-ai/vaja-thai
+tr_TR-dfki-medium	tr_TR	Turkish	medium	1	EXCLUDE	https://creativecommons.org/licenses/by-nc-sa/4.0/	https://github.com/marytts/dfki-ot-data/
+uk_UA-lada-medium	uk_UA	Ukrainian	medium	1	OK	Apache 2.0	https://huggingface.co/datasets/speech-uk/opentts-lada
+uk_UA-lada-x_low	uk_UA	Ukrainian	x_low	1	OK	Apache 2.0	https://github.com/egorsmkv/ukrainian-tts-datasets/tree/main/lada
+uk_UA-mykyta-high	uk_UA	Ukrainian	high	1	OK	Apache 2.0	https://github.com/egorsmkv/ukrainian-tts-datasets
+uk_UA-oleksa-high	uk_UA	Ukrainian	high	1	OK	Apache 2.0	https://github.com/egorsmkv/ukrainian-tts-datasets
+uk_UA-tetiana-high	uk_UA	Ukrainian	high	1	OK	Apache 2.0	https://github.com/egorsmkv/ukrainian-tts-datasets
+uk_UA-ukrainian_tts-medium	uk_UA	Ukrainian	medium	3	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+ur_PK-aegis_female-medium	ur_PK	Urdu	medium	1	UNVERIFIED		
+ur_PK-fasih-medium	ur_PK	Urdu	medium	1	UNVERIFIED		
+vi_VN-25hours_single-low	vi_VN	Vietnamese	low	1	UNVERIFIED	Unknown	https://github.com/TensorSpeech/TensorFlowASR/blob/main/README.md#vietnamese
+vi_VN-vais1000-medium	vi_VN	Vietnamese	medium	1	OK	https://creativecommons.org/licenses/by/4.0/	https://ieee-dataport.org/documents/vais-1000-vietnamese-speech-synthesis-corpus
+vi_VN-vivos-x_low	vi_VN	Vietnamese	x_low	65	EXCLUDE	CC BY-NC-SA 4.0	https://ailab.hcmus.edu.vn/vivos/
+zh_CN-chaowen-medium	zh_CN	Chinese	medium	1	OK	CC0	https://github.com/OHF-Voice/voice-datasets
+zh_CN-huayan-medium	zh_CN	Chinese	medium	1	UNVERIFIED	Unknown	https://github.com/PlayVoice/HuaYan_TTS
+zh_CN-huayan-x_low	zh_CN	Chinese	x_low	1	UNVERIFIED	Unknown	https://github.com/PlayVoice/HuaYan_TTS
+zh_CN-xiao_ya-medium	zh_CN	Chinese	medium	1	EXCLUDE	Non-commercial use (see https://www.data-baker.com/data/index/TNtts/)	https://huggingface.co/openspeech/BZNSYP

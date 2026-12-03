@@ -4,7 +4,7 @@ Checks packaging, the skill index and sections, tool levels (reads free, writes 
 register always asks), local-only / hosted / offline filtering, planner routing, path safety, the
 graceful message when ffmpeg is missing, the consent gate, and - when ffmpeg is installed - a real
 assemble -> colour -> mix -> loudness -> captions -> mark -> QC run on synthetic media.
-The skill's own 46-check self-test runs with ``MEWLITH_DIRECTOR_SELFTEST=1`` (it needs Bangla and
+The skill's own self-test runs with ``MEWLITH_DIRECTOR_SELFTEST=1`` (it needs Bangla and
 Arabic fonts).
 """
 from __future__ import annotations
@@ -28,7 +28,8 @@ from mewlith.tools import ToolContext, ToolFailed
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_DIR = ROOT / "mewlith" / "skills_bundled" / director.SKILL
 CTX = ToolContext()
-READS = {"director_status", "director_validate_shotlist", "director_consent_check", "director_consent_verify"}
+READS = {"director_status", "director_validate_shotlist", "director_consent_check", "director_consent_verify",
+         "director_presets", "director_tts_voices", "director_prompt_pack"}
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 needs_ffmpeg = pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg/ffprobe not installed on this runner")
 BANNED_NAME = "Chat" + "GPT"
@@ -305,7 +306,7 @@ def test_full_finishing_chain_on_synthetic_media():
     except ToolFailed as exc:  # a runner without fonts or libass: the tool must say why
         assert re.search(r"font|libass", str(exc), re.I), exc
         captioned = "edit/final_ln.mp4"
-    _tool("director_brand_mark")(CTX, captioned, "exports/Demo_Final.mp4")
+    _tool("director_brand_mark")(CTX, captioned, "exports/Demo_Final.mp4", "My Studio")
     qc = _tool("director_qc")(CTX, "exports/Demo_Final.mp4", "shotlist.json", False)
     assert qc.startswith("QC PASS"), qc
     assert (ws / "exports" / "Demo_Final.mp4.qc.md").is_file()
@@ -319,7 +320,7 @@ def test_skill_selftest_all_checks_pass(tmp_path):
                           env={**os.environ, "PATH": os.pathsep.join([str(Path(sys.executable).parent), os.environ.get("PATH", "")])})
     assert proc.returncode == 0, proc.stdout[-3000:] + proc.stderr[-2000:]
     m = re.search(r"RESULT: (\d+) passed, 0 failed", proc.stdout)
-    assert m and int(m.group(1)) >= 46, proc.stdout[-1500:]
+    assert m and int(m.group(1)) >= 60, proc.stdout[-1500:]
 
 
 def test_fonts_are_found_and_checked_without_fontconfig():

@@ -58,22 +58,31 @@
         "seed": {"type": "integer", "minimum": 0},
         "refs": {"type": "array", "items": {"type": "string"}},
         "footage": {"type": "object", "additionalProperties": false, "required": ["file"],
-          "properties": {"file": {"type": "string"}, "in_s": {"type": "number", "minimum": 0}}}
+          "properties": {"file": {"type": "string"}, "in_s": {"type": "number", "minimum": 0}}},
+        "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}}
       }
     },
-    "scripture": {
+    "asset": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "file", "provider", "plan", "ai_generated"],
+      "properties": {"kind": {"enum": ["video", "image", "voice", "music", "sfx"]}, "file": {"type": "string"},
+                     "provider": {"type": "string"}, "plan": {"enum": ["free", "paid", "local", "other"]},
+                     "ai_generated": {"type": "boolean"}, "commercial_cleared": {"enum": ["yes", "no", "check"]},
+                     "imported_at": {"type": "string"}, "sha256": {"type": "string"}, "licence_note": {"type": "string"}}
+    },
+    "religious_text": {
+      "description": "Text from a religious or sacred tradition of any faith (Qur'an, Hadith, Bible, Torah, Vedas, Gita, Guru Granth Sahib, Tripitaka ...). Supplied verbatim by the person with its reference; never generated from memory.",
       "type": "object", "additionalProperties": false, "required": ["ref", "user_supplied"],
       "properties": {"ref": {"type": "string", "minLength": 3}, "user_supplied": {"const": true}}
     },
     "line": {
       "type": "object", "additionalProperties": false, "required": ["character", "lang", "text"],
       "properties": {"character": {"type": "string"}, "lang": {"type": "string"}, "text": {"type": "string", "minLength": 1},
-                     "translation_en": {"type": "string"}, "scripture": {"$ref": "#/$defs/scripture"}}
+                     "translation_en": {"type": "string"}, "religious_text": {"$ref": "#/$defs/religious_text"}}
     },
     "line_vo": {
       "type": "object", "additionalProperties": false, "required": ["lang", "text"],
       "properties": {"lang": {"type": "string"}, "text": {"type": "string", "minLength": 1}, "voice": {"type": "string"},
-                     "translation_en": {"type": "string"}, "scripture": {"$ref": "#/$defs/scripture"}}
+                     "translation_en": {"type": "string"}, "religious_text": {"$ref": "#/$defs/religious_text"}}
     }
   }
 }

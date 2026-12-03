@@ -25,7 +25,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _common import ASPECTS, ffprobe_json, load_json, need, run, timeline, total_duration  # noqa: E402
+from _common import ASPECTS, all_shots, ffprobe_json, load_json, need, run, timeline, total_duration  # noqa: E402
 
 AI_MANUAL = [
     "Identity: same face/hair/wardrobe for each character across ALL shots (compare the contact sheet side by side)",
@@ -36,8 +36,9 @@ AI_MANUAL = [
     "Physics: gravity, reflections, shadows direction consistent; no objects appearing/vanishing",
     "Faces of real people: none unless the user supplied consented photos; no logos/trademarks from the model",
     "Audio: no robotic clicks/breaths at TTS joins; cloned voice (if any) has consent log entry + disclosed in credits",
-    "Captions: Bangla/Arabic/Urdu shaping correct (conjuncts, joins); scripture text exactly as user supplied",
-    "Brand: 'Y.M.M.' mark present, end card CTA, CREDITS.md complete",
+    "Captions: complex-script shaping and right-to-left order correct in the grab (Arabic/Urdu/Hebrew joins and direction, Indic conjuncts, Thai marks, CJK line breaks); religious text exactly as the person supplied it",
+    "Brand: the person's own mark (if they configured one) is present and clear of platform UI; end card / call to action if wanted; CREDITS.md complete",
+    "Disclosure: AI-generated media is labelled (CREDITS.md, file metadata via ai_label.py, and an on-screen label where the audience or platform expects one: realistic people, synthetic voices, China-bound platforms)",
 ]
 
 
@@ -165,6 +166,12 @@ def main() -> int:
         except ImportError:
             add("contact-sheet", "WARN", "Pillow not installed; pip install pillow")
 
+    if sl:  # provenance: imported assets that are not cleared for commercial use (from import_asset.py)
+        flagged = [(sh["shot_id"], x["provider"]) for sh in all_shots(sl)
+                   for x in sh.get("assets", []) if x.get("commercial_cleared") == "no"]
+        add("provenance", "WARN" if flagged else "PASS",
+            ("not cleared for commercial use: " + ", ".join(f"{s_} ({p_})" for s_, p_ in flagged) + " - fine for personal use; replace or upgrade the plan for commercial work") if flagged
+            else "no imported asset is flagged as non-commercial")
     fails = [x for x in results if x["level"] == "FAIL"]
     Path(str(v) + ".qc.json").write_text(json.dumps({"results": results, "manual": AI_MANUAL}, indent=2), encoding="utf-8")
     md = ["# QC report", ""] + [f"- **{x['level']}** {x['check']}: {x['detail']}" for x in results] + ["", "## Manual AI checks (tick each)", ""] + [f"- [ ] {m}" for m in AI_MANUAL]

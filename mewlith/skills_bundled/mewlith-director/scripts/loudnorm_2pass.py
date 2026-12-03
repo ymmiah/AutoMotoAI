@@ -3,9 +3,11 @@
 
 Pass 1 measures; pass 2 applies the measured values with linear=true (no pumping, true-peak safe);
 a final measurement is printed so the result is proven, not assumed.
-Presets: social/-14 LUFS (default), podcast/-16, broadcast/-23.
+Presets come from ../data/presets.json (see presets.py list): social -14 (default), podcast -16,
+ebu_r128 -23 (alias broadcast), atsc_a85 -24, arib_tr_b32 -24. --platform <id> (youtube, tiktok, bilibili,
+broadcast_eu, ...) picks the platform's preset. Only the broadcast presets are official standards.
 
-Usage: loudnorm_2pass.py in.(wav|mp3|mp4|mov) out.(wav|mp4|m4a) [--preset social|podcast|broadcast]
+Usage: loudnorm_2pass.py in.(wav|mp3|mp4|mov) out.(wav|mp4|m4a) [--preset <name> | --platform <id>]
        [--lufs -14 --tp -1 --lra 11]
 Video input: the video stream is copied untouched, audio is re-encoded to AAC 192k/48 kHz.
 """
@@ -19,8 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _common import die, need, run  # noqa: E402
-
-PRESETS = {"social": (-14.0, -1.0, 11.0), "podcast": (-16.0, -1.5, 11.0), "broadcast": (-23.0, -1.0, 15.0)}
+import presets  # noqa: E402
 
 
 def measure(path: Path, i: float, tp: float, lra: float, extra: str = "") -> dict:
@@ -35,11 +36,17 @@ def measure(path: Path, i: float, tp: float, lra: float, extra: str = "") -> dic
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("src"); ap.add_argument("dst")
-    ap.add_argument("--preset", choices=PRESETS, default="social")
+    ap.add_argument("--preset", default="social", help="loudness preset (presets.py list)")
+    ap.add_argument("--platform", help="platform id; uses that platform's loudness preset")
     ap.add_argument("--lufs", type=float); ap.add_argument("--tp", type=float); ap.add_argument("--lra", type=float)
     a = ap.parse_args()
     need("ffmpeg")
-    i, tp, lra = PRESETS[a.preset]
+    try:
+        name = presets.platform(a.platform)["loudness"] if a.platform else a.preset
+        i, tp, lra = presets.loudness(name)
+    except KeyError as e:
+        die(str(e.args[0]))
+        raise
     i = a.lufs if a.lufs is not None else i
     tp = a.tp if a.tp is not None else tp
     lra = a.lra if a.lra is not None else lra

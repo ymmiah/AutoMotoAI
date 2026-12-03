@@ -17,7 +17,7 @@
           "id": "director-mode",
           "icon": "wand",
           "title": "Director mode: finish a video in one go",
-          "body": "Give AutoMoto your clips and one instruction. It writes the shot list, then edits, matches colours, mixes the sound, adds captions and your mark, and checks the result, all on your computer.",
+          "body": "Give AutoMoto your clips and one instruction, in any language. It edits, mixes, adds captions and your own mark, and labels the result as AI-made. If a shot can't be made here, you get a copyable prompt and free options.",
           "why": "No video editing skills needed, and nothing is uploaded. It asks before it saves any file."
         }
       ]

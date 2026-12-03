@@ -1,18 +1,23 @@
 #!/usr/bin/env python3
-"""Burn captions into a video with a script-aware font check (Bangla / Arabic / Urdu / Latin).
+"""Burn captions into a video, for any writing system (script-aware font check, wrapping and RTL).
 
-* Reads .srt or .vtt. Detects scripts per file (Bengali U+0980-09FF, Arabic U+0600-06FF/0750/FB50/FE70).
-* Picks a font that REALLY covers the characters, using fontconfig (fc-list ':charset=...').
-  Preferred families: Bengali -> Noto Sans Bengali, Hind Siliguri, Noto Serif Bengali, Atma, any other with lang bn;
-  Arabic -> Noto Naskh Arabic, Noto Sans Arabic; Urdu (--lang ur) -> Noto Nastaliq Urdu first.
-  No covering font = STOP with install instructions (never render tofu boxes silently).
-* Needs ffmpeg built with libass + harfbuzz (complex-script shaping); checked and reported.
-* Re-wraps to <=2 lines of ~32 chars (Latin) / ~28 (Bengali/Arabic), keeps captions inside the 9:16 safe zone
-  (top 250 px and bottom 400 px of 1920 stay clear).
-* --grab T writes a PNG of the rendered frame at T seconds so a human/assistant can eyeball conjuncts and shaping.
-* Scripture rule: never type Qur'an/Hadith from memory - captions for it must come from user-supplied text.
+* Reads .srt or .vtt. Detects the scripts used (Latin, Cyrillic, Greek, Arabic/Persian/Urdu, Hebrew,
+  Devanagari, Bengali, Gurmukhi, Gujarati, Tamil, Telugu, Kannada, Malayalam, Sinhala, Thai, Lao, Khmer,
+  Myanmar, Tibetan, Ethiopic, Armenian, Georgian, Hangul, Kana, Han) - see _scripts.py.
+* Picks a font that REALLY covers the characters (Noto family first, other installed covering fonts next).
+  No covering font = STOP (exit 4) and name the free Noto font to install - never render tofu boxes silently.
+* Needs ffmpeg built with libass + harfbuzz (complex-script shaping); checked and reported. libass applies the
+  Unicode bidi algorithm; RTL cues get a right-to-left mark so a line that starts with a number or a Latin
+  word keeps the right base direction. ALWAYS look at the --grab frame for RTL and Indic scripts.
+* Wraps to <=2 lines using a script-aware line length (Latin ~32, Indic ~28, Arabic ~28, Thai ~26, CJK ~16
+  full-width characters). Text without spaces (CJK, Thai, Lao, Khmer, Myanmar) breaks between characters and
+  keeps closing punctuation off the start of a line. Keeps captions inside the vertical safe zone.
+* Han characters are shared by Chinese/Japanese/Korean: pass --lang zh-Hans | zh-Hant | ja | ko (or let kana/
+  hangul decide).
+* Religious-text rule: never type sacred text of any faith from memory - captions for it come from user-supplied
+  text with a reference.
 
-Usage: burn_captions.py in.mp4 captions.srt out.mp4 [--lang bn|ur|ar|en] [--size 54] [--grab 2.0] [--check-only]
+Usage: burn_captions.py in.mp4 captions.srt out.mp4 [--lang <code>] [--size 54] [--grab 2.0] [--check-only]
 """
 from __future__ import annotations
 
@@ -27,23 +32,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 from _common import ASPECTS, die, ffprobe_json, need, run  # noqa: E402
 import _fonts  # noqa: E402
+import _scripts  # noqa: E402
 
 HAVE_FC = shutil.which("fc-list") is not None  # Linux; Windows/macOS read the font files directly (_fonts)
 FONT_FILES: dict[str, Path] = {}  # family -> file, when found without fontconfig (handed to libass via fontsdir)
-
-PREFER = {
-    "bn": ["Noto Sans Bengali", "Hind Siliguri", "Noto Serif Bengali", "Atma", "Kalpurush", "SolaimanLipi", "Mukti"],
-    "ar": ["Noto Naskh Arabic", "Noto Sans Arabic", "Amiri", "Cairo"],
-    "ur": ["Noto Nastaliq Urdu", "Noto Naskh Arabic", "Noto Sans Arabic"],
-    "en": ["Noto Sans", "DejaVu Sans", "Liberation Sans", "Arial"],
-}
-HELP_INSTALL = {
-    "bn": "Install Noto Sans Bengali or Hind Siliguri (Google Fonts, OFL) and re-run.",
-    "ar": "Install Noto Naskh Arabic (Google Fonts, OFL) and re-run.",
-    "ur": "Install Noto Nastaliq Urdu (Google Fonts, OFL) and re-run.",
-    "en": "Install Noto Sans and re-run.",
-}
-
 
 def parse_cues(text: str) -> list[tuple[str, str, str]]:
     text = text.replace("\r\n", "\n").lstrip("\ufeff")
@@ -61,27 +53,6 @@ def parse_cues(text: str) -> list[tuple[str, str, str]]:
     return cues
 
 
-def detect_scripts(s: str) -> set[str]:
-    out = set()
-    if re.search(r"[\u0980-\u09FF]", s): out.add("bn")
-    if re.search(r"[\u0600-\u06FF\u0750-\u077F\uFB50-\uFDFF\uFE70-\uFEFF]", s): out.add("ar")
-    if re.search(r"[A-Za-z]", s): out.add("en")
-    return out
-
-
-def wrap(text: str, width: int, max_lines: int = 2) -> str:
-    words, lines, cur = text.split(), [], ""
-    for w in words:
-        if cur and len(cur) + 1 + len(w) > width:
-            lines.append(cur); cur = w
-        else:
-            cur = (cur + " " + w).strip()
-    if cur: lines.append(cur)
-    if len(lines) > max_lines:  # squeeze overflow into the last line rather than dropping words
-        lines = lines[:max_lines - 1] + [" ".join(lines[max_lines - 1:])]
-    return "\n".join(lines)
-
-
 def family_covers(family: str, chars: str) -> bool:
     if not HAVE_FC:
         f = _fonts.find(family, chars)
@@ -94,8 +65,7 @@ def family_covers(family: str, chars: str) -> bool:
 
 
 def pick_font(script: str, chars: str, lang: str | None) -> str | None:
-    key = "ur" if (script == "ar" and lang == "ur") else script
-    for fam in PREFER[key]:
+    for fam in _scripts.font_candidates(script, lang or ""):
         if family_covers(fam, chars):
             return fam
     if not HAVE_FC:
@@ -104,18 +74,39 @@ def pick_font(script: str, chars: str, lang: str | None) -> str | None:
             FONT_FILES[hit[0]] = hit[1]
             return hit[0]
         return None
-    lang_q = {"bn": "bn", "ar": "ar", "ur": "ur", "en": "en"}[key]
-    r = subprocess.run(["fc-list", f":lang={lang_q}", "family"], capture_output=True, text=True)
+    r = subprocess.run(["fc-list", ":", "family"], capture_output=True, text=True)
     for fam in sorted({l.split(",")[0].strip() for l in r.stdout.splitlines() if l.strip()}):
         if family_covers(fam, chars):
             return fam
     return None
 
 
+def plan(alltext: str, lang: str = "") -> dict:
+    """Decide script, direction, line width and font per script. Pure given the installed fonts."""
+    counts = _scripts.detect(alltext, lang)
+    if not counts:
+        counts = {"latin": 1}
+    hint = (lang or "").lower().split("-")[0]
+    primary = max(counts, key=counts.get)
+    forced = _scripts.LANG_SCRIPT.get(hint)
+    if forced in counts:
+        primary = forced
+    if primary == "latin" and len(counts) > 1:  # prefer the non-Latin script when it is substantial
+        non_latin = {k: v for k, v in counts.items() if k != "latin"}
+        if sum(non_latin.values()) >= 0.2 * counts["latin"]:
+            primary = max(non_latin, key=non_latin.get)
+    fonts: dict[str, str | None] = {}
+    for sc in counts:
+        chars = "".join(ch for ch in alltext if _scripts.detect(ch, lang).get(sc))
+        fonts[sc] = pick_font(sc, chars or "A", lang)
+    return {"scripts": counts, "primary": primary, "rtl": _scripts.is_rtl(primary), "cpl": _scripts.lines_width(counts),
+            "nospace": bool(_scripts.SCRIPTS[primary].get("nospace")), "fonts": fonts}
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("video"); ap.add_argument("captions"); ap.add_argument("out")
-    ap.add_argument("--lang", choices=["bn", "ar", "ur", "en"], help="force the language (ur selects Nastaliq first)")
+    ap.add_argument("--lang", default="", help="language code (bn, ur, ar, fa, he, hi, th, zh-Hans, zh-Hant, ja, ko, ...); resolves Urdu vs Arabic and CJK Han")
     ap.add_argument("--font-family", help="force this family; stops (exit 4) if it does not cover the characters used")
     ap.add_argument("--size", type=int, default=0, help="font size px at output resolution (default: 5%% of the short edge)")
     ap.add_argument("--grab", type=float, help="also write <out>.grab.png of the rendered frame at this time")
@@ -132,23 +123,24 @@ def main() -> int:
     if not cues:
         die("no cues found in captions file")
     alltext = "".join(c[2] for c in cues)
-    scripts = detect_scripts(alltext)
-    primary = a.lang or ("bn" if "bn" in scripts else "ar" if "ar" in scripts else "en")
-    script_for_font = "ar" if primary in ("ar", "ur") else primary
-    chars = "".join(ch for ch in alltext if detect_scripts(ch) & {script_for_font})
+    pl = plan(alltext, a.lang)
+    primary = pl["primary"]
+    print(f"scripts found: {sorted(pl['scripts'])}  | primary: {primary}{'  (right-to-left)' if pl['rtl'] else ''}")
+    missing = [sc for sc, f in pl["fonts"].items() if f is None]
     if a.font_family:
-        font = a.font_family if family_covers(a.font_family, chars or "A") else None
-    else:
-        font = pick_font(script_for_font, chars or "A", a.lang)
-    print(f"scripts found: {sorted(scripts)}  | primary: {primary}")
-    if not font:
-        print(f"NO FONT covers the {script_for_font} characters used. {HELP_INSTALL.get(primary, '')}", file=sys.stderr)
+        chars = "".join(ch for ch in alltext if not ch.isspace())
+        if not family_covers(a.font_family, chars or "A"):
+            print(f"font '{a.font_family}' does not cover the characters used. " + _scripts.noto_install_hint(primary, a.lang), file=sys.stderr)
+            return 4
+        pl["fonts"] = {sc: a.font_family for sc in pl["fonts"]}
+        missing = []
+    elif missing:
+        for sc in missing:
+            print(f"NO FONT covers the {sc} characters used. " + _scripts.noto_install_hint(sc, a.lang), file=sys.stderr)
         return 4
-    if len(scripts) > 1 and "en" in scripts and primary != "en":
-        # mixed text: the chosen font must also draw the Latin letters, else fall back to libass font substitution
-        if not family_covers(font, "".join(ch for ch in alltext if re.match(r"[A-Za-z]", ch)) or "A"):
-            print(f"note: '{font}' has no Latin letters; libass will substitute for them (check the grab).")
-    print(f"font: {font}  (libass+harfbuzz present)")
+    font = pl["fonts"][primary]
+    extra = sorted({f for sc, f in pl["fonts"].items() if f and f != font})
+    print(f"font: {font}" + (f"  (+ {', '.join(extra)} for the other scripts)" if extra else "") + "  (libass+harfbuzz present)")
     if a.check_only:
         return 0
 
@@ -156,7 +148,7 @@ def main() -> int:
     W, H = int(vs["width"]), int(vs["height"])
     size = a.size or max(28, round(min(W, H) * 0.05))
     portrait = H > W
-    width = 28 if primary != "en" else 32
+    width = pl["cpl"]
     margin_v = round(H * 400 / 1920) if portrait else round(H * 0.07)
     margin_lr = round(W * 0.07)
     tmp = Path(tempfile.mkdtemp(prefix="caps_"))
@@ -166,19 +158,29 @@ def main() -> int:
         hh, mm, rest = t.split(":"); ss, ms = rest.split(",")
         return f"{int(hh)}:{mm}:{ss}.{int(ms)//10:02d}"
     def esc(x: str) -> str:
-        return x.replace("\\", "\\\\").replace("{", "(").replace("}", ")").replace("\n", "\\N")
+        x = x.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
+        if pl["rtl"]:  # right-to-left mark first on every line: base direction RTL even if a line starts with a digit/Latin
+            x = "\n".join("\u200f" + ln for ln in x.split("\n"))
+        return x.replace("\n", "\\N")
+    nospace = pl["nospace"]
+
+    def cue_text(tx: str) -> str:
+        return esc(_scripts.wrap(tx, width, nospace=nospace))
     ass = tmp / "captions.ass"
     head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {W}\nPlayResY: {H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
             "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
             "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
             f"Style: Default,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,{max(2, size // 18)},1,2,"
             f"{margin_lr},{margin_lr},{margin_v},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
-    ass.write_text(head + "".join(f"Dialogue: 0,{ass_t(t0)},{ass_t(t1)},Default,,0,0,0,,{esc(wrap(tx, width))}\n"
+    ass.write_text(head + "".join(f"Dialogue: 0,{ass_t(t0)},{ass_t(t1)},Default,,0,0,0,,{cue_text(tx)}\n"
                                   for t0, t1, tx in cues), encoding="utf-8")
     vf = "ass=captions.ass"
-    if font in FONT_FILES:  # no fontconfig: give libass the exact file, by a relative path (no drive-letter escaping)
+    used = {f for f in pl["fonts"].values() if f}
+    if any(f in FONT_FILES for f in used):  # no fontconfig: give libass the exact files, by a relative path (no drive-letter escaping)
         (tmp / "fonts").mkdir(exist_ok=True)
-        shutil.copy(FONT_FILES[font], tmp / "fonts" / FONT_FILES[font].name)
+        for f in used:
+            if f in FONT_FILES:
+                shutil.copy(FONT_FILES[f], tmp / "fonts" / FONT_FILES[f].name)
         vf = "ass=captions.ass:fontsdir=fonts"
     out = Path(a.out).resolve()
     r = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(Path(a.video).resolve()), "-vf", vf, "-c:v", "libx264", "-crf", "18",

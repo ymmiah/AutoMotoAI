@@ -30,10 +30,10 @@ d=json.load(open(sys.argv[1]))
 a=copy.deepcopy(d); a["scenes"][0]["shots"][0]["camera"]["movement"]="teleport"; json.dump(a,open("bad_enum.json","w"))
 b=copy.deepcopy(d); b["scenes"][0]["shots"][0]["sfx"][0]["at_s"]=99; json.dump(b,open("bad_sfx.json","w"))
 c=copy.deepcopy(d); c["scenes"][0]["shots"][0]["unknown_field"]=1; json.dump(c,open("bad_extra.json","w"))
-e=copy.deepcopy(d); e["scenes"][0]["shots"][1]["dialogue"][0]["scripture"]={"ref":"x y","user_supplied":False}; json.dump(e,open("bad_scripture.json","w"))
+e=copy.deepcopy(d); e["scenes"][0]["shots"][1]["dialogue"][0]["religious_text"]={"ref":"x y","user_supplied":False}; json.dump(e,open("bad_religious_text.json","w"))
 f=copy.deepcopy(d); f["scenes"][0]["shots"][0]["characters"]=["ghost"]; json.dump(f,open("bad_char.json","w"))
 EOF2
-for b in bad_enum bad_sfx bad_extra bad_scripture bad_char; do tx validate_rejects_$b 1 $P/validate_shotlist.py $b.json --style-bible "$SB"; done
+for b in bad_enum bad_sfx bad_extra bad_religious_text bad_char; do tx validate_rejects_$b 1 $P/validate_shotlist.py $b.json --style-bible "$SB"; done
 
 # --- assemble (cuts + dissolve, short clip padded, still -> Ken Burns)
 t assemble $P/assemble.py "$SL" --clips-dir clips --out edit/rough.mp4
@@ -108,7 +108,8 @@ printf '1\n00:00:00,000 --> 00:00:02,000\nমানচিত্র\n' > _tofu.sr
 tx captions_uncovered_font_stops 4 $P/burn_captions.py edit/rough.mp4 bn.srt _x.mp4 --check-only --font-family "Noto Sans"
 
 # --- brand mark
-t brand_mark $P/brand_mark.py edit/rough.mp4 branded.mp4
+python3 $HERE/brand_mark.py edit/rough.mp4 nomark.mp4 >log_brand_default_off.txt 2>&1 && [ ! -e nomark.mp4 ] && grep -q SKIPPED log_brand_default_off.txt && ok "brand_mark_off_by_default" || bad "brand_mark_off_by_default"
+t brand_mark $P/brand_mark.py edit/rough.mp4 branded.mp4 --text "My Studio"
 ffmpeg -y -v error -ss 1.5 -i branded.mp4 -frames:v 1 branded.png
 python3 - <<'EOF2' && ok "brand_mark_drawn_below_top_250px" || bad "brand_mark_drawn_below_top_250px"
 from PIL import Image; import numpy as np
@@ -120,22 +121,44 @@ EOF2
 # --- consent gate
 ffmpeg -y -v error -f lavfi -i "sine=f=200:d=2" stmt.wav; ffmpeg -y -v error -f lavfi -i "sine=f=250:d=6" voiceref.wav; ffmpeg -y -v error -f lavfi -i "sine=f=300:d=6" otherref.wav
 G="$HERE/consent_gate.py"; mkdir -p cproj
-tx consent_refuses_without_record 3 python3 $G check --project cproj --speaker Yasin --reference-audio voiceref.wav
+tx consent_refuses_without_record 3 python3 $G check --project cproj --speaker Speaker --reference-audio voiceref.wav
 tx consent_refuses_public_figure 3 python3 $G register --project cproj --speaker "Famous Person" --relationship consenting-person --public-figure --statement-audio stmt.wav --reference-audio voiceref.wav --scope x
-t consent_register python3 $G register --project cproj --speaker Yasin --relationship self --statement-audio stmt.wav --reference-audio voiceref.wav --scope "Mewlith promos" --expires 2099-01-01
-t consent_allows_registered python3 $G check --project cproj --speaker Yasin --reference-audio cproj/consent/yasin/reference_voice.wav
-tx consent_refuses_other_reference 3 python3 $G check --project cproj --speaker Yasin --reference-audio otherref.wav
-tx consent_refuses_unwatermarked 3 python3 $G log-output --project cproj --speaker Yasin --output stmt.wav --engine chatterbox --watermarked no
-t consent_logs_watermarked python3 $G log-output --project cproj --speaker Yasin --output stmt.wav --engine chatterbox --watermarked yes
+t consent_register python3 $G register --project cproj --speaker Speaker --relationship self --statement-audio stmt.wav --reference-audio voiceref.wav --scope "Mewlith promos" --expires 2099-01-01
+t consent_allows_registered python3 $G check --project cproj --speaker Speaker --reference-audio cproj/consent/speaker/reference_voice.wav
+tx consent_refuses_other_reference 3 python3 $G check --project cproj --speaker Speaker --reference-audio otherref.wav
+tx consent_refuses_unwatermarked 3 python3 $G log-output --project cproj --speaker Speaker --output stmt.wav --engine chatterbox --watermarked no
+t consent_logs_watermarked python3 $G log-output --project cproj --speaker Speaker --output stmt.wav --engine chatterbox --watermarked yes
 t consent_chain_verifies python3 $G verify --project cproj
 sed -i 's/Mewlith promos/anything/' cproj/consent/CONSENT_LOG.jsonl
-tx consent_detects_tampering 3 python3 $G check --project cproj --speaker Yasin --reference-audio cproj/consent/yasin/reference_voice.wav
+tx consent_detects_tampering 3 python3 $G check --project cproj --speaker Speaker --reference-audio cproj/consent/speaker/reference_voice.wav
 
 # --- generation planner / project scaffold
 t init_project $P/init_project.py Demo --root proj
 t gen_jobs $P/gen_jobs.py "$SL" --style-bible "$SB" --outdir gen --project-root proj/Demo
 t run_flux_jobs_dry_run $P/run_flux_jobs.py gen/jobs.jsonl --dry-run
 t py_compile python3 -m py_compile $HERE/*.py
+
+# --- worldwide: scripts, presets, voices, providers, fallback import, AI label
+printf '1\n00:00:00,000 --> 00:00:02,000\n你好，世界。这是一个测试。\n' > zh.srt
+python3 $HERE/burn_captions.py edit/rough.mp4 zh.srt _zh.mp4 --lang zh-Hans --check-only >log_captions_cjk_font_check.txt 2>&1; rc=$?
+if [ "$rc" = 0 ]; then ok "captions_cjk_font_check"; elif [ "$rc" = 4 ] && grep -q "Noto Sans SC" log_captions_cjk_font_check.txt; then ok "captions_cjk_missing_font_names_noto (exit 4 as expected)"; else bad "captions_cjk_font_check (exit $rc)"; fi
+t presets_list $P/presets.py list
+t presets_show_tiktok $P/presets.py show tiktok
+t loudnorm_platform_broadcast_eu $P/loudnorm_2pass.py audio/S01-01_vo.wav ln_eu.wav --platform broadcast_eu
+tx loudnorm_unknown_platform_refused 2 $P/loudnorm_2pass.py audio/S01-01_vo.wav ln_x.wav --platform nowhere
+t tts_voices_hindi $P/tts_voices.py hi
+python3 $HERE/tts_voices.py ur 2>&1 | grep -qi "no commercially usable open voice" && ok "tts_voices_ur_says_no_open_voice" || bad "tts_voices_ur_says_no_open_voice"
+t providers_doc_in_sync $P/providers_md.py --check
+t prompt_pack_video $P/prompt_pack.py "$SL" --style-bible "$SB" --shot S01-01 --kind video
+t prompt_pack_image_midjourney_variant sh -c "$P/prompt_pack.py $SL --style-bible $SB --shot S01-01 --kind image | grep -q -- '--ar 9:16 --seed 1001'"
+tx prompt_pack_unknown_shot_refused 2 $P/prompt_pack.py "$SL" --shot S09-09
+mkdir -p imp/script && cp "$SL" imp/script/shotlist.json
+tx import_refuses_url 2 $P/import_asset.py imp --shot S01-01 --file http://example.com/a.mp4 --kind video
+t import_dry_run $P/import_asset.py imp --shot S01-01 --file clips/S01-02.mp4 --kind video --provider luma --plan free --dry-run
+t import_video $P/import_asset.py imp --shot S01-01 --file clips/S01-02.mp4 --kind video --provider luma --plan free
+python3 $HERE/validate_shotlist.py imp/script/shotlist.json >/dev/null 2>&1 && [ -f imp/gen/video/S01-01.mp4 ] && grep -q "Luma Dream Machine" imp/CREDITS.md && ok "import_registers_shotlist_and_credits" || bad "import_registers_shotlist_and_credits"
+t ai_label_metadata $P/ai_label.py edit/rough.mp4 labelled.mp4 --credits imp/CREDITS.md
+ffprobe -v error -show_entries format_tags=ai_generated -of default=nw=1:nk=1 labelled.mp4 | grep -q true && ok "ai_label_metadata_written" || bad "ai_label_metadata_written"
 
 echo; echo "RESULT: $PASS passed, $FAIL failed   (workdir $W)"
 [ "$FAIL" = 0 ]

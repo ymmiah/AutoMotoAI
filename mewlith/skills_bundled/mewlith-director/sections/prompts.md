@@ -6,10 +6,11 @@ Fill the `<angle brackets>`. Output of each step is saved to the project so a la
 
 ## 0. Brief card (settle in one pass, guess sensible defaults, log assumptions)
 ```
-purpose: <promo | explainer | story | tutorial | ad | social clip>   audience: <who>   platform: <Reels/Shorts/TikTok | YouTube | web>
-length: <seconds>   aspect: <9:16 default | 16:9 | 1:1 | 4:5>   fps: <30 default>   languages: <en, bn, ...>
+purpose: <promo | explainer | story | tutorial | ad | social clip>   audience: <who>   platform: <see section `delivery`: YouTube | TikTok/Douyin | Instagram | Facebook | X | LinkedIn | WhatsApp | Bilibili | Kuaishou | VK | broadcast | web>
+length: <seconds>   aspect: <from the platform preset; 9:16 | 16:9 | 1:1 | 4:5>   fps: <30 default>   languages: <language codes, e.g. en, es, ar, hi, zh-Hans>
 tone: <e.g. warm, urgent, playful>   music mood: <...>   CTA: <...>   brand: <Mewlith | none>   voice: <stock | user's own (consent) | recorded by user>
-must include / must avoid: <...>   scripture on screen: <no | yes - user supplies exact text + reference>
+must include / must avoid: <...>   religious or quoted text on screen: <no | yes - user supplies exact text + reference>
+brand mark / logo: <none | text | logo file>   AI label on screen: <start | always | none>
 ```
 Project name -> `Project_Name` (letters/digits/_/- only).
 
@@ -27,12 +28,11 @@ Constraints: total <length> s; <= <N> distinct locations; <= <M> speaking charac
 Write the script as a table: SHOT | ON-SCREEN ACTION | DIALOGUE (speaker, language) | VO (language) | SFX | MUSIC.
 - One idea per line, speakable in the shot duration (about 2.5 words/second English; leave air).
 - Languages: <list>. Write each line in its own language; add translation_en for every non-English line.
-- Bangla: standard written Bangla (Bengali script); give a Romanised line only if the user asks. Keep it natural spoken register, not literary.
-- Sylheti: write in Bangla script exactly as the user dictates; mark `[SYLHETI - user to record]`; never invent Sylheti spellings.
+- Write each language in its standard script and natural spoken register (not literary); give a romanised line only if asked. Dialects or languages with no standard spelling or no open voice: write exactly as the person dictates, mark the line `[<DIALECT> - user to record]`, never invent spellings.
 - Names, brands, numbers, URLs: spell out how they are said.
-- Scripture (Qur'an/Hadith): do NOT write from memory. Put `[SCRIPTURE: user supplies text + reference]`.
+- Religious or sacred text of any faith (Qur'an, Hadith, Bible, Torah, Vedas, Gita, Guru Granth Sahib, Tripitaka ...): do NOT write from memory. Put `[RELIGIOUS TEXT: user supplies text + reference]`.
 ```
-**Sylheti/Bangla notes:** spoken Sylheti differs in vocabulary and sounds from standard Bangla and has no standard orthography; TTS will read Bangla script in standard pronunciation. So Sylheti lines = user's recording or subtitles-only, as in section `audio`.
+**Dialect note (example: Sylheti):** a spoken dialect can differ in vocabulary and sound from the standard language and have no standard spelling; TTS reads the standard script in the standard pronunciation. So such lines = the person's recording or subtitles only, as in section `audio`. Never present a standard voice as the dialect.
 
 ## 3. Shot list (strict JSON)  (-> `script/shotlist.json`, validate with `scripts/validate_shotlist.py`)
 ```
@@ -41,9 +41,9 @@ Rules: ids S01 / S01-01 (zero-padded, in order); duration_s 0.5-30 (aim 2-5); le
 [cut,dissolve,fade_black,fade_white,wipe_left,wipe_right,slide_left,slide_right], cut => duration_s 0, otherwise 0.3-1.0 and shorter than the shot;
 last shot ends with a cut; sfx.at_s < duration_s; source = generate (AI) | footage (user clip: add "footage":{"file":..}) | graphics (Remotion/brand: logos, titles, UI, text);
 characters = ids from the style bible; dialogue lines: {character, lang, text, translation_en}; vo: null or {lang, text};
-scripture lines must add "scripture": {"ref": "<reference>", "user_supplied": true}.
+religious-text lines must add "religious_text": {"ref": "<reference>", "user_supplied": true}.
 ```
-Schema: `schema/shotlist.schema.json` (authoritative; the validator enforces it plus cross-checks: unique ids, characters exist, languages declared, sfx inside the shot, scripture user-supplied). Example: `templates/example_shotlist.json`.
+Schema: `schema/shotlist.schema.json` (authoritative; the validator enforces it plus cross-checks: unique ids, characters exist, languages declared, sfx inside the shot, religious text user-supplied). Example: `templates/example_shotlist.json`.
 ```json
 { "schema_version":"1.0", "project":"Name", "title":"", "logline":"", "languages":["en"], "aspect":"9:16", "fps":30,
   "scenes":[{ "scene_id":"S01", "title":"", "location":"", "time_of_day":"",
@@ -86,6 +86,6 @@ Rules: the image already holds identity/setting, so **describe only motion**; on
 
 ## 8. Self-review prompt (run before spending GPU)
 ```
-Review shotlist.json as a strict script supervisor: (1) hook inside 2 s? (2) any shot > 5 s that needs AI video? (3) any shot needing readable text/logos from AI? (4) any hands/crowd/fast-action risk? (5) continuity: wardrobe, time of day, screen direction (6) dialogue speakable in its shot (7) every language line has translation_en (8) scripture lines user-supplied (9) total runtime = brief.
+Review shotlist.json as a strict script supervisor: (1) hook inside 2 s? (2) any shot > 5 s that needs AI video? (3) any shot needing readable text/logos from AI? (4) any hands/crowd/fast-action risk? (5) continuity: wardrobe, time of day, screen direction (6) dialogue speakable in its shot (7) every language line has translation_en (8) religious-text lines user-supplied (9) total runtime = brief.
 List each problem with the shot id and a fix; then output the corrected JSON.
 ```

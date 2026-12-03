@@ -1,8 +1,9 @@
 # Model matrix and licence table
 
-**Rule:** only weights usable commercially under their *real* terms go in the default pipeline (Mewlith is AGPL-3.0-only + a commercial licence, so everything made with it must stay commercially usable). Verified on **2026-12-03** from the Hugging Face API licence field, the model card / LICENSE text and the GitHub licence field. Licences change: re-check the URL before a paid or client job. This is a working summary, not legal advice.
+**Rule:** only weights usable commercially under their *real* terms, **in every country**, go in the default pipeline (users are worldwide, so a licence with a regional carve-out is not a default) (Mewlith is AGPL-3.0-only + a commercial licence, so everything made with it must stay commercially usable). Verified on **2026-12-03** from the Hugging Face API licence field, the model card / LICENSE text and the GitHub licence field. Licences change: re-check the URL before a paid or client job. This is a working summary, not legal advice.
 
 Legend: **INCLUDE** = default allowed · **COND** = allowed only if you accept the stated conditions (never the silent default) · **EXCLUDE** = do not use.
+**Licences by region and size:** region-restricted licences (HunyuanVideo: not in the EU, UK or South Korea) stay EXCLUDE. Revenue-threshold licences (LTX: US$10M; Stable Audio Open: US$1M) are COND = **the person decides** with their own numbers; never the silent default. This is a working summary, not legal advice.
 
 ## 1. Image generation
 | Model | Licence (verified) | Source | Verdict | Notes |
@@ -29,7 +30,7 @@ Legend: **INCLUDE** = default allowed · **COND** = allowed only if you accept t
 | LTX-2 (+2.3) | LTX-2 Community License (2026-01-05): same US$10M threshold | https://github.com/Lightricks/LTX-2/blob/main/LICENSE-2 | **COND** | As above. |
 | CogVideoX-5B | CogVideoX License: commercial use needs **registration**; free up to 1M visits/month; revocable; PRC law/Beijing court | https://huggingface.co/THUDM/CogVideoX-5b/blob/main/LICENSE | **COND** | Not default. |
 | CogVideoX-2B | Apache-2.0 (HF tag) | https://huggingface.co/zai-org/CogVideoX-2b | **INCLUDE** (low quality) | Tag only, card text not re-read. |
-| HunyuanVideo | Tencent Hunyuan Community License; **"does not apply in the European Union, United Kingdom and South Korea"** | https://huggingface.co/tencent/HunyuanVideo/blob/main/LICENSE | **EXCLUDE** | The user is in the UK: no licence granted there. Same for HunyuanVideo-Foley. |
+| HunyuanVideo | Tencent Hunyuan Community License; **"does not apply in the European Union, United Kingdom and South Korea"** | https://huggingface.co/tencent/HunyuanVideo/blob/main/LICENSE | **EXCLUDE** | The licence grants nothing in those regions, so it cannot be a worldwide default. Same for HunyuanVideo-Foley. A person outside those regions may decide for themselves after reading it. |
 | Real-ESRGAN (upscale) | BSD-3-Clause | https://github.com/xinntao/Real-ESRGAN | **INCLUDE** | Portable `realesrgan-ncnn-vulkan` build: no CUDA/PyTorch, needs a Vulkan GPU. |
 | RIFE (interpolation) | MIT | https://github.com/hzwer/ECCV2022-RIFE · https://github.com/nihui/rife-ncnn-vulkan | **INCLUDE** | ncnn-vulkan portable build. Use to smooth 24 -> 48/60 fps or slow-mo; not for fixing bad motion. |
 
@@ -38,11 +39,80 @@ AI-video reality check: clips are ~5 s, drift in identity/physics, and can't spe
 ## 3. Speech (TTS)
 | Model | Licence (verified) | Source | Verdict | Notes |
 |---|---|---|---|---|
-| Kokoro-82M | Apache-2.0 | https://huggingface.co/hexgrad/Kokoro-82M | **INCLUDE** (default EN etc.) | Languages in README: en-US, en-GB, es, fr, hi, it, ja, pt-BR, zh. **No Bangla/Arabic/Urdu.** Needs `espeak-ng`. |
-| Piper (engine) + `rhasspy/piper-voices` | Engine now `OHF-Voice/piper1-gpl`: **GPL-3.0** (old `rhasspy/piper` MIT, archived). Voices: each has its **own dataset licence** in its MODEL_CARD | https://github.com/OHF-Voice/piper1-gpl · https://huggingface.co/rhasspy/piper-voices | **COND** | Run as an external CLI (don't link into the AGPL/commercial app). Check the voice's MODEL_CARD. **Bangla `bn_BD-google-medium`: trained on OpenSLR-37 (CC-BY-SA-4.0) + CMU licence**: credit it and have the share-alike question reviewed before commercial release. Also has ar_JO, hi, ur, fa, ne, ta... voices. |
+| Kokoro-82M | Apache-2.0 | https://huggingface.co/hexgrad/Kokoro-82M | **INCLUDE** (default EN etc.) | Languages in README: en-US, en-GB, es, fr, hi, it, ja, pt-BR, zh (54 voices). Needs `espeak-ng`. For every other language see "Voice coverage" below. |
+| Piper (engine) + `rhasspy/piper-voices` | Engine now `OHF-Voice/piper1-gpl`: **GPL-3.0** (old `rhasspy/piper` MIT, archived). Voices: each has its **own dataset licence** in its MODEL_CARD | https://github.com/OHF-Voice/piper1-gpl · https://huggingface.co/rhasspy/piper-voices | **COND** | Run as an external CLI (don't link into the AGPL/commercial app). Check the voice's MODEL_CARD. **Bangla `bn_BD-google-medium`: trained on OpenSLR-37 (CC-BY-SA-4.0) + CMU licence**: credit it and have the share-alike question reviewed before commercial release. Per-voice verdicts for all 190 voices: `data/piper_voices.tsv`. |
 | MMS-TTS (Bangla etc.) | CC-BY-NC-4.0 | https://huggingface.co/facebook/mms-tts-ben | **EXCLUDE** | Non-commercial. |
 | XTTS-v2 | Coqui Public Model License: "allows only non-commercial use of a machine learning model **and its outputs**" (checked on the archived licence text; coqui.ai/cpml now 404) | https://huggingface.co/coqui/XTTS-v2 | **EXCLUDE** | Non-commercial, and outputs too. |
 | F5-TTS | Weights CC-BY-NC-4.0 (trained on Emilia) | https://huggingface.co/SWivid/F5-TTS | **EXCLUDE** | Code is MIT; the **weights** are not commercial. |
+
+### Voice coverage by language (checked 2026-12-03)
+Kokoro and Chatterbox from their READMEs; Piper counted per voice from each voice's own MODEL_CARD licence (`data/piper_voices.tsv`, regenerate with `scripts/tts_voices.py --table`). **OK** = commercial use allowed (CC0, public domain, CC-BY with credit, Apache, MIT); **share-alike** = commercial use allowed with credit but derivatives stay share-alike (the person decides); **unverified** = the card does not state a clear licence, treat as not usable until read; **excluded** = non-commercial or no licence. Chatterbox Multilingual is retired research (MIT) and clones voices, so it needs the consent gate. Transcription (captions) with Whisper large-v3 covers about 99 languages (Apache-2.0).
+
+<!-- TABLE:begin -->
+| Language | Kokoro (Apache-2.0) | Chatterbox Multilingual (MIT) | Piper voices: OK / share-alike / unverified / excluded | Default voice? |
+|---|---|---|---|---|
+| Afrikaans (`af`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Albanian (`sq`) | - | - | 1 / 0 / 0 / 0 | yes |
+| Arabic (`ar`) | - | yes | 1 / 0 / 2 / 0 | yes |
+| Armenian (`hy`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Basque (`eu`) | - | - | 2 / 0 / 0 / 0 | yes |
+| Bengali (`bn`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Bulgarian (`bg`) | - | - | 1 / 0 / 0 / 0 | yes |
+| Catalan (`ca`) | - | - | 0 / 3 / 0 / 0 | share-alike only |
+| Chinese (`zh`) | yes | yes | 1 / 0 / 2 / 1 | yes |
+| Czech (`cs`) | - | - | 3 / 0 / 0 / 0 | yes |
+| Danish (`da`) | - | yes | 1 / 0 / 0 / 0 | yes |
+| Dutch (`nl`) | - | yes | 11 / 0 / 0 / 0 | yes |
+| English (`en`) | yes | yes | 20 / 2 / 9 / 9 | yes |
+| Estonian (`et`) | - | - | 1 / 0 / 0 / 0 | yes |
+| Farsi (`fa`) | - | - | 4 / 0 / 1 / 1 | yes |
+| Finnish (`fi`) | - | yes | 2 / 0 / 0 / 0 | yes |
+| French (`fr`) | yes | yes | 5 / 2 / 0 / 0 | yes |
+| Georgian (`ka`) | - | - | 0 / 0 / 1 / 0 | **no open voice** |
+| German (`de`) | - | yes | 7 / 0 / 3 / 1 | yes |
+| Greek (`el`) | - | yes | 2 / 0 / 0 / 1 | yes |
+| Gujarati (`gu`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Hebrew (`he`) | - | yes | 0 / 0 / 1 / 0 | Chatterbox only (retired; cloning needs consent) |
+| Hindi (`hi`) | yes | yes | 0 / 0 / 1 / 2 | yes |
+| Hungarian (`hu`) | - | - | 3 / 0 / 0 / 0 | yes |
+| Icelandic (`is`) | - | - | 0 / 0 / 4 / 0 | **no open voice** |
+| Indonesian (`id`) | - | - | 0 / 0 / 1 / 0 | **no open voice** |
+| Italian (`it`) | yes | yes | 3 / 0 / 1 / 0 | yes |
+| Japanese (`ja`) | yes | yes | 0 / 0 / 0 / 1 | yes |
+| Kannada (`kn`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Kazakh (`kk`) | - | - | 3 / 0 / 0 / 0 | yes |
+| Korean (`ko`) | - | yes | 0 / 0 / 0 / 1 | Chatterbox only (retired; cloning needs consent) |
+| Kurmanji Kurdish (`ku`) | - | - | 0 / 0 / 1 / 0 | **no open voice** |
+| Latvian (`lv`) | - | - | 1 / 0 / 0 / 0 | yes |
+| Lithuanian (`lt`) | - | - | 1 / 0 / 1 / 0 | yes |
+| Luxembourgish (`lb`) | - | - | 0 / 0 / 0 / 1 | **no open voice** |
+| Malay (`ms`) | - | yes | 0 / 0 / 0 / 0 | Chatterbox only (retired; cloning needs consent) |
+| Malayalam (`ml`) | - | - | 0 / 0 / 2 / 0 | **no open voice** |
+| Marathi (`mr`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Nepali (`ne`) | - | - | 1 / 2 / 0 / 0 | yes |
+| Norwegian (`no`) | - | yes | 2 / 0 / 0 / 0 | yes |
+| Polish (`pl`) | - | yes | 4 / 0 / 1 / 0 | yes |
+| Portuguese (`pt`) | yes | yes | 4 / 0 / 1 / 0 | yes |
+| Romanian (`ro`) | - | - | 1 / 0 / 0 / 0 | yes |
+| Russian (`ru`) | - | yes | 2 / 0 / 1 / 1 | yes |
+| Serbian (`sr`) | - | - | 0 / 0 / 0 / 1 | **no open voice** |
+| Sinhala (`si`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Slovak (`sk`) | - | - | 1 / 0 / 0 / 0 | yes |
+| Slovenian (`sl`) | - | - | 1 / 0 / 0 / 0 | yes |
+| Spanish (`es`) | yes | yes | 7 / 1 / 1 / 0 | yes |
+| Swahili (`sw`) | - | yes | 0 / 0 / 1 / 0 | Chatterbox only (retired; cloning needs consent) |
+| Swedish (`sv`) | - | yes | 1 / 0 / 2 / 0 | yes |
+| Tamil (`ta`) | - | - | 0 / 1 / 0 / 0 | share-alike only |
+| Telugu (`te`) | - | - | 2 / 0 / 1 / 0 | yes |
+| Thai (`th`) | - | - | 0 / 0 / 0 / 1 | **no open voice** |
+| Turkish (`tr`) | - | yes | 0 / 0 / 0 / 1 | Chatterbox only (retired; cloning needs consent) |
+| Ukrainian (`uk`) | - | - | 6 / 0 / 0 / 0 | yes |
+| Urdu (`ur`) | - | - | 0 / 0 / 2 / 0 | **no open voice** |
+| Vietnamese (`vi`) | - | - | 1 / 0 / 1 / 1 | yes |
+| Welsh (`cy`) | - | - | 1 / 0 / 1 / 0 | yes |
+<!-- TABLE:end -->
+
+**"No open voice" is a real answer.** For a language marked so: subtitles only, a voice-over the person records (their own, or with a consent record), or a hosted voice service they choose (section `providers` lists terms by plan). Never a non-commercial model, and never a standard voice presented as a dialect. `director_tts_voices(lang)` gives this answer for one language.
 
 ## 4. Voice cloning (consent-gated; see section `audio`)
 | Model | Licence (verified) | Source | Verdict | Notes |
@@ -72,8 +142,8 @@ FFmpeg (use as an external binary; the Debian build here is `--enable-gpl`) · d
 |---|---|---|
 | Hugging Face **ZeroGPU Spaces** | Free to use; daily GPU quota: unauthenticated 2 min, **free account 5 min**, PRO 40 min; each GPU is half an RTX Pro 6000 Blackwell (48 GB). Gradio Spaces only. https://huggingface.co/docs/hub/spaces-zerogpu | A few images / short clips when the user's GPU is away. **Check the Space's own model licence** (a Space can wrap a non-commercial model). |
 | **NVIDIA NIM** trial API (build.nvidia.com) | **API Trial Terms: "without use of the API Service or Generated Content in production"**; internal testing and evaluation only; rate limits vary. https://assets.ngc.nvidia.com/products/api-catalog/legal/NVIDIA%20API%20Trial%20Terms%20of%20Service.pdf | **Drafts, previews and look-development only. Never final deliverables.** |
-| Google Colab / Kaggle | Not verified here | Mention as options only; confirm quota and terms first. |
-Paid APIs/services: only after the user confirms the cost.
+| Google Colab / Kaggle | Colab free: T4 when available, no published weekly hours, sessions up to 12 h; its FAQ restricts running web UIs. Kaggle free: about 30 GPU hours per week. Both verified 2026-12-03 (see section `providers`) | Notebook runs of open models; the open model's own licence applies to the output. |
+Paid APIs/services: only after the user confirms the cost. Provider options with verified free tiers and commercial terms: section `providers`.
 
 ## 8. Not verified
-- Piper/Kokoro/ACE-Step CPU-only speed, FLUX.1-schnell minimum VRAM, OpenVoice Bangla quality, ACE-Step 1.5 "<4 GB VRAM", Wan2.2 TI2V-5B vertical-clip quality: not measured on this box (no GPU). Numbers above are the vendors' own claims, labelled as such.
+- Piper/Kokoro/ACE-Step CPU-only speed, FLUX.1-schnell minimum VRAM, OpenVoice Bengali quality, ACE-Step 1.5 "<4 GB VRAM", Wan2.2 TI2V-5B vertical-clip quality: not measured on this box (no GPU). Numbers above are the vendors' own claims, labelled as such.

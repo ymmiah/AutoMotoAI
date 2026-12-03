@@ -3,7 +3,10 @@
 One instruction to a finished video is the skill's job (``load_skill("mewlith-director")``). This
 module runs the parts that need no AI model and no GPU: check a shot list, make the project
 folders, assemble shots, match colour and build looks, mix and normalise audio, burn captions,
-add the brand mark, keep the voice-consent register and run QC.
+add the person's own brand mark, label AI-generated media, keep the voice-consent register and run
+QC. It also covers the "never lock the user in" route: a copyable prompt pack plus free-first provider
+options for anything that cannot be made locally, and an import step that checks and conforms the file
+the person made elsewhere (no provider is ever contacted from here and no key is handled).
 
 Safety, in one place:
 
@@ -35,9 +38,12 @@ SCRIPTS = ROOT / "scripts"
 TEMPLATES = ROOT / "templates"
 LOOKS = ("identity", "neutral-s-curve", "teal-orange", "warm-documentary", "cool-tech", "mewlith-brand",
          "clean-commercial")
-PRESETS = ("social", "podcast", "broadcast")
-CAPTION_LANGS = ("bn", "ar", "ur", "en")
-CORNERS = ("tl", "tr", "bl", "br")
+DATA = ROOT / "data"
+CORNERS = ("tl", "tr", "bl", "br", "tc", "bc", "c")
+_LANG = re.compile(r"^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8}){0,3}$")
+_SHOT = re.compile(r"^S[0-9]{2,3}-[0-9]{2,3}$")
+KINDS = ("video", "image", "voice", "music", "sfx")
+PLANS = ("free", "paid", "local", "other")
 REFUSED = 3  # consent_gate.py exit code: never clone this voice
 DEFAULT_TIMEOUT = 1200
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,79}$")
@@ -53,6 +59,35 @@ INSTALL_NUMPY = ("This step needs the free numpy package for colour maths. Insta
 
 class DirectorError(Exception):
     """A request Director mode refuses or cannot do; the message says what to change."""
+
+
+# -- bundled data -------------------------------------------------------------------------
+def _presets_data() -> dict[str, Any]:
+    import json
+    return json.loads((DATA / "presets.json").read_text(encoding="utf-8"))
+
+
+def loudness_presets() -> tuple[str, ...]:
+    d = _presets_data()
+    return tuple(sorted({*d["loudness"], *d["loudness_aliases"]}))
+
+
+def platforms() -> tuple[str, ...]:
+    return tuple(sorted(_presets_data()["platforms"]))
+
+
+def _lang(value: str) -> str:
+    v = str(value or "").strip()
+    if not _LANG.fullmatch(v):
+        raise DirectorError("lang: a language code such as ar, bn, hi, th, ur, zh-Hans, zh-Hant, ja, ko")
+    return v
+
+
+def _text_ok(value: str, what: str, limit: int) -> str:
+    v = str(value or "").strip()
+    if not v or len(v) > limit or any(ord(c) < 32 or ord(c) == 127 for c in v):
+        raise DirectorError(f"{what}: 1 to {limit} characters, no control characters (any language or script is fine)")
+    return v
 
 
 # -- environment ------------------------------------------------------------------------
@@ -247,12 +282,27 @@ def _speaker(name: str) -> str:
 
 
 # -- writes (approval-gated by the registry) ---------------------------------------------
-def init_project(name: str, root: str = ".") -> str:
+def init_project(name: str, root: str = ".", mark_text: str = "", mark_logo: str = "", mark_position: str = "",
+                 mark_opacity: float | None = None) -> str:
+    """Create the project folders. The brand mark is the person's own and off unless mark_text/mark_logo is given."""
     if not _NAME.fullmatch(str(name or "")) or ".." in name:
         raise DirectorError("project name: letters, digits, _ . - only (no spaces), up to 80 characters")
     base = path(root or ".", outside=True, kind="folder")
     base.mkdir(parents=True, exist_ok=True)
-    text = _done(*run("init_project.py", [name, "--root", str(base)], timeout=60), "init project")
+    args = [name, "--root", str(base)]
+    if mark_text:
+        args += ["--mark-text", _text_ok(mark_text, "mark text", 60)]
+    if mark_logo:
+        args += ["--mark-logo", str(path(mark_logo, must_exist=True, outside=True, kind="logo"))]
+    if mark_position:
+        if mark_position not in CORNERS:
+            raise DirectorError(f"mark position must be one of {', '.join(CORNERS)}")
+        args += ["--mark-position", mark_position]
+    if mark_opacity is not None:
+        if not 0 <= float(mark_opacity) <= 1:
+            raise DirectorError("mark opacity: a number from 0 to 1")
+        args += ["--mark-opacity", str(float(mark_opacity))]
+    text = _done(*run("init_project.py", args, timeout=60), "init project")
     proj = base / name
     copied = []
     for src, rel in (("example_shotlist.json", "script/shotlist.example.json"),
@@ -337,13 +387,19 @@ def mix_audio(shotlist: str, timeline: str, audio_dir: str, out: str, music: str
     return _done(*run("mix_audio.py", args, timeout=timeout), "mix audio") + f"\nMix: {_rel(dst)}"
 
 
-def loudnorm(src: str, dst: str, preset: str = "social", timeout: int | None = None) -> str:
+def loudnorm(src: str, dst: str, preset: str = "social", timeout: int | None = None, platform: str = "") -> str:
+    """Two-pass loudness. `platform` (youtube, tiktok, broadcast_eu ...) picks that platform's preset."""
     _need_ffmpeg()
-    if preset not in PRESETS:
-        raise DirectorError(f"preset must be one of {', '.join(PRESETS)}")
+    sel = ["--preset", preset]
+    if platform:
+        if platform not in platforms():
+            raise DirectorError(f"platform must be one of {', '.join(platforms())}")
+        sel = ["--platform", platform]
+    elif preset not in loudness_presets():
+        raise DirectorError(f"preset must be one of {', '.join(loudness_presets())}")
     s = path(src, must_exist=True, outside=True, kind="input")
     d = _output(dst, s)
-    text = _done(*run("loudnorm_2pass.py", [str(s), str(d), "--preset", preset], timeout=timeout), "loudness")
+    text = _done(*run("loudnorm_2pass.py", [str(s), str(d), *sel], timeout=timeout), "loudness")
     _carry_timeline(s, d)
     return text
 
@@ -358,9 +414,7 @@ def burn_captions(video: str, captions: str, out: str, lang: str = "", font_fami
     d = _output(out, v, c)
     args = [str(v), str(c), str(d)]
     if lang:
-        if lang not in CAPTION_LANGS:
-            raise DirectorError(f"lang must be one of {', '.join(CAPTION_LANGS)}")
-        args += ["--lang", lang]
+        args += ["--lang", _lang(lang)]
     if font_family:
         if not re.fullmatch(r"[\w .+-]{1,60}", font_family):
             raise DirectorError("font_family: a font name such as Noto Sans Bengali")
@@ -370,27 +424,123 @@ def burn_captions(video: str, captions: str, out: str, lang: str = "", font_fami
     code, text = run("burn_captions.py", args, timeout=timeout)
     if code == 4:
         raise DirectorError("No installed font covers these characters, so nothing was burnt in (no tofu boxes). "
-                            "Install Noto Sans Bengali / Hind Siliguri / Noto Naskh Arabic / Noto Nastaliq Urdu "
-                            "(free, OFL) and try again.\n" + text[-1500:])
+                            "Install the free Noto font named below and try again.\n" + text[-1500:])
     text = _done(code, text, "captions")
     _carry_timeline(v, d)
     return text
 
 
-def brand_mark(src: str, dst: str, text: str = "Y.M.M.", corner: str = "") -> str:
+def brand_mark(src: str, dst: str, text: str = "", corner: str = "", logo: str = "", config: str = "",
+               opacity: float | None = None, scale: float | None = None, lang: str = "") -> str:
+    """Add the person's own mark (text in any script and/or a PNG logo). Nothing is added unless one is configured."""
     _need_ffmpeg()
-    if not re.fullmatch(r"[\w .&@+-]{1,24}", text or ""):
-        raise DirectorError("mark text: up to 24 letters, digits, spaces or . & @ + -")
     s = path(src, must_exist=True, outside=True, kind="video")
     d = _output(dst, s)
-    args = [str(s), str(d), "--text", text]
+    args = [str(s), str(d)]
+    if config:
+        args += ["--config", str(path(config, must_exist=True, outside=True, kind="brand config"))]
+    if text:
+        args += ["--text", _text_ok(text, "mark text", 60)]
+    if logo:
+        args += ["--logo", str(path(logo, must_exist=True, outside=True, kind="logo"))]
     if corner:
         if corner not in CORNERS:
             raise DirectorError(f"corner must be one of {', '.join(CORNERS)}")
-        args += ["--corner", corner]
+        args += ["--position", corner]
+    if opacity is not None:
+        if not 0 <= float(opacity) <= 1:
+            raise DirectorError("opacity: a number from 0 to 1")
+        args += ["--opacity", str(float(opacity))]
+    if scale is not None:
+        if not 0.01 <= float(scale) <= 0.5:
+            raise DirectorError("scale: a number from 0.01 to 0.5")
+        args += ["--scale", str(float(scale))]
+    if lang:
+        args += ["--lang", _lang(lang)]
     out = _done(*run("brand_mark.py", args, timeout=900), "brand mark")
+    if out.startswith("SKIPPED"):
+        return out  # no mark configured: nothing was written, and that is the right result
     _carry_timeline(s, d)
     return out
+
+
+def ai_label(src: str, dst: str, visible: str = "none", seconds: float = 3.0, text: str = "", lang: str = "",
+             position: str = "", detail: str = "", credits: str = "") -> str:
+    """Label the video as AI-generated: metadata always, an on-screen label with visible=start|always."""
+    _need_ffmpeg()
+    if visible not in ("none", "start", "always"):
+        raise DirectorError("visible must be none, start or always")
+    s = path(src, must_exist=True, outside=True, kind="video")
+    d = _output(dst, s)
+    args = [str(s), str(d), "--visible", visible, "--seconds", str(max(2.0, min(30.0, float(seconds))))]
+    if text:
+        args += ["--text", _text_ok(text, "label text", 60)]
+    if lang:
+        args += ["--lang", _lang(lang)]
+    if position:
+        if position not in ("bl", "tl", "br", "tr", "bc", "tc"):
+            raise DirectorError("position must be bl, tl, br, tr, bc or tc")
+        args += ["--position", position]
+    if detail:
+        args += ["--detail", _text_ok(detail, "detail", 200)]
+    if credits:
+        args += ["--credits", str(path(credits, outside=True, kind="credits file"))]
+    out = _done(*run("ai_label.py", args, timeout=900), "AI label")
+    _carry_timeline(s, d)
+    return out
+
+
+def presets(platform: str = "") -> str:
+    """Loudness standards and platform presets (aspect, loudness, source tags). No ffmpeg needed."""
+    if platform:
+        key = str(platform).strip().lower().replace(" ", "_").replace("-", "_")
+        if not re.fullmatch(r"[a-z0-9_]{1,40}", key):
+            raise DirectorError("platform: a name such as youtube, tiktok, bilibili, broadcast_eu")
+        return _done(*run("presets.py", ["show", key], timeout=30), "presets")
+    return _done(*run("presets.py", ["list"], timeout=30), "presets")
+
+
+def tts_voices(lang: str) -> str:
+    """Which commercially usable open voice covers a language (or the honest 'none' answer). No ffmpeg needed."""
+    return _done(*run("tts_voices.py", [_lang(lang)], timeout=30), "voice coverage")
+
+
+def prompt_pack(shotlist: str, shot: str, kind: str = "video", style_bible: str = "", project_dir: str = "") -> str:
+    """A copyable prompt pack for one shot plus free-first provider options. Read-only; no network."""
+    if kind not in KINDS:
+        raise DirectorError(f"kind must be one of {', '.join(KINDS)}")
+    if not _SHOT.fullmatch(str(shot or "")):
+        raise DirectorError("shot: an id such as S01-01")
+    args = [str(path(shotlist, must_exist=True, outside=True, kind="shot list")), "--shot", shot, "--kind", kind]
+    if style_bible:
+        args += ["--style-bible", str(path(style_bible, must_exist=True, outside=True, kind="style bible"))]
+    if project_dir:
+        args += ["--project-dir", _text_ok(project_dir, "project folder", 200)]
+    return _done(*run("prompt_pack.py", args, timeout=60), "prompt pack")
+
+
+def import_asset(project: str, shot: str, file: str, kind: str, provider: str = "unknown", plan: str = "other",
+                 ai_generated: bool = True, shotlist: str = "script/shotlist.json", sfx_index: int = 1,
+                 music_id: str = "M1", dry_run: bool = False, timeout: int | None = None) -> str:
+    """Check, conform and register a file made elsewhere: shot list + CREDITS.md updated, original kept."""
+    _need_ffmpeg()
+    if kind not in KINDS:
+        raise DirectorError(f"kind must be one of {', '.join(KINDS)}")
+    if plan not in PLANS:
+        raise DirectorError(f"plan must be one of {', '.join(PLANS)}")
+    if not _SHOT.fullmatch(str(shot or "")):
+        raise DirectorError("shot: an id such as S01-01")
+    rel_sl = str(shotlist or "script/shotlist.json").replace("\\", "/")
+    if rel_sl.startswith("/") or ".." in rel_sl.split("/") or re.match(r"^[A-Za-z]:", rel_sl):
+        raise DirectorError("shotlist: a path inside the project folder, such as script/shotlist.json")
+    proj = path(project, must_exist=True, outside=True, kind="folder")
+    f = path(file, must_exist=True, outside=True, kind="file to import")
+    args = [str(proj), "--shot", shot, "--file", str(f), "--kind", kind, "--provider", _text_ok(provider or "unknown", "provider", 60),
+            "--plan", plan, "--ai-generated", "yes" if ai_generated else "no", "--shotlist", rel_sl,
+            "--sfx-index", str(int(sfx_index)), "--music-id", str(music_id)]
+    if dry_run:
+        args.append("--dry-run")
+    return _done(*run("import_asset.py", args, timeout=timeout), "import")
 
 
 def qc(video: str, shotlist: str = "", contact_sheet: bool = True, timeout: int | None = None,

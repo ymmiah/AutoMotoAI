@@ -4,7 +4,7 @@
 * Structure: checked against ../schema/shotlist.schema.json by a tiny built-in JSON-Schema
   subset interpreter (no third-party package needed).
 * Meaning: ids unique and in order, characters exist, dialogue languages declared, SFX inside
-  the shot, transitions shorter than the shots they join, scripture lines carry a user-supplied
+  the shot, transitions shorter than the shots they join, religious-text lines carry a user-supplied
   reference, voice clones carry a consent id.
 
 Exit 0 = valid, 1 = errors (all printed), 2 = unreadable input.
@@ -115,8 +115,8 @@ def semantic(sl: dict, bible: dict | None, max_seconds: float) -> list[str]:
                 base = ln["lang"].split("-")[0]
                 if base not in {x.split("-")[0] for x in langs}:
                     errs.append(f"{h}: line language '{ln['lang']}' not in languages {sorted(langs)}")
-                if "scripture" in ln and not ln["scripture"].get("user_supplied"):
-                    errs.append(f"{h}: scripture text must be user-supplied")
+                if "religious_text" in ln and not ln["religious_text"].get("user_supplied"):
+                    errs.append(f"{h}: religious text must be user-supplied (verbatim, with reference)")
             if sh["source"] == "footage" and "footage" not in sh:
                 errs.append(f"{h}: source 'footage' needs a 'footage' object")
     if shots:
