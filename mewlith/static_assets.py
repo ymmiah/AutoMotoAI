@@ -49,7 +49,7 @@ class VersionedStaticFiles(StaticFiles):
         if hit is None:
             text = Path(full_path).read_text(encoding="utf-8")
             body = version_imports(text, self._version).encode("utf-8")
-            etag = '"' + hashlib.sha1(body + self._version.encode()).hexdigest() + '"'  # noqa: S324  # cache validator
+            etag = '"' + hashlib.sha256(body + self._version.encode()).hexdigest() + '"'
             self._cache = {k: v for k, v in self._cache.items() if k[0] != full_path}
             hit = self._cache[key] = (body, etag)
         body, etag = hit
