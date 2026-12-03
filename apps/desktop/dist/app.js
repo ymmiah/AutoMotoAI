@@ -56,10 +56,10 @@ function draw(fillForm = true) {
   const run = info.running && info.running.legacy ? info.running : null;
   if (run) {
     $("#engineState").className = "small no-dot";
-    $("#engineState").textContent = `An old engine (${run.brand || "AutoMoto AI"} ${run.version}) is still running on this PC. It shows the old AutoMoto AI look. Close it to start Mewlith.`;
+    $("#engineState").textContent = `An old engine (${run.brand || "AutoMoto AI"} ${run.version}) is still running on this PC. It is older than this app, so it shows the old look without the new features. Close it to start Mewlith.`;
   } else if (e && e.legacy) {
     $("#engineState").className = "small no-dot";
-    $("#engineState").textContent = `The installed engine (${e.version || "old"}) is from before the rename to Mewlith and shows the old AutoMoto AI look. Update it.`;
+    $("#engineState").textContent = `The installed engine (${e.version || "old"}) is older than this app (or from before the rename to Mewlith), so it would open the old look without the new features. Update it.`;
   }
   $("#replaceBtn").hidden = !run;
   const missing = !e && !info.engine_running;

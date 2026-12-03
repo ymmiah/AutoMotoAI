@@ -109,13 +109,17 @@ pub async fn probe_running() -> Option<Running> {
     Some(engine_guard::running_from_health(&v))
 }
 
-/// True when the engine installed next to `python` is from before the rename (it would open the old
-/// "AutoMoto AI" window). A custom MEWLITH_PYTHON / AUTOMOTO_PYTHON is the user's choice and is left alone.
-pub fn installed_is_legacy(python: &Path, how: &str) -> bool {
+/// True when the app must not start the engine installed next to `python`: it is from before the rename (it would
+/// open the old "AutoMoto AI" window), or, on Windows where the app carries the matching engine and updates it in
+/// one click, older than `wanted`. A custom MEWLITH_PYTHON / AUTOMOTO_PYTHON is the user's choice and is left alone.
+pub fn installed_is_stale(python: &Path, how: &str, wanted: &str) -> bool {
     if matches!(how, "MEWLITH_PYTHON" | "AUTOMOTO_PYTHON") {
         return false;
     }
-    engine_module(python) == "automoto" || installed_version(python).is_some_and(|v| engine_guard::version_predates_rename(&v))
+    if engine_module(python) == "automoto" || installed_version(python).is_some_and(|v| engine_guard::version_predates_rename(&v)) {
+        return true;
+    }
+    cfg!(windows) && installed_version(python).is_some_and(|v| engine_guard::version_older_than(&v, wanted))
 }
 
 /// Stop the old engine that is listening on the engine port, and wait until the port is free.
@@ -424,19 +428,24 @@ mod tests {
     }
 
     #[test]
-    fn an_installed_engine_from_before_the_rename_is_legacy_but_a_custom_one_is_not() {
+    fn an_installed_engine_from_before_the_rename_is_stale_but_a_custom_one_is_not() {
         let root = std::env::temp_dir().join(format!("mewlith-legacy-flag-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
         let old = root.join("old");
         std::fs::create_dir_all(old.join("bin")).unwrap();
         std::fs::create_dir_all(old.join("lib/python3.12/site-packages/automoto_ai-5.6.0b3.dist-info")).unwrap();
         let py = old.join("bin/python");
-        assert!(super::installed_is_legacy(&py, super::LEGACY_HOW));
-        assert!(!super::installed_is_legacy(&py, "MEWLITH_PYTHON"), "the user's own interpreter is left alone");
+        assert!(super::installed_is_stale(&py, super::LEGACY_HOW, "5.6.2b1"));
+        assert!(!super::installed_is_stale(&py, "MEWLITH_PYTHON", "5.6.2b1"), "the user's own interpreter is left alone");
         let new = root.join("new");
         std::fs::create_dir_all(new.join("bin")).unwrap();
         std::fs::create_dir_all(new.join("lib/python3.12/site-packages/mewlith-5.6.2b1.dist-info")).unwrap();
-        assert!(!super::installed_is_legacy(&new.join("bin/python"), "installed by install.sh"));
+        assert!(!super::installed_is_stale(&new.join("bin/python"), "installed by install.sh", "5.6.2b1"));
+        // an engine newer than the rename but older than the app: blocked only where the app updates it in one click
+        let mid = root.join("mid");
+        std::fs::create_dir_all(mid.join("bin")).unwrap();
+        std::fs::create_dir_all(mid.join("lib/python3.12/site-packages/mewlith-5.6.1.dist-info")).unwrap();
+        assert_eq!(super::installed_is_stale(&mid.join("bin/python"), "installed by install.sh", "5.6.2b1"), cfg!(windows));
         let _ = std::fs::remove_dir_all(root);
     }
 

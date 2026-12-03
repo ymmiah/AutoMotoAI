@@ -10,8 +10,8 @@
           "id": "mewlith-everywhere",
           "icon": "sparkle",
           "title": "Mewlith everywhere, no old look",
-          "body": "If an old AutoMoto AI engine is still installed or running, the Windows app now tells you and offers to update or close it, so the window always says Mewlith. Mac, Linux, web and Docker already do.",
-          "why": "After upgrading you see the new name and look, not one left over from before the rename."
+          "body": "The Windows installer now removes an old AutoMoto AI install for you and keeps your chats and settings. If an old engine is still running, the app offers to update or close it.",
+          "why": "After upgrading you see the new name and features, not a copy left over from before."
         },
         {
           "id": "touch-the-orb",

@@ -392,6 +392,14 @@ keeps everything. You don't need to do anything for most of it:
   first start. An engine installed before the rename (or one still running from the old log-on task) shows the old
   **AutoMoto AI** window, so the app no longer opens it silently: it says so and offers **Update the local engine** or
   **Close the old engine and start Mewlith**. If you ever see the old name after upgrading, that is why.
+* **Installing over the old Windows app:** the new installer finds an old **AutoMoto AI** install, closes it (and
+  its engine and log-on task), uninstalls it silently, and deletes the old engine copy and the cached window
+  files, then installs Mewlith. Your data is never touched. An MSI replaces an older Mewlith MSI the same way, and
+  also removes the pre-rename MSI. An install made for all users needs an administrator to remove it: if the
+  installer cannot, uninstall the old **AutoMoto AI** in Settings > Apps first.
+* **Mac and Linux:** the `.deb`/`.rpm` replace the old `automoto-ai` package. A Mac app is a drag-install, so
+  move the old **AutoMoto AI.app** to the Trash yourself after copying in **Mewlith.app** (`install.sh` tells you if it
+  is still there). AppImage: delete the old `AutoMoto-AI*.AppImage` file.
 * **VS Code:** the extension is now `ymmiah.mewlith`. Install it and remove the old `ymmiah.automoto-ai` one. Your
   `automoto.*` settings and keybindings still work.
 * **Docker Compose:** the volume is now `mewlith-data`. Copy the old one once, **before** the first

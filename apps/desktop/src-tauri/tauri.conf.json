@@ -53,13 +53,32 @@
         "installerHooks": "../../../packaging/branding/out/installer-hooks.nsh"
       },
       "wix": {
+        "template": "wix/main.wxs",
         "language": "en-US",
         "version": "5.6.2",
         "bannerPath": "../../../packaging/branding/out/wix-banner.bmp",
         "dialogImagePath": "../../../packaging/branding/out/wix-dialog.bmp"
       }
     },
-    "licenseFile": "../../../packaging/branding/out/LICENSE-installer.txt"
+    "licenseFile": "../../../packaging/branding/out/LICENSE-installer.txt",
+    "linux": {
+      "deb": {
+        "conflicts": [
+          "automoto-ai"
+        ],
+        "replaces": [
+          "automoto-ai"
+        ]
+      },
+      "rpm": {
+        "conflicts": [
+          "automoto-ai"
+        ],
+        "obsoletes": [
+          "automoto-ai"
+        ]
+      }
+    }
   },
   "plugins": {
     "updater": {

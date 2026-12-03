@@ -109,8 +109,8 @@ def test_launcher_screen_and_window_say_mewlith():
 
 def test_the_app_refuses_to_open_an_engine_from_before_the_rename_without_saying_so():
     main_rs = (ROOT / "apps" / "desktop" / "src-tauri" / "src" / "main.rs").read_text(encoding="utf-8")
-    assert "probe_running" in main_rs and "running_is_legacy" in main_rs and "OLD_ENGINE_RUNNING" in main_rs
-    assert "installed_is_legacy" in main_rs and "OLD_ENGINE_INSTALLED" in main_rs
+    assert "probe_running" in main_rs and "running_is_stale" in main_rs and "OLD_ENGINE_RUNNING" in main_rs
+    assert "installed_is_stale" in main_rs and "OLD_ENGINE_INSTALLED" in main_rs
     js = (ROOT / "apps" / "desktop" / "dist" / "app.js").read_text(encoding="utf-8")
     assert "replaceBtn" in js and "OLD_ENGINE_RUNNING|" in js and "OLD_ENGINE_INSTALLED|" in js
     ps1 = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")

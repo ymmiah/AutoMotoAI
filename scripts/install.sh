@@ -257,6 +257,22 @@ if [ -f "$BIN_DIR/automoto" ] && grep -q "made by scripts/install.sh" "$BIN_DIR/
   chmod 755 "$BIN_DIR/automoto"
 fi
 
+# An old AutoMoto AI app or engine left over from before the rename would open the old window. The app itself can
+# only be removed by you (dragging it to the Trash / your package manager), so say so instead of deleting it.
+for OLD_APP in "/Applications/AutoMoto AI.app" "$HOME/Applications/AutoMoto AI.app"; do
+  if [ -d "$OLD_APP" ]; then
+    warn "the old '$OLD_APP' is still installed. Move it to the Trash: Mewlith.app replaces it (your data was copied to $DATA_DIR)."
+  fi
+done
+if command -v dpkg >/dev/null 2>&1 && dpkg -s automoto-ai >/dev/null 2>&1; then
+  warn "the old 'automoto-ai' package is still installed. Remove it with: sudo apt remove automoto-ai (the Mewlith package replaces it)."
+fi
+if command -v curl >/dev/null 2>&1; then
+  case "$(curl -fsS --max-time 2 http://127.0.0.1:8765/api/health 2>/dev/null || true)" in
+    *'"app":"AutoMoto'*) warn "an old AutoMoto AI engine is still running on port 8765 and would show the old look. Quit it (or log out and in), or click 'Close the old engine' in the Mewlith app." ;;
+  esac
+fi
+
 # ---- 5. the `mewlith` command (reads ~/.mewlith/.env) -------------------------------------------
 mkdir -p "$BIN_DIR"
 cat > "$BIN_DIR/mewlith" <<WRAP

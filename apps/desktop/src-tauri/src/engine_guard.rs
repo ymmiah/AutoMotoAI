@@ -45,17 +45,9 @@ pub fn parse_version(s: &str) -> Option<(u32, u32, u32, u8, u32)> {
     if tail.is_empty() {
         return Some((nums[0], nums[1], nums[2], 3, 0));
     }
-    let (rank, after) = if let Some(r) = tail.strip_prefix("beta") {
-        (1, r)
-    } else if let Some(r) = tail.strip_prefix("rc") {
-        (2, r)
-    } else if let Some(r) = tail.strip_prefix('b') {
-        (1, r)
-    } else if let Some(r) = tail.strip_prefix('a') {
-        (0, r)
-    } else {
-        return None;
-    };
+    let (rank, after) = [("beta", 1u8), ("rc", 2), ("b", 1), ("a", 0)]
+        .iter()
+        .find_map(|(prefix, rank)| tail.strip_prefix(prefix).map(|after| (*rank, after)))?;
     let n = after.trim_start_matches('.').parse().unwrap_or(0);
     Some((nums[0], nums[1], nums[2], rank, n))
 }
@@ -66,6 +58,21 @@ pub fn version_predates_rename(version: &str) -> bool {
         (Some(v), Some(first)) => v < first,
         _ => false,
     }
+}
+
+/// True when `version` is older than `wanted` (the engine release this app was built with, e.g. "5.6.2b1").
+/// Unreadable on either side means "not older": a development build is never blocked.
+pub fn version_older_than(version: &str, wanted: &str) -> bool {
+    match (parse_version(version), parse_version(wanted)) {
+        (Some(v), Some(w)) => v < w,
+        _ => false,
+    }
+}
+
+/// True when the server on the port must not be opened by this app: an engine from before the rename, or one older
+/// than the release this app was built with (it would show the old window and lack the new features).
+pub fn running_is_stale(r: &Running, wanted: &str) -> bool {
+    running_is_legacy(r) || (!r.version.is_empty() && version_older_than(&r.version, wanted))
 }
 
 /// True when the server on the port is an engine from before the rename: it says "AutoMoto AI" or is older
@@ -139,6 +146,17 @@ mod tests {
         }
         // a new engine with a custom brand is not legacy
         assert!(!running_is_legacy(&Running { brand: "AutoMoto AI".into(), version: "5.6.2".into() }));
+    }
+
+    #[test]
+    fn an_engine_older_than_the_app_is_stale_but_a_newer_or_unreadable_one_is_not() {
+        let r = |v: &str| Running { brand: "Mewlith".into(), version: v.into() };
+        assert!(running_is_stale(&r("5.6.1"), "5.6.2b1"));
+        assert!(running_is_stale(&r("5.6.2b1"), "5.6.2"));
+        assert!(!running_is_stale(&r("5.6.2b1"), "5.6.2b1"));
+        assert!(!running_is_stale(&r("5.7.0"), "5.6.2b1"));
+        assert!(!running_is_stale(&r("dev"), "5.6.2b1"));
+        assert!(running_is_stale(&r("5.6.0"), "dev"), "before the rename is stale whatever the app says");
     }
 
     #[test]

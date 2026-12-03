@@ -145,11 +145,11 @@ async fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<Value, Stri
             let custom = matches!(*how, "MEWLITH_PYTHON" | "AUTOMOTO_PYTHON");
             // an engine from before the rename is offered the same one-click update (it installs as Mewlith)
             let outdated = !custom && (*how == local::LEGACY_HOW || version.as_deref().is_some_and(|v| v != wanted));
-            let legacy = local::installed_is_legacy(p, how);
+            let legacy = local::installed_is_stale(p, how, &wanted);
             json!({"path": p.display().to_string(), "how": how, "version": version, "wanted": wanted, "outdated": outdated, "legacy": legacy})
         }),
         "engine_running": local::port_busy(),
-        "running": running.as_ref().map(|r| json!({"brand": r.brand, "version": r.version, "legacy": engine_guard::running_is_legacy(r)})),
+        "running": running.as_ref().map(|r| json!({"brand": r.brand, "version": r.version, "legacy": engine_guard::running_is_stale(r, &wanted)})),
         "windows": cfg!(windows),
         "mac": cfg!(target_os = "macos"),
     }))
@@ -247,10 +247,10 @@ async fn start_local_inner(app: &AppHandle, replace_old: bool) -> Result<Option<
     let ours = st.local_child.lock().unwrap().is_some();
     if local::port_busy() && !ours {
         // Never attach to an engine from before the rename without saying so: it opens the old AutoMoto AI window.
-        if let Some(r) = local::probe_running().await.filter(engine_guard::running_is_legacy) {
+        if let Some(r) = local::probe_running().await.filter(|r| engine_guard::running_is_stale(r, &engine_version(env!("CARGO_PKG_VERSION")))) {
             if !replace_old {
                 return Err(format!(
-                    "{OLD_ENGINE_RUNNING}An old engine ({} {}) is still running on this PC, so the window would show the old AutoMoto AI look. Close it and start the new Mewlith engine?",
+                    "{OLD_ENGINE_RUNNING}An old engine ({} {}) is still running on this PC, so the window would show the old look without the new features. Close it and start the new Mewlith engine?",
                     if r.brand.is_empty() { "AutoMoto AI" } else { r.brand.as_str() },
                     r.version
                 ));
@@ -262,9 +262,9 @@ async fn start_local_inner(app: &AppHandle, replace_old: bool) -> Result<Option<
     }
     if !ours {
         let Some((python, how)) = local::find_engine() else { return Ok(None) };
-        if local::installed_is_legacy(&python, how) {
+        if local::installed_is_stale(&python, how, &engine_version(env!("CARGO_PKG_VERSION"))) {
             return Err(format!(
-                "{OLD_ENGINE_INSTALLED}The engine installed on this PC ({}) is from before the rename to Mewlith and shows the old AutoMoto AI look. Click \"Update the local engine\", wait for PowerShell to finish, then start local mode again.",
+                "{OLD_ENGINE_INSTALLED}The engine installed on this PC ({}) is older than this app (before the rename it showed the old AutoMoto AI look, and it lacks the new features). Click \"Update the local engine\", wait for PowerShell to finish, then start local mode again.",
                 local::installed_version(&python).unwrap_or_else(|| "old".into())
             ));
         }
