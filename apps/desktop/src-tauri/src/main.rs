@@ -11,6 +11,7 @@
 
 mod account;
 mod chrome;
+mod engine_guard;
 mod local;
 mod migrate;
 mod settings;
@@ -119,13 +120,15 @@ fn device_default_name() -> String {
 
 // -- commands for the sign-in screen -------------------------------------------------------------
 #[tauri::command]
-fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<Value, String> {
+async fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<Value, String> {
     check_caller(&webview)?;
     let s = settings::load(&app);
     let server = if s.server.is_empty() { DEFAULT_SERVER.unwrap_or("").to_string() } else { s.server.clone() };
     let signed_in = account::server_origin(&server).ok().and_then(|o| account::load_token(&o)).is_some();
     let engine = local::find_engine();
     let wanted = engine_version(env!("CARGO_PKG_VERSION"));
+    // Who is already on the engine port? An engine from before the rename still shows the old AutoMoto AI window.
+    let running = if local::port_busy() { local::probe_running().await } else { None };
     Ok(json!({
         "version": env!("CARGO_PKG_VERSION"),
         "channel": CHANNEL,
@@ -142,9 +145,11 @@ fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<Value, String> {
             let custom = matches!(*how, "MEWLITH_PYTHON" | "AUTOMOTO_PYTHON");
             // an engine from before the rename is offered the same one-click update (it installs as Mewlith)
             let outdated = !custom && (*how == local::LEGACY_HOW || version.as_deref().is_some_and(|v| v != wanted));
-            json!({"path": p.display().to_string(), "how": how, "version": version, "wanted": wanted, "outdated": outdated})
+            let legacy = local::installed_is_legacy(p, how);
+            json!({"path": p.display().to_string(), "how": how, "version": version, "wanted": wanted, "outdated": outdated, "legacy": legacy})
         }),
         "engine_running": local::port_busy(),
+        "running": running.as_ref().map(|r| json!({"brand": r.brand, "version": r.version, "legacy": engine_guard::running_is_legacy(r)})),
         "windows": cfg!(windows),
         "mac": cfg!(target_os = "macos"),
     }))
@@ -218,9 +223,9 @@ async fn sign_out_inner(app: &AppHandle) -> bool {
 }
 
 #[tauri::command]
-async fn start_local(app: AppHandle, webview: tauri::Webview) -> Result<Value, String> {
+async fn start_local(app: AppHandle, webview: tauri::Webview, replace_old: Option<bool>) -> Result<Value, String> {
     check_caller(&webview)?;
-    let link = start_local_inner(&app).await?;
+    let link = start_local_inner(&app, replace_old.unwrap_or(false)).await?;
     match link {
         None => Ok(json!({"missing": true})),
         Some(url) => {
@@ -233,14 +238,36 @@ async fn start_local(app: AppHandle, webview: tauri::Webview) -> Result<Value, S
     }
 }
 
-async fn start_local_inner(app: &AppHandle) -> Result<Option<Url>, String> {
+/// Error prefixes the launcher screen (dist/app.js) recognises; the text after `|` is shown to the user.
+const OLD_ENGINE_RUNNING: &str = "OLD_ENGINE_RUNNING|";
+const OLD_ENGINE_INSTALLED: &str = "OLD_ENGINE_INSTALLED|";
+
+async fn start_local_inner(app: &AppHandle, replace_old: bool) -> Result<Option<Url>, String> {
     let st = app.state::<AppState>();
     let ours = st.local_child.lock().unwrap().is_some();
     if local::port_busy() && !ours {
-        return local::launch_running().await.map(Some);
+        // Never attach to an engine from before the rename without saying so: it opens the old AutoMoto AI window.
+        if let Some(r) = local::probe_running().await.filter(engine_guard::running_is_legacy) {
+            if !replace_old {
+                return Err(format!(
+                    "{OLD_ENGINE_RUNNING}An old engine ({} {}) is still running on this PC, so the window would show the old AutoMoto AI look. Close it and start the new Mewlith engine?",
+                    if r.brand.is_empty() { "AutoMoto AI" } else { r.brand.as_str() },
+                    r.version
+                ));
+            }
+            local::stop_listener().await?;
+        } else {
+            return local::launch_running().await.map(Some);
+        }
     }
     if !ours {
-        let Some((python, _)) = local::find_engine() else { return Ok(None) };
+        let Some((python, how)) = local::find_engine() else { return Ok(None) };
+        if local::installed_is_legacy(&python, how) {
+            return Err(format!(
+                "{OLD_ENGINE_INSTALLED}The engine installed on this PC ({}) is from before the rename to Mewlith and shows the old AutoMoto AI look. Click \"Update the local engine\", wait for PowerShell to finish, then start local mode again.",
+                local::installed_version(&python).unwrap_or_else(|| "old".into())
+            ));
+        }
         let log = app.path().app_log_dir().ok().map(|d| {
             let _ = std::fs::create_dir_all(&d);
             d.join("local-engine.log")

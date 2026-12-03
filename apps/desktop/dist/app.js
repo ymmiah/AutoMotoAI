@@ -52,6 +52,16 @@ function draw(fillForm = true) {
     ? `Engine ${e.version} found, but this app uses ${e.wanted}. Update it to get Offline AI and the latest fixes.`
     : info.engine_running ? "A Mewlith engine is already running on this PC."
     : e ? `Engine found (${e.how}${e.version ? ", " + e.version : ""}).` : "The local engine is not installed yet.";
+  // An engine from before the rename (still running, or installed) shows the old AutoMoto AI window: say so.
+  const run = info.running && info.running.legacy ? info.running : null;
+  if (run) {
+    $("#engineState").className = "small no-dot";
+    $("#engineState").textContent = `An old engine (${run.brand || "AutoMoto AI"} ${run.version}) is still running on this PC. It shows the old AutoMoto AI look. Close it to start Mewlith.`;
+  } else if (e && e.legacy) {
+    $("#engineState").className = "small no-dot";
+    $("#engineState").textContent = `The installed engine (${e.version || "old"}) is from before the rename to Mewlith and shows the old AutoMoto AI look. Update it.`;
+  }
+  $("#replaceBtn").hidden = !run;
   const missing = !e && !info.engine_running;
   $("#installBtn").hidden = !(missing || old) || !info.windows;
   $("#installBtn").textContent = old ? "Update the local engine" : "Install the local engine";
@@ -71,12 +81,19 @@ async function openAccount() {
   } catch (e) { busy(""); note(errText(e)); }
 }
 
-async function startLocal() {
+async function startLocal(replaceOld = false) {
   busy("Starting Mewlith on this PC… (the first start can take a minute)");
   try {
-    const r = await invoke("start_local");
+    const r = await invoke("start_local", { replaceOld: replaceOld === true });
     if (r && r.missing) { busy(""); info.engine = null; info.engine_running = false; draw(false); note("Install the local engine first (see Work on this computer)."); }
-  } catch (e) { busy(""); note(errText(e)); }
+  } catch (e) {
+    busy("");
+    const text = errText(e);
+    // the app refuses to open an engine from before the rename without saying so
+    if (text.startsWith("OLD_ENGINE_RUNNING|")) { await refreshInfo(); $("#replaceBtn").hidden = false; note(text.slice(text.indexOf("|") + 1)); }
+    else if (text.startsWith("OLD_ENGINE_INSTALLED|")) { await refreshInfo(); $("#installBtn").hidden = !info.windows; $("#installBtn").textContent = "Update the local engine"; $("#installHelp").hidden = false; note(text.slice(text.indexOf("|") + 1)); }
+    else note(text);
+  }
 }
 
 async function signIn(ev) {
@@ -111,7 +128,8 @@ async function main() {
         : "Signed out locally, but the server could not confirm revocation. Open Account → My devices once connected to revoke this device.", result.revoked);
     } catch (e) { busy(""); note(errText(e)); }
   });
-  $("#localBtn").addEventListener("click", startLocal);
+  $("#localBtn").addEventListener("click", () => startLocal());
+  $("#replaceBtn").addEventListener("click", () => startLocal(true));
   $("#refreshBtn").addEventListener("click", refreshInfo);
   window.addEventListener("focus", () => { if (installing) refreshInfo(); });
   $("#showPassword").addEventListener("click", () => {
@@ -137,7 +155,8 @@ async function main() {
   if (params.get("home") === "1") return;
   if (info.mode === "account" && info.signed_in) return openAccount();
   // an outdated engine stays on this screen once, so the Update button is seen
-  if (info.mode === "local" && (info.engine || info.engine_running) && !(info.engine && info.engine.outdated)) return startLocal();
+  const oldRunning = !!(info.running && info.running.legacy);
+  if (info.mode === "local" && (info.engine || info.engine_running) && !(info.engine && info.engine.outdated) && !oldRunning) return startLocal();
   (info.server ? $("#username") : $("#server")).focus();
 }
 

@@ -7,6 +7,13 @@
       "title": "What's new",
       "cards": [
         {
+          "id": "mewlith-everywhere",
+          "icon": "sparkle",
+          "title": "Mewlith everywhere, no old look",
+          "body": "If an old AutoMoto AI engine is still installed or running, the Windows app now tells you and offers to update or close it, so the window always says Mewlith. Mac, Linux, web and Docker already do.",
+          "why": "After upgrading you see the new name and look, not one left over from before the rename."
+        },
+        {
           "id": "touch-the-orb",
           "icon": "touch",
           "title": "Touch the orb",

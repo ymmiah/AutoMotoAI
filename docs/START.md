@@ -1,7 +1,7 @@
 # Start here: pick your device
 
-> This guide is for **Mewlith 5.6.0**, the current stable release
-> ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0)).
+> This guide is for **Mewlith 5.6.1**, the current stable release
+> ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1)).
 > On Windows, the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
 
 Every code box has a **copy button** in its top-right corner. Click it, then paste with **Ctrl+V** (Mac: **⌘+V**).
@@ -48,12 +48,12 @@ the app for you.
 
 Use this only if you cannot use the Microsoft Store.
 
-1. Open the **[v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0)**.
+1. Open the **[v5.6.1 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1)**.
 2. Scroll down to **Assets**.
-3. Click **`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`** to download it. It installs just for you and doesn't
+3. Click **`Mewlith-Setup-5.6.1-Windows-x64.exe`** to download it. It installs just for you and doesn't
    need an admin password.
 
-   *(The other installer, `AutoMoto-AI-5.6.0-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
+   *(The other installer, `Mewlith-5.6.1-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
 
    If **Edge** says the file *isn't commonly downloaded*, click **⋯ → Keep → Show more → Keep anyway**.
 
@@ -61,7 +61,7 @@ Use this only if you cannot use the Microsoft Store.
    *PowerShell* → open it) and paste:
 
    ```powershell
-   (Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
+   (Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.1-Windows-x64.exe").Hash
    ```
 
    Compare the result with the line for that file in `SHA256SUMS.txt` on the same release page.
@@ -309,12 +309,12 @@ sign in to a shared account server.
 
 1. Install Mewlith on the computer first: Windows → [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–3 (or
    [INSTALL.md](INSTALL.md#3-windows-1011)), Mac/Linux → [C](#c-mac-or-linux).
-2. Download **`AutoMoto-AI-5.6.0-VSCode.vsix`** from the
-   [v5.6.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0) (Assets).
+2. Download **`Mewlith-5.6.1-VSCode.vsix`** from the
+   [v5.6.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1) (Assets).
 3. Install it. In a terminal, in your **Downloads** folder:
 
    ```bash
-   code --install-extension AutoMoto-AI-5.6.0-VSCode.vsix
+   code --install-extension Mewlith-5.6.1-VSCode.vsix
    ```
 
    (Or in VS Code: **Extensions → ⋯ → Install from VSIX…** and pick the file.)

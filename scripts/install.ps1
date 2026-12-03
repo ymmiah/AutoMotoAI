@@ -291,6 +291,8 @@ if (Test-Path $OldCmd) {
     [IO.File]::WriteAllText($OldCmd, "@echo off`r`nrem Old name: AutoMoto AI is now Mewlith.`r`n`"$(Join-Path $BinDir 'mewlith.cmd')`" %*`r`n", [Text.Encoding]::ASCII)
 }
 if (Get-ScheduledTask -TaskName "AutoMoto AI" -ErrorAction SilentlyContinue) {
+    # Unregistering alone leaves the old engine running on port 8765, and the app would open that old window.
+    Stop-ScheduledTask -TaskName "AutoMoto AI" -ErrorAction SilentlyContinue
     Unregister-ScheduledTask -TaskName "AutoMoto AI" -Confirm:$false -ErrorAction SilentlyContinue
     $AutoStart = $true
     Say "Replaced the old AutoMoto log-on task with the Mewlith one"
@@ -328,6 +330,13 @@ if (-not (Test-Path $EnvFile)) {
 # ---- 7. check ------------------------------------------------------------------------------------------------
 & (Join-Path $BinDir "mewlith.cmd") --version
 if ($LASTEXITCODE -ne 0) { throw "mewlith --version failed" }
+# An old AutoMoto AI engine that is still running keeps port 8765, so the app would open its old window.
+try {
+    $Health = Invoke-RestMethod -Uri "http://127.0.0.1:8765/api/health" -TimeoutSec 2 -ErrorAction Stop
+    if ("$($Health.app)" -like "AutoMoto*") {
+        Warn "An old AutoMoto AI engine ($($Health.version)) is still running on port 8765 and would show the old look. Close it (Task Manager > python.exe or pythonw.exe), or click 'Close the old engine' in the Mewlith app."
+    }
+} catch { }
 # ---- 8. optional: start at log-on (no window, no admin rights) -------------------------------------------
 if ($AutoStart) {
     $PyW = Join-Path $Venv "Scripts\pythonw.exe"

@@ -33,11 +33,11 @@ on this computer — no extra installs.
 <p>
   <sub>
     <strong>Advanced:</strong>
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe">direct installer (.exe)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-Setup-5.6.1-Windows-x64.exe">direct installer (.exe)</a>
     ·
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-Windows-x64.msi">direct installer (.msi)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-5.6.1-Windows-x64.msi">direct installer (.msi)</a>
     — may show a SmartScreen warning until signed.
-    See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0">v5.6.0 release</a>.
+    See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1">v5.6.1 release</a>.
   </sub>
 </p>
 
@@ -144,17 +144,17 @@ wait for your approval. Full list: **[Privacy policy](docs/PRIVACY.md)**.
 (Store ID `9N9J7FLSSFG8`). Microsoft signs this copy, so Windows does not show an
 unknown-publisher warning, and the Store updates the app for you.
 
-**Advanced — direct installers** from the [v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0).
-These may show a SmartScreen warning until they are Authenticode-signed. The v5.6.0 files still carry
-the pre-rename AutoMoto-AI names; the Mewlith-named installers arrive with v5.6.1.
+**Advanced — direct installers** from the [v5.6.1 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1).
+These may show a SmartScreen warning until they are Authenticode-signed. Since 5.6.1 the files are named
+Mewlith-… (older releases used the pre-rename AutoMoto-AI names).
 
 | You have | Get | Notes |
 |---|---|---|
 | **Windows 10/11** | **[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)** | Recommended |
-| **Advanced — exe** | [`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-Setup-5.6.0-Windows-x64.exe) | Per-user, no admin |
-| **Advanced — msi** | [`AutoMoto-AI-5.6.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
-| **VS Code** | [`AutoMoto-AI-5.6.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/AutoMoto-AI-5.6.0-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
-| **Python 3.11+** (any OS) | [`automoto_ai-5.6.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.0/automoto_ai-5.6.0-py3-none-any.whl) | Command-line engine and web UI |
+| **Advanced — exe** | [`Mewlith-Setup-5.6.1-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-Setup-5.6.1-Windows-x64.exe) | Per-user, no admin |
+| **Advanced — msi** | [`Mewlith-5.6.1-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-5.6.1-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
+| **VS Code** | [`Mewlith-5.6.1-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-5.6.1-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
+| **Python 3.11+** (any OS) | [`mewlith-5.6.1-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/mewlith-5.6.1-py3-none-any.whl) | Command-line engine and web UI |
 | **Mac, Linux, phone or tablet** | [Start here: pick your device](docs/START.md) | Phones sign in from the browser; no store app yet |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:
@@ -186,7 +186,7 @@ cd AutoMotoAI
 ```
 
 Then add a provider key to `~/.mewlith/.env` and run `mewlith serve`.
-Pin a release with `-Version 5.6.0` / `--version 5.6.0`.
+Pin a release with `-Version 5.6.1` / `--version 5.6.1`.
 Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md).
 
 </details>
@@ -224,8 +224,8 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 
 | Platform | Status |
 |---|---|
-| **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.6.0** (`.exe` / `.msi`); **5.6.1** is on `main` and not yet released on GitHub. |
-| **VS Code** | Extension on the [v5.6.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0). |
+| **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.6.1** (`.exe` / `.msi`); 5.6.2 is in beta. |
+| **VS Code** | Extension on the [v5.6.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
 | **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
 | **macOS / Linux desktop app** | The same codebase can be built; those installers are not released or tested in CI yet. Use the Python engine and [Start here](docs/START.md) for now. |

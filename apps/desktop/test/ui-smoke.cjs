@@ -3346,10 +3346,14 @@ let browser;
   });
   await page.addInitScript(() => {
     window.nativeInfo = { version: '5.6.0-beta.5', channel: 'Beta', windows: true, engine: null, server: '', signed_in: false };
-    window.__TAURI__ = { core: { invoke: async command => {
+    window.__TAURI__ = { core: { invoke: async (command, args) => {
       if (command === 'app_info') return structuredClone(window.nativeInfo);
       if (command === 'install_engine') { window.nativeInfo.engine = { version: '5.6.0b5', how: 'installed', outdated: false }; return { started: true }; }
-      if (command === 'start_local') return { missing: true };
+      if (command === 'start_local') {
+        (window.__startCalls = window.__startCalls || []).push(args);
+        if (window.__startError && !(args && args.replaceOld)) throw window.__startError;
+        return { missing: true };
+      }
       return {};
     } } };
   });
@@ -3390,6 +3394,33 @@ let browser;
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   await page.screenshot({ path: path.join(output, 'launcher-mobile.png'), fullPage: true });
+  // An engine from before the rename must never open silently: the launcher says so and offers to close it.
+  await page.setViewportSize({ width: 1200, height: 1050 });
+  await page.evaluate(() => {
+    window.nativeInfo = { version: '5.6.2-beta.1', channel: 'Beta', windows: true, server: '', signed_in: false, mode: 'local',
+      engine: { version: '5.6.2b1', how: 'installed by install.ps1', outdated: false, legacy: false }, engine_running: true,
+      running: { brand: 'AutoMoto AI', version: '5.6.0', legacy: true } };
+    window.__startError = 'OLD_ENGINE_RUNNING|An old engine (AutoMoto AI 5.6.0) is still running on this PC. Close it and start the new Mewlith engine?';
+  });
+  await page.locator('#refreshBtn').click();
+  await page.locator('#replaceBtn:not([hidden])').waitFor();
+  assert.match(await page.locator('#engineState').innerText(), /old engine.*AutoMoto AI 5\.6\.0.*still running/i);
+  await page.locator('#localBtn').click();
+  await page.locator('#note:not([hidden])').waitFor();
+  assert.match(await page.locator('#note').innerText(), /Close it and start the new Mewlith engine/);
+  assert.equal(await page.evaluate(() => window.__startCalls.at(-1).replaceOld), false, 'a plain start never replaces an engine');
+  await page.locator('#replaceBtn').click();
+  await page.waitForFunction(() => window.__startCalls.at(-1).replaceOld === true);
+  await page.screenshot({ path: path.join(output, 'launcher-old-engine-running.png') });
+  // an installed (not running) engine from before the rename asks for the one-click update
+  await page.evaluate(() => {
+    window.nativeInfo = { version: '5.6.2-beta.1', channel: 'Beta', windows: true, server: '', signed_in: false, mode: 'local',
+      engine: { version: '5.6.0', how: 'installed before the Mewlith rename', outdated: true, legacy: true }, engine_running: false, running: null };
+  });
+  await page.locator('#refreshBtn').click();
+  await page.waitForFunction(() => /before the rename/.test(document.querySelector('#engineState').textContent));
+  assert.equal(await page.locator('#installBtn').isVisible(), true);
+  assert.equal(await page.locator('#replaceBtn').isVisible(), false);
   assert.deepEqual(errors, [], 'no browser script errors');
   console.log('UI smoke passed: ideas, draft recovery, focus containment, themes, responsive layouts and engine refresh.');
 })().catch(e => { console.error(e); process.exitCode = 1; }).finally(async () => {

@@ -2,7 +2,11 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
-## Unreleased — Touch the orb
+## Unreleased — Touch the orb, no old AutoMoto AI window
+
+- **The app never opens an old AutoMoto AI engine without telling you** (Windows, macOS, Linux). The desktop app does not carry the engine: it opens the one installed on the PC, or one already running on port 8765. After upgrading from AutoMoto AI, an old engine could still be there (installed under `automoto-ai`, or still running from the old log-on task) and its window said "AutoMoto AI" with the old logo. The launcher now reads the running engine's `/api/health`, refuses to attach to one from before 5.6.1, and offers **Close the old engine and start Mewlith** or **Update the local engine**. The installer (`install.ps1`) also stops the old log-on task's running engine and warns if one is still on the port. Product name stays Mewlith everywhere; AutoMoto stays the agent's name.
+- **Static files are always revalidated** (`Cache-Control: no-cache` on `/static/`), so a WebView or browser cannot keep showing an old copy of an un-versioned script after an upgrade.
+- **Download links in the README and docs** now point to the Mewlith-named 5.6.1 files. New test (`tests/test_branding_everywhere.py`) fails if "AutoMoto AI" appears as the product name in any user-facing page.
 
 - **The chat orb reacts to touch and sound** (see `docs/CHAT-ORB.md`). Press, drag or touch the orb and its particles gravitate toward your finger or pointer, then spring back when you let go; a quick tap sends a ring pulse (and a short buzz on a phone that supports it). The orb also vibrates with the sound: it follows the microphone's bass, mids and highs while you use voice typing, and the voice level and word pulses while a reply is read aloud. The launch intro's particles follow its own sting the same way (tapping the intro still skips it). The strength is the one tuned on the website's orb. Nothing changes when "Animated assistant orb" is off or your device asks for reduced motion (no touch, a still picture), and the 2D fallback for weak graphics leans and pulses too. The shared maths is in `mewlith/web/static/touch-logic.js`, unit-tested by `apps/desktop/test/touch-logic.cjs`.
 - **Windows installer:** the last page's "Getting started guide" link now opens the published guide (`https://ymmiah.github.io/AutoMotoAI/START.html`); `mewlith.com/START.html` does not exist.
