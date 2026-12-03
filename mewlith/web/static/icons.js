@@ -67,10 +67,19 @@ const P = {
   pin: '<path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   source: '<path d="m9 8-4 4 4 4M15 8l4 4-4 4M13 6l-2 12"/>',
+  list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
   zoom_in: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>',
 };
+const warned = new Set();
 export function icon(name, cls = "") {
-  return `<svg class="svg ${cls}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${P[name] || P.info}</svg>`;
+  const known = Object.prototype.hasOwnProperty.call(P, name);
+  if (!known && !warned.has(name)) {
+    // Never fall back silently: an unknown name draws as "info", so say which one in the console (tests/test_icons.py
+    // also fails the build when the UI references a name that is not in this set).
+    warned.add(name);
+    console.warn(`[mewlith] icon "${name}" is not in the icon set; showing the info icon instead.`);
+  }
+  return `<svg class="svg ${cls}"${known ? "" : ` data-missing-icon="${String(name).replace(/[^\w-]/g, "")}"`} viewBox="0 0 24 24" aria-hidden="true" focusable="false">${known ? P[name] : P.info}</svg>`;
 }
 export function hydrateIcons(root = document) {
   root.querySelectorAll("[data-icon]").forEach((el) => {

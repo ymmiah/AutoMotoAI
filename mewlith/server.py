@@ -30,7 +30,6 @@ from typing import Any, Literal
 
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, Response
-from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from mewlith import CODENAME, __version__, accounts, config, hosted, legacy, policy, sandbox, tenancy
@@ -44,6 +43,7 @@ from mewlith.agent import split_actions, system_prompt
 from mewlith.desktop import OS_LABEL, TOOLS, execute
 from mewlith.loop import Agent
 from mewlith.memory import Memory
+from mewlith.static_assets import VersionedStaticFiles
 from mewlith.router import AllProvidersFailed, NoProviderError, ask, classify_task, recommend_provider, status
 from mewlith.tasks import TaskManager
 
@@ -794,7 +794,7 @@ def session_launch(request: Request) -> dict[str, Any]:
     return {"url": f"http://127.0.0.1:{int(port)}/?launch={new_launch_token()}"}
 
 
-app.mount("/static", StaticFiles(directory=WEB_DIR / "static"), name="static")
+app.mount("/static", VersionedStaticFiles(directory=WEB_DIR / "static", version=__version__), name="static")
 
 
 @app.get("/api/health")

@@ -939,7 +939,7 @@ function finishBot(el, text, meta = {}, { error = false } = {}) {
   $('[data-ma="more"]', m).onclick = (e) => shell.moreMenu(e.currentTarget, [
     { icon: "copy", label: "Copy as Markdown", run: () => copyText(text || "") },
     { icon: "panel", label: "Show run info", run: () => shell.togglePanel(true) },
-    { icon: "list_dir", label: $(".steps", el).hidden ? "Show steps" : "Hide steps", run: () => { $(".steps", el).hidden = !$(".steps", el).hidden; } },
+    { icon: "list", label: $(".steps", el).hidden ? "Show steps" : "Hide steps", run: () => { $(".steps", el).hidden = !$(".steps", el).hidden; } },
   ]);
   scrollDown();
 }
