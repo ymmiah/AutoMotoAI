@@ -2206,8 +2206,10 @@ PAGES.settings = async () => {
   const g = d.gguf || { models: [], custom: [], runtime: {}, jobs: {}, why: "" };
   const runtime = g.runtime || {};
   const jobs = g.jobs || {};
+  const where = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) ? "this computer" : "this server";
+  const forHost = (t) => String(t || "").replace(/\bThis computer\b/g, where === "this server" ? "This server" : "This computer").replace(/\bthis computer\b/g, where).replace(/\bthis PC\b/g, where === "this server" ? "this server" : "this PC");
   const stateName = runtime.running ? "running" : runtime.installed ? "installed" : "missing";
-  const stateLabel = runtime.running ? "Running on this computer" : runtime.installed ? "Installed" : "Not installed";
+  const stateLabel = runtime.running ? forHost("Running on this computer") : runtime.installed ? "Installed" : "Not installed";
   const families = [];
   for (const model of g.models || []) {
     if (!families.includes(model.family)) families.push(model.family);
@@ -2217,12 +2219,11 @@ PAGES.settings = async () => {
     const pulling = job?.state === "downloading";
     const error = job?.state === "error" ? job.error : "";
     const active = g.selected === m.id;
-    const where = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) ? "this computer" : "this server";
     const recommended = g.best === m.id ? `<span class="pill best">${icon("star")} Best for ${where}</span>` : "";
     const inUse = active ? `<span class="pill in-use">${icon("check")} In use</span>` : "";
     const blocked = !m.can_run ? '<span class="pill bad">Won\'t fit</span>' : "";
     let action = "";
-    if (!m.installed && !m.can_download) action = `<span class="muted small">${m.downloadable ? "Too big for this computer" : "Not downloaded here"}</span>`;
+    if (!m.installed && !m.can_download) action = `<span class="muted small">${m.downloadable ? forHost("Too big for this computer") : "Not downloaded here"}</span>`;
     else if (m.installed) {
       // The model in use is marked on its row ("In use" badge + accent border). "Use" is a plain button on the
       // others: it used to be the bright primary button, which looked like the selected model (5.6.2-beta.1 report).
@@ -2232,8 +2233,8 @@ PAGES.settings = async () => {
     } else if (pulling) action = `<span class="muted" aria-live="polite">Downloading ${job.percent || 0}%</span>`;
     else action = `<button type="button" class="btn sm" data-gguf-pull="${esc(m.id)}" ${m.can_download ? "" : "disabled"}>Download ${m.download_gb || "?"} GB</button>`;
     const needs = m.min_ram_gb ? `${m.download_gb || "?"} GB disk · about ${m.min_ram_gb} GB memory` : `${m.download_gb || "?"} GB disk`;
-    const fit = m.fit_note ? `<div class="fit${g.best === m.id ? " best" : ""}">${esc(m.fit_note)}</div>` : "";
-    return `<div class="model-row${active ? " in-use" : ""}" ${active ? 'aria-current="true"' : ""}><div><b>${esc(m.label)}</b> ${inUse} ${recommended} ${blocked}${fit}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(m.reason || m.note || "")}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
+    const fit = m.fit_note ? `<div class="fit${g.best === m.id ? " best" : ""}">${esc(forHost(m.fit_note))}</div>` : "";
+    return `<div class="model-row${active ? " in-use" : ""}" ${active ? 'aria-current="true"' : ""}><div><b>${esc(m.label)}</b> ${inUse} ${recommended} ${blocked}${fit}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(forHost(m.reason || m.note || ""))}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
   };
   const grouped = families.map((family) => `<h4 class="model-family">${esc(family)}</h4>` + (g.models || []).filter((m) => m.family === family).map(row).join("")).join("");
   const custom = (g.custom || []).map(row).join("");
@@ -2242,7 +2243,7 @@ PAGES.settings = async () => {
   box.innerHTML = `
     <div class="ai-status" data-state="${stateName}">
       <span class="ai-dot" aria-hidden="true"></span>
-      <div><b>Built-in engine: ${stateLabel}</b><div class="muted small">${esc(g.why || "")}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for this PC: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}, ${esc(runtime.backend || (g.tune.gpu_layers ? "GPU offload after the GPU engine downloads" : "CPU only"))}.</div>` : ""}${runtime.load?.state === "loading" ? `<div class="small">Loading ${esc(runtime.load.model || "model")}… ${esc(String(runtime.load.percent || 0))}% (${esc(runtime.load.attempt || "")})</div><div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(runtime.load.percent || 0))}"><span style="width:${Number(runtime.load.percent) || 0}%"></span></div>` : ""}${runtime.load?.note ? `<div class="small warn-text">${esc(runtime.load.note)}</div>` : ""}</div>
+      <div><b>Built-in engine: ${stateLabel}</b><div class="muted small">${esc(forHost(g.why || ""))}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for ${where}: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}, ${esc(runtime.backend || (g.tune.gpu_layers ? "GPU offload after the GPU engine downloads" : "CPU only"))}.</div>` : ""}${runtime.load?.state === "loading" ? `<div class="small">Loading ${esc(runtime.load.model || "model")}… ${esc(String(runtime.load.percent || 0))}% (${esc(runtime.load.attempt || "")})</div><div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(runtime.load.percent || 0))}"><span style="width:${Number(runtime.load.percent) || 0}%"></span></div>` : ""}${runtime.load?.note ? `<div class="small warn-text">${esc(runtime.load.note)}</div>` : ""}</div>
       <div class="ai-status-act"><button type="button" class="btn sm" id="offlineCheck">Refresh</button></div>
     </div>
     ${runtime.message ? `<p class="small">${esc(runtime.message)}</p>` : ""}
