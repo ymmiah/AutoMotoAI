@@ -31,3 +31,8 @@ The iPhone toolchain under third_party/ios-toolchain/ is a modified snapshot
 of an MIT-licensed project. Its copyright notice and MIT text are in
 third_party/ios-toolchain/NOTICE. That directory is part of this AGPL-3.0-only
 program. The MIT notice is kept because the MIT licence requires it.
+
+The interface icons in mewlith/web/static/icons.js are drawn from Lucide
+1.87.0 (ISC licence, Lucide Icons and Contributors; icons derived from
+Feather are MIT, Cole Bemis). The notice and licence text are in
+third_party/lucide/LICENSE, and THIRD_PARTY_NOTICES.md lists them.

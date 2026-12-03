@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import re
 import sqlite3
 import threading
 import time
@@ -32,6 +33,18 @@ CREATE TABLE IF NOT EXISTS journal (
   text TEXT NOT NULL
 );
 """
+
+
+_THINK = re.compile(r"<think>.*?</think>", re.S | re.I)
+
+
+def strip_thinking(text: str) -> str:
+    """Drop a reasoning model's <think>...</think> text (and an unclosed <think> tail) from a journal line."""
+    out = _THINK.sub("", text or "")
+    cut = out.lower().find("<think>")
+    if cut >= 0:
+        out = out[:cut]
+    return out.strip()
 
 
 class Memory:
@@ -150,6 +163,7 @@ class Memory:
 
     # -- journal -------------------------------------------------------------
     def log(self, kind: str, text: str) -> None:
+        text = strip_thinking(text) or (text or "").strip()
         with _LOCK, closing(self._conn()) as c, c:
             c.execute("INSERT INTO journal(ts, kind, text) VALUES (?,?,?)", (time.time(), kind[:40], text[:2000]))
 

@@ -133,6 +133,8 @@ function showShortcuts() {
     { label: "Keyboard shortcuts", onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
 }
 function showAbout() {
+  if (isNative()) return native("about");   // the app passes its own version and channel to window.mewlithAbout
+  if (typeof window.mewlithAbout === "function") return window.mewlithAbout();
   const ver = ($("#verLabel")?.textContent || "").trim();
   ctx.openModal(`<h3>${esc(ctx.BRAND)}</h3><p class="muted">${esc(ver)}</p><p>Your personal workspace for documents, research, spreadsheets, visuals and code. Risky steps always ask you first.</p><p class="muted small">AGPL-3.0-only or commercial licence.</p><div class="row"><button class="btn primary" data-close>Close</button></div>`,
     { label: `About ${ctx.BRAND}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
@@ -162,7 +164,7 @@ export function runAction(name) {
     case "reload": return location.reload();
     case "guide": location.hash = "#/help"; return;
     case "shortcuts": return showShortcuts();
-    case "updates": if (isNative()) native("updates"); else ctx.toast("Updates arrive through the Microsoft Store or your server.", ""); return;
+    case "updates": if (isNative()) native("updates"); else if (typeof window.mewlithUpdates === "function") window.mewlithUpdates({ state: "browser" }); else ctx.toast("Updates arrive through the Microsoft Store or your server.", ""); return;
     case "report": window.open($("#reportLink")?.href, "_blank", "noopener"); return;
     case "source": window.open($("#sourceLink")?.href, "_blank", "noopener"); return;
     case "about": return showAbout();

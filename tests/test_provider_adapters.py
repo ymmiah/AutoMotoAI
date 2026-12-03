@@ -1,0 +1,89 @@
+"""Every provider adapter (NIM, Gemini, Groq, OpenRouter, OpenAI, Claude, Z.ai, Kimi, Ollama, Offline AI) sends a
+well-formed request to its own endpoint and returns the text, with the network replaced by fakes. Also the
+per-provider Test button (``/api/doctor`` with ``only``) and journal lines without a model's <think> text."""
+from __future__ import annotations
+
+import sys
+import types
+from types import SimpleNamespace
+
+import pytest
+
+from mewlith import doctor
+from mewlith import providers as prov
+from mewlith.memory import Memory, strip_thinking
+
+EXPECTED = {"nim", "gemini", "groq", "openrouter", "openai", "claude", "zai", "kimi", "ollama", "local"}
+
+
+@pytest.fixture
+def fakes(monkeypatch):
+    calls: list[dict] = []
+
+    class FakeOpenAI:
+        def __init__(self, **kw):
+            calls.append({"sdk": "openai", **kw})
+            self.chat = SimpleNamespace(completions=SimpleNamespace(create=self._create))
+
+        def _create(self, **kw):
+            calls[-1]["request"] = kw
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="ok"))])
+
+    class FakeAnthropic:
+        def __init__(self, **kw):
+            calls.append({"sdk": "anthropic", **kw})
+            self.messages = SimpleNamespace(create=self._create)
+
+        def _create(self, **kw):
+            calls[-1]["request"] = kw
+            return SimpleNamespace(content=[SimpleNamespace(text="ok")])
+
+    monkeypatch.setitem(sys.modules, "openai", types.SimpleNamespace(OpenAI=FakeOpenAI))
+    monkeypatch.setitem(sys.modules, "anthropic", types.SimpleNamespace(Anthropic=FakeAnthropic))
+
+    def ollama_post(spec, body, timeout, started=False):
+        calls.append({"sdk": "ollama", "request": body})
+        return {"message": {"content": "ok"}}
+
+    monkeypatch.setattr(prov, "_ollama_post", ollama_post)
+    return calls
+
+
+def test_the_registry_has_every_provider_the_app_offers():
+    assert EXPECTED <= set(prov.REGISTRY)
+
+
+@pytest.mark.parametrize("pid", sorted(EXPECTED))
+def test_each_adapter_answers_through_its_own_endpoint(pid, fakes):
+    spec = prov.REGISTRY[pid]
+    model = spec.all_models("text")[0] if spec.all_models("text") else (spec.text_model or "m")
+    text = prov.complete(spec, doctor.PING, model, "test-key", temperature=0, max_tokens=1, timeout=5)
+    assert text == "ok"
+    call = fakes[-1]
+    if spec.kind == "openai_compat":
+        assert call["sdk"] == "openai" and call["request"]["model"] == model
+        if pid == "openai":
+            assert call["base_url"] in (None, "https://api.openai.com/v1")   # the SDK's own default endpoint
+        elif not spec.local:
+            assert call["base_url"] and call["base_url"].startswith("https://"), call["base_url"]
+    elif spec.kind == "anthropic":
+        assert call["sdk"] == "anthropic" and call["request"]["model"] == model
+    else:
+        assert call["sdk"] == "ollama" and call["request"]["model"] == model
+
+
+def test_doctor_only_tests_the_provider_asked_for(monkeypatch):
+    seen = []
+    monkeypatch.setattr(doctor, "check_provider", lambda spec, key, **kw: seen.append(spec.id) or
+                        {"id": spec.id, "label": spec.label, "key_ok": True, "signup_url": "", "env_key": "",
+                         "models": [], "working": ["m"], "suggest": {}})
+    rep = doctor.run({"GEMINI_API_KEY": "k", "GROQ_API_KEY": "k"}, only="groq")
+    assert seen == ["groq"] and rep["configured"] == 1
+
+
+def test_journal_keeps_the_answer_not_the_thinking(tmp_path):
+    assert strip_thinking("<think>let me see</think>Done.") == "Done."
+    assert strip_thinking("Answer <think>unfinished") == "Answer"
+    m = Memory(tmp_path / "m.db")
+    m.log("chat", "<think>The user wants a summary.</think>Summarised PR #166.")
+    assert m.journal(1)[0]["text"] == "Summarised PR #166."

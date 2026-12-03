@@ -66,13 +66,37 @@ async function api(path, body, method) {
 }
 
 // ---------------------------------------------------------------- ui helpers
-function toast(msg, kind = "") {
+function toast(msg, kind = "", { copy = false } = {}) {
+  // Themed toast: icon + text + close, stacked bottom-right, no coloured edge bar (5.6.2 refresh).
+  const host = $("#toasts"); if (!host) return;
   const t = document.createElement("div");
+  const ico = kind === "bad" ? "bad_circle" : kind === "warn" ? "warn_circle" : kind === "info" ? "info" : "ok_circle";
   t.className = "toast " + kind;
   t.setAttribute("role", kind === "bad" ? "alert" : "status");
-  t.textContent = msg;
-  $("#toasts").appendChild(t);
-  setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 300); }, kind === "bad" ? 5200 : 3000);
+  t.innerHTML = `<span class="toast-ico" aria-hidden="true">${icon(ico)}</span><span class="toast-msg"></span><span class="toast-acts"></span>`;
+  $(".toast-msg", t).textContent = msg;
+  const acts = $(".toast-acts", t);
+  if (copy || kind === "bad") {
+    const c = document.createElement("button");
+    c.type = "button"; c.className = "toast-btn"; c.setAttribute("aria-label", "Copy message"); c.title = "Copy";
+    c.innerHTML = icon("copy");
+    c.onclick = async () => { c.innerHTML = icon((await copyToClipboard(msg)) ? "check" : "alert"); };
+    acts.appendChild(c);
+  }
+  const x = document.createElement("button");
+  x.type = "button"; x.className = "toast-btn"; x.setAttribute("aria-label", "Dismiss"); x.title = "Dismiss";
+  x.innerHTML = icon("x");
+  acts.appendChild(x);
+  host.appendChild(t);
+  while (host.children.length > 4) host.firstElementChild.remove();
+  let timer;
+  const dismiss = () => { clearTimeout(timer); t.classList.add("out"); setTimeout(() => t.remove(), 260); };
+  const arm = () => { timer = setTimeout(dismiss, kind === "bad" ? 8000 : 3600); };
+  x.onclick = dismiss;
+  t.addEventListener("mouseenter", () => clearTimeout(timer));
+  t.addEventListener("mouseleave", arm);
+  t.addEventListener("focusin", () => clearTimeout(timer));
+  arm();
 }
 function openModal(html, { onMount, onDismiss, label = "Dialog" } = {}) {
   const m = $("#modal");
@@ -478,6 +502,110 @@ $("#modeSeg").addEventListener("keydown", (e) => {
   if (["ArrowLeft", "ArrowRight"].includes(e.key)) { setMode(state.mode === "agent" ? "chat" : "agent"); $(`#modeSeg [data-mode="${state.mode}"]`).focus(); }
 });
 
+
+// ---------------------------------------------------------------- 5.6.2 UI refresh helpers
+const RAIL_FOR = { new: "new", c: "new", tasks: "tasks", files: "files", memory: "memory", routines: "routines", settings: "settings",
+  documents: "studios", research: "studios", spreadsheets: "studios", visual: "studios", developer: "studios", help: "more" };
+function syncRail(pg) {
+  const want = RAIL_FOR[pg] || (PAGES[pg] ? "" : "new");
+  $$("#rail .rail-btn[data-rail]").forEach((b) => {
+    if (!b.dataset.tip) b.dataset.tip = b.getAttribute("title") || b.getAttribute("aria-label") || "";
+    const on = b.dataset.rail === want && b.dataset.rail !== "chat";
+    b.classList.toggle("active", on);
+    if (b.tagName === "A") { if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); }
+  });
+}
+// Text a model wrote while "thinking" (<think>...</think>, or an unclosed <think>) is not shown as the answer.
+function splitThinking(text) {
+  const raw = String(text || "");
+  const parts = []; let rest = raw.replace(/<think>([\s\S]*?)<\/think>/gi, (_, t) => { parts.push(t.trim()); return ""; });
+  const open = rest.search(/<think>/i);
+  if (open >= 0) { parts.push(rest.slice(open + 7).trim()); rest = rest.slice(0, open); }
+  return { text: rest.trim(), thinking: parts.filter(Boolean).join("\n\n") };
+}
+function stateBox(kind, text, ico) {
+  return `<div class="state ${kind}">${icon(ico || (kind === "error" ? "warn_circle" : kind === "loading" ? "refresh" : "info"))}<div>${esc(text)}</div></div>`;
+}
+function versionInfo() {
+  const v = document.querySelector('meta[name="mewlith-version"]')?.content || "";
+  return v;
+}
+async function aboutData() {
+  let health = {};
+  try { health = await api("/api/health"); } catch { /* the dialog still opens without engine details */ }
+  let app = {};
+  try { app = (await window.__TAURI_INTERNALS__?.invoke?.("app_info")) || {}; } catch { /* browser or server mode */ }
+  return { health, app };
+}
+const WHATS_NEW = [
+  "A fresh look in every theme, with a matching icon set for each one.",
+  "Offline AI loads again on the pinned engine, uses your graphics card when it can, and falls back safely.",
+  "Recommended models and provider order for the computer the engine runs on.",
+  "Themed About, Updates and notification pop-ups, with copy buttons.",
+];
+async function openAbout(given = {}) {
+  const { health, app } = await aboutData();
+  const appVersion = given.app_version || app.version || "";
+  const channel = given.channel || app.channel || (String(appVersion || health.version || "").includes("b") || String(appVersion).includes("beta") ? "Beta" : "Release");
+  const engine = health.version || versionInfo();
+  const where = appVersion ? `Desktop app ${appVersion}` : (location.hostname === "127.0.0.1" || location.hostname === "localhost") ? "Browser on this computer" : `Server ${location.host}`;
+  const info = [`${BRAND} ${appVersion ? "app " + appVersion + " · " : ""}${channel}`, `Engine ${engine}`, `Running in: ${where}`,
+    `OS: ${navigator.userAgentData?.platform || navigator.platform || ""}`, `Licence: AGPL-3.0-only (commercial licence available)`].join("\n");
+  openModal(`<div class="about">
+      <div class="about-head"><span class="about-logo" aria-hidden="true">${document.querySelector(".am-mark svg")?.outerHTML.replace(/width="18" height="18"/, 'width="34" height="34"') || ""}</span>
+        <div><h3>${esc(BRAND)}</h3><div class="muted">AutoMoto, the AI agent by ${esc(BRAND)}</div></div></div>
+      <dl class="about-grid"><dt>App</dt><dd>${esc(appVersion || (where.startsWith("Server") ? "Web (server)" : "Web (browser)"))} <span class="pill">${esc(channel)}</span></dd><dt>Engine</dt><dd>${esc(engine || "—")}</dd><dt>Running in</dt><dd>${esc(where)}</dd><dt>Licence</dt><dd>AGPL-3.0-only, with a commercial licence available</dd></dl>
+      <div><b style="font-size:13.5px">What's new</b><ul class="about-new">${WHATS_NEW.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>
+      <div class="about-links"><a href="https://mewlith.com" target="_blank" rel="noopener">${icon("globe")}mewlith.com</a><a href="https://github.com/ymmiah/AutoMotoAI" target="_blank" rel="noopener">${icon("code")}github.com/ymmiah/AutoMotoAI</a><a href="https://github.com/ymmiah/AutoMotoAI/blob/main/COMMERCIAL-LICENSE.md" target="_blank" rel="noopener">${icon("scale")}Licence</a></div>
+      <div class="about-credit">Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)</div>
+      <div class="row"><button type="button" class="btn" data-a="copy">${icon("copy")}Copy version info</button><button type="button" class="btn primary" data-a="close">Close</button></div>
+    </div>`, { label: `About ${BRAND}`, onMount: (m, close) => {
+      $('[data-a="close"]', m).onclick = close;
+      $('[data-a="copy"]', m).onclick = async (e) => { const b = e.currentTarget; if (await copyToClipboard(info)) b.innerHTML = `${icon("check")}Copied`; else toast("Copy failed. Select the text instead.", "warn"); };
+    } });
+}
+// state: checking | latest | available | store | error. The desktop app calls window.mewlithUpdates(...) with the
+// result of its signed updater check; the browser and server builds read the GitHub release feed link only.
+function openUpdates(st = { state: "checking" }) {
+  const cur = st.current || versionInfo();
+  const notes = st.notes_url || "https://github.com/ymmiah/AutoMotoAI/releases";
+  const rows = {
+    checking: ["", `<span class="spin" aria-hidden="true"></span>`, "Checking for updates…"],
+    latest: ["ok", icon("ok_circle"), `You have the latest version (${esc(st.version || cur)}).`],
+    available: ["new", icon("download"), `Version ${esc(st.version || "")} is available. You have ${esc(cur)}.`],
+    store: ["ok", icon("ok_circle"), `This copy (${esc(cur)}) comes from the Microsoft Store, which installs updates automatically.`],
+    error: ["bad", icon("warn_circle"), `Couldn't check for updates: ${esc(st.error || "unknown error")}`],
+    browser: ["ok", icon("info"), "This page is served by your Mewlith engine. The desktop app, the Microsoft Store or your server's admin installs updates."],
+  }[st.state] || ["", icon("info"), esc(st.state)];
+  const close = openModal(`<div class="about"><div class="about-head"><span class="about-logo" aria-hidden="true">${icon("refresh")}</span><div><h3>Updates</h3><div class="muted">${esc(BRAND)} ${esc(cur)}</div></div></div>
+    <div class="upd-state ${rows[0]}" role="status" aria-live="polite">${rows[1]}<div>${rows[2]}</div></div>
+    <div class="about-links"><a href="${esc(notes)}" target="_blank" rel="noopener">${icon("book")}Release notes</a></div>
+    <div class="row">${st.state === "error" ? `<button type="button" class="btn" data-a="copy">${icon("copy")}Copy error</button>` : ""}${st.state === "available" ? `<button type="button" class="btn" data-a="later">Later</button><button type="button" class="btn primary" data-a="install">${icon("download")}Install update</button>` : `<button type="button" class="btn primary" data-a="close">Close</button>`}</div></div>`,
+    { label: "Updates", onMount: (m, close) => {
+      $('[data-a="close"]', m)?.addEventListener("click", close);
+      $('[data-a="later"]', m)?.addEventListener("click", close);
+      $('[data-a="copy"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(String(st.error || ""))) toast("Copied"); });
+      $('[data-a="install"]', m)?.addEventListener("click", () => { close(); window.__TAURI_INTERNALS__?.invoke?.("chrome_action", { action: "install-update" }).catch((e) => toast(String(e), "bad")); });
+    } });
+  return close;
+}
+window.mewlithAbout = (p) => openAbout(p || {});
+window.mewlithUpdates = (st) => openUpdates(st || { state: "checking" });
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
+  const el = document.activeElement;
+  if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
+  e.preventDefault(); openShortcuts();
+});
+function openShortcuts() {
+  const mod = isMac ? "⌘" : "Ctrl";
+  const keys = [[`${mod}+K`, "Quick commands: jump to any page, chat or setting"], [`${mod}+N`, "New chat"], [`${mod}+B`, "Toggle sidebar"],
+    [`${mod}+.`, "Toggle preview panel"], [`${mod}+,`, "Settings"], ["Alt+←  /  Alt+→", "Back / forward"], ["Enter", "Send · Shift+Enter for a new line"],
+    ["Esc", "Stop a run or close a dialog"], ["?", "This list"]];
+  openModal(`<h3>${icon("keyboard")} Keyboard shortcuts</h3><dl class="kv" style="grid-template-columns:max-content 1fr">${keys.map(([k, t]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd>`).join("")}</dl><div class="row"><button type="button" class="btn primary" data-a="close">Close</button></div>`,
+    { label: "Keyboard shortcuts", onMount: (m, close) => { $('[data-a="close"]', m).onclick = close; } });
+}
+
 // ---------------------------------------------------------------- router
 window.addEventListener("hashchange", renderRoute);
 window.addEventListener("popstate", renderRoute);
@@ -497,6 +625,7 @@ async function renderRoute() {
   state.route = h;
   const [, pg, id] = h.split("/");
   $$(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === pg));
+  syncRail(pg);
   const chatish = pg === "c" || pg === "new" || !PAGES[pg];
   $("#modeSeg").style.visibility = chatish ? "" : "hidden";
   $(".picker").style.visibility = chatish ? "" : "hidden";
@@ -644,7 +773,7 @@ function renderChat(conv) {
           <label class="sr" for="modelPick">Model</label>
           <select class="cmp-model" id="modelPick" title="Which AI answers first"></select>
           <button type="button" class="icon-btn" id="micBtn" aria-label="Dictate" title="Voice typing" aria-pressed="false">${icon("mic")}</button>
-          <button class="send" id="sendBtn" aria-label="Send message" title="Send">${icon("arrow_up")}</button>
+          <button class="send" id="sendBtn" aria-label="Send message" title="Send (Enter)">${icon("send")}</button>
         </div>
       </form>
       <div class="footer-note"><a href="#/files">Browse files</a> · <a href="#/memory">Saved memory</a> · ${BRAND_SHORT} can make mistakes. Risky actions always ask you first.</div>
@@ -1040,7 +1169,7 @@ function setBusy(b) {
   state.busy = b;
   const btn = $("#sendBtn"); if (!btn) return;
   btn.classList.toggle("stop", b);
-  btn.innerHTML = icon(b ? "stop" : "arrow_up");
+  btn.innerHTML = icon(b ? "stop" : "send");
   btn.setAttribute("aria-label", b ? "Stop" : "Send message");
   btn.title = b ? "Stop (Esc)" : "Send";
   btn.disabled = false;
@@ -1243,6 +1372,7 @@ async function streamLocalChat(conv, message, el, ctrl) {
   if (ctrl.cancelled) return;
   const finalText = meta?.text || text;
   finishBot(el, finalText, { ...(meta || {}), mode: "chat", tps: meta?.tps });
+  if (meta?.notice) toast(meta.notice, "warn", { copy: true });
   if (meta?.actions?.length) renderActions(el, meta.actions);
 }
 async function stopRun() {
@@ -1269,7 +1399,8 @@ const STUDIO_AGENT_PAGES=Object.freeze({
 });
 function page(title, lead, inner) {
   $("#pageTitle").textContent = title;
-  $("#view").innerHTML = `<div class="page"><div class="page-inner"><h2>${esc(title)}</h2><p class="lead">${lead}</p>${inner}</div></div>`;
+  const crumbs = `<nav class="crumbs" aria-label="Breadcrumb"><a href="#/new" data-crumb-home>${icon("back")}<span>Chat</span></a><span class="sep" aria-hidden="true">/</span><span aria-current="page">${esc(title)}</span></nav>`;
+  $("#view").innerHTML = `<div class="page"><div class="page-inner">${crumbs}<h2>${esc(title)}</h2><p class="lead">${lead}</p>${inner}</div></div>`;
   hydrateIcons($("#view"));
   $("#view").focus({ preventScroll: true });
   const host=$("#view .page-inner");
@@ -1282,7 +1413,8 @@ function page(title, lead, inner) {
 }
 const statusPill = (s) => `<span class="pill ${esc(s)}">${esc(String(s).replace("_", " "))}</span>`;
 // Small "Recommended" badge; the pick and its one-line why come from the provider registry (providers.py).
-const recPill = (p) => p && p.recommended ? `<span class="pill rec" title="${esc(p.recommended_why || "")}">Recommended</span>` : "";
+// The badge says why ("Best tested", "Best offline") so it never contradicts the Recommended setup card.
+const recPill = (p) => p && p.recommended ? `<span class="pill rec" title="${esc(p.recommended_why || "")}">${esc((String(p.recommended_why || "").split(":")[0] || "Recommended").slice(0, 24))}</span>` : "";
 const PAGES = {};
 
 // ---------------------------------------------------------------- hosted mode: usage meter, account, admin
@@ -1520,7 +1652,12 @@ PAGES.memory = async () => {
   };
   const load = async () => {
     const d = await api("/api/memory"); facts = d.facts; drawFacts();
-    $("#journal").innerHTML = d.journal.length ? d.journal.map((j) => `<div class="ev"><div class="when">${fmtTime(j.ts)} · ${esc(j.kind)}</div><div>${esc(j.text)}</div></div>`).join("") : '<p class="muted">No journal entries yet.</p>';
+    $("#journal").innerHTML = d.journal.length ? d.journal.map((j) => {
+      const { text, thinking } = splitThinking(j.text);
+      const long = text.length > 280;
+      const body = long ? `<div>${esc(text.slice(0, 260))}…</div><details><summary>Show all</summary><div>${esc(text)}</div></details>` : `<div>${esc(text || "(no text)")}</div>`;
+      return `<div class="ev"><div class="when">${fmtTime(j.ts)} · ${esc(j.kind)}</div>${body}${thinking ? `<details><summary>Model's thinking</summary><div class="think">${esc(thinking)}</div></details>` : ""}</div>`;
+    }).join("") : stateBox("empty", "No journal entries yet. What the assistant does appears here.", "history");
   };
   $("#factFilter").oninput = drawFacts;
   try {
@@ -1867,9 +2004,12 @@ PAGES.settings = async () => {
           <h3>Providers</h3>
           <p class="set-lead">Auto tries this list from the top and moves on when a provider errors.</p>
           <div class="set-block">
+            <div class="rec-card" id="recSetup"><h4>${icon("star")} Recommended setup</h4>
+              <ol><li><b>Offline AI</b> first: free, private, works with no internet.</li><li><b>Gemini</b>: the best free cloud model. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a></li><li><b>Groq</b>: the fastest free cloud model. <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a free key</a></li></ol>
+              <div class="row"><button type="button" class="btn sm primary" id="orderRecommended">${icon("check")} Use recommended order</button><span class="muted small">Paste keys below; they stay on this computer.</span></div></div>
             <h4 data-help="provider-order" title="Auto tries this list from the top and moves on when a provider errors.">Order</h4>
             <div id="orderList"></div>
-            <div class="row"><button type="button" class="btn primary sm" id="orderSave">Save order</button><button type="button" class="btn sm" id="orderReset">Use the recommended order</button></div>
+            <div class="row"><button type="button" class="btn primary sm" id="orderSave">Save order</button><button type="button" class="btn sm" id="orderReset">Reset to default order</button></div>
           </div>
           <div class="set-block">
             <h4 data-help="provider-keys" title="Used until you close this window. Not written to disk.">Keys for this tab</h4>
@@ -1992,14 +2132,42 @@ PAGES.settings = async () => {
   order = [...order.filter((x) => all.includes(x)), ...all.filter((x) => !order.includes(x))];
   const drawOrder = () => {
     $("#orderList").innerHTML = order.map((id, i) => { const p = st.providers.find((x) => x.id === id);
+      const testable = p.configured || p.id === "local";
       return `<div class="order-item"><span class="n">${i + 1}</span><span class="nm">${esc(p.label)} ${recPill(p)} ${p.configured ? "" : '<span class="muted">(no key)</span>'}</span>
+        ${testable ? `<button class="btn sm" data-ptest="${esc(p.id)}" title="Send one tiny request to ${esc(p.label)}">Test</button>` : ""}
         <button class="icon-btn sm" data-u="${i}" aria-label="Move ${esc(p.label)} up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-btn sm" data-d="${i}" aria-label="Move ${esc(p.label)} down" ${i === order.length - 1 ? "disabled" : ""}>${icon("down")}</button></div>`; }).join("");
     $$("#orderList [data-u]").forEach((b) => b.onclick = () => { const i = +b.dataset.u; [order[i - 1], order[i]] = [order[i], order[i - 1]]; drawOrder(); });
     $$("#orderList [data-d]").forEach((b) => b.onclick = () => { const i = +b.dataset.d; [order[i + 1], order[i]] = [order[i], order[i + 1]]; drawOrder(); });
+    $$("#orderList [data-ptest]").forEach((b) => b.onclick = () => testProvider(b));
+  };
+  const testProvider = async (b) => {
+    const id = b.dataset.ptest; const label = b.textContent; b.disabled = true; b.textContent = "Testing…";
+    try {
+      if (id === "local") {
+        const loc = await api("/api/local");
+        const model = loc.gguf?.selected;
+        if (!model) throw new Error("No offline model is chosen yet. Pick one in Settings > Offline AI.");
+        const t = await api("/api/local/test", { model, engine: "gguf" });
+        toast(t.ok ? `Offline AI answered in ${t.seconds ?? "?"} s${t.backend ? ` (${t.backend})` : ""}: "${t.reply}"` : "The offline model did not answer.", t.ok ? "" : "bad", { copy: true });
+        if (t.note) toast(t.note, "warn", { copy: true });
+      } else {
+        const rep = await api("/api/doctor", { keys: keys(), only: id });
+        const p = rep.providers?.[0];
+        if (!p) throw new Error("No key for this provider yet. Paste one below.");
+        const ok = p.working?.length;
+        toast(ok ? `${p.label} works: ${p.working.join(", ")}` : `${p.label}: ${p.key_ok === false ? "key rejected" : "no model answered"}. ${rep.hints?.[0] || ""}`, ok ? "" : "bad", { copy: true });
+      }
+    } catch (err) { toast(err.message, "bad", { copy: true }); }
+    finally { b.disabled = false; b.textContent = label; }
   };
   drawOrder();
   $("#orderSave").onclick = async () => { if (await saveSetting({ provider_order: order })) toast("Provider order saved"); };
-  $("#orderReset").onclick = async () => { if (await saveSetting({ provider_order: [] })) { toast("Using the recommended order"); PAGES.settings(); } };
+  $("#orderRecommended").onclick = async () => {
+    const pref = ["local", "gemini", "groq"].filter((x) => all.includes(x));
+    const next = [...pref, ...order.filter((x) => !pref.includes(x))];
+    if (await saveSetting({ provider_order: next })) { order.splice(0, order.length, ...next); drawOrder(); toast("Recommended order saved: Offline AI, then Gemini, then Groq"); }
+  };
+  $("#orderReset").onclick = async () => { if (await saveSetting({ provider_order: [] })) { toast("Back to the default order"); PAGES.settings(); } };
   const STATE_LABEL = { ok: "answers", busy: "rate-limited (works)", missing: "404 not available", key: "key rejected", error: "error" };
   if ($("#doctorRun")) $("#doctorRun").onclick = async (e) => {
     const btn = e.currentTarget, out = $("#doctorOut"); btn.disabled = true; out.innerHTML = '<span class="muted">Testing… (one tiny request per model)</span>';
@@ -2049,18 +2217,23 @@ PAGES.settings = async () => {
     const pulling = job?.state === "downloading";
     const error = job?.state === "error" ? job.error : "";
     const active = g.selected === m.id;
-    const recommended = g.best === m.id ? '<span class="pill on">Recommended for this PC</span>' : "";
+    const where = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) ? "this computer" : "this server";
+    const recommended = g.best === m.id ? `<span class="pill best">${icon("star")} Best for ${where}</span>` : "";
+    const inUse = active ? `<span class="pill in-use">${icon("check")} In use</span>` : "";
     const blocked = !m.can_run ? '<span class="pill bad">Won\'t fit</span>' : "";
     let action = "";
     if (!m.installed && !m.can_download) action = `<span class="muted small">${m.downloadable ? "Too big for this computer" : "Not downloaded here"}</span>`;
     else if (m.installed) {
-      action = `<button type="button" class="btn sm ${active ? "" : "primary"}" data-gguf-use="${esc(m.id)}" ${!m.can_run || active ? "disabled" : ""}>${active ? "In use" : "Use"}</button>
+      // The model in use is marked on its row ("In use" badge + accent border). "Use" is a plain button on the
+      // others: it used to be the bright primary button, which looked like the selected model (5.6.2-beta.1 report).
+      action = `${active ? "" : `<button type="button" class="btn sm" data-gguf-use="${esc(m.id)}" ${!m.can_run ? "disabled" : ""}>Use</button>`}
         <button type="button" class="btn sm" data-gguf-test="${esc(m.id)}" ${m.can_run ? "" : "disabled"}>Test</button>
         <button type="button" class="btn sm" data-gguf-del="${esc(m.id)}">Delete</button>`;
     } else if (pulling) action = `<span class="muted" aria-live="polite">Downloading ${job.percent || 0}%</span>`;
     else action = `<button type="button" class="btn sm" data-gguf-pull="${esc(m.id)}" ${m.can_download ? "" : "disabled"}>Download ${m.download_gb || "?"} GB</button>`;
     const needs = m.min_ram_gb ? `${m.download_gb || "?"} GB disk · about ${m.min_ram_gb} GB memory` : `${m.download_gb || "?"} GB disk`;
-    return `<div class="model-row"><div><b>${esc(m.label)}</b> ${recommended} ${blocked}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(m.reason || m.note || "")}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
+    const fit = m.fit_note ? `<div class="fit${g.best === m.id ? " best" : ""}">${esc(m.fit_note)}</div>` : "";
+    return `<div class="model-row${active ? " in-use" : ""}" ${active ? 'aria-current="true"' : ""}><div><b>${esc(m.label)}</b> ${inUse} ${recommended} ${blocked}${fit}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(m.reason || m.note || "")}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
   };
   const grouped = families.map((family) => `<h4 class="model-family">${esc(family)}</h4>` + (g.models || []).filter((m) => m.family === family).map(row).join("")).join("");
   const custom = (g.custom || []).map(row).join("");
@@ -2069,10 +2242,11 @@ PAGES.settings = async () => {
   box.innerHTML = `
     <div class="ai-status" data-state="${stateName}">
       <span class="ai-dot" aria-hidden="true"></span>
-      <div><b>Built-in engine: ${stateLabel}</b><div class="muted small">${esc(g.why || "")}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for this PC: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}${g.tune.gpu_layers ? ", GPU offload" : ", CPU"}.</div>` : ""}</div>
+      <div><b>Built-in engine: ${stateLabel}</b><div class="muted small">${esc(g.why || "")}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for this PC: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}, ${esc(runtime.backend || (g.tune.gpu_layers ? "GPU offload after the GPU engine downloads" : "CPU only"))}.</div>` : ""}${runtime.load?.state === "loading" ? `<div class="small">Loading ${esc(runtime.load.model || "model")}… ${esc(String(runtime.load.percent || 0))}% (${esc(runtime.load.attempt || "")})</div><div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(runtime.load.percent || 0))}"><span style="width:${Number(runtime.load.percent) || 0}%"></span></div>` : ""}${runtime.load?.note ? `<div class="small warn-text">${esc(runtime.load.note)}</div>` : ""}</div>
       <div class="ai-status-act"><button type="button" class="btn sm" id="offlineCheck">Refresh</button></div>
     </div>
     ${runtime.message ? `<p class="small">${esc(runtime.message)}</p>` : ""}
+    ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
     <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet. Full Kimi K2 is listed only to show why it does not fit a normal PC.</p>
     ${grouped || '<p class="muted small">No models to show.</p>'}
     ${custom ? `<h4 class="model-family">Imported</h4>${custom}` : ""}
@@ -2086,7 +2260,12 @@ PAGES.settings = async () => {
       <p class="muted small">${o.running ? "Ollama is running." : o.installed ? "Ollama is installed but not running." : "Ollama is not installed, and it does not need to be."} ${esc(d.model && d.ollama_enabled ? "In use: " + d.model : "")}</p>
       <div class="row">${o.installed && !o.running ? '<button type="button" class="btn sm" id="localStart">Start Ollama</button>' : ""}${d.ollama_enabled ? '<button type="button" class="btn sm" id="offlineOff">Stop using the Ollama model</button>' : ""}</div>
     </details>`;
-  $("#offlineCheck").onclick = drawOffline;
+  $("#ggufLegacy")?.addEventListener("click", async () => {
+    if (!(await confirmDialog(`Delete the old AutoMoto copies (${g.legacy_duplicates.gb} GB)? Your models in the Mewlith folder stay.`, { ok: "Delete old copies" }))) return;
+    try { const r = await api("/api/local/gguf/cleanup-legacy", { confirm: true }); toast(`Freed ${r.freed_gb} GB`); drawOffline(); }
+    catch (err) { toast(err.message, "bad"); }
+  });
+  $("#offlineCheck").onclick = async () => { try { await api("/api/local?fresh=1"); } catch { /* drawOffline shows the error */ } drawOffline(); };
   const setGguF = async (id) => {
     try {
       await api("/api/local/gguf/use", { id });
@@ -2100,7 +2279,8 @@ PAGES.settings = async () => {
     b.disabled = true; const label = b.textContent; b.textContent = "Testing…";
     try {
       const test = await api("/api/local/test", { model: b.dataset.ggufTest, engine: "gguf" });
-      toast(test.ok ? `${test.model} answered in ${test.seconds ?? "?"} s` : "The model did not answer", test.ok ? "" : "bad");
+      toast(test.ok ? `${test.model} answered in ${test.seconds ?? "?"} s${test.backend ? ` (${test.backend})` : ""}` : "The model did not answer", test.ok ? "" : "bad");
+      if (test.note) toast(test.note, "warn", { copy: true });
     } catch (err) { toast(err.message, "bad"); }
     finally { b.disabled = false; b.textContent = label; }
   });

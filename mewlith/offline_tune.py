@@ -91,25 +91,72 @@ def tune(hw: dict[str, Any] | None) -> dict[str, Any]:
     }
 
 
-def command_flags(spec: dict[str, Any], *, context: int | None = None) -> list[str]:
-    """llama-server flags. ``context`` overrides the tuned window when the caller already chose one."""
+def command_flags(spec: dict[str, Any], *, context: int | None = None,
+                  supported: frozenset[str] | set[str] | None = None) -> list[str]:
+    """llama-server flags. ``context`` overrides the tuned window when the caller already chose one.
+
+    ``supported`` is the set of option names the actual ``llama-server --help`` printed (see
+    ``gguf_runtime.supported_flags``). llama.cpp renames options between builds: b12360 removed
+    ``--mmap`` / ``--no-mmap`` in favour of ``--load-mode`` and the server then refuses to start
+    ("error: invalid argument: --mmap"), which the app reported as "stopped while loading the model".
+    When ``supported`` is ``None`` (help could not be read) the syntax of the pinned build is used.
+    """
     ctx = int(context if context is not None else spec["context"])
+    sup = supported
+    def has(*names: str) -> bool:
+        return sup is None or any(n in sup for n in names)
+
     flags = [
         "-c", str(ctx),
         "-t", str(int(spec["threads"])),
         "-b", str(int(spec["batch"])),
         "-ub", str(int(spec["ubatch"])),
-        "--mmap" if spec.get("mmap", True) else "--no-mmap",
     ]
-    if spec.get("flash_attn"):
-        flags.extend(["-fa", "on"])
+    mmap = spec.get("mmap", True)
+    if sup is None or "--load-mode" in sup:
+        flags.extend(["-lm", "mmap" if mmap else "none"])
+    elif mmap and "--mmap" in sup:
+        flags.append("--mmap")
+    elif not mmap and "--no-mmap" in sup:
+        flags.append("--no-mmap")
+    fa = bool(spec.get("flash_attn"))
+    if has("--flash-attn"):
+        flags.extend(["-fa", "on" if fa else "off"])
     kv = str(spec.get("kv_type") or "f16")
-    if kv != "f16":
+    if kv != "f16" and has("--cache-type-k"):
         flags.extend(["-ctk", kv, "-ctv", kv])
     layers = int(spec.get("gpu_layers") or 0)
-    if layers:
+    if has("--n-gpu-layers", "--gpu-layers"):
+        # say 0 explicitly: newer builds default to "auto" offload, which a CPU-only retry must not use
         flags.extend(["-ngl", str(layers)])
+    slots = int(spec.get("parallel") or 1)
+    if has("--parallel"):
+        # one chat at a time on a desktop: 4 slots x the context would multiply the KV-cache memory
+        flags.extend(["-np", str(slots)])
     return flags
+
+
+def safe_spec(spec: dict[str, Any]) -> dict[str, Any]:
+    """The settings most likely to load anywhere: CPU only, no flash attention, f16 KV, smaller window."""
+    safe = dict(spec)
+    safe.update({"gpu_layers": 0, "flash_attn": False, "kv_type": "f16",
+                 "context": min(int(spec.get("context") or 4096), 4096),
+                 "batch": min(int(spec.get("batch") or 256), 256),
+                 "ubatch": min(int(spec.get("ubatch") or 128), 128),
+                 "mmap": True, "parallel": 1})
+    return safe
+
+
+def backend_label(binary_name: str, spec: dict[str, Any]) -> str:
+    """What the engine really uses, for the Settings line: never claim GPU offload on a CPU build."""
+    if int(spec.get("gpu_layers") or 0) and offload_with_binary(binary_name, spec):
+        name = (binary_name or "").lower()
+        for tag, label in (("cuda", "GPU offload (CUDA)"), ("vulkan", "GPU offload (Vulkan)"),
+                           ("metal", "GPU offload (Metal)")):
+            if tag in name:
+                return label
+        return "GPU offload (Metal)" if spec.get("backend") == "metal" else "GPU offload"
+    return "CPU only"
 
 
 def offload_with_binary(binary_name: str, spec: dict[str, Any]) -> bool:
@@ -128,6 +175,9 @@ def choose_asset_key(platform: str, machine: str, spec: dict[str, Any],
     order: list[tuple] = []
     if backend in {"cuda", "vulkan", "metal", "cpu-avx512", "cpu-avx2"}:
         order.append((platform, machine, backend))
+    if backend == "cuda":
+        # Vulkan needs only the graphics driver (no CUDA runtime download) and runs on NVIDIA RTX 50 too
+        order.append((platform, machine, "vulkan"))
     if isa == "avx512":
         order.append((platform, machine, "cpu-avx512"))
     if isa in {"avx512", "avx2"}:
