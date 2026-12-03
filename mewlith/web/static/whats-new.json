@@ -3,6 +3,19 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
+      "version": "unreleased",
+      "title": "What's new",
+      "cards": [
+        {
+          "id": "touch-the-orb",
+          "icon": "touch",
+          "title": "Touch the orb",
+          "body": "The orb in the chat now moves when you touch it: press and the particles drift toward your finger, let go and they spring back, and a quick tap sends a ripple. It also shakes a little with your voice.",
+          "why": "You can see Mewlith listening or reading aloud. Prefer calm? Turn it off in Settings, under Appearance."
+        }
+      ]
+    },
+    {
       "version": "5.6.2-beta.1",
       "title": "What's new in Mewlith 5.6.2 Beta 1",
       "cards": [

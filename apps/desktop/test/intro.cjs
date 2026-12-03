@@ -163,6 +163,16 @@ const step = (s) => console.log(`intro: ${s}`);
   await delay(600);
   if (hasGl) assert.equal(await page3.evaluate(() => window.__mewlithIntro.mode), '3d', '3D scene must start when WebGL exists');
   else console.log('intro: WebGL not available in this browser; 3D path not exercised');
+  // The particles follow the sting: an analyser taps the master gain (it needs the browser to allow audio).
+  const audio = await page3.evaluate(async () => {
+    const snd = window.__mewlithIntro.sound;
+    if (!snd.scheduled) return { scheduled: false };
+    let peak = 0;
+    for (let i = 0; i < 40 && peak === 0; i++) { peak = Math.max(0, ...snd.freq()); await new Promise((r) => setTimeout(r, 100)); }
+    return { scheduled: true, bins: snd.freq().length, peak };
+  });
+  if (audio.scheduled) { assert.equal(audio.bins, 256, 'frequency bins from the analyser'); assert.ok(audio.peak > 0, 'the sting reaches the analyser'); }
+  else console.log('intro: the browser blocked audio here; sting analyser not exercised');
   await page3.keyboard.press('Escape');
   await page3.close();
   step(`3D scene ${hasGl ? 'ran' : 'skipped (no WebGL)'}`);

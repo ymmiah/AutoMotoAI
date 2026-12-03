@@ -44,6 +44,10 @@ C = brand.COLORS
 NAME, PUB = brand.DEFAULT_NAME, brand.PUBLISHER
 
 
+# The getting-started guide is published with the docs site (GitHub Pages), not on the website.
+START_GUIDE_URL = "https://ymmiah.github.io/AutoMotoAI/START.html"
+
+
 def _home(path: str = "") -> str:
     """brand.HOMEPAGE plus a page path (HOMEPAGE has no trailing slash now)."""
     return brand.HOMEPAGE.rstrip("/") + "/" + path
@@ -289,7 +293,7 @@ VIAddVersionKey "Comments" "{q(brand.TAGLINE)}"
 !define MUI_FINISHPAGE_TITLE "{q(NAME)} is ready"
 !define MUI_FINISHPAGE_TEXT "{finish}"
 !define MUI_FINISHPAGE_LINK "Getting started guide"
-!define MUI_FINISHPAGE_LINK_LOCATION "{_home('START.html')}"
+!define MUI_FINISHPAGE_LINK_LOCATION "{START_GUIDE_URL}"
 !define MUI_FINISHPAGE_LINK_COLOR "8B5CF6"
 
 !macro NSIS_HOOK_POSTINSTALL

@@ -9,7 +9,7 @@
 //
 // SPDX-License-Identifier: AGPL-3.0-only (commercial licence available; see COMMERCIAL-LICENSE.md)
 
-import { AGENT_RGB, AGENT_CSS, GLSL_COMMON, GLOW_FS, glowContext, program, attribute, glowBlend, disposeGl,
+import { AGENT_RGB, AGENT_CSS, GLSL_COMMON, glslSound, glslTouch, GLOW_FS, glowContext, program, attribute, glowBlend, disposeGl,
   spherePoint, torusPoint, mat4Persp, mat4LookAt } from "./particles.js";
 
 const VER = document.querySelector('meta[name="mewlith-version"]')?.content || "";
@@ -24,7 +24,9 @@ let compact = null;      // { el, view }
 let stage = null;        // { el, view, stop }
 let live = null;         // polite live region
 let raf = 0, lastDraw = NaN, t0 = performance.now();
-const anim = { level: 0, swirl: 0, a: 1, m: 0, phaseA: 0, phaseS: 0, pulse: -10, last: NaN };
+const anim = { level: 0, swirl: 0, a: 1, m: 0, phaseA: 0, phaseS: 0, pulse: -10, last: NaN, bass: 0, mid: 0, high: 0 };
+const bandsNow = { level: 0, bass: 0, mid: 0, high: 0 };
+let T = null;            // touch-logic.js
 let mic = null;          // { ctx, analyser, stream, bytes }
 let stopFns = { listen: null, speak: null };
 
@@ -48,9 +50,11 @@ function init() {
   if (!ready) {
     ready = Promise.all([
       window.MewlithOrbLogic ? Promise.resolve() : loadScript(`/static/orb-logic.js?v=${q(VER)}`),
+      window.MewlithTouchLogic ? Promise.resolve() : loadScript(`/static/touch-logic.js?v=${q(VER)}`),
       loadCss(),
     ]).then(() => {
       L = window.MewlithOrbLogic;
+      T = window.MewlithTouchLogic;
       model = L.initial();
       document.addEventListener("visibilitychange", () => { if (document.hidden) pause(); else kick(); });
       addEventListener("resize", placeStage);
@@ -204,6 +208,12 @@ function step(dt) {
   if (voice === "listening" && mic?.analyser) { mic.analyser.getByteTimeDomainData(mic.bytes); target = L.levelFromBytes(mic.bytes); }
   else if (voice) target = L.synthLevel(t, anim.pulse) * (voice === "listening" ? 0.8 : 1);
   anim.level = L.smooth(anim.level, target, dt);
+  // Bass, mids and highs for the vibration: measured from the mic when we have it, else shaped from the level.
+  let tb = { level: 0, bass: 0, mid: 0, high: 0 };
+  if (voice === "listening" && mic?.analyser) { mic.analyser.getByteFrequencyData(mic.freq); tb = T.bandsFromBytes(mic.freq); }
+  else if (voice) tb = T.synthBands(target, t, anim.pulse);
+  T.easeBands(bandsNow, tb, dt);
+  anim.bass = bandsNow.bass; anim.mid = bandsNow.mid; anim.high = bandsNow.high;
   anim.swirl = L.smooth(anim.swirl, model.running ? 1 : 0, dt * 0.5);
   const hasM = v.agents.includes("mew"), hasA = v.agents.includes("automoto") || !hasM;
   anim.a = L.smooth(anim.a, hasA ? 1 : 0, dt * 0.6);
@@ -233,7 +243,7 @@ async function startMic() {
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 512; analyser.smoothingTimeConstant = 0.5;
     ctx.createMediaStreamSource(stream).connect(analyser);
-    Object.assign(token, { ctx, analyser, stream, bytes: new Uint8Array(analyser.fftSize) });
+    Object.assign(token, { ctx, analyser, stream, bytes: new Uint8Array(analyser.fftSize), freq: new Uint8Array(analyser.frequencyBinCount) });
   } catch { if (mic === token) mic = null; }
 }
 function stopMic() {
@@ -252,28 +262,100 @@ function makeView(canvas, kind) {
   const frames = [];
   let judged = false;
   canvas.dataset.mode = m;
+  // Touch: the same gravity pull, spring back and tap pulse as the website's orb (not under reduced motion).
+  const touch = m === "reduced" ? null : makeTouch(canvas);
   canvas.addEventListener("webglcontextlost", (e) => { e.preventDefault(); scene?.dispose(); scene = null; view.mode = "2d"; canvas.dataset.mode = "2d"; });
   const view = {
-    canvas, mode: m,
+    canvas, mode: m, touch,
     draw(a, frameMs) {
+      if (touch) touch.step(Math.min(0.05, (frameMs || 33) / 1000));
       if (view.mode === "3d" && scene) {
-        scene.render(a);
+        scene.render(a, touch);
         // Judge the first 24 frames once: too slow, and this view drops to the 2D orb.
         if (!judged && frameMs > 0) frames.push(frameMs);
         if (!judged && frames.length >= 24) {
           judged = true;
           if (param() !== "force-3d" && L.fpsTooLow(frames)) { scene.dispose(); scene = null; view.mode = "2d"; canvas.dataset.mode = "2d"; }
         }
-      } else flat.render(a);
+      } else flat.render(a, touch);
     },
     drawStill() {
       const ag = L.views(model).agents, hasM = ag.includes("mew"), hasA = ag.includes("automoto") || !hasM;
       flat.render({ level: 0, swirl: 0, a: hasA ? 1 : 0, m: hasM ? 1 : 0, phaseA: 0.6, phaseS: 0, t: 0 });
     },
-    dispose() { scene?.dispose(); scene = null; },
+    dispose() { scene?.dispose(); scene = null; touch?.dispose(); },
   };
   if (m === "reduced") requestAnimationFrame(() => view.drawStill());
   return view;
+}
+
+
+// ---------------------------------------------------------------- touch (pointer + finger)
+// Press or touch and the particles gravitate toward the pointer; let go and they spring
+// back. A quick tap sends a ring pulse (and a short buzz on a touch screen that has one).
+// The state is a few numbers read by the shader (3D) or the 2D drawing; nothing here
+// allocates per frame. Page scrolling still works on touch (touch-action).
+function makeTouch(canvas) {
+  const st = { on: false, id: null, x: 0, y: 0, px: 0, py: 0, spring: { k: 0, v: 0 }, waves: [], down: 0, moved: 0, kind: "mouse", lastBuzz: -1e9 };
+  const waveU = new Float32Array(T.TUNING.maxWaves * 3).fill(-1);
+  const clip = (e) => {
+    const r = canvas.getBoundingClientRect();
+    const w = Math.max(1, r.width), h = Math.max(1, r.height);
+    return [((e.clientX - r.left) / w) * 2 - 1, 1 - ((e.clientY - r.top) / h) * 2, e.clientX - r.left, e.clientY - r.top];
+  };
+  const press = (e) => {
+    if (st.on || (e.pointerType === "mouse" && e.button !== 0)) return;
+    const [x, y, px, py] = clip(e);
+    Object.assign(st, { on: true, id: e.pointerId, x, y, px, py, down: performance.now(), moved: 0, kind: e.pointerType || "mouse" });
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* not supported */ }
+    canvas.classList.add("is-touched");
+    e.preventDefault();
+  };
+  const move = (e) => {
+    if (!st.on || e.pointerId !== st.id) return;
+    const [x, y, px, py] = clip(e);
+    st.moved += Math.hypot(px - st.px, py - st.py);
+    Object.assign(st, { x, y, px, py });
+  };
+  const release = (e, cancelled) => {
+    if (!st.on || e.pointerId !== st.id) return;
+    st.on = false; canvas.classList.remove("is-touched");
+    try { canvas.releasePointerCapture(e.pointerId); } catch { /* already released */ }
+    if (!cancelled && T.isTap(st.down, performance.now(), st.moved)) {
+      if (st.waves.length >= T.TUNING.maxWaves) st.waves.shift();
+      st.waves.push({ x: st.x, y: st.y, px: st.px, py: st.py, age: 0 });
+      anim.pulse = now();
+      const t = performance.now();
+      if ((st.kind === "touch" || st.kind === "pen") && navigator.vibrate && t - st.lastBuzz > T.TUNING.buzzGapMs) {
+        st.lastBuzz = t;
+        try { navigator.vibrate(T.TUNING.buzzMs); } catch { /* not allowed */ }
+      }
+    }
+  };
+  const onUp = (e) => release(e, false), onCancel = (e) => release(e, true);
+  canvas.addEventListener("pointerdown", press);
+  canvas.addEventListener("pointermove", move);
+  canvas.addEventListener("pointerup", onUp);
+  canvas.addEventListener("pointercancel", onCancel);
+  canvas.addEventListener("lostpointercapture", onCancel);
+  canvas.classList.add("orb-live");
+  return {
+    state: st,
+    /** Advance the finger spring and the tap rings. */
+    step(dt) {
+      T.stepSpring(st.spring, st.on ? 1 : 0, dt);
+      for (let i = st.waves.length - 1; i >= 0; i--) { st.waves[i].age += dt; if (st.waves[i].age >= T.TUNING.waveLife) st.waves.splice(i, 1); }
+      waveU.fill(-1);
+      st.waves.forEach((w, i) => { waveU[i * 3] = w.x; waveU[i * 3 + 1] = w.y; waveU[i * 3 + 2] = w.age; });
+    },
+    get uniforms() { return { ptr: [st.x, st.y], pull: st.spring.k, waves: waveU }; },
+    dispose() {
+      canvas.removeEventListener("pointerdown", press); canvas.removeEventListener("pointermove", move);
+      canvas.removeEventListener("pointerup", onUp); canvas.removeEventListener("pointercancel", onCancel);
+      canvas.removeEventListener("lostpointercapture", onCancel);
+      canvas.classList.remove("orb-live", "is-touched");
+    },
+  };
 }
 
 function sizeCanvas(canvas, ctxScale) {
@@ -284,14 +366,17 @@ function sizeCanvas(canvas, ctxScale) {
 }
 
 // -------------------------------------------------------------- the 3D orb
-const VS = `
+const NO_WAVES = new Float32Array(9).fill(-1);
+const vertexShader = () => `
 attribute vec3 aForm; attribute vec3 aNorm; attribute vec4 aRand; attribute float aKind;
 uniform mat4 uProj; uniform mat4 uView; uniform float uPx;
 uniform float uT; uniform float uLevel; uniform float uSwirl; uniform float uA; uniform float uM;
 uniform float uPhaseA; uniform float uPhaseS;
-uniform vec3 uColA; uniform vec3 uColM;
+uniform vec3 uColA; uniform vec3 uColM; uniform float uR;
 varying vec3 vCol; varying float vAlpha; varying float vShard;
 ${GLSL_COMMON}
+${glslSound(T.TUNING)}
+${glslTouch(T.TUNING)}
 void main(){
   float r = aRand.x;
   float isM = step(.5, aKind);
@@ -304,6 +389,7 @@ void main(){
   // Voice: a ripple that pushes the surface out with the level.
   float wob = sin(dot(n, vec3(3.1, 2.3, 1.7)) * 2.6 + uT * 7. + r * 6.283) * .5 + .5;
   f += n * uLevel * (.07 + .2 * wob);
+  f *= vibe(uT, r);     // and a fast shake with the sound's mids and highs
   // Work: a gentle spiral lift.
   f.y += sin(ang * 2. + r * 12.) * .035 * uSwirl;
   mat3 rot = isM > .5 ? rotY(sin(uT * .6) * .35) * rotX(1.15) * rotY(ang) : rotY(ang) * rotX(.45);
@@ -320,13 +406,16 @@ void main(){
   vCol = col * 1.25; vAlpha = vis * (.8 + .2 * aRand.y); vShard = 0.;
   vec4 mv = uView * vec4(p, 1.);
   gl_Position = uProj * mv;
+  // Touch and bass move the particle on screen: gravity toward the finger, tap rings, thump.
+  vec2 ndc = gl_Position.xy / gl_Position.w;
+  gl_Position.xy += (touchOffset(ndc, uR) + thump(ndc, uR, r, uT)) * gl_Position.w;
   gl_PointSize = uPx * (1.6 + aRand.w * 1.5) / max(-mv.z, .3) * step(.01, vis);
 }`;
 
 function makeScene(canvas, kind, strict) {
   const gl = glowContext(canvas, strict);
   if (!gl) return null;
-  const prog = program(gl, VS, GLOW_FS);
+  const prog = program(gl, vertexShader(), GLOW_FS);
   const big = kind === "stage";
   const N = big ? 1600 : 300;
   const form = new Float32Array(N * 3), norm = new Float32Array(N * 3), rnd = new Float32Array(N * 4), kd = new Float32Array(N);
@@ -344,9 +433,11 @@ function makeScene(canvas, kind, strict) {
   const U = (name) => gl.getUniformLocation(prog, name);
   gl.uniform3fv(U("uColA"), AGENT_RGB.automoto); gl.uniform3fv(U("uColM"), AGENT_RGB.mew);
   glowBlend(gl);
-  gl.uniformMatrix4fv(U("uView"), false, mat4LookAt([0, 0.08, big ? 2.15 : 1.75], [0, 0, 0]));
+  const eyeZ = big ? 2.15 : 1.75;
+  gl.uniformMatrix4fv(U("uView"), false, mat4LookAt([0, 0.08, eyeZ], [0, 0, 0]));
+  gl.uniform1f(U("uR"), T.clipRadius(eyeZ, 0.9));
   return {
-    render(a) {
+    render(a, touch) {
       const [w, h] = sizeCanvas(canvas);
       gl.viewport(0, 0, w, h);
       gl.uniformMatrix4fv(U("uProj"), false, mat4Persp(0.9, w / Math.max(h, 1), 0.05, 20));
@@ -354,6 +445,10 @@ function makeScene(canvas, kind, strict) {
       gl.uniform1f(U("uT"), a.t || 0); gl.uniform1f(U("uLevel"), a.level); gl.uniform1f(U("uSwirl"), a.swirl);
       gl.uniform1f(U("uA"), a.a); gl.uniform1f(U("uM"), a.m);
       gl.uniform1f(U("uPhaseA"), a.phaseA); gl.uniform1f(U("uPhaseS"), a.phaseS);
+      gl.uniform1f(U("uBass"), a.bass || 0); gl.uniform1f(U("uMid"), a.mid || 0); gl.uniform1f(U("uHigh"), a.high || 0);
+      const tu = touch ? touch.uniforms : null;
+      gl.uniform2f(U("uPtr"), tu ? tu.ptr[0] : 0, tu ? tu.ptr[1] : 0); gl.uniform1f(U("uPull"), tu ? tu.pull : 0);
+      gl.uniform3fv(U("uWaves"), tu ? tu.waves : NO_WAVES);
       gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
       gl.drawArrays(gl.POINTS, 0, N);
     },
@@ -367,11 +462,27 @@ function makeScene(canvas, kind, strict) {
 function makeFlat(canvas, kind) {
   let g = null;
   return {
-    render(a) {
+    render(a, touch) {
       if (!g) { try { g = canvas.getContext("2d"); } catch { g = null; } if (!g) return; }
       const [w, h] = sizeCanvas(canvas);
-      const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.2 * (1 + a.level * 0.28);
+      let cx = w / 2, cy = h / 2;
+      // Sound: the disc swells with the level and shakes with the mids and highs.
+      const R = Math.min(w, h) * 0.2 * (1 + a.level * 0.28 + (a.bass || 0) * 0.1) * (T ? T.vibration(a.t || 0, 0.5, a.mid || 0, a.high || 0) : 1);
       g.clearRect(0, 0, w, h);
+      // Touch: the whole orb leans toward the finger and springs back; a tap sends a ring.
+      if (touch && T) {
+        const s = touch.state, sc = w / Math.max(1, canvas.clientWidth), ref = R * 2.2;
+        const [ox, oy] = T.pullOffset(s.px * sc - cx, s.py * sc - cy, ref, s.spring.k);
+        cx += ox; cy += oy;
+        if (s.waves.length) {
+          g.save(); g.lineWidth = Math.max(1.5, R * 0.1); g.strokeStyle = "#c4b5fd";
+          for (const wv of s.waves) {
+            g.globalAlpha = Math.max(0, (T.TUNING.waveLife - wv.age) / T.TUNING.waveLife) * 0.55;
+            g.beginPath(); g.arc(wv.px * sc, wv.py * sc, Math.max(1, wv.age * ref * T.TUNING.waveSpeed * 0.5), 0, Math.PI * 2); g.stroke();
+          }
+          g.restore();
+        }
+      }
       g.globalCompositeOperation = "lighter";
       const both = a.a * a.m;
       if (a.a > 0.01) {
@@ -416,4 +527,6 @@ window.__mewlithOrb = {
   get level() { return anim.level; },
   get mic() { return mic?.analyser ? "analyser" : "events"; },
   get running() { return !!raf; },
+  get touch() { const t = stage?.view.touch || compact?.view.touch; return t ? { on: t.state.on, pull: t.state.spring.k, waves: t.state.waves.length } : null; },
+  get bands() { return { ...bandsNow }; },
 };
