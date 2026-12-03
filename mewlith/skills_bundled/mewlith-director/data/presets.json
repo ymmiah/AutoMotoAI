@@ -1,0 +1,36 @@
+{
+  "checked": "2026-12-03",
+  "note": "Loudness standards for broadcast are official. Platform loudness and aspect values are conventions, not guaranteed specs: platforms change them without notice, so confirm on the platform's own upload help page before a paid or client delivery. Source tags: official = published standard/spec; reported = widely reported, not published by the platform; assumed = a safe default chosen here, no public spec found.",
+  "loudness": {
+    "social":    {"label": "Online video default", "lufs": -14.0, "tp": -1.0, "lra": 11.0, "source": "assumed",
+                  "note": "Common safe target for online platforms. Platforms mostly turn loud audio down rather than up, so this is a default, not a requirement."},
+    "podcast":   {"label": "Speech / podcast", "lufs": -16.0, "tp": -1.5, "lra": 11.0, "source": "assumed",
+                  "note": "Common spoken-word target."},
+    "ebu_r128":  {"label": "EBU R128 (Europe and many other broadcasters)", "lufs": -23.0, "tp": -1.0, "lra": 15.0, "source": "official",
+                  "note": "-23 LUFS programme loudness (+/-0.5 LU), max true peak -1 dBTP. Source: EBU R128 / Tech 3341."},
+    "atsc_a85":  {"label": "ATSC A/85 (US and other ATSC countries)", "lufs": -24.0, "tp": -2.0, "lra": 15.0, "source": "official",
+                  "note": "-24 LKFS dialogue-gated target (+/-2 dB), true peak -2 dBTP. ffmpeg measures with the EBU gate, so the number is close but not the same method."},
+    "arib_tr_b32": {"label": "ARIB TR-B32 (Japan broadcast)", "lufs": -24.0, "tp": -1.0, "lra": 15.0, "source": "official",
+                  "note": "-24 LKFS (+/-1 dB), true peak -1 dBTP."}
+  },
+  "loudness_aliases": {"broadcast": "ebu_r128", "ebu": "ebu_r128", "atsc": "atsc_a85", "arib": "arib_tr_b32"},
+  "platforms": {
+    "youtube":   {"name": "YouTube", "aspect": "16:9", "also": ["9:16"], "loudness": "social", "loudness_source": "reported",
+                  "notes": "Shorts are vertical 9:16. YouTube reports normalising to about -14 LUFS but does not publish a requirement."},
+    "tiktok":    {"name": "TikTok", "aspect": "9:16", "also": [], "loudness": "social", "loudness_source": "assumed", "notes": "Keep captions out of the top 14% and bottom 22%."},
+    "douyin":    {"name": "Douyin (China)", "aspect": "9:16", "also": [], "loudness": "social", "loudness_source": "assumed",
+                  "notes": "China labelling rules for AI-generated content apply: see the legal section (visible label plus metadata)."},
+    "instagram": {"name": "Instagram Reels", "aspect": "9:16", "also": ["4:5", "1:1"], "loudness": "social", "loudness_source": "assumed",
+                  "notes": "Official minimums: 720 px wide and 30 fps; aspect ratios from 1.91:1 to 9:16 are accepted."},
+    "facebook":  {"name": "Facebook", "aspect": "9:16", "also": ["4:5", "1:1", "16:9"], "loudness": "social", "loudness_source": "assumed", "notes": "Reels vertical; feed 4:5 or 1:1."},
+    "x":         {"name": "X (Twitter)", "aspect": "16:9", "also": ["1:1", "9:16"], "loudness": "social", "loudness_source": "assumed", "notes": "Check the current length and size limit for the account type."},
+    "linkedin":  {"name": "LinkedIn", "aspect": "1:1", "also": ["4:5", "16:9", "9:16"], "loudness": "social", "loudness_source": "assumed", "notes": "Feed video is watched muted: burn in captions."},
+    "whatsapp_status": {"name": "WhatsApp Status", "aspect": "9:16", "also": [], "loudness": "social", "loudness_source": "assumed", "notes": "Short clips; check the current length limit in the app."},
+    "bilibili":  {"name": "Bilibili (China)", "aspect": "16:9", "also": ["9:16"], "loudness": "social", "loudness_source": "assumed", "notes": "Mainland rules on AI-generated content labelling apply."},
+    "kuaishou":  {"name": "Kuaishou (China)", "aspect": "9:16", "also": [], "loudness": "social", "loudness_source": "assumed", "notes": "Mainland rules on AI-generated content labelling apply."},
+    "vk":        {"name": "VK Clips / VK Video (Russia and CIS)", "aspect": "9:16", "also": ["16:9"], "loudness": "social", "loudness_source": "assumed", "notes": "Vertical for Clips, 16:9 for VK Video."},
+    "broadcast_eu": {"name": "Broadcast - Europe (EBU R128)", "aspect": "16:9", "also": [], "loudness": "ebu_r128", "loudness_source": "official", "notes": "Confirm the broadcaster's own delivery spec; it can be stricter."},
+    "broadcast_us": {"name": "Broadcast - US (ATSC A/85)", "aspect": "16:9", "also": [], "loudness": "atsc_a85", "loudness_source": "official", "notes": "Confirm the broadcaster's own delivery spec."},
+    "broadcast_jp": {"name": "Broadcast - Japan (ARIB TR-B32)", "aspect": "16:9", "also": [], "loudness": "arib_tr_b32", "loudness_source": "official", "notes": "Confirm the broadcaster's own delivery spec."}
+  }
+}

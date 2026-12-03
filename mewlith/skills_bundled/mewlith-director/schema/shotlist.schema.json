@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "mewlith-director shot list v1.0",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "project", "languages", "aspect", "fps", "scenes"],
+  "properties": {
+    "schema_version": {"const": "1.0"},
+    "project": {"type": "string", "pattern": "^[A-Za-z0-9_-]{1,64}$"},
+    "title": {"type": "string"},
+    "logline": {"type": "string"},
+    "languages": {"type": "array", "minItems": 1, "items": {"type": "string", "pattern": "^[a-z]{2,3}(-[A-Za-z]{2,4})?$"}},
+    "aspect": {"enum": ["9:16", "16:9", "1:1", "4:5"]},
+    "fps": {"enum": [24, 25, 30, 60]},
+    "scenes": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/scene"}}
+  },
+  "$defs": {
+    "scene": {
+      "type": "object", "additionalProperties": false,
+      "required": ["scene_id", "shots"],
+      "properties": {
+        "scene_id": {"type": "string", "pattern": "^S[0-9]{2,3}$"},
+        "title": {"type": "string"}, "location": {"type": "string"}, "time_of_day": {"type": "string"},
+        "shots": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/shot"}}
+      }
+    },
+    "shot": {
+      "type": "object", "additionalProperties": false,
+      "required": ["shot_id", "duration_s", "source", "camera", "action", "transition_out", "image_prompt", "seed"],
+      "properties": {
+        "shot_id": {"type": "string", "pattern": "^S[0-9]{2,3}-[0-9]{2,3}$"},
+        "duration_s": {"type": "number", "exclusiveMinimum": 0.5, "maximum": 30},
+        "source": {"enum": ["generate", "footage", "graphics"]},
+        "camera": {
+          "type": "object", "additionalProperties": false,
+          "required": ["shot_size", "angle", "lens_mm", "movement"],
+          "properties": {
+            "shot_size": {"enum": ["ECU", "CU", "MCU", "MS", "MWS", "WS", "EWS"]},
+            "angle": {"enum": ["eye", "low", "high", "dutch", "over_shoulder", "top_down", "pov"]},
+            "lens_mm": {"type": "number", "minimum": 8, "maximum": 300},
+            "movement": {"enum": ["static", "pan", "tilt", "dolly_in", "dolly_out", "truck", "pedestal", "handheld", "orbit", "zoom_in", "zoom_out", "crane", "tracking"]}
+          }
+        },
+        "action": {"type": "string", "minLength": 3},
+        "characters": {"type": "array", "items": {"type": "string"}},
+        "dialogue": {"type": "array", "items": {"$ref": "#/$defs/line"}},
+        "vo": {"oneOf": [{"type": "null"}, {"$ref": "#/$defs/line_vo"}]},
+        "sfx": {"type": "array", "items": {
+          "type": "object", "additionalProperties": false, "required": ["cue", "at_s"],
+          "properties": {"cue": {"type": "string"}, "at_s": {"type": "number", "minimum": 0}, "prompt": {"type": "string"}, "gain_db": {"type": "number"}}}},
+        "music_cue": {"type": "object", "additionalProperties": false, "required": ["id", "action"],
+          "properties": {"id": {"type": "string"}, "mood": {"type": "string"}, "action": {"enum": ["start", "continue", "stop", "duck"]}}},
+        "transition_out": {"type": "object", "additionalProperties": false, "required": ["type", "duration_s"],
+          "properties": {"type": {"enum": ["cut", "dissolve", "fade_black", "fade_white", "wipe_left", "wipe_right", "slide_left", "slide_right"]},
+                         "duration_s": {"type": "number", "minimum": 0, "maximum": 3}}},
+        "image_prompt": {"type": "string", "minLength": 3},
+        "video_prompt": {"type": "string"},
+        "seed": {"type": "integer", "minimum": 0},
+        "refs": {"type": "array", "items": {"type": "string"}},
+        "footage": {"type": "object", "additionalProperties": false, "required": ["file"],
+          "properties": {"file": {"type": "string"}, "in_s": {"type": "number", "minimum": 0}}},
+        "assets": {"type": "array", "items": {"$ref": "#/$defs/asset"}}
+      }
+    },
+    "asset": {
+      "type": "object", "additionalProperties": false, "required": ["kind", "file", "provider", "plan", "ai_generated"],
+      "properties": {"kind": {"enum": ["video", "image", "voice", "music", "sfx"]}, "file": {"type": "string"},
+                     "provider": {"type": "string"}, "plan": {"enum": ["free", "paid", "local", "other"]},
+                     "ai_generated": {"type": "boolean"}, "commercial_cleared": {"enum": ["yes", "no", "check"]},
+                     "imported_at": {"type": "string"}, "sha256": {"type": "string"}, "licence_note": {"type": "string"}}
+    },
+    "religious_text": {
+      "description": "Text from a religious or sacred tradition of any faith (Qur'an, Hadith, Bible, Torah, Vedas, Gita, Guru Granth Sahib, Tripitaka ...). Supplied verbatim by the person with its reference; never generated from memory.",
+      "type": "object", "additionalProperties": false, "required": ["ref", "user_supplied"],
+      "properties": {"ref": {"type": "string", "minLength": 3}, "user_supplied": {"const": true}}
+    },
+    "line": {
+      "type": "object", "additionalProperties": false, "required": ["character", "lang", "text"],
+      "properties": {"character": {"type": "string"}, "lang": {"type": "string"}, "text": {"type": "string", "minLength": 1},
+                     "translation_en": {"type": "string"}, "religious_text": {"$ref": "#/$defs/religious_text"}}
+    },
+    "line_vo": {
+      "type": "object", "additionalProperties": false, "required": ["lang", "text"],
+      "properties": {"lang": {"type": "string"}, "text": {"type": "string", "minLength": 1}, "voice": {"type": "string"},
+                     "translation_en": {"type": "string"}, "religious_text": {"$ref": "#/$defs/religious_text"}}
+    }
+  }
+}

@@ -1,0 +1,143 @@
+{
+  "schema_version": "1.0",
+  "project": "Mewlith_Promo_Demo",
+  "title": "Mewlith in 20 seconds",
+  "logline": "A tired student asks one question and gets a finished document back.",
+  "languages": [
+    "en",
+    "bn"
+  ],
+  "aspect": "9:16",
+  "fps": 30,
+  "scenes": [
+    {
+      "scene_id": "S01",
+      "title": "The problem",
+      "location": "Small bedroom desk, night",
+      "time_of_day": "night",
+      "shots": [
+        {
+          "shot_id": "S01-01",
+          "duration_s": 4,
+          "source": "generate",
+          "camera": {
+            "shot_size": "MCU",
+            "angle": "eye",
+            "lens_mm": 35,
+            "movement": "dolly_in"
+          },
+          "action": "Amina rubs her eyes in front of a laptop full of tabs; warm lamp, cold screen glow.",
+          "characters": [
+            "amina"
+          ],
+          "dialogue": [],
+          "vo": {
+            "lang": "en",
+            "text": "Deadlines don't wait."
+          },
+          "sfx": [
+            {
+              "cue": "keyboard clatter, tired sigh",
+              "at_s": 0.3,
+              "prompt": "laptop keyboard typing, quiet room, close"
+            }
+          ],
+          "music_cue": {
+            "id": "M1",
+            "mood": "tense, low piano pulse",
+            "action": "start"
+          },
+          "transition_out": {
+            "type": "dissolve",
+            "duration_s": 0.5
+          },
+          "image_prompt": "Amina, 20s, South Asian student, tired eyes, laptop glow on face, small bedroom, night, warm desk lamp",
+          "video_prompt": "slow push-in, she exhales and rubs her eyes, screen light flickers softly",
+          "seed": 1001
+        },
+        {
+          "shot_id": "S01-02",
+          "duration_s": 5,
+          "source": "generate",
+          "camera": {
+            "shot_size": "CU",
+            "angle": "over_shoulder",
+            "lens_mm": 50,
+            "movement": "static"
+          },
+          "action": "She types one sentence; a violet orb pulses on the screen.",
+          "characters": [
+            "amina"
+          ],
+          "dialogue": [
+            {
+              "character": "amina",
+              "lang": "bn",
+              "text": "আমার রিপোর্টটা শেষ করে দাও।",
+              "translation_en": "Finish my report for me."
+            }
+          ],
+          "vo": null,
+          "sfx": [
+            {
+              "cue": "soft whoosh as orb lights",
+              "at_s": 2.0,
+              "prompt": "soft magical whoosh, short"
+            }
+          ],
+          "music_cue": {
+            "id": "M1",
+            "mood": "lift, add shimmer",
+            "action": "continue"
+          },
+          "transition_out": {
+            "type": "cut",
+            "duration_s": 0
+          },
+          "image_prompt": "over-the-shoulder close-up of laptop screen with a glowing violet orb, Amina's hands on keys",
+          "video_prompt": "orb pulses once, hands type, subtle screen glow",
+          "seed": 1002
+        }
+      ]
+    },
+    {
+      "scene_id": "S02",
+      "title": "End card",
+      "location": "Graphic",
+      "time_of_day": "n/a",
+      "shots": [
+        {
+          "shot_id": "S02-01",
+          "duration_s": 6,
+          "source": "graphics",
+          "camera": {
+            "shot_size": "WS",
+            "angle": "eye",
+            "lens_mm": 24,
+            "movement": "static"
+          },
+          "action": "End card: Mewlith cat mark, tagline, download URL.",
+          "characters": [],
+          "dialogue": [],
+          "vo": {
+            "lang": "en",
+            "text": "Mewlith. Ask once. Get it done."
+          },
+          "sfx": [],
+          "music_cue": {
+            "id": "M1",
+            "mood": "resolve",
+            "action": "stop"
+          },
+          "transition_out": {
+            "type": "cut",
+            "duration_s": 0
+          },
+          "image_prompt": "Midnight background, violet cat mark, clean sans-serif tagline",
+          "video_prompt": "logo fades in, gentle glow",
+          "seed": 1003
+        }
+      ]
+    }
+  ]
+}

@@ -52,7 +52,12 @@ def test_prompt_block_injects_skill_with_merged_names():
     sk = skills_mod.discover()
     p = planner.plan("make a word report about bees", TOOLS, skills=sk)
     block = planner.prompt_block(p, sk)
-    assert "## This task" in block and "word-documents" in block and len(block) <= 3600
+    assert "## This task" in block and "word-documents" in block
+    # The injected guidance stays inside the planner budget. The "Other skills" line is names only and
+    # grows by one name per bundled skill, so it is bounded on its own instead of eating this limit.
+    others = next(part for part in block.split("\n\n") if part.startswith("Other skills"))
+    assert len(block) - len(others) <= 3600
+    assert len(others) <= 40 + 62 * len(sk)
     assert "office_render" not in block and "office_read" not in block
 
 

@@ -19,6 +19,13 @@
           "title": "Touch the orb",
           "body": "The orb in the chat now moves when you touch it: press and the particles drift toward your finger, let go and they spring back, and a quick tap sends a ripple. It also shakes a little with your voice.",
           "why": "You can see Mewlith listening or reading aloud. Prefer calm? Turn it off in Settings, under Appearance."
+        },
+        {
+          "id": "director-mode",
+          "icon": "wand",
+          "title": "Director mode: finish a video in one go",
+          "body": "Give AutoMoto your clips and one instruction, in any language. It edits, mixes, adds captions and your own mark, and labels the result as AI-made. If a shot can't be made here, you get a copyable prompt and free options.",
+          "why": "No video editing skills needed, and nothing is uploaded. It asks before it saves any file."
         }
       ]
     },

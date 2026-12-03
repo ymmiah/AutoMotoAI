@@ -1,0 +1,543 @@
+{
+ "checked": "2026-12-03",
+ "note": "Free tiers, prices, credits and regional availability change often. Each entry says what was read on the checked date and links the provider's own page: re-read it before you rely on it, especially before commercial work. 'Not verified' means I did not confirm it - do not assume. Nothing here is legal advice. Listing a provider is not an endorsement and the director never sends your data or keys to any of them: you use their site yourself, then import the file.",
+ "cost_labels": {
+  "free": "free",
+  "free_tier": "free tier with limits",
+  "paid": "paid",
+  "local": "free (your own computer)"
+ },
+ "providers": [
+  {
+   "id": "comfyui_local",
+   "name": "ComfyUI on your own computer",
+   "url": "https://github.com/Comfy-Org/ComfyUI",
+   "kinds": [
+    "image",
+    "video"
+   ],
+   "cost": "local",
+   "good_for": "Full control, no upload, no per-clip cost. Needs a GPU (see the hardware section). Built-in templates include Wan2.2 text-to-video and image-to-video.",
+   "free_note": "Free. ComfyUI itself is GPL-3.0 (run it as a separate app).",
+   "commercial": "Depends on the model you load. Wan2.2 weights are Apache-2.0 and FLUX.1-schnell is Apache-2.0 (see models section). Never load a non-commercial model for a paid job.",
+   "watermark": "none",
+   "regions": "Runs anywhere; weights are downloaded from Hugging Face.",
+   "plan_ids": [
+    "local"
+   ],
+   "source": "https://docs.comfy.org/interface/features/template",
+   "prompt_style": "plain",
+   "free_plan_commercial": "check",
+   "free_short": "Free; GPL-3.0 app.",
+   "commercial_short": "Depends on the model you load (Wan2.2, FLUX.1-schnell: Apache-2.0)."
+  },
+  {
+   "id": "hf_zerogpu",
+   "name": "Hugging Face Spaces (ZeroGPU)",
+   "url": "https://huggingface.co/docs/hub/spaces-zerogpu",
+   "kinds": [
+    "image",
+    "video"
+   ],
+   "cost": "free_tier",
+   "good_for": "A few images or short clips with no install. Search Spaces for 'Wan2.2' or 'FLUX.1-schnell'.",
+   "free_note": "Free account: 5 minutes of GPU time per day (PRO: 40 minutes).",
+   "commercial": "Each Space wraps a model with its own licence: check the model card before using the output commercially.",
+   "watermark": "depends on the Space",
+   "regions": "Not restricted by Hugging Face in the docs checked; some models have their own regional limits.",
+   "plan_ids": [
+    "free",
+    "pro",
+    "other"
+   ],
+   "source": "https://huggingface.co/docs/hub/spaces-zerogpu",
+   "prompt_style": "plain",
+   "free_plan_commercial": "check",
+   "free_short": "5 GPU minutes/day free (PRO 40).",
+   "commercial_short": "Check the Space's model licence."
+  },
+  {
+   "id": "kaggle_notebooks",
+   "name": "Kaggle notebooks (free GPU)",
+   "url": "https://www.kaggle.com/docs/efficient-gpu-usage",
+   "kinds": [
+    "image",
+    "video"
+   ],
+   "cost": "free_tier",
+   "good_for": "Running an open model (Wan2.1 1.3B, FLUX.1-schnell) in a notebook when you have no GPU.",
+   "free_note": "About 30 GPU hours per week, resets weekly (can vary with demand). Phone-verified account needed.",
+   "commercial": "Open-model licence applies to the output; read Kaggle's Terms of Use for your use case.",
+   "watermark": "none",
+   "regions": "Check Kaggle's availability in your country.",
+   "plan_ids": [
+    "free"
+   ],
+   "source": "https://www.kaggle.com/docs/efficient-gpu-usage",
+   "prompt_style": "plain",
+   "free_plan_commercial": "check",
+   "free_short": "About 30 GPU hours/week free.",
+   "commercial_short": "The open model's licence applies."
+  },
+  {
+   "id": "colab_free",
+   "name": "Google Colab (free tier)",
+   "url": "https://research.google.com/colaboratory/faq.html",
+   "kinds": [
+    "image",
+    "video"
+   ],
+   "cost": "free_tier",
+   "good_for": "Notebook runs of open models. Not for web UIs.",
+   "free_note": "Free T4 GPU when available; no published weekly hours; sessions up to 12 h and can end when idle. Google's FAQ restricts running web UIs such as image-generation front ends, so use plain notebooks.",
+   "commercial": "Open-model licence applies to the output; read Colab's terms for your use case.",
+   "watermark": "none",
+   "regions": "Check Colab's availability in your country.",
+   "plan_ids": [
+    "free"
+   ],
+   "source": "https://research.google.com/colaboratory/faq.html",
+   "prompt_style": "plain",
+   "free_plan_commercial": "check",
+   "free_short": "Free T4 when available; no web UIs; sessions end when idle.",
+   "commercial_short": "The open model's licence applies."
+  },
+  {
+   "id": "pollinations",
+   "name": "Pollinations (keyless image endpoint)",
+   "url": "https://pollinations.ai",
+   "kinds": [
+    "image"
+   ],
+   "cost": "free",
+   "good_for": "Quick draft stills with no account.",
+   "free_note": "No key or signup; about one image per IP every 45 seconds, up to 768x768, logo added on the keyless endpoint.",
+   "commercial": "Not blanket-approved: the terms say model licences vary and must be checked before commercial use. Use for drafts and references.",
+   "watermark": "logo on the keyless endpoint",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free"
+   ],
+   "source": "https://pollinations.ai/terms",
+   "prompt_style": "plain",
+   "free_plan_commercial": "check",
+   "free_short": "Keyless; 1 image/45 s, max 768x768, logo added.",
+   "commercial_short": "Not blanket-approved: use for drafts."
+  },
+  {
+   "id": "leonardo",
+   "name": "Leonardo.Ai",
+   "url": "https://leonardo.ai",
+   "kinds": [
+    "image"
+   ],
+   "cost": "free_tier",
+   "good_for": "Stills and character looks; many styles.",
+   "free_note": "Free plan: 150 tokens per day, no rollover.",
+   "commercial": "Leonardo's own guidance says free-plan images may be used commercially under a licence, but free-plan images are public and Leonardo keeps the IP; paid Private Mode is for confidential work. Read the terms.",
+   "watermark": "not verified",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://leonardo.ai/news/can-you-use-ai-generated-images-commercially",
+   "prompt_style": "plain",
+   "free_plan_commercial": "yes",
+   "free_short": "150 tokens/day free.",
+   "commercial_short": "Allowed, but free images are public and Leonardo keeps the IP."
+  },
+  {
+   "id": "ideogram",
+   "name": "Ideogram",
+   "url": "https://ideogram.ai",
+   "kinds": [
+    "image"
+   ],
+   "cost": "free_tier",
+   "good_for": "Images that contain readable text or typography.",
+   "free_note": "Free weekly credits only for eligible accounts (new email/password accounts get none - check yours).",
+   "commercial": "Ideogram's FAQ and terms: you may use outputs commercially; every free-plan image is public.",
+   "watermark": "not verified",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://ideogram.ai/features/faq/",
+   "prompt_style": "plain",
+   "free_plan_commercial": "yes",
+   "free_short": "Free weekly credits only for eligible accounts.",
+   "commercial_short": "Allowed; free-plan images are public."
+  },
+  {
+   "id": "firefly",
+   "name": "Adobe Firefly",
+   "url": "https://firefly.adobe.com",
+   "kinds": [
+    "image",
+    "video",
+    "sfx"
+   ],
+   "cost": "free_tier",
+   "good_for": "Commercially-safe positioning, image + video + audio in one place.",
+   "free_note": "Free plan: limited daily generations (number not published) on a curated set of models; no monthly credit pool.",
+   "commercial": "Adobe says outputs from non-beta Firefly features can be used commercially; you are responsible for checking partner-model outputs and beta features.",
+   "watermark": "not verified",
+   "regions": "Not verified; check Adobe's availability page.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://helpx.adobe.com/creative-cloud/apps/generative-ai/generative-credits-faq.html",
+   "prompt_style": "plain",
+   "free_plan_commercial": "yes",
+   "free_short": "Limited daily generations free (number not published).",
+   "commercial_short": "Non-beta Firefly features OK; check partner models."
+  },
+  {
+   "id": "canva_ai",
+   "name": "Canva (Magic Media / AI)",
+   "url": "https://www.canva.com/canva-ai/",
+   "kinds": [
+    "image",
+    "video"
+   ],
+   "cost": "free_tier",
+   "good_for": "Quick stills and short 4-second clips inside a design you already have.",
+   "free_note": "Free plan has a small shared AI allowance (about 20 uses per month reported by third-party reviews; confirm in your account).",
+   "commercial": "Canva's AI Product Terms: you own the output and may use it commercially, subject to the terms; check trademarks and likenesses yourself.",
+   "watermark": "not verified",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://www.canva.com/policies/ai-product-terms/",
+   "prompt_style": "plain",
+   "free_plan_commercial": "yes",
+   "free_short": "Small shared AI allowance (about 20 uses/month, third-party report).",
+   "commercial_short": "You own the output, subject to Canva's terms."
+  },
+  {
+   "id": "google_flow",
+   "name": "Google Flow (Veo)",
+   "url": "https://flow.google.com",
+   "kinds": [
+    "video",
+    "image"
+   ],
+   "cost": "free_tier",
+   "good_for": "High-quality short video with sound; strong prompt following.",
+   "free_note": "Free: 50 credits per day. Google AI Pro adds 1,000 Flow credits per month.",
+   "commercial": "Governed by Google's terms; Google does not claim ownership of your original generated content, but its help page gives no blanket commercial approval - read the terms.",
+   "watermark": "invisible SynthID on all Veo outputs",
+   "regions": "Available in many countries but not all, and AI Pro availability can differ: check Flow's 'Where you can use Google Flow' page.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://support.google.com/flow/answer/16526234",
+   "prompt_style": "plain",
+   "free_plan_commercial": "check",
+   "free_short": "50 credits/day free.",
+   "commercial_short": "No blanket approval in Google's help: read the terms."
+  },
+  {
+   "id": "runway",
+   "name": "Runway",
+   "url": "https://runway.com",
+   "kinds": [
+    "video",
+    "image"
+   ],
+   "cost": "free_tier",
+   "good_for": "Image-to-video with camera control.",
+   "free_note": "Free plan: one-time 125 credits (no renewal), Runway watermark on videos. Gen-4.5 needs Standard ($15/month, $12 billed annually); 12 credits per second.",
+   "commercial": "Runway's help says you own your outputs and may use them commercially, including on the Free plan; re-read the terms before client work.",
+   "watermark": "Runway watermark on Free",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://help.runwayml.com/hc/en-us/articles/50404627334547-Free-plan-details",
+   "prompt_style": "plain",
+   "free_plan_commercial": "yes",
+   "free_short": "One-time 125 credits; Runway watermark.",
+   "commercial_short": "Runway's help: you own outputs, commercial use OK, Free included."
+  },
+  {
+   "id": "luma",
+   "name": "Luma Dream Machine",
+   "url": "https://lumalabs.ai",
+   "kinds": [
+    "video",
+    "image"
+   ],
+   "cost": "free_tier",
+   "good_for": "Natural motion, image-to-video, keyframes.",
+   "free_note": "Free generations are watermarked and personal, non-commercial only. Upgrading later does not remove the watermark or grant commercial rights to earlier outputs.",
+   "commercial": "Commercial use only for outputs created while on a paid plan that includes it (Plus from $30/month).",
+   "watermark": "watermark on free",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://lumalabs.ai/learning-hub/licensing",
+   "prompt_style": "plain",
+   "free_plan_commercial": "no",
+   "free_short": "Free output is watermarked.",
+   "commercial_short": "Free = personal use only; commercial needs a paid plan (Plus from $30/month)."
+  },
+  {
+   "id": "kling",
+   "name": "Kling AI",
+   "url": "https://klingai.com",
+   "kinds": [
+    "video",
+    "image"
+   ],
+   "cost": "free_tier",
+   "good_for": "Realistic people and motion; image-to-video.",
+   "free_note": "Free Basic plan: sign-up and login credits (amount not published, valid 31 days); watermark on free outputs.",
+   "commercial": "Free outputs are not for commercial use; paid plans remove the watermark and allow commercial use.",
+   "watermark": "Kling watermark on free",
+   "regions": "Not verified; the international site and the mainland site are separate services.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://klingai.com/membership/membership-plan",
+   "prompt_style": "plain",
+   "free_plan_commercial": "no",
+   "free_short": "Sign-up/login credits (amount not published); watermark.",
+   "commercial_short": "Not on the free plan; paid plans allow it."
+  },
+  {
+   "id": "pika",
+   "name": "Pika",
+   "url": "https://pika.art",
+   "kinds": [
+    "video"
+   ],
+   "cost": "paid",
+   "good_for": "Short stylised clips and effects.",
+   "free_note": "Free plan has no monthly credits; credit packs start at $25 for 1,500 credits. Downloads carry no watermark.",
+   "commercial": "Free plan (even after buying credit packs) has no commercial licence; Starter from $10/month (600 credits) or higher includes it.",
+   "watermark": "none on download",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://pika.art/faq",
+   "prompt_style": "plain",
+   "free_plan_commercial": "no",
+   "free_short": "No free credits; packs from $25.",
+   "commercial_short": "No commercial licence on Free; Starter ($10/month) or higher has it."
+  },
+  {
+   "id": "hailuo",
+   "name": "Hailuo AI (MiniMax)",
+   "url": "https://hailuoai.video",
+   "kinds": [
+    "video"
+   ],
+   "cost": "free_tier",
+   "good_for": "Fast, good motion and camera moves.",
+   "free_note": "Free account: one-time trial credits that expire after 3 days (amount varies); no monthly credits; watermark on free downloads.",
+   "commercial": "Terms: you may use content you download on a paid plan commercially; the terms do not say the same for free accounts. Do not remove the AI watermark on free outputs.",
+   "watermark": "watermark on free",
+   "regions": "Not verified; separate international and mainland sites.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://hailuoai.video/doc/payment-policy.html",
+   "prompt_style": "plain",
+   "free_plan_commercial": "check",
+   "free_short": "One-time trial credits (3 days); watermark.",
+   "commercial_short": "Stated for paid-plan downloads only; not stated for free."
+  },
+  {
+   "id": "midjourney",
+   "name": "Midjourney",
+   "url": "https://www.midjourney.com",
+   "kinds": [
+    "image"
+   ],
+   "cost": "paid",
+   "good_for": "Art-directed stills and style exploration.",
+   "free_note": "No general free plan. A limited free trial exists only in the niji journey mobile app. Plans: Basic $10, Standard $30, Pro $60, Mega $120 per month.",
+   "commercial": "Commercial use allowed; companies above US$1M annual revenue must be on Pro or Mega.",
+   "watermark": "none",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "paid"
+   ],
+   "source": "https://docs.midjourney.com/hc/en-us/articles/27870484040333-Comparing-Midjourney-Plans",
+   "prompt_style": "midjourney",
+   "params": "--ar W:H sets aspect ratio, --seed N fixes the starting seed, --no a,b excludes things, --sref <image link> applies a style reference (parameters go after the prompt)",
+   "free_plan_commercial": "check",
+   "free_short": "No free plan (mobile-app trial only); from $10/month.",
+   "commercial_short": "Allowed; companies over US$1M revenue need Pro or Mega."
+  },
+  {
+   "id": "elevenlabs",
+   "name": "ElevenLabs (voice and sound effects)",
+   "url": "https://elevenlabs.io",
+   "kinds": [
+    "voice",
+    "sfx"
+   ],
+   "cost": "free_tier",
+   "good_for": "Voices in many languages; text-to-sound-effects.",
+   "free_note": "Free plan: 10,000 shared credits per month; a sound effect costs 200 credits (or 40 per second with a set duration).",
+   "commercial": "The Free plan is non-commercial and needs attribution ('elevenlabs.io' or '11.ai' in the title when published). Paid plans (from $6/month) include commercial rights. Language coverage: check their current list for yours.",
+   "watermark": "none",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://elevenlabs.io/docs/help-center/legal/can-i-publish-the-content-i-generate-on-the-platform",
+   "prompt_style": "plain",
+   "free_plan_commercial": "no",
+   "free_short": "10,000 credits/month free.",
+   "commercial_short": "Free is non-commercial and needs credit 'elevenlabs.io'; paid from $6/month."
+  },
+  {
+   "id": "suno",
+   "name": "Suno (music)",
+   "url": "https://suno.com",
+   "kinds": [
+    "music"
+   ],
+   "cost": "free_tier",
+   "good_for": "Songs with vocals.",
+   "free_note": "Free plan: for personal, non-commercial use; Suno owns songs made on the free plan.",
+   "commercial": "Songs made while on Pro or Premier are yours with commercial rights (including after you cancel); commercial use requires a permitted download (Pro 20 per month, Premier 60 per month).",
+   "watermark": "none",
+   "regions": "Not verified.",
+   "plan_ids": [
+    "free",
+    "paid"
+   ],
+   "source": "https://help.suno.com/en/articles/9601601",
+   "prompt_style": "plain",
+   "free_plan_commercial": "no",
+   "free_short": "Free plan: personal use only.",
+   "commercial_short": "Pro/Premier: you own it and may use it commercially (permitted downloads)."
+  },
+  {
+   "id": "kokoro_local",
+   "name": "Kokoro / Piper on your own computer",
+   "url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "kinds": [
+    "voice"
+   ],
+   "cost": "local",
+   "good_for": "Free voice-over on a CPU. Kokoro covers English (US/UK), Spanish, French, Hindi, Italian, Japanese, Brazilian Portuguese and Mandarin; Piper covers many more languages voice by voice.",
+   "free_note": "Free. Kokoro-82M is Apache-2.0; Piper is GPL-3.0 (run as a separate CLI).",
+   "commercial": "Kokoro: Apache-2.0, commercial use allowed. Piper: the licence is per voice - run director_tts_voices for your language.",
+   "regions": "Runs anywhere; weights are downloaded once.",
+   "source": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "free_plan_commercial": "check",
+   "watermark": "none",
+   "prompt_style": "plain",
+   "params": "",
+   "plan_ids": [
+    "local"
+   ],
+   "free_short": "Free, runs on a CPU.",
+   "commercial_short": "Kokoro: Apache-2.0. Piper: per voice (director_tts_voices)."
+  },
+  {
+   "id": "kokoro_space",
+   "name": "Kokoro demo on Hugging Face Spaces",
+   "url": "https://huggingface.co/spaces/hexgrad/Kokoro-TTS",
+   "kinds": [
+    "voice"
+   ],
+   "cost": "free_tier",
+   "good_for": "Try voices with no install. The official demo generates English speech with selectable voices.",
+   "free_note": "Free in the browser; the demo limits text per request (about 500 characters for Generate, 5,000 for Stream) and shared GPU quotas apply.",
+   "commercial": "The model is Apache-2.0; read the Space's own page for anything it adds.",
+   "regions": "Not restricted by Hugging Face in the docs checked.",
+   "source": "https://huggingface.co/spaces/hexgrad/Kokoro-TTS",
+   "free_plan_commercial": "check",
+   "watermark": "none",
+   "prompt_style": "plain",
+   "params": "",
+   "plan_ids": [
+    "free"
+   ],
+   "free_short": "Free demo; about 500 characters per generation.",
+   "commercial_short": "Model is Apache-2.0; read the Space page."
+  },
+  {
+   "id": "ace_step_local",
+   "name": "ACE-Step on your own computer (music)",
+   "url": "https://huggingface.co/ACE-Step/ACE-Step-v1-3.5B",
+   "kinds": [
+    "music"
+   ],
+   "cost": "local",
+   "good_for": "Instrumental underscore for free; vocals are coarse and results depend on the seed.",
+   "free_note": "Free. Apache-2.0 weights (v1 3.5B); needs a GPU for sensible speed.",
+   "commercial": "Apache-2.0: commercial use allowed (see the models section for limits).",
+   "regions": "Runs anywhere.",
+   "source": "https://huggingface.co/ACE-Step/ACE-Step-v1-3.5B",
+   "free_plan_commercial": "check",
+   "watermark": "none",
+   "prompt_style": "plain",
+   "params": "",
+   "plan_ids": [
+    "local"
+   ],
+   "free_short": "Free; needs a GPU.",
+   "commercial_short": "Apache-2.0."
+  },
+  {
+   "id": "freesound_cc0",
+   "name": "Freesound (CC0 sounds)",
+   "url": "https://freesound.org",
+   "kinds": [
+    "sfx"
+   ],
+   "cost": "free",
+   "good_for": "Real recorded sound effects and ambience; filter the search by licence CC0.",
+   "free_note": "Free account to download.",
+   "commercial": "Sounds labelled CC0 can be used commercially without credit; other Freesound licences need credit or forbid commercial use, so filter for CC0 and check each sound for third-party rights.",
+   "regions": "Not restricted in the pages checked.",
+   "source": "https://freesound.org/help/faq/",
+   "free_plan_commercial": "yes",
+   "watermark": "none",
+   "prompt_style": "plain",
+   "params": "",
+   "plan_ids": [
+    "free"
+   ],
+   "free_short": "Free account.",
+   "commercial_short": "CC0 sounds are OK commercially; check other licences."
+  }
+ ],
+ "not_available": [
+  {
+   "id": "sora",
+   "name": "OpenAI Sora",
+   "reason": "The Sora app and web product closed on 2026-04-26 and its API on 2026-09-24 (OpenAI Help Center). Not an option.",
+   "source": "https://help.openai.com/en/articles/20001152-what-to-know-about-the-sora-discontinuation",
+   "short": "closed 2026-04-26 (API 2026-09-24)"
+  },
+  {
+   "id": "udio",
+   "name": "Udio",
+   "reason": "As checked: downloads of audio, video and stems are disabled on every plan and its terms prohibit commercial use, so its output cannot be imported into a video.",
+   "source": "https://help.udio.com/en/articles/12683565-changes-associated-with-the-universal-music-group-umg-partnership",
+   "short": "downloads disabled on every plan, commercial use prohibited"
+  }
+ ]
+}

@@ -50,6 +50,7 @@ dependencies = [
 desktop = ["pyautogui>=0.9.54"]
 office = ["pandas>=2"]  # numeric summaries in office_read
 data = ["pyarrow>=15", "py7zr>=0.21", "tomli-w>=1"]  # Parquet, .7z without the 7-Zip CLI, TOML writing
+director = ["numpy>=1.26"]  # Director mode colour matching and LUTs (ffmpeg is a separate free app)
 dev = ["pytest>=8,<10", "httpx>=0.27,<1"]
 
 [project.urls]
@@ -66,7 +67,7 @@ automoto = "automoto.__main__:legacy_main"
 include = ["mewlith*", "automoto"]  # automoto = thin compatibility shim (see automoto/__init__.py)
 
 [tool.setuptools.package-data]
-mewlith = ["web/*.html", "web/static/*.js", "web/static/*.css", "web/static/*.json", "web/static/vendor/*", "web/static/vendor/monaco/*", "web/static/vendor/monaco/assets/*", "web/static/brand/*", "skills_bundled/*/SKILL.md", "skills_bundled/*/sections/*.md"]
+mewlith = ["web/*.html", "web/static/*.js", "web/static/*.css", "web/static/*.json", "web/static/vendor/*", "web/static/vendor/monaco/*", "web/static/vendor/monaco/assets/*", "web/static/brand/*", "skills_bundled/*/SKILL.md", "skills_bundled/*/sections/*.md", "skills_bundled/*/scripts/*.py", "skills_bundled/*/scripts/*.sh", "skills_bundled/*/schema/*.json", "skills_bundled/*/data/*", "skills_bundled/*/templates/*.json", "skills_bundled/*/templates/*.md"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

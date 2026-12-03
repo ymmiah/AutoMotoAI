@@ -1,0 +1,21 @@
+{
+  "schema_version": "1.0",
+  "project": "Mewlith_Promo_Demo",
+  "visual_style": "naturalistic cinematic, soft contrast, shallow depth of field, 35mm look",
+  "palette": ["#0D1117", "#8B5CF6", "#4DC7FF", "#F5E6D3"],
+  "lighting": "warm practical lamp against cool screen glow, night",
+  "lens_language": "35mm and 50mm, eye level, gentle push-ins, no whip pans",
+  "negative_prompt": "extra fingers, deformed hands, text artefacts, watermark, logo, blurry, low quality, plastic skin",
+  "look_lut": "mewlith-brand",
+  "characters": [
+    {
+      "id": "amina",
+      "name": "Amina",
+      "description": "early 20s South Asian woman, shoulder-length dark hair, round glasses, small silver stud earring",
+      "wardrobe": "oversized sage-green hoodie",
+      "ref_images": ["assets/characters/amina_front.png", "assets/characters/amina_34.png"],
+      "seed": 1001,
+      "voice": {"engine": "kokoro", "voice_id": "af_heart", "consent_id": null, "cloned": false}
+    }
+  ]
+}
