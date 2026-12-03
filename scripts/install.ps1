@@ -336,7 +336,7 @@ try {
     if ("$($Health.app)" -like "AutoMoto*") {
         Warn "An old AutoMoto AI engine ($($Health.version)) is still running on port 8765 and would show the old look. Close it (Task Manager > python.exe or pythonw.exe), or click 'Close the old engine' in the Mewlith app."
     }
-} catch { }
+} catch { Write-Verbose "No engine answered on port 8765: $($_.Exception.Message)" }
 # ---- 8. optional: start at log-on (no window, no admin rights) -------------------------------------------
 if ($AutoStart) {
     $PyW = Join-Path $Venv "Scripts\pythonw.exe"
