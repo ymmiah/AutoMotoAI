@@ -23,6 +23,9 @@ sys.path.insert(0, str(ROOT))
 from mewlith import brand  # noqa: E402
 
 SITE = brand.HOMEPAGE.rstrip("/")
+# The first-run / "pick your device" guide is published on the docs site. mewlith.com/START.html
+# is a 404 (checked 2 Dec 2026); the same page lives at this URL (and in docs/START.md).
+DOCS_SITE = "https://ymmiah.github.io/AutoMotoAI"
 SLUG = brand.DEFAULT_NAME.replace(" ", "-")  # "Mewlith"
 
 
@@ -82,7 +85,7 @@ def table(repo: str, tag: str, files: list[dict]) -> str:
     if "wheel" in by:
         rows.append(("**Python 3.10+** (command line, any OS)", link("wheel"),
                      f"`pip install {url(by['wheel'])}`"))
-    rows.append(("**Mac, Linux, phone or tablet**", f"[Start here: pick your device]({SITE}/START.html)",
+    rows.append(("**Mac, Linux, phone or tablet**", f"[Start here: pick your device]({DOCS_SITE}/START.html)",
                  "No download needed for phones: sign in from the browser."))
     out = ["## Which file do I need?", "", "| You have | Download | How |", "|---|---|---|"]
     out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
