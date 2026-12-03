@@ -224,7 +224,10 @@ def classify(tool: str, base: str, args: dict[str, Any]) -> tuple[str, str]:
 # Every action on a real phone asks, whatever the approval mode or MEWLITH_AUTO_APPROVE says:
 # a tap or a typed word can send a message, pay or delete something outside this computer.
 # ios_install belongs here too: it puts an app on the plugged-in iPhone.
-ALWAYS_ASK = frozenset({"phone_tap", "phone_type", "phone_scroll", "phone_key", "phone_open", "ios_install"})
+# director_consent_register records that a person agreed to have their voice cloned: a person
+# confirms that each time, never an auto-approve rule.
+ALWAYS_ASK = frozenset({"phone_tap", "phone_type", "phone_scroll", "phone_key", "phone_open", "ios_install",
+                        "director_consent_register"})
 
 
 def decide(tool: str, base: str, args: dict[str, Any], *, tainted: bool = False) -> Decision:
