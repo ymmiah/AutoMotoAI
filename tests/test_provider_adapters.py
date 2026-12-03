@@ -77,7 +77,10 @@ def test_doctor_only_tests_the_provider_asked_for(monkeypatch):
     monkeypatch.setattr(doctor, "check_provider", lambda spec, key, **kw: seen.append(spec.id) or
                         {"id": spec.id, "label": spec.label, "key_ok": True, "signup_url": "", "env_key": "",
                          "models": [], "working": ["m"], "suggest": {}})
-    rep = doctor.run({"GEMINI_API_KEY": "k", "GROQ_API_KEY": "k"}, only="groq")
+    for spec in prov.REGISTRY.values():
+        for name in spec.env_keys:
+            monkeypatch.delenv(name, raising=False)
+    rep = doctor.run({"gemini": "test-gemini-key-0001", "groq": "test-groq-key-0001"}, only="groq")
     assert seen == ["groq"] and rep["configured"] == 1
 
 
