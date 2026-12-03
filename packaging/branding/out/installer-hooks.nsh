@@ -37,3 +37,93 @@ VIAddVersionKey "Comments" "Build. Automate. Evolve."
   Pop $1
   Pop $0
 !macroend
+
+!macro MEWLITH_UNINSTALL_OLD_ENTRY
+  ; $R1 = name of an Uninstall sub-key whose DisplayName starts with "AutoMoto AI"
+  ReadRegStr $R4 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1" "UninstallString"
+  ReadRegStr $R5 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1" "InstallLocation"
+  StrCpy $R6 $R5 1
+  ${If} $R6 == '"'
+    StrCpy $R5 $R5 -1 1
+    StrCpy $R5 $R5 -1
+  ${EndIf}
+  ${If} $R4 != ""
+  ${AndIf} $R5 != ""
+    DetailPrint "Removing the old AutoMoto AI install in $R5 (your chats, memory, keys and settings are kept)"
+    ExecWait '$R4 /S _?=$R5' $R6
+    Delete "$R5\uninstall.exe"
+    RMDir "$R5"
+  ${EndIf}
+  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1"
+!macroend
+
+!macro MEWLITH_REMOVE_OLD_INSTALLS
+  Push $R0
+  Push $R1
+  Push $R2
+  Push $R3
+  Push $R4
+  Push $R5
+  Push $R6
+  Push $R7
+  ; 1. the old app and the old engine must not be running (engine = anything started from the old venv)
+  nsExec::Exec 'taskkill /F /IM "AutoMoto AI.exe"'
+  Pop $R0
+  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -like '*\automoto-ai\venv\*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
+  Pop $R0
+  nsExec::Exec 'schtasks /End /TN "AutoMoto AI"'
+  Pop $R0
+  nsExec::Exec 'schtasks /Delete /TN "AutoMoto AI" /F'
+  Pop $R0
+  ; 2. run the uninstaller of every per-user install named "AutoMoto AI..." (at most 4, in case one cannot be removed)
+  StrCpy $R7 0
+  ${Do}
+    StrCpy $R0 0
+    StrCpy $R2 ""
+    ${Do}
+      EnumRegKey $R1 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall" $R0
+      ${If} $R1 == ""
+        ${ExitDo}
+      ${EndIf}
+      IntOp $R0 $R0 + 1
+      ReadRegStr $R3 HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\$R1" "DisplayName"
+      StrCpy $R3 $R3 11
+      ${If} $R3 == "AutoMoto AI"
+        StrCpy $R2 $R1
+        ${ExitDo}
+      ${EndIf}
+    ${Loop}
+    ${If} $R2 == ""
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $R1 $R2
+    !insertmacro MEWLITH_UNINSTALL_OLD_ENTRY
+    IntOp $R7 $R7 + 1
+    ${If} $R7 >= 4
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+  ; 3. the engine the old app opened (its data stays in %USERPROFILE%\.automoto, which Mewlith copies to .mewlith)
+  RMDir /r "$LOCALAPPDATA\automoto-ai"
+  ; 4. stale WebView2 caches (settings and local storage are kept) for this app and the old one
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.mewlith\EBWebView\Default\Cache"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.mewlith\EBWebView\Default\Code Cache"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.mewlith\EBWebView\Default\GPUCache"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.mewlith\EBWebView\Default\Service Worker"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.automoto\EBWebView\Default\Cache"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.automoto\EBWebView\Default\Code Cache"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.automoto\EBWebView\Default\GPUCache"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.automoto\EBWebView\Default\Service Worker"
+  Pop $R7
+  Pop $R6
+  Pop $R5
+  Pop $R4
+  Pop $R3
+  Pop $R2
+  Pop $R1
+  Pop $R0
+!macroend
+
+!macro NSIS_HOOK_PREINSTALL
+  !insertmacro MEWLITH_REMOVE_OLD_INSTALLS
+!macroend

@@ -9,6 +9,8 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 use url::Url;
 
+use crate::engine_guard::{self, Running};
+
 pub const PORT: u16 = 8765;
 pub const ADDR: &str = "127.0.0.1:8765";
 
@@ -96,6 +98,90 @@ fn installed(python: &Path) -> Option<(String, bool)> {
 
 pub fn port_busy() -> bool {
     TcpStream::connect_timeout(&ADDR.parse().expect("static addr"), Duration::from_millis(400)).is_ok()
+}
+
+/// Ask whatever is on the engine port who it is (GET /api/health). None if nothing answers like Mewlith.
+pub async fn probe_running() -> Option<Running> {
+    let url = base_url().join("api/health").ok()?;
+    let http = reqwest::Client::builder().timeout(Duration::from_millis(1500)).build().ok()?;
+    let reply = http.get(url).send().await.ok()?;
+    let v: Value = reply.json().await.ok()?;
+    Some(engine_guard::running_from_health(&v))
+}
+
+/// True when the app must not start the engine installed next to `python`: it is from before the rename (it would
+/// open the old "AutoMoto AI" window), or, on Windows where the app carries the matching engine and updates it in
+/// one click, older than `wanted`. A custom MEWLITH_PYTHON / AUTOMOTO_PYTHON is the user's choice and is left alone.
+pub fn installed_is_stale(python: &Path, how: &str, wanted: &str) -> bool {
+    if matches!(how, "MEWLITH_PYTHON" | "AUTOMOTO_PYTHON") {
+        return false;
+    }
+    if engine_module(python) == "automoto" || installed_version(python).is_some_and(|v| engine_guard::version_predates_rename(&v)) {
+        return true;
+    }
+    cfg!(windows) && installed_version(python).is_some_and(|v| engine_guard::version_older_than(&v, wanted))
+}
+
+/// Stop the old engine that is listening on the engine port, and wait until the port is free.
+/// Only called after the caller has seen /api/health say it is an engine from before the rename.
+pub async fn stop_listener() -> Result<(), String> {
+    let pids = listener_pids();
+    if pids.is_empty() {
+        return Err("Couldn't find the old engine's process. Quit it yourself (Task Manager > python.exe on Windows, or the terminal it runs in), or restart the PC, then try again.".into());
+    }
+    for pid in pids {
+        if pid == std::process::id() {
+            continue;
+        }
+        kill_pid(pid);
+    }
+    for _ in 0..20 {
+        if !port_busy() {
+            return Ok(());
+        }
+        tokio_sleep(250).await;
+    }
+    Err("The old engine is still running. Quit it yourself (Task Manager > python.exe on Windows, or the terminal it runs in), or restart the PC, then try again.".into())
+}
+
+#[cfg(windows)]
+fn listener_pids() -> Vec<u32> {
+    use std::os::windows::process::CommandExt;
+    let out = Command::new("netstat")
+        .args(["-ano", "-p", "tcp"])
+        .creation_flags(0x0800_0000)
+        .stderr(Stdio::null())
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    engine_guard::listener_pid_from_netstat(&out, PORT).into_iter().collect()
+}
+
+#[cfg(not(windows))]
+fn listener_pids() -> Vec<u32> {
+    let out = Command::new("lsof")
+        .args(["-ti", &format!("tcp:{PORT}"), "-sTCP:LISTEN"])
+        .stderr(Stdio::null())
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    engine_guard::pids_from_lsof(&out)
+}
+
+#[cfg(windows)]
+fn kill_pid(pid: u32) {
+    use std::os::windows::process::CommandExt;
+    let _ = Command::new("taskkill")
+        .args(["/PID", &pid.to_string(), "/T", "/F"])
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .creation_flags(0x0800_0000)
+        .status();
+}
+
+#[cfg(not(windows))]
+fn kill_pid(pid: u32) {
+    let _ = Command::new("kill").arg(pid.to_string()).stdout(Stdio::null()).stderr(Stdio::null()).status();
 }
 
 pub fn start(python: &PathBuf, token: &str, log: Option<PathBuf>, package: Option<&str>) -> Result<Child, String> {
@@ -338,6 +424,28 @@ mod tests {
         std::fs::create_dir_all(old.join("lib/python3.12/site-packages/mewlith-5.6.1.dist-info")).unwrap();
         assert_eq!(super::engine_module(&py), "mewlith");
         assert_eq!(super::installed_version(&py).as_deref(), Some("5.6.1"));
+        let _ = std::fs::remove_dir_all(root);
+    }
+
+    #[test]
+    fn an_installed_engine_from_before_the_rename_is_stale_but_a_custom_one_is_not() {
+        let root = std::env::temp_dir().join(format!("mewlith-legacy-flag-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let old = root.join("old");
+        std::fs::create_dir_all(old.join("bin")).unwrap();
+        std::fs::create_dir_all(old.join("lib/python3.12/site-packages/automoto_ai-5.6.0b3.dist-info")).unwrap();
+        let py = old.join("bin/python");
+        assert!(super::installed_is_stale(&py, super::LEGACY_HOW, "5.6.2b1"));
+        assert!(!super::installed_is_stale(&py, "MEWLITH_PYTHON", "5.6.2b1"), "the user's own interpreter is left alone");
+        let new = root.join("new");
+        std::fs::create_dir_all(new.join("bin")).unwrap();
+        std::fs::create_dir_all(new.join("lib/python3.12/site-packages/mewlith-5.6.2b1.dist-info")).unwrap();
+        assert!(!super::installed_is_stale(&new.join("bin/python"), "installed by install.sh", "5.6.2b1"));
+        // an engine newer than the rename but older than the app: blocked only where the app updates it in one click
+        let mid = root.join("mid");
+        std::fs::create_dir_all(mid.join("bin")).unwrap();
+        std::fs::create_dir_all(mid.join("lib/python3.12/site-packages/mewlith-5.6.1.dist-info")).unwrap();
+        assert_eq!(super::installed_is_stale(&mid.join("bin/python"), "installed by install.sh", "5.6.2b1"), cfg!(windows));
         let _ = std::fs::remove_dir_all(root);
     }
 

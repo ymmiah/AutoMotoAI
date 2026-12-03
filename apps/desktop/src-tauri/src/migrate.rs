@@ -28,7 +28,16 @@ fn is_empty_dir(p: &Path) -> bool {
     }
 }
 
-/// Copy `from` into `to` (recursively). Symlinks are skipped, never followed.
+/// Browser caches inside a WebView profile. They are never carried over: a copied HTTP or script cache from the
+/// AutoMoto-era app would keep serving old pages and scripts after the upgrade. Settings, cookies and local
+/// storage are kept.
+const CACHE_DIRS: [&str; 7] = ["Cache", "Code Cache", "GPUCache", "DawnCache", "ShaderCache", "GrShaderCache", "Service Worker"];
+
+fn is_cache_dir(name: &std::ffi::OsStr) -> bool {
+    CACHE_DIRS.iter().any(|c| name.eq_ignore_ascii_case(c))
+}
+
+/// Copy `from` into `to` (recursively). Symlinks are skipped, never followed. Cache folders are skipped.
 pub fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(to)?;
     for entry in std::fs::read_dir(from)? {
@@ -38,6 +47,9 @@ pub fn copy_tree(from: &Path, to: &Path) -> std::io::Result<()> {
         if kind.is_symlink() {
             continue;
         } else if kind.is_dir() {
+            if is_cache_dir(&entry.file_name()) {
+                continue;
+            }
             copy_tree(&entry.path(), &dest)?;
         } else if kind.is_file() {
             std::fs::copy(entry.path(), &dest)?;
@@ -119,6 +131,26 @@ mod tests {
         assert_eq!(std::fs::read_to_string(new.join("settings.json")).unwrap(), r#"{"mode":"local"}"#);
         assert!(new.join("EBWebView/Local State").is_file());
         assert!(old.join("settings.json").is_file(), "the old folder is copied, not moved");
+        let _ = std::fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn stale_web_caches_are_not_carried_over() {
+        let root = tmp("cache");
+        let old = root.join("com.ymmiah.automoto");
+        for d in ["Cache", "Code Cache", "GPUCache", "Service Worker"] {
+            std::fs::create_dir_all(old.join("EBWebView/Default").join(d)).unwrap();
+            std::fs::write(old.join("EBWebView/Default").join(d).join("old.js"), "stale").unwrap();
+        }
+        std::fs::create_dir_all(old.join("EBWebView/Default/Local Storage")).unwrap();
+        std::fs::write(old.join("EBWebView/Default/Local Storage/leveldb"), "prefs").unwrap();
+        let new = root.join("com.ymmiah.mewlith");
+        assert!(migrate_dir(&old, &new));
+        for d in ["Cache", "Code Cache", "GPUCache", "Service Worker"] {
+            assert!(!new.join("EBWebView/Default").join(d).exists(), "{d} must not be copied");
+        }
+        assert!(new.join("EBWebView/Default/Local Storage/leveldb").is_file(), "preferences are kept");
+        assert!(old.join("EBWebView/Default/Cache/old.js").is_file(), "the old folder is untouched");
         let _ = std::fs::remove_dir_all(&root);
     }
 

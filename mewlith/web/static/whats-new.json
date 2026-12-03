@@ -7,6 +7,13 @@
       "title": "What's new",
       "cards": [
         {
+          "id": "mewlith-everywhere",
+          "icon": "sparkle",
+          "title": "Mewlith everywhere, no old look",
+          "body": "The Windows installer now removes an old AutoMoto AI install for you and keeps your chats and settings. If an old engine is still running, the app offers to update or close it.",
+          "why": "After upgrading you see the new name and features, not a copy left over from before."
+        },
+        {
           "id": "touch-the-orb",
           "icon": "touch",
           "title": "Touch the orb",

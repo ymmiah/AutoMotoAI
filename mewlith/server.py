@@ -501,6 +501,11 @@ async def guard(request: Request, call_next):
     response.headers.setdefault("Cross-Origin-Resource-Policy", "same-origin")
     if request.url.path.startswith("/api/"):
         response.headers.setdefault("Cache-Control", "no-store")
+    elif request.url.path.startswith("/static/"):
+        # Revalidate on every load (cheap: ETag / 304). Without it a browser or the app's WebView may keep serving
+        # an old copy of an un-versioned module (icons.js, copy.js, shell.js...) after an upgrade, so the window
+        # could look like the previous release (old name, old logo) until the cache happens to expire.
+        response.headers.setdefault("Cache-Control", "no-cache")
     return response
 
 

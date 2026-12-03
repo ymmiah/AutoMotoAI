@@ -1,12 +1,12 @@
 # Install, run and deploy Mewlith — every OS
 
 This guide is for everyone, including first-timers. Copy the commands for **your** computer, top to bottom.
-Everything here is free. Latest **stable** release: **v5.6.0** ([downloads](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0)).
+Everything here is free. Latest **stable** release: **v5.6.1** ([downloads](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1)).
 
 > **Windows:** the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8)
 > ([Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)). New here? The simplest steps per
 > device (Windows PC, phone, Mac/Linux, VS Code) are in **[Start here: pick your device](START.md)**.
-> The scripts below install the engine (command line and web GUI). Use `-Version 5.6.0` / `--version 5.6.0`
+> The scripts below install the engine (command line and web GUI). Use `-Version 5.6.1` / `--version 5.6.1`
 > to pin that release; without a version they follow the latest stable tag.
 
 **Contents:** [Pick a way](#1-pick-a-way) · [Get a free AI key](#2-get-a-free-ai-key) · [Windows](#3-windows-1011) ·
@@ -67,17 +67,17 @@ and click **Get** / **Install**. Microsoft signs this copy, so Windows does not 
 warning. The Store updates it for you.
 
 **Advanced — direct installer.** Only if you cannot use the Store. Download from the
-[v5.6.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.0):
+[v5.6.1 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1):
 
-* `AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` — installs for you only, no admin, or
-* `AutoMoto-AI-5.6.0-Windows-x64.msi` — installs for all users (admin; good for school/work PCs and silent installs).
+* `Mewlith-Setup-5.6.1-Windows-x64.exe` — installs for you only, no admin, or
+* `Mewlith-5.6.1-Windows-x64.msi` — installs for all users (admin; good for school/work PCs and silent installs).
 
 These files may show a SmartScreen warning until they are Authenticode-signed
 ([why](WINDOWS-DISTRIBUTION.md)). If they do: **More info → Run anyway**. Optional — check the download
 against `SHA256SUMS.txt` from the same release:
 
 ```powershell
-(Get-FileHash "$HOME\Downloads\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe").Hash
+(Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.1-Windows-x64.exe").Hash
 ```
 
 WebView2 is installed automatically if the PC doesn't have it (Windows 11 does). Then **Sign in** with the
@@ -86,13 +86,13 @@ server address, username and password from your admin — or click **Start local
 Silent installs (IT, scripts):
 
 ```powershell
-.\AutoMoto-AI-Setup-5.6.0-Windows-x64.exe /S                                       # per-user, no admin
-msiexec /i AutoMoto-AI-5.6.0-Windows-x64.msi /qn /norestart                        # all users, admin PowerShell
+.\Mewlith-Setup-5.6.1-Windows-x64.exe /S                                       # per-user, no admin
+msiexec /i Mewlith-5.6.1-Windows-x64.msi /qn /norestart                        # all users, admin PowerShell
 ```
 
 **Local mode** runs Mewlith on this PC without an account. It needs the engine from the next section; the app's
 **Install the local engine** button runs the same official installer for you (it ships inside the app) and installs
-the matching engine (`-Version 5.6.0`). The app
+the matching engine (`-Version 5.6.1`). The app
 starts the engine when you pick Local mode and stops it when you close the window.
 
 **Updates:** the Store copy is updated by the Store. The GitHub-installer copy checks for signed updates and asks
@@ -186,10 +186,10 @@ Open a new window and run `mewlith apps` to see what Mewlith found. (Mewlith als
 * **Manual install with pipx** (if you prefer):
   ```powershell
   py -m pip install --user pipx; py -m pipx ensurepath          # then open a new window
-  # download automoto_ai-5.6.0-py3-none-any.whl from the release page, then install it:
-  pipx install ".\automoto_ai-5.6.0-py3-none-any.whl[office]"
+  # download mewlith-5.6.1-py3-none-any.whl from the release page, then install it:
+  pipx install ".\mewlith-5.6.1-py3-none-any.whl[office]"
   ```
-  The 5.6.0 wheel ships without a published checksum (one arrives with v5.6.1). With pipx and v5.6.0, set keys with `setx` (the installer's `mewlith` command and newer versions also read `~/.mewlith/.env`).
+  Check the wheel against the SHA-256 on the release page. With pipx, set keys with `setx` (the installer's `mewlith` command and newer versions also read `~/.mewlith/.env`).
 
 ---
 
@@ -389,7 +389,17 @@ keeps everything. You don't need to do anything for most of it:
 * **Commands and scripts:** `automoto ...`, `python -m automoto` and `import automoto` keep working. They print
   a hint to switch to `mewlith`.
 * **Windows app:** its settings and window data are copied from `com.ymmiah.automoto` to `com.ymmiah.mewlith` on
-  first start. An engine installed before the rename keeps working until you accept the one-click update.
+  first start. An engine installed before the rename (or one still running from the old log-on task) shows the old
+  **AutoMoto AI** window, so the app no longer opens it silently: it says so and offers **Update the local engine** or
+  **Close the old engine and start Mewlith**. If you ever see the old name after upgrading, that is why.
+* **Installing over the old Windows app:** the new installer finds an old **AutoMoto AI** install, closes it (and
+  its engine and log-on task), uninstalls it silently, and deletes the old engine copy and the cached window
+  files, then installs Mewlith. Your data is never touched. An MSI replaces an older Mewlith MSI the same way, and
+  also removes the pre-rename MSI. An install made for all users needs an administrator to remove it: if the
+  installer cannot, uninstall the old **AutoMoto AI** in Settings > Apps first.
+* **Mac and Linux:** the `.deb`/`.rpm` replace the old `automoto-ai` package. A Mac app is a drag-install, so
+  move the old **AutoMoto AI.app** to the Trash yourself after copying in **Mewlith.app** (`install.sh` tells you if it
+  is still there). AppImage: delete the old `AutoMoto-AI*.AppImage` file.
 * **VS Code:** the extension is now `ymmiah.mewlith`. Install it and remove the old `ymmiah.automoto-ai` one. Your
   `automoto.*` settings and keybindings still work.
 * **Docker Compose:** the volume is now `mewlith-data`. Copy the old one once, **before** the first
@@ -512,7 +522,7 @@ HTTP is only OK on a network you trust; for anything else use option A or B.
 
 | Platform | How | Status |
 |---|---|---|
-| **VS Code extension** (any OS) | Download `AutoMoto-AI-5.6.0-VSCode.vsix` from the release → `code --install-extension AutoMoto-AI-5.6.0-VSCode.vsix` (or *Extensions → … → Install from VSIX*). Start `mewlith serve` first; the extension finds it by itself. | ✅ tested in CI (real VS Code on Linux) |
+| **VS Code extension** (any OS) | Download `Mewlith-5.6.1-VSCode.vsix` from the release → `code --install-extension Mewlith-5.6.1-VSCode.vsix` (or *Extensions → … → Install from VSIX*). Start `mewlith serve` first; the extension finds it by itself. | ✅ tested in CI (real VS Code on Linux) |
 | **VS Code Remote-SSH / WSL / Dev Containers / Codespaces** | The extension runs on the **remote** side, so install and start Mewlith **there** (Linux steps). VS Code's port forwarding keeps `localhost:8765` working for the web app over SSH. | 🟡 should work, not tested |
 | **Cursor / VSCodium** | Same `.vsix` (Open VSX listing coming once published). | 🟡 not tested |
 | **ChromeOS** | *Settings → About ChromeOS → Developers → Linux development environment → Turn on*, then the Debian steps in section 5 inside the Linux terminal. If Chrome can't open `127.0.0.1:8765`, enable it under *Linux → Port forwarding*, or install a browser inside Linux (`sudo apt install chromium`). | 🟡 not tested |
@@ -520,7 +530,7 @@ HTTP is only OK on a network you trust; for anything else use option A or B.
 | **Android / iPhone / iPad** | Use the **web app in the phone's browser** from a hosted server (section 7, A/B/D). It has a phone layout. | ✅ phone layout tested in a headless browser |
 | **Flutter mobile app** (`apps/mobile`) | Scaffold only: plain chat to your PC with `MEWLITH_API_TOKEN`, build it yourself with Flutter. Not in the app stores. | 🧱 not store-ready |
 | **Desktop app** (`apps/desktop`, Tauri) | Scaffold; build it yourself with Rust ≥ 1.90. | 🧱 not released |
-| **FreeBSD / OpenBSD** | `pkg install python311 git rust` then a venv + `pip install automoto_ai-5.6.0-py3-none-any.whl` may work — some dependencies (pydantic-core, uvloop) have no BSD wheels and build from source. Or use a Linux VM. | 🔴 untested |
+| **FreeBSD / OpenBSD** | `pkg install python311 git rust` then a venv + `pip install mewlith-5.6.1-py3-none-any.whl` may work — some dependencies (pydantic-core, uvloop) have no BSD wheels and build from source. Or use a Linux VM. | 🔴 untested |
 | **Android (Termux)** | Not supported (pandas/pydantic-core builds); use the web app from a hosted server instead. | 🔴 |
 
 ---
