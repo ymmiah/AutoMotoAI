@@ -228,3 +228,18 @@ kbd { border-radius: 6px; padding: 1px 6px; background: var(--bg2); }
 @media (pointer: coarse) {
   .btn, .btn.sm, .order-item .btn.sm, .nav a, .set-nav button, .icon-btn, .new-chat { min-height: 44px; }
 }
+
+.upd-cmds { margin-top: 4px; }
+.upd-cmd { margin: 0 0 10px; }
+.upd-cmd pre { margin: 4px 0 0; padding: 8px 56px 8px 10px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); font-size: 12px; white-space: pre-wrap; word-break: break-all; }
+
+/* Updates dialog: the header and buttons stay visible; the middle scrolls when the screen is short. */
+.modal:has(.about[data-upd]) { padding-top: 5vh; }
+.modal-box:has(.about[data-upd]) { display: flex; flex-direction: column; max-height: calc(100vh - var(--chrome-h, 0px) - 5vh - 16px); max-height: calc(100dvh - var(--chrome-h, 0px) - 5vh - 16px); }
+.about[data-upd] { display: flex; flex-direction: column; min-height: 0; flex: 1 1 auto; }
+.about[data-upd] .upd-body { display: grid; gap: 14px; align-content: start; overflow-y: auto; min-height: 0; flex: 1 1 auto; overscroll-behavior: contain; padding-right: 2px; }
+.about[data-upd] .about-head { flex: none; }
+.about[data-upd] > .row { flex: none; }
+.upd-cmd pre .copy-anchor .copy-btn { right: -52px; top: 0; }
+.about[data-upd] { min-width: 0; }
+.upd-state > div { min-width: 0; overflow-wrap: anywhere; }

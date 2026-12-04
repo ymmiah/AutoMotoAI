@@ -15,6 +15,7 @@ mod engine_guard;
 mod local;
 mod migrate;
 mod settings;
+mod update;
 
 use std::process::Child;
 use std::sync::Mutex;
@@ -169,6 +170,7 @@ async fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<Value, Stri
         "running": running.as_ref().map(|r| json!({"brand": r.brand, "version": r.version, "legacy": engine_guard::running_is_stale(r, &wanted)})),
         "windows": cfg!(windows),
         "mac": cfg!(target_os = "macos"),
+        "install": update::dialog_install(update::runtime_kind(store_package()), update::Channel::of(env!("CARGO_PKG_VERSION"))),
     }))
 }
 
@@ -359,7 +361,7 @@ fn engine_version(app_version: &str) -> String {
 fn chrome_action(app: AppHandle, action: String) -> Result<(), String> {
     match action.as_str() {
         "home" | "reload" | "updates" | "signout" | "quit" | "guide" | "store" | "releases" | "log" | "about"
-        | "about-native" | "updates-native" | "install-update" => {
+        | "about-native" | "updates-native" | "install-update" | "cancel-update" => {
             on_menu(&app, &action);
             Ok(())
         }
@@ -395,14 +397,34 @@ fn store_package() -> bool {
 }
 
 #[cfg(desktop)]
-async fn check_updates(app: AppHandle, interactive: bool, native: bool) {
-    use tauri_plugin_updater::UpdaterExt;
+fn update_payload(state: &str, extra: serde_json::Value) -> Value {
     let current = env!("CARGO_PKG_VERSION");
-    let notes = "https://github.com/ymmiah/AutoMotoAI/releases";
+    let kind = update::runtime_kind(store_package());
+    let mut body = json!({
+        "state": state,
+        "current": current,
+        "channel": channel(),
+        "notes_url": "https://github.com/ymmiah/AutoMotoAI/releases",
+        "install": update::dialog_install(kind, update::Channel::of(current)),
+    });
+    if let Some(map) = body.as_object_mut() {
+        if let Some(extra) = extra.as_object() {
+            for (k, v) in extra {
+                map.insert(k.clone(), v.clone());
+            }
+        }
+    }
+    body
+}
+
+#[cfg(desktop)]
+async fn check_updates(app: AppHandle, interactive: bool, native: bool) {
+    let current = env!("CARGO_PKG_VERSION");
     let themed = interactive && !native;
-    if store_package() {
+    let kind = update::runtime_kind(store_package());
+    if store_package() || kind == update::Kind::Msix {
         if themed {
-            page_dialog(&app, "mewlithUpdates", &json!({"state": "store", "current": current, "notes_url": notes}), "updates-native");
+            page_dialog(&app, "mewlithUpdates", &update_payload("store", json!({})), "updates-native");
         } else if interactive {
             app.dialog()
                 .message(format!("This copy of Mewlith ({current}) comes from the Microsoft Store, which installs updates for it automatically."))
@@ -412,27 +434,30 @@ async fn check_updates(app: AppHandle, interactive: bool, native: bool) {
         return;
     }
     if themed {
-        page_dialog(&app, "mewlithUpdates", &json!({"state": "checking", "current": current, "notes_url": notes}), "updates-native");
+        page_dialog(&app, "mewlithUpdates", &update_payload("checking", json!({})), "updates-native");
     }
-    let res = match app.updater() {
-        Ok(u) => u.check().await,
-        Err(e) => Err(e),
-    };
+    let res = check_signed_feed(&app).await.map(|o| o.map(|u| u.version));
     match res {
-        Ok(Some(update)) => {
-            let version = update.version.clone();
+        Ok(Some(version)) => {
             if themed || !interactive {
-                // the page shows "Install update" / "Later"; Install calls chrome_action("install-update")
+                // "Update now" is shown only when can_self_update; winget sees the version plus the winget command.
                 page_dialog(&app, "mewlithUpdates",
-                            &json!({"state": "available", "version": version, "current": current, "notes_url": notes}),
+                            &update_payload("available", json!({"version": version})),
                             "updates-native");
+                return;
+            }
+            if !kind.can_self_update() {
+                app.dialog()
+                    .message(format!("Mewlith {version} is available (you have {current}). This copy was installed with winget:\n\n{}\n", update::winget_command(update::Channel::of(current))))
+                    .title("Update available")
+                    .show(|_| {});
                 return;
             }
             let app2 = app.clone();
             app.dialog()
                 .message(format!("Mewlith app {version} ({}) is available (you have {current}).\n\nInstall it now? The app restarts when it's done.", channel()))
                 .title("Update available")
-                .buttons(MessageDialogButtons::OkCancelCustom("Install update".into(), "Later".into()))
+                .buttons(MessageDialogButtons::OkCancelCustom("Update now".into(), "Later".into()))
                 .show(move |yes| {
                     if yes {
                         tauri::async_runtime::spawn(install_update(app2));
@@ -441,14 +466,14 @@ async fn check_updates(app: AppHandle, interactive: bool, native: bool) {
         }
         Ok(None) => {
             if themed {
-                page_dialog(&app, "mewlithUpdates", &json!({"state": "latest", "version": current, "current": current, "notes_url": notes}), "updates-native");
+                page_dialog(&app, "mewlithUpdates", &update_payload("latest", json!({"version": current})), "updates-native");
             } else if interactive {
                 app.dialog().message(format!("You have the latest version ({current}).")).title("Updates").show(|_| {});
             }
         }
         Err(e) => {
             if themed {
-                page_dialog(&app, "mewlithUpdates", &json!({"state": "error", "error": e.to_string(), "current": current, "notes_url": notes}), "updates-native");
+                page_dialog(&app, "mewlithUpdates", &update_payload("error", json!({"error": e})), "updates-native");
             } else if interactive {
                 app.dialog().message(format!("Couldn't check for updates: {e}")).title("Updates").show(|_| {});
             }
@@ -456,32 +481,193 @@ async fn check_updates(app: AppHandle, interactive: bool, native: bool) {
     }
 }
 
-/// Check again (the signed feed decides) and install. Called by the themed dialog's "Install update" button.
+#[cfg(desktop)]
+async fn check_signed_feed(app: &AppHandle) -> Result<Option<tauri_plugin_updater::Update>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let ch = update::Channel::of(env!("CARGO_PKG_VERSION"));
+    let mut urls = vec![update::stable_feed_url().to_string()];
+    if ch == update::Channel::Beta {
+        if let Ok(tag) = latest_tag(ch).await {
+            urls.insert(0, update::feed_url_for_tag(&tag));
+        }
+    }
+    for u in urls {
+        let Ok(parsed) = Url::parse(&u) else { continue };
+        let built = match app.updater_builder().endpoints(vec![parsed]) {
+            Ok(b) => b,
+            Err(_) => continue,
+        };
+        let Ok(updater) = built.build() else { continue };
+        match updater.check().await {
+            Ok(Some(update)) => return Ok(Some(update)),
+            Ok(None) => return Ok(None),
+            // try the next feed (stable after a missing beta latest.json)
+            Err(_) => {}
+        }
+    }
+    match app.updater() {
+        Ok(u) => u.check().await.map_err(|e| e.to_string()),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+#[cfg(desktop)]
+async fn latest_tag(channel: update::Channel) -> Result<String, String> {
+    let client = reqwest::Client::builder()
+        .user_agent("Mewlith-Updater")
+        .build()
+        .map_err(|e| e.to_string())?;
+    let rels: Vec<serde_json::Value> = client
+        .get(format!("https://api.github.com/repos/{}/releases?per_page=20", update::REPO))
+        .send()
+        .await
+        .map_err(|e| e.to_string())?
+        .error_for_status()
+        .map_err(|e| e.to_string())?
+        .json()
+        .await
+        .map_err(|e| e.to_string())?;
+    update::pick_release_tag(&rels, channel).ok_or_else(|| format!("no {} release found", channel.as_str()))
+}
+
+/// Report progress to the themed dialog (0-100).
+#[cfg(desktop)]
+fn report(app: &AppHandle, state: &str, extra: Value) {
+    page_dialog(app, "mewlithUpdates", &update_payload(state, extra), "updates-native");
+}
+
+/// Check bytes against the release's SHA256SUMS.txt. A mismatch, or a sums file without this installer, stops
+/// the update. (The signed Tauri updater has already checked its own minisign signature on top of this.)
+#[cfg(desktop)]
+async fn verify_against_sums(client: &reqwest::Client, tag: &str, name: &str, bytes: &[u8]) -> Result<(), String> {
+    use sha2::{Digest, Sha256};
+    let text = client
+        .get(update::asset_url(tag, "SHA256SUMS.txt"))
+        .send().await.map_err(|e| format!("Could not read SHA256SUMS.txt: {e}"))?
+        .error_for_status().map_err(|e| format!("Could not read SHA256SUMS.txt: {e}"))?
+        .text().await.map_err(|e| e.to_string())?;
+    let sums = update::parse_sha256sums(&text);
+    let want = update::expected_digest(&sums, name)
+        .ok_or_else(|| format!("SHA256SUMS.txt on {tag} has no checksum for {name}"))?;
+    let got = format!("{:x}", Sha256::digest(bytes));
+    if got != want {
+        return Err(format!("SHA-256 mismatch for {name}. Expected {want}, got {got}."));
+    }
+    Ok(())
+}
+
+/// Check again (the signed feed decides) and install. Called by the themed dialog's "Update now" button.
+/// Never runs for a Microsoft Store or winget copy. Order: the signed Tauri updater (download, SHA256SUMS check,
+/// then install); if that is not possible, a SHA-256-checked installer from GitHub Releases. Cancel is honoured
+/// before anything is installed.
 #[cfg(desktop)]
 async fn install_update(app: AppHandle) {
-    use tauri_plugin_updater::UpdaterExt;
-    if store_package() {
+    let kind = update::runtime_kind(store_package());
+    if store_package() || kind == update::Kind::Msix {
+        report(&app, "store", json!({}));
         return;
     }
-    let found = match app.updater() {
-        Ok(u) => u.check().await,
-        Err(e) => Err(e),
+    if !kind.can_self_update() {
+        report(&app, "latest", json!({"version": env!("CARGO_PKG_VERSION")}));
+        return;
+    }
+    update::reset_cancel();
+    report(&app, "downloading", json!({"percent": 0}));
+    let signed = check_signed_feed(&app).await.ok().flatten();
+    let outcome = match signed {
+        Some(found) => install_signed(&app, found).await,
+        None => install_from_github(&app, kind).await,
     };
-    match found {
-        Ok(Some(update)) => {
-            if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
-                if !page_dialog(&app, "mewlithUpdates", &json!({"state": "error", "error": format!("The update failed: {e}")}), "updates-native") {
-                    app.dialog().message(format!("The update failed: {e}")).title("Update").show(|_| {});
-                }
-                return;
-            }
-            app.restart();
+    match outcome {
+        Ok(()) => {}
+        Err(_) if update::is_cancelled() => {
+            report(&app, "latest", json!({"version": env!("CARGO_PKG_VERSION")}));
         }
-        Ok(None) => {}
-        Err(e) => {
-            page_dialog(&app, "mewlithUpdates", &json!({"state": "error", "error": e.to_string()}), "updates-native");
+        Err(e) => report(&app, "error", json!({"error": e})),
+    }
+}
+
+#[cfg(desktop)]
+async fn install_signed(app: &AppHandle, found: tauri_plugin_updater::Update) -> Result<(), String> {
+    let mut received: u64 = 0;
+    let handle = app.clone();
+    let bytes = found
+        .download(
+            move |chunk, total| {
+                received += chunk as u64;
+                if let Some(total) = total.filter(|t| *t > 0) {
+                    let pct = ((received as f64 / total as f64) * 100.0).round() as u32;
+                    report(&handle, "downloading", json!({"percent": pct.min(100), "received": received, "total": total}));
+                }
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| format!("The download failed: {e}"))?;
+    if update::is_cancelled() {
+        return Err("The update was cancelled.".into());
+    }
+    let client = reqwest::Client::builder().user_agent("Mewlith-Updater").build().map_err(|e| e.to_string())?;
+    let kind = update::runtime_kind(false);
+    let name = update::installer_filename(&found.version, kind == update::Kind::Msi);
+    verify_against_sums(&client, &format!("v{}", found.version), &name, &bytes).await?;
+    if update::is_cancelled() {
+        return Err("The update was cancelled.".into());
+    }
+    report(app, "installing", json!({"detail": "Checksum matched. Installing."}));
+    found.install(&bytes).map_err(|e| format!("The install failed: {e}"))?;
+    app.restart()
+}
+
+#[cfg(all(desktop, not(windows)))]
+async fn install_from_github(_app: &AppHandle, _kind: update::Kind) -> Result<(), String> {
+    Err("GitHub Releases do not ship a Linux or macOS desktop installer. Use the engine command shown in the dialog.".into())
+}
+
+#[cfg(all(desktop, windows))]
+async fn install_from_github(app: &AppHandle, kind: update::Kind) -> Result<(), String> {
+    let ch = update::Channel::of(env!("CARGO_PKG_VERSION"));
+    let tag = latest_tag(ch).await?;
+    let ver = tag.trim_start_matches('v').to_string();
+    let msi = kind == update::Kind::Msi;
+    let name = update::installer_filename(&ver, msi);
+    let client = reqwest::Client::builder().user_agent("Mewlith-Updater").build().map_err(|e| e.to_string())?;
+    report(app, "downloading", json!({"percent": 2, "detail": format!("Downloading {name}")}));
+    let mut resp = client.get(update::asset_url(&tag, &name)).send().await.map_err(|e| e.to_string())?
+        .error_for_status().map_err(|e| e.to_string())?;
+    let total = resp.content_length().unwrap_or(0);
+    let mut bytes: Vec<u8> = Vec::with_capacity(total as usize);
+    while let Some(chunk) = resp.chunk().await.map_err(|e| e.to_string())? {
+        if update::is_cancelled() {
+            return Err("The update was cancelled.".into());
+        }
+        bytes.extend_from_slice(&chunk);
+        if total > 0 {
+            let pct = ((bytes.len() as f64 / total as f64) * 100.0).round() as u32;
+            report(app, "downloading", json!({"percent": pct.min(100), "detail": format!("Downloading {name}")}));
         }
     }
+    verify_against_sums(&client, &tag, &name, &bytes).await?;
+    if update::is_cancelled() {
+        return Err("The update was cancelled.".into());
+    }
+    let dir = std::env::temp_dir().join(format!("mewlith-update-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let dest = dir.join(&name);
+    std::fs::write(&dest, &bytes).map_err(|e| e.to_string())?;
+    report(app, "installing", json!({"detail": "Checksum matched. Starting the installer."}));
+    let status = if msi {
+        std::process::Command::new("msiexec.exe").args(["/i", &dest.to_string_lossy(), "/passive", "/norestart"]).status()
+    } else {
+        std::process::Command::new(&dest).arg("/S").status()
+    }
+    .map_err(|e| e.to_string());
+    let _ = std::fs::remove_dir_all(&dir);
+    let status = status?;
+    if !status.success() && status.code() != Some(3010) {
+        return Err(format!("The installer exited with {}.", status.code().unwrap_or(-1)));
+    }
+    app.restart()
 }
 
 fn build_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
@@ -533,6 +719,9 @@ fn on_menu(app: &AppHandle, id: &str) {
         "install-update" => {
             #[cfg(desktop)]
             tauri::async_runtime::spawn(install_update(app.clone()));
+        }
+        "cancel-update" => {
+            update::request_cancel();
         }
         "signout" => {
             let app = app.clone();
