@@ -40,7 +40,7 @@ def coverage(lang: str) -> dict:
         "kokoro": KOKORO.get(fam),
         "chatterbox_multilingual": fam in CHATTERBOX,
         "piper": {k: sorted(v) for k, v in by.items()},
-        "whisper_transcription": "about 99 languages (Whisper large-v3, Apache-2.0)",
+        "whisper_transcription": "about 99 languages (faster-whisper, MIT; director_transcribe)",
     }
     default_ok = bool(out["kokoro"]) or bool(by.get("OK"))
     out["default_voice_available"] = default_ok

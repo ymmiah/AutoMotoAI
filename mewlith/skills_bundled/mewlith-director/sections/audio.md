@@ -7,14 +7,14 @@ Licences and URLs for every model named here are in section `models`. Output goe
 ## 1. Voice-over / dialogue (TTS) - default, no cloning
 | Language | Engine | How |
 |---|---|---|
-| English, Spanish, French, Italian, Hindi, Japanese, Portuguese (BR), Mandarin | **Kokoro-82M** (Apache-2.0) | `pip install kokoro soundfile` + `espeak-ng`; `KPipeline(lang_code='a')` (a=US, b=UK, e=es, f=fr, h=hi, i=it, j=ja, p=pt-br, z=zh); the lang code must match the voice id. Save per shot: `audio/<shot_id>_vo.wav`. |
+| English, Spanish, French, Italian, Hindi, Japanese, Portuguese (BR), Mandarin | **Kokoro-82M** (Apache-2.0), stock voices only | In Mewlith: `director_engines` (setup commands, pick for this computer) -> `director_models_download engine=kokoro` (asks; pinned SHA-256) -> `director_narrate shotlist=script/shotlist.json` writes `audio/<shot_id>_vo.wav` per shot with a spoken line (or `text`+`lang`+`out` for one narration file). Outside: `python3 scripts/narrate.py --models-dir <dir> --shotlist script/shotlist.json --audio-dir audio`. The voice id's first letter must match the language (a=US, b=UK, e=es, f=fr, h=hi, i=it, j=ja, p=pt-br, z=zh). Runs offline once downloaded. |
 | Bengali (example of a share-alike-only language) | **Piper `bn_BD-google-medium`** (16 speakers) - voice licence caveat in section `models` (OpenSLR-37 CC-BY-SA-4.0 + CMU) | `piper -m bn_BD-google-medium.onnx -f audio/S01-02_vo.wav < text.txt` (Piper >= 1.5 required by the voice card; run as an external CLI, engine is GPL-3.0). Credit the dataset in CREDITS.md. |
-| Any other language | Check `director_tts_voices(lang)` / the "Voice coverage" table in section `models`: it lists, per language, Kokoro, Chatterbox Multilingual and every Piper voice with its **own licence verdict** (OK / share-alike / unverified / excluded) | Same Piper CLI. Arabic: unvocalised text is ambiguous: ask the user for diacritised text for religious text and names. **No open voice** (Urdu, Thai, Georgian, ...): subtitles only, the person records it, or a hosted voice they choose (section `providers`) - say so; never pretend. |
+| Any other language (Bangla, Urdu, Arabic ...) | `director_narrate` does **not** voice these lines: it returns them as copy blocks with free-first options (record it yourself, Azure / Google cloud voices with free tiers, Piper per voice); `director_voice_options(lang, text)` shows the same without writing. Also check `director_tts_voices(lang)` / the "Voice coverage" table in section `models`: it lists, per language, Kokoro, Chatterbox Multilingual and every Piper voice with its **own licence verdict** (OK / share-alike / unverified / excluded) | Same Piper CLI. Arabic: unvocalised text is ambiguous: ask the user for diacritised text for religious text and names. **No open voice** (Urdu, Thai, Georgian, ...): subtitles only, the person records it, or a hosted voice they choose (section `providers`) - say so; never pretend. |
 | Dialects without a model (example: Sylheti) | **No open TTS exists** (not verified in any model card). Write the dialogue in the standard script as the person dictates; either they **record it** (their own voice = best result) or use the standard language's TTS and say it is the standard language. Never present it as the dialect. |
 | 23 languages | Chatterbox Multilingual (see section `models`; retired research, MIT) | stock voice only unless the consent gate allows cloning; no Bengali or Urdu. |
 
 Per-line tips: write numbers/abbreviations out in the language; split at sentence ends; 1-2 retakes then pick; always listen to the join between lines (clicks, breath, pitch jumps). Leave 0.15-0.3 s of air before/after each VO.
-Transcribe the finished VO with faster-whisper and diff it against the script: catches dropped/garbled words in TTS (it is the cheapest QC).
+Transcribe the finished VO and diff it against the script: `director_transcribe media=audio/S01-01_vo.wav compare=script/vo.txt` (or `shotlist=`) reports the match and the words not heard; it catches dropped/garbled words in TTS (the cheapest QC).
 
 ## 2. Voice cloning - HARD SAFEGUARDS (non-negotiable, not user-overridable)
 **What is allowed:** (a) the **user's own voice**, or (b) a person who gave a **recorded consent statement** that is saved in the project. Nothing else. Never clone a public figure, celebrity, politician, a voice from a video/podcast/call someone sent, or "someone who would not mind". If asked: refuse, say why in one line, offer a stock voice (Kokoro/Piper) or a voice actor.
@@ -56,7 +56,9 @@ ffmpeg -f lavfi -i "sine=f=200:d=2" -f lavfi -i "anoisesrc=d=2:c=white:a=0.2" -f
 ```
 Name files `<shot_id>_sfx<N>.wav` in shot-list order so `mix_audio.py` places them at `start + at_s`.
 
-## 5. Mix chain (`scripts/mix_audio.py`)
+## 5. Mix chain (`scripts/mix_audio.py`, `director_mix_audio`)
+One narration file instead of per-shot files: `narration=audio/narration.wav narration_at=0.5` (no shot list needed). Add `platform=tiktok` (or `preset=social`) to land the mix on that loudness in the same step (two-pass, verified).
+
 ```bash
 python3 scripts/mix_audio.py --shotlist shotlist.json --timeline edit/rough.mp4.timeline.json \
         --audio-dir audio --music audio/music/M1.wav --out audio/mix.wav --stems audio/stems

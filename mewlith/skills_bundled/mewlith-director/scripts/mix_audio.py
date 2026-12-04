@@ -10,24 +10,36 @@ Chain: VO = high-pass 80 Hz -> light afftdn denoise -> gentle compressor.
        Music = fade -> volume --music-db -> sidechain-compressed by the VO bus (speech stays on top).
        Sum = amix(normalize=0) -> alimiter. Output 48 kHz stereo WAV (then run loudnorm_2pass.py).
 
+One long narration instead of per-shot files: --narration audio/narration.wav [--narration-at 0.5]
+(the shot list and timeline are then optional; the mix lasts the narration plus a short tail).
+Loudness in the same step: --platform tiktok|youtube|... or --preset social|podcast|ebu_r128|... runs
+loudnorm_2pass.py on the mix (two-pass, verified) so the WAV is already at the platform target.
+
 Usage: mix_audio.py --shotlist sl.json --timeline edit/rough.mp4.timeline.json --audio-dir audio \
-         --music audio/music/M1.wav --out audio/mix.wav [--stems audio/stems] [--no-denoise]
+         --music audio/music/M1.wav --out audio/mix.wav [--stems audio/stems] [--no-denoise] [--platform tiktok]
+       mix_audio.py --narration audio/narration.wav --music audio/music/M1.wav --out audio/mix.wav --preset social
 """
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _common import all_shots, die, load_json, need, run  # noqa: E402
+from _common import all_shots, die, duration_of, load_json, need, run  # noqa: E402
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--shotlist", required=True)
-    ap.add_argument("--timeline", required=True)
-    ap.add_argument("--audio-dir", required=True)
+    ap.add_argument("--shotlist")
+    ap.add_argument("--timeline")
+    ap.add_argument("--audio-dir")
+    ap.add_argument("--narration", help="one voice-over file for the whole piece (instead of per-shot files)")
+    ap.add_argument("--narration-at", type=float, default=0.5, help="where the narration starts (s)")
+    ap.add_argument("--tail", type=float, default=1.5, help="narration-only mix: music after the last word (s)")
+    ap.add_argument("--platform", help="normalise the mix to this platform's loudness (presets.py list)")
+    ap.add_argument("--preset", help="normalise the mix to this loudness preset (social, podcast, ebu_r128 ...)")
     ap.add_argument("--music")
     ap.add_argument("--out", required=True)
     ap.add_argument("--stems", help="folder to also write vo.wav / music_ducked.wav / sfx.wav stems")
@@ -37,14 +49,27 @@ def main() -> int:
     ap.add_argument("--no-denoise", action="store_true")
     a = ap.parse_args()
     need("ffmpeg")
-
-    sl, tl = load_json(Path(a.shotlist)), load_json(Path(a.timeline))
-    start = {t["shot_id"]: t["start"] for t in tl}
-    total = tl[-1]["end"]
-    adir = Path(a.audio_dir)
+    if a.platform and a.preset:
+        die("give --platform or --preset, not both")
+    if not a.narration and not (a.shotlist and a.timeline and a.audio_dir):
+        die("give --shotlist, --timeline and --audio-dir (per-shot audio), or --narration (one voice-over file)")
 
     vo, sfx, missing = [], [], []
-    for sh in all_shots(sl):
+    if a.shotlist and a.timeline:
+        sl, tl = load_json(Path(a.shotlist)), load_json(Path(a.timeline))
+        start = {t["shot_id"]: t["start"] for t in tl}
+        total = tl[-1]["end"]
+        shots = all_shots(sl)
+    else:
+        start, shots, total = {}, [], 0.0
+    if a.narration:
+        need("ffprobe")
+        nd = duration_of(Path(a.narration))
+        vo.append((Path(a.narration), max(0.0, a.narration_at)))
+        total = max(total, max(0.0, a.narration_at) + nd + max(0.0, a.tail))
+    adir = Path(a.audio_dir) if a.audio_dir else Path(".")
+
+    for sh in shots:
         sid = sh["shot_id"]
         if sh.get("vo") or sh.get("dialogue"):
             f = adir / f"{sid}_vo.wav"
@@ -95,7 +120,8 @@ def main() -> int:
     fc.append(f"{''.join(mix_in)}amix=inputs={len(mix_in)}:normalize=0:duration=longest,alimiter=limit=0.89,"
               f"atrim=0:{total:.3f},{fmt}[out]")
 
-    out = Path(a.out); out.parent.mkdir(parents=True, exist_ok=True)
+    final = Path(a.out); final.parent.mkdir(parents=True, exist_ok=True)
+    out = final.with_name(final.stem + ".premix.wav") if (a.platform or a.preset) else final
     maps = ["-map", "[out]", "-c:a", "pcm_s24le", out]
     if a.stems:
         sd = Path(a.stems); sd.mkdir(parents=True, exist_ok=True)
@@ -103,7 +129,16 @@ def main() -> int:
             if any(lab in x for x in fc):
                 maps += ["-map", lab, "-c:a", "pcm_s24le", sd / f"{name}.wav"]
     run(["ffmpeg", "-y", "-v", "error", *inputs, "-filter_complex", ";".join(fc), *maps])
-    print(f"OK {out}  ({len(vo)} VO, {len(sfx)} SFX, music={'yes' if a.music else 'no'}, {total:.1f}s)")
+    if out != final:  # loudness in the same step: the two-pass, verified normaliser on the mix
+        sel = ["--platform", a.platform] if a.platform else ["--preset", a.preset]
+        r = subprocess.run([sys.executable, str(Path(__file__).with_name("loudnorm_2pass.py")), str(out), str(final), *sel],  # nosec B603 - sibling script, no shell
+                           capture_output=True, text=True)
+        out.unlink(missing_ok=True)
+        if r.returncode != 0:
+            die("loudness step failed:\n" + (r.stderr or r.stdout)[-800:], 1)
+        print(r.stdout.strip())
+    print(f"OK {final}  ({len(vo)} VO, {len(sfx)} SFX, music={'yes' if a.music else 'no'}, ducked={'yes' if (vo and a.music) else 'no'}, "
+          f"{total:.1f}s{', ' + (a.platform or a.preset) + ' loudness' if (a.platform or a.preset) else ''})")
     if missing:
         print("missing audio files (skipped):\n  " + "\n  ".join(missing), file=sys.stderr)
     return 0

@@ -29,7 +29,7 @@ Director works in any language the person writes. Three things depend on the lan
 Run `director_tts_voices` (or read the table in section `models`, "Voice coverage") for the language you need. Rules:
 - A voice is only a default if its **licence** allows commercial use worldwide. Piper licences are **per voice**.
 - **When no open voice exists** the director says so and offers: subtitles only, a voice-over the person records (their own, or with a consent record), or a hosted voice service of the person's choosing (section `providers`, with the plan's commercial terms). It never pretends a standard voice is a dialect, and never uses a non-commercial model.
-- Transcription for captions: Whisper large-v3 covers about 99 languages (Apache-2.0 weights).
+- Transcription for captions: faster-whisper (MIT) covers about 99 languages; `director_transcribe` sizes cues per script. Narration: Kokoro speaks 9 languages; every other one gets copyable lines and free-first voice options (`director_voice_options`), never a voice from the wrong language.
 
 ## Text that must not be generated from memory
 Religious or sacred text of any faith (Qur'an, Hadith, Bible, Torah, Vedas, Gita, Guru Granth Sahib, Tripitaka, ...) must come verbatim from the person with its reference (`religious_text` in the shot list). The same goes for quotations, legal text and anything where a wrong word matters: ask for the source text.

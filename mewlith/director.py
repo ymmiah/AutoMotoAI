@@ -121,9 +121,25 @@ def status() -> dict[str, Any]:
             "make_luts": has_numpy(), "colour_match": bool(ff and fp and has_numpy()),
         },
         "looks": list(LOOKS),
-        "network": "none - local files only, no model downloads",
+        "narration_captions": _engines_brief(),
+        "network": "none - local files only; the optional narration/caption models download only through "
+                   "director_models_download (asks first, pinned SHA-256)",
         "help": None if (ff and fp) else INSTALL_FFMPEG,
     }
+
+
+def _engines_brief() -> dict[str, Any]:
+    """Cheap view (files only, no child process): call director_engines for the full report."""
+    from mewlith import director_engines as eng
+
+    try:
+        inst = eng.installed()
+        rec = eng.recommend()
+    except Exception as exc:  # noqa: BLE001 - status must never fail
+        return {"error": str(exc)[:200]}
+    return {"kokoro_weights": inst["kokoro"]["model"], "kokoro_voices": len(inst["kokoro"]["voices"]),
+            "whisper_models": [s for s, ok in inst["whisper"].items() if ok],
+            "whisper_pick": rec["whisper"]["size"], "details": "director_engines"}
 
 
 def _need_ffmpeg() -> None:
@@ -188,19 +204,23 @@ def _timeout(value: int | None) -> int:
         return DEFAULT_TIMEOUT
 
 
-def run(script: str, args: list[str], *, timeout: int | None = None) -> tuple[int | None, str]:
-    """Run ``scripts/<script>`` from the bundled skill with this Python. Returns (exit code, output)."""
+def run(script: str, args: list[str], *, timeout: int | None = None, python: str | None = None,
+        extra_env: dict[str, str] | None = None) -> tuple[int | None, str]:
+    """Run ``scripts/<script>`` from the bundled skill with this Python (or the engine Python the person set up).
+    Returns (exit code, output)."""
     target = (SCRIPTS / script).resolve()
     if target.parent != SCRIPTS.resolve() or not target.is_file() or target.suffix != ".py":
         raise DirectorError(f"unknown Director helper: {script}")
-    argv = [sys.executable, str(target), *[str(a) for a in args]]
+    argv = [python or sys.executable, str(target), *[str(a) for a in args]]
     kw: dict[str, Any] = {}
     if sys.platform == "win32":
         kw["creationflags"] = subprocess.CREATE_NEW_PROCESS_GROUP  # type: ignore[attr-defined]
     else:
         kw["start_new_session"] = True
     try:
-        proc = subprocess.Popen(argv, cwd=str(sandbox.root()), env=_env(), stdin=subprocess.DEVNULL,  # nosec B603 - fixed bundled script, no shell
+        env = _env()
+        env.update(extra_env or {})
+        proc = subprocess.Popen(argv, cwd=str(sandbox.root()), env=env, stdin=subprocess.DEVNULL,  # nosec B603 - fixed bundled script, no shell
                                 stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
                                 errors="replace", **kw)
     except OSError as exc:
@@ -366,14 +386,39 @@ def make_luts(outdir: str, look: str = "all", strength: float = 0.0) -> str:
     return _done(*run("make_luts.py", args, timeout=120), "make LUTs")
 
 
-def mix_audio(shotlist: str, timeline: str, audio_dir: str, out: str, music: str = "", stems: str = "",
-              timeout: int | None = None) -> str:
+def mix_audio(shotlist: str = "", timeline: str = "", audio_dir: str = "", out: str = "", music: str = "", stems: str = "",
+              timeout: int | None = None, narration: str = "", narration_at: float = 0.5, platform: str = "",
+              preset: str = "") -> str:
+    """VO (per shot, or one narration file) + SFX + music ducked under speech; optionally straight to a loudness target."""
     _need_ffmpeg()
-    sl = path(shotlist, must_exist=True, outside=True, kind="shot list")
-    tl = path(timeline, must_exist=True, outside=True, kind="timeline")
-    ad = path(audio_dir, must_exist=True, outside=True, kind="folder")
-    args = ["--shotlist", str(sl), "--timeline", str(tl), "--audio-dir", str(ad)]
-    ins = [sl, tl]
+    if not out:
+        raise DirectorError("out: the mix file to write, such as audio/mix.wav")
+    args: list[str] = []
+    ins: list[Path] = []
+    if shotlist or timeline or audio_dir:
+        if not (shotlist and timeline and audio_dir):
+            raise DirectorError("per-shot audio needs shotlist, timeline and audio_dir together")
+        sl = path(shotlist, must_exist=True, outside=True, kind="shot list")
+        tl = path(timeline, must_exist=True, outside=True, kind="timeline")
+        ad = path(audio_dir, must_exist=True, outside=True, kind="folder")
+        args += ["--shotlist", str(sl), "--timeline", str(tl), "--audio-dir", str(ad)]
+        ins += [sl, tl]
+    if narration:
+        n = path(narration, must_exist=True, outside=True, kind="narration")
+        args += ["--narration", str(n), "--narration-at", str(max(0.0, min(60.0, float(narration_at or 0))))]
+        ins.append(n)
+    if not args:
+        raise DirectorError("give shotlist + timeline + audio_dir (per-shot voice files) or narration (one voice-over file)")
+    if platform and preset:
+        raise DirectorError("give platform or preset, not both")
+    if platform:
+        if platform not in platforms():
+            raise DirectorError(f"platform must be one of {', '.join(platforms())}")
+        args += ["--platform", platform]
+    elif preset:
+        if preset not in loudness_presets():
+            raise DirectorError(f"preset must be one of {', '.join(loudness_presets())}")
+        args += ["--preset", preset]
     if music:
         m = path(music, must_exist=True, outside=True, kind="music")
         args += ["--music", str(m)]
@@ -544,11 +589,20 @@ def import_asset(project: str, shot: str, file: str, kind: str, provider: str = 
 
 
 def qc(video: str, shotlist: str = "", contact_sheet: bool = True, timeout: int | None = None,
-       timeline: str = "") -> str:
+       timeline: str = "", captions: str = "", platform: str = "") -> str:
     """Automated QC. Writes <video>.qc.json/.qc.md (and a contact sheet). A FAIL is a result, not an error."""
     _need_ffmpeg()
     v = path(video, must_exist=True, outside=True, kind="video")
     args = [str(v)]
+    if captions:
+        c = path(captions, must_exist=True, outside=True, kind="captions")
+        if c.suffix.lower() not in (".srt", ".vtt"):
+            raise DirectorError("captions must be an .srt or .vtt file")
+        args += ["--captions", str(c)]
+    if platform:
+        if platform not in platforms():
+            raise DirectorError(f"platform must be one of {', '.join(platforms())}")
+        args += ["--platform", platform]
     if shotlist:
         args += ["--shotlist", str(path(shotlist, must_exist=True, outside=True, kind="shot list"))]
     if timeline:
@@ -594,3 +648,154 @@ def consent_log_output(project: str, speaker: str, output: str, engine: str, wat
     if code == REFUSED:
         return text + "\nREFUSED: not logged. Do not use this clip."
     return _done(code, text, "consent log")
+
+
+# -- phase 2: narration (Kokoro) and auto-captions (faster-whisper) --------------------------------
+NOT_COVERED = 5  # narrate.py: some lines are in a language Kokoro does not speak (options printed)
+NO_ENGINE = 6    # narrate.py / transcribe.py: engine or pinned model files missing (steps printed)
+_ENGINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"}
+
+
+def _engine_run(script: str, args: list[str], timeout: int | None) -> tuple[int | None, str]:
+    from mewlith import director_engines as eng
+
+    py, _ = eng.engine_python()
+    return run(script, ["--models-dir", str(eng.models_root()), *args], timeout=timeout, python=py, extra_env=_ENGINE_ENV)
+
+
+def _no_engine(text: str) -> str:
+    from mewlith import director_engines as eng
+
+    return ("NOT READY - the local engine or its pinned model files are missing, so nothing was made.\n"
+            + text[-1200:] + "\n\n" + eng.status_markdown())
+
+
+def _script_text(text: str, limit: int) -> str:
+    """Narration text in any script, line breaks kept, other control characters dropped."""
+    body = "".join(c for c in str(text or "").replace("\r\n", "\n") if c == "\n" or (ord(c) >= 32 and ord(c) != 127)).strip()
+    if not body or len(body) > limit:
+        raise DirectorError(f"text: 1 to {limit} characters (any language or script)")
+    return body
+
+
+def engines() -> str:
+    """Engines, downloaded models, the pick for this computer and copyable setup steps. Reads only."""
+    from mewlith import director_engines as eng
+
+    return eng.status_markdown()
+
+
+def models_download(engine: str, size: str = "", voices: list[str] | None = None) -> str:
+    from mewlith import director_engines as eng
+
+    if engine == "whisper" and not size:
+        size = eng.recommend()["whisper"]["size"]
+    if voices is not None and (not isinstance(voices, list) or len(voices) > 60):
+        raise DirectorError("voices: a list of Kokoro stock voice ids such as af_heart, bf_emma")
+    try:
+        job = eng.download(engine, size, [str(v) for v in voices] if voices else None)
+    except eng.EngineError as exc:
+        raise DirectorError(str(exc)) from None
+    total = job.get("total") or 0
+    return (f"{engine}{' ' + size if engine == 'whisper' else ''}: {job['state']}"
+            + (f", {total / 1e6:,.0f} MB to fetch from huggingface.co (pinned revision, SHA-256 checked per file)" if total else "")
+            + (f" - {job.get('message')}" if job.get("message") else "")
+            + ". Check progress with director_engines.")
+
+
+def voice_options(lang: str, text: str = "", shotlist: str = "", shot: str = "") -> str:
+    """Can Kokoro voice this language here? If not, the copyable lines and free-first voice options. Reads only."""
+    args = ["--check"]
+    if shotlist:
+        args += ["--shotlist", str(path(shotlist, must_exist=True, outside=True, kind="shot list")), "--audio-dir", "audio"]
+        if shot:
+            if not _SHOT.fullmatch(shot):
+                raise DirectorError("shot: an id such as S01-01")
+            args += ["--shot", shot]
+        code, out = _engine_run("narrate.py", args, 60)
+    else:
+        body = _script_text(text or "(your script here)", 5000)
+        code, out = _engine_run("narrate.py", args + [f"--text={body}", "--lang", _lang(lang), "--out", "audio/narration.wav"], 60)
+    if code in (0, NOT_COVERED):
+        head = "Kokoro can voice all of this locally (director_narrate)." if code == 0 else \
+            "Some lines need another route (copy blocks below)."
+        return head + "\n" + out
+    raise DirectorError(out)
+
+
+def narrate(out: str = "", text: str = "", lang: str = "", voice: str = "", shotlist: str = "", audio_dir: str = "",
+            style_bible: str = "", shots: list[str] | None = None, speed: float = 1.0, credits: str = "",
+            timeout: int | None = None) -> str:
+    """Script -> voice-over WAV with Kokoro stock voices. Languages it lacks get the copyable fallback, never a fake."""
+    args: list[str] = []
+    if shotlist:
+        sl = path(shotlist, must_exist=True, outside=True, kind="shot list")
+        ad = path(audio_dir or str(sl.parent.parent / "audio"), outside=True, kind="folder")
+        ad.mkdir(parents=True, exist_ok=True)
+        args += ["--shotlist", str(sl), "--audio-dir", str(ad)]
+        for sid in shots or []:
+            if not _SHOT.fullmatch(str(sid)):
+                raise DirectorError("shots: ids such as S01-01")
+            args += ["--shot", str(sid)]
+        if style_bible:
+            args += ["--style-bible", str(path(style_bible, must_exist=True, outside=True, kind="style bible"))]
+    else:
+        if not (text and lang and out):
+            raise DirectorError("give text + lang + out (one narration file), or shotlist (one file per shot with a spoken line)")
+        d = _output(out)
+        if d.suffix.lower() != ".wav":
+            raise DirectorError("out must be a .wav file")
+        args += [f"--text={_script_text(text, 20000)}", "--lang", _lang(lang), "--out", str(d)]
+    if voice:
+        if not re.fullmatch(r"(?:kokoro:)?[a-z]{2}_[a-z]{2,20}", voice.strip()):
+            raise DirectorError("voice: a Kokoro stock voice id such as af_heart or bf_emma (no voice cloning in narration)")
+        args += ["--voice", voice.strip()]
+    if not 0.5 <= float(speed or 1.0) <= 2.0:
+        raise DirectorError("speed: 0.5 to 2.0")
+    args += ["--speed", str(float(speed or 1.0))]
+    if credits:
+        args += ["--credits", str(path(credits, outside=True, kind="credits file"))]
+    code, text_out = _engine_run("narrate.py", args, timeout)
+    if code == 0:
+        return text_out + "\nNext: director_mix_audio (narration or per-shot VO under the music, ducked, at the platform loudness)."
+    if code == NOT_COVERED:
+        return "PARTLY DONE - lines in a language Kokoro does not speak were not voiced (nothing faked).\n" + text_out
+    if code == NO_ENGINE:
+        return _no_engine(text_out)
+    raise DirectorError(f"narration failed (exit {code}):\n{text_out[-3000:]}")
+
+
+def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str = "auto", model: str = "",
+               compare: str = "", shotlist: str = "", timeout: int | None = None) -> str:
+    """Speech -> timed .srt/.vtt (+ words JSON) with faster-whisper; optional check against the script."""
+    from mewlith import director_engines as eng
+
+    m = path(media, must_exist=True, outside=True, kind="audio or video")
+    od = path(out_dir or "captions", outside=True, kind="folder")
+    od.mkdir(parents=True, exist_ok=True)
+    nm = name or re.sub(r"[^A-Za-z0-9_.-]", "_", m.stem)[:80] or "captions"
+    if not _NAME.fullmatch(nm):
+        raise DirectorError("name: letters, digits, _ . - only")
+    rec = eng.recommend()["whisper"]
+    size = model or rec["size"]
+    if size not in eng.SIZES:
+        raise DirectorError(f"model must be one of {', '.join(eng.SIZES)}")
+    for ext in (".srt", ".vtt"):
+        if (od / f"{nm}{ext}").resolve() == m.resolve():
+            raise DirectorError("the output would overwrite an input; choose a new name")
+    args = [str(m), "--out-dir", str(od), "--name", nm, "--model", size,
+            "--lang", "auto" if lang in ("", "auto") else _lang(lang)]
+    if not model:
+        args += ["--device", rec["device"], "--compute-type", rec["compute_type"]]
+    if compare:
+        args += ["--compare", str(path(compare, must_exist=True, outside=True, kind="script"))]
+    elif shotlist:
+        args += ["--shotlist", str(path(shotlist, must_exist=True, outside=True, kind="shot list"))]
+    code, out = _engine_run("transcribe.py", args, timeout)
+    if code in (0, 1):
+        return (out + (f"\nPicked Whisper {size} for this computer ({rec['why']})." if not model else "")
+                + f"\nNext: director_burn_captions with {nm}.srt, then director_qc with captions={_rel(od / (nm + '.srt'))}."
+                + ("\nThe speech does not match the script: listen, fix the voice-over and run again." if code == 1 else ""))
+    if code == NO_ENGINE:
+        return _no_engine(out)
+    raise DirectorError(f"transcription failed (exit {code}):\n{out[-3000:]}")

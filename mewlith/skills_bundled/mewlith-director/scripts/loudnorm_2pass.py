@@ -80,7 +80,11 @@ def main() -> int:
             m1 = measure(tmp, i, tp, lra)
         work_src = tmp
         print(f"pass 1 (after pre-processing): input {m1['input_i']} LUFS, true peak {m1['input_tp']} dBTP, LRA {m1['input_lra']}")
-    flt = (f"loudnorm=I={i}:TP={tp}:LRA={lra}:measured_I={m1['input_i']}:measured_TP={m1['input_tp']}:"
+    # ffmpeg only keeps linear mode when the measured LRA fits the target LRA; otherwise it silently switches to
+    # dynamic mode and can land more than 1 LU off target (narration over ducked music easily measures LRA > 11).
+    # Loudness range is not what a platform normalises, so widen the LRA to fit (ffmpeg accepts up to 20).
+    lra2 = min(20.0, max(lra, float(m1["input_lra"]) + 0.5))
+    flt = (f"loudnorm=I={i}:TP={tp}:LRA={lra2}:measured_I={m1['input_i']}:measured_TP={m1['input_tp']}:"
            f"measured_LRA={m1['input_lra']}:measured_thresh={m1['input_thresh']}:offset={m1['target_offset']}:linear=true")
     is_video = bool(re.search(r"Video:", run(["ffmpeg", "-hide_banner", "-i", src], check=False).stderr))
     audio_in = work_src
