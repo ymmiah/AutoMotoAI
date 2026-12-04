@@ -29,7 +29,8 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL_DIR = ROOT / "mewlith" / "skills_bundled" / director.SKILL
 CTX = ToolContext()
 READS = {"director_status", "director_validate_shotlist", "director_consent_check", "director_consent_verify",
-         "director_presets", "director_tts_voices", "director_prompt_pack", "director_engines", "director_voice_options"}
+         "director_presets", "director_tts_voices", "director_prompt_pack", "director_engines", "director_voice_options",
+         "director_voices"}
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 needs_ffmpeg = pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg/ffprobe not installed on this runner")
 BANNED_NAME = "Chat" + "GPT"

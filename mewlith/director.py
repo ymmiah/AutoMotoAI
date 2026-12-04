@@ -388,8 +388,9 @@ def make_luts(outdir: str, look: str = "all", strength: float = 0.0) -> str:
 
 def mix_audio(shotlist: str = "", timeline: str = "", audio_dir: str = "", out: str = "", music: str = "", stems: str = "",
               timeout: int | None = None, narration: str = "", narration_at: float = 0.5, platform: str = "",
-              preset: str = "") -> str:
-    """VO (per shot, or one narration file) + SFX + music ducked under speech; optionally straight to a loudness target."""
+              preset: str = "", duck_db: float = 12.0, duck_mode: str = "envelope") -> str:
+    """VO (per shot, or one narration file) + SFX + music ducked under speech by exactly duck_db dB;
+    optionally straight to a loudness target."""
     _need_ffmpeg()
     if not out:
         raise DirectorError("out: the mix file to write, such as audio/mix.wav")
@@ -425,11 +426,21 @@ def mix_audio(shotlist: str = "", timeline: str = "", audio_dir: str = "", out: 
         ins.append(m)
     dst = _output(out, *ins)
     args += ["--out", str(dst)]
+    if duck_mode not in ("envelope", "sidechain"):
+        raise DirectorError("duck_mode: envelope (exact depth) or sidechain")
+    try:
+        depth = float(12.0 if duck_db is None else duck_db)
+    except (TypeError, ValueError):
+        raise DirectorError("duck_db: how far the music dips under speech, 0 to 30 dB") from None
+    if not 0 <= depth <= 30:
+        raise DirectorError("duck_db: how far the music dips under speech, 0 to 30 dB")
+    args += ["--duck-db", f"{depth:g}", "--duck-mode", duck_mode]
     if stems:
         sd = path(stems, outside=True, kind="folder")
         sd.mkdir(parents=True, exist_ok=True)
         args += ["--stems", str(sd)]
-    return _done(*run("mix_audio.py", args, timeout=timeout), "mix audio") + f"\nMix: {_rel(dst)}"
+    return _done(*run("mix_audio.py", args, timeout=timeout), "mix audio") + f"\nMix: {_rel(dst)}" + (
+        f"\nDucking: {_rel(dst)}.ducking.json (speech spans and depth)" if music and duck_mode == "envelope" and depth else "")
 
 
 def loudnorm(src: str, dst: str, preset: str = "social", timeout: int | None = None, platform: str = "") -> str:
@@ -450,7 +461,8 @@ def loudnorm(src: str, dst: str, preset: str = "social", timeout: int | None = N
 
 
 def burn_captions(video: str, captions: str, out: str, lang: str = "", font_family: str = "",
-                  grab: float = -1, timeout: int | None = None) -> str:
+                  grab: float = -1, timeout: int | None = None, rewrap: bool = False) -> str:
+    """Burn captions; the line breaks written in the .srt/.vtt are kept when they fit (rewrap=True wraps every cue)."""
     _need_ffmpeg()
     v = path(video, must_exist=True, outside=True, kind="video")
     c = path(captions, must_exist=True, outside=True, kind="captions")
@@ -466,6 +478,8 @@ def burn_captions(video: str, captions: str, out: str, lang: str = "", font_fami
         args += ["--font-family", font_family]
     if grab is not None and float(grab) >= 0:
         args += ["--grab", str(float(grab))]
+    if rewrap:
+        args.append("--rewrap")
     code, text = run("burn_captions.py", args, timeout=timeout)
     if code == 4:
         raise DirectorError("No installed font covers these characters, so nothing was burnt in (no tofu boxes). "
@@ -651,8 +665,11 @@ def consent_log_output(project: str, speaker: str, output: str, engine: str, wat
 
 
 # -- phase 2: narration (Kokoro) and auto-captions (faster-whisper) --------------------------------
-NOT_COVERED = 5  # narrate.py: some lines are in a language Kokoro does not speak (options printed)
-NO_ENGINE = 6    # narrate.py / transcribe.py: engine or pinned model files missing (steps printed)
+NOT_COVERED = 5      # narrate.py: some lines have no local voice for their language/accent (options printed)
+NO_ENGINE = 6        # narrate.py / transcribe.py: engine or pinned model files missing (steps printed)
+SCRIPT_MISMATCH = 7  # transcribe.py: the speech does not match the script (captions still written)
+ENGINE_FAILED = 8    # narrate.py / transcribe.py: the engine started but failed (message printed)
+_VOICE_ID = re.compile(r"(?:(?:kokoro|canora|piper|parler):)?[A-Za-z][A-Za-z0-9_.-]{1,40}(?:#\d{1,3})?")
 _ENGINE_ENV = {"HF_HUB_OFFLINE": "1", "TRANSFORMERS_OFFLINE": "1", "HF_DATASETS_OFFLINE": "1", "HF_HUB_DISABLE_TELEMETRY": "1"}
 
 
@@ -690,8 +707,10 @@ def models_download(engine: str, size: str = "", voices: list[str] | None = None
 
     if engine == "whisper" and not size:
         size = eng.recommend()["whisper"]["size"]
-    if voices is not None and (not isinstance(voices, list) or len(voices) > 60):
-        raise DirectorError("voices: a list of Kokoro stock voice ids such as af_heart, bf_emma")
+    if voices is not None and (not isinstance(voices, list) or len(voices) > 60
+                               or not all(_VOICE_ID.fullmatch(str(v).strip()) for v in voices)):
+        raise DirectorError("voices: a list of stock voice ids such as bf_emma, zofia, ro_RO-mihai-medium "
+                            "(director_voices lists them)")
     try:
         job = eng.download(engine, size, [str(v) for v in voices] if voices else None)
     except eng.EngineError as exc:
@@ -717,9 +736,20 @@ def voice_options(lang: str, text: str = "", shotlist: str = "", shot: str = "")
         body = _script_text(text or "(your script here)", 5000)
         code, out = _engine_run("narrate.py", args + [f"--text={body}", "--lang", _lang(lang), "--out", "audio/narration.wav"], 60)
     if code in (0, NOT_COVERED):
-        head = "Kokoro can voice all of this locally (director_narrate)." if code == 0 else \
+        head = "All of this can be voiced locally (director_narrate)." if code == 0 else \
             "Some lines need another route (copy blocks below)."
         return head + "\n" + out
+    raise DirectorError(out)
+
+
+def voices(lang: str = "") -> str:
+    """The accent picker: every language and accent, its stock voices (engine:voice), licences and honest status."""
+    args = ["--voices"]
+    if lang:
+        args += ["--lang", _lang(lang)]
+    code, out = run("narrate.py", args, timeout=60)
+    if code == 0:
+        return out
     raise DirectorError(out)
 
 
@@ -747,8 +777,9 @@ def narrate(out: str = "", text: str = "", lang: str = "", voice: str = "", shot
             raise DirectorError("out must be a .wav file")
         args += [f"--text={_script_text(text, 20000)}", "--lang", _lang(lang), "--out", str(d)]
     if voice:
-        if not re.fullmatch(r"(?:kokoro:)?[a-z]{2}_[a-z]{2,20}", voice.strip()):
-            raise DirectorError("voice: a Kokoro stock voice id such as af_heart or bf_emma (no voice cloning in narration)")
+        if not _VOICE_ID.fullmatch(voice.strip()):
+            raise DirectorError("voice: a stock voice id such as bf_emma, piper:en_GB-alba-medium, canora:zofia or parler:Aditi "
+                                "(director_voices lists them; no voice cloning in narration)")
         args += ["--voice", voice.strip()]
     if not 0.5 <= float(speed or 1.0) <= 2.0:
         raise DirectorError("speed: 0.5 to 2.0")
@@ -759,15 +790,21 @@ def narrate(out: str = "", text: str = "", lang: str = "", voice: str = "", shot
     if code == 0:
         return text_out + "\nNext: director_mix_audio (narration or per-shot VO under the music, ducked, at the platform loudness)."
     if code == NOT_COVERED:
-        return "PARTLY DONE - lines in a language Kokoro does not speak were not voiced (nothing faked).\n" + text_out
+        return ("PARTLY DONE - lines in a language or accent with no local voice here were not voiced (nothing faked).\n"
+                + text_out)
     if code == NO_ENGINE:
         return _no_engine(text_out)
+    if code == ENGINE_FAILED:
+        raise DirectorError("the voice engine started but failed while speaking (nothing was half-written):\n" + text_out[-3000:])
     raise DirectorError(f"narration failed (exit {code}):\n{text_out[-3000:]}")
 
 
 def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str = "auto", model: str = "",
-               compare: str = "", shotlist: str = "", timeout: int | None = None) -> str:
-    """Speech -> timed .srt/.vtt (+ words JSON) with faster-whisper; optional check against the script."""
+               compare: str = "", shotlist: str = "", timeout: int | None = None, align_script: str = "",
+               hand_cues: bool = False, glossary: str = "") -> str:
+    """Speech -> timed .srt/.vtt (+ words JSON) with faster-whisper; optional check against the script.
+    align_script: captions in the script's own words (exact spelling), timed by the speech; hand_cues: one caption
+    per script line, ' / ' = line break. glossary: brand words (one per line, 'heard => Right' fix-ups)."""
     from mewlith import director_engines as eng
 
     m = path(media, must_exist=True, outside=True, kind="audio or video")
@@ -791,11 +828,21 @@ def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str 
         args += ["--compare", str(path(compare, must_exist=True, outside=True, kind="script"))]
     elif shotlist:
         args += ["--shotlist", str(path(shotlist, must_exist=True, outside=True, kind="shot list"))]
+    if align_script:
+        args += ["--align-script", str(path(align_script, must_exist=True, outside=True, kind="script"))]
+        if hand_cues:
+            args.append("--hand-cues")
+    elif hand_cues:
+        raise DirectorError("hand_cues needs align_script (the script with one caption per line)")
+    if glossary:
+        args += ["--glossary", str(path(glossary, must_exist=True, outside=True, kind="glossary"))]
     code, out = _engine_run("transcribe.py", args, timeout)
-    if code in (0, 1):
+    if code in (0, SCRIPT_MISMATCH):
         return (out + (f"\nPicked Whisper {size} for this computer ({rec['why']})." if not model else "")
                 + f"\nNext: director_burn_captions with {nm}.srt, then director_qc with captions={_rel(od / (nm + '.srt'))}."
-                + ("\nThe speech does not match the script: listen, fix the voice-over and run again." if code == 1 else ""))
+                + ("\nThe speech does not match the script: listen, fix the voice-over and run again." if code == SCRIPT_MISMATCH else ""))
     if code == NO_ENGINE:
         return _no_engine(out)
-    raise DirectorError(f"transcription failed (exit {code}):\n{out[-3000:]}")
+    if code == ENGINE_FAILED:
+        raise DirectorError("faster-whisper started but failed (it also tried the CPU when the GPU failed):\n" + out[-3000:])
+    raise DirectorError(f"transcription failed (exit {code}) - this is a crash, not a script mismatch:\n{out[-3000:]}")

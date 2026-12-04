@@ -8,11 +8,12 @@ file the person made elsewhere (``director_import_asset``). Nothing here calls a
 an API key: the prompt pack only lists options and links. Registering a voice consent always asks (``policy.ALWAYS_ASK``).
 The studio runs programs (ffmpeg), so it is off when local apps are off and never on hosted servers.
 
-Phase 2: ``director_narrate`` (Kokoro-82M stock voices, Apache-2.0) and ``director_transcribe``
+Phase 2: ``director_narrate`` (stock voices by language and accent: Kokoro-82M, Canora, Piper voices,
+Indic Parler-TTS - see the skill's data/voices.json) and ``director_transcribe``
 (faster-whisper, MIT) run locally from pinned model files and ask first because they write files.
 ``director_models_download`` is the only tool that uses the network: it asks first, fetches only the
 pinned files (exact revision + SHA-256) and is hidden in offline mode. ``director_engines`` and
-``director_voice_options`` only read. Languages Kokoro does not speak get copyable lines and free-first
+``director_voice_options`` and ``director_voices`` only read. Accents with no local voice get copyable lines and free-first
 voice options, never a fake. No voice cloning in narration.
 """
 
@@ -73,9 +74,9 @@ def director_make_luts(ctx: ToolContext, outdir: str, look: str = "all", strengt
 
 def director_mix_audio(ctx: ToolContext, shotlist: str = "", timeline: str = "", audio_dir: str = "", out: str = "",
                        music: str = "", stems: str = "", timeout: int = 0, narration: str = "", narration_at: float = 0.5,
-                       platform: str = "", preset: str = "") -> str:
+                       platform: str = "", preset: str = "", duck_db: float = 12.0, duck_mode: str = "envelope") -> str:
     return _call(director.mix_audio, shotlist, timeline, audio_dir, out, music, stems, timeout or None, narration,
-                 narration_at, platform, preset)
+                 narration_at, platform, preset, duck_db, duck_mode)
 
 
 def director_loudnorm(ctx: ToolContext, src: str, dst: str, preset: str = "social", timeout: int = 0,
@@ -84,8 +85,8 @@ def director_loudnorm(ctx: ToolContext, src: str, dst: str, preset: str = "socia
 
 
 def director_burn_captions(ctx: ToolContext, video: str, captions: str, out: str, lang: str = "",
-                           font_family: str = "", grab: float = -1, timeout: int = 0) -> str:
-    return _call(director.burn_captions, video, captions, out, lang, font_family, grab, timeout or None)
+                           font_family: str = "", grab: float = -1, timeout: int = 0, rewrap: bool = False) -> str:
+    return _call(director.burn_captions, video, captions, out, lang, font_family, grab, timeout or None, rewrap)
 
 
 def director_brand_mark(ctx: ToolContext, src: str, dst: str, text: str = "", corner: str = "", logo: str = "",
@@ -144,8 +145,14 @@ def director_narrate(ctx: ToolContext, out: str = "", text: str = "", lang: str 
 
 
 def director_transcribe(ctx: ToolContext, media: str, out_dir: str = "captions", name: str = "", lang: str = "auto",
-                        model: str = "", compare: str = "", shotlist: str = "", timeout: int = 0) -> str:
-    return _call(director.transcribe, media, out_dir, name, lang, model, compare, shotlist, timeout or None)
+                        model: str = "", compare: str = "", shotlist: str = "", timeout: int = 0, align_script: str = "",
+                        hand_cues: bool = False, glossary: str = "") -> str:
+    return _call(director.transcribe, media, out_dir, name, lang, model, compare, shotlist, timeout or None,
+                 align_script, hand_cues, glossary)
+
+
+def director_voices(ctx: ToolContext, lang: str = "") -> str:
+    return _call(director.voices, lang)
 
 
 def director_consent_register(ctx: ToolContext, project: str, speaker: str, relationship: str,
@@ -170,9 +177,11 @@ _HOW = ("Follow load_skill('mewlith-director') (sections: stages, safety, qc ...
         "director_qc. Use director_presets for platform aspect and loudness and director_tts_voices for which voice "
         "covers a language. Outputs are new files; never overwrite inputs. Narration and captions: director_engines "
         "(what is installed, the pick for this computer, copyable setup), director_models_download (asks; pinned files), "
-        "director_narrate (Kokoro stock voices; languages it lacks come back as copyable lines + options, never faked; "
-        "director_voice_options shows that without writing), director_mix_audio (narration or per-shot VO, music ducked, "
-        "platform loudness), director_transcribe (timed .srt/.vtt, compare with the script) -> director_burn_captions "
+        "director_voices (the accent picker: languages, accents, stock voices, honest status), director_narrate (a voice per "
+        "line as engine:voice; accents with no licensed local voice come back as copyable lines + options, never faked; "
+        "director_voice_options shows that without writing), director_mix_audio (narration or per-shot VO, music ducked "
+        "by duck_db, platform loudness), director_transcribe (timed .srt/.vtt; align_script for the script's exact words, "
+        "glossary for brand names; compare with the script) -> director_burn_captions (keeps your line breaks) "
         "-> director_qc with captions and platform. Local AI image/video generation is "
         "not in this version: use the person's footage, stills or graphics, or when a shot cannot be made locally call "
         "director_prompt_pack (copyable prompts + free-first options), let the person choose, then director_import_asset "
@@ -221,6 +230,7 @@ STUDIO = StudioSpec(
         "director_engines": "Checking the narration and caption engines",
         "director_models_download": "Downloading a pinned voice or caption model",
         "director_voice_options": "Checking voice options for the language",
+        "director_voices": "Listing voices and accents",
         "director_narrate": "Recording the narration",
         "director_transcribe": "Writing captions from the speech",
     },
@@ -262,11 +272,13 @@ STUDIO = StudioSpec(
         Tool("director_mix_audio", "Mix voice-over, SFX (placed from the timeline) and music ducked under speech "
              "into one WAV, with optional stems. Per-shot voice files (shotlist + timeline + audio_dir) or one narration "
              "file (narration, starting at narration_at seconds). platform (tiktok, youtube ...) or preset (social, "
-             "podcast, ebu_r128 ...) also normalises the mix to that loudness in two verified passes. Creates files.",
+             "podcast, ebu_r128 ...) also normalises the mix to that loudness in two verified passes. duck_db (default 12) is "
+             "exactly how far the music dips under speech (0-30 dB; the speech spans are found in the voice files). Creates files.",
              obj({"out": S, "shotlist": S, "timeline": S, "audio_dir": S, "music": S, "stems": S, "timeout": INT,
                   "narration": S, "narration_at": N,
                   "platform": {"type": "string", "enum": list(director.platforms())},
-                  "preset": {"type": "string", "enum": list(director.loudness_presets())}},
+                  "preset": {"type": "string", "enum": list(director.loudness_presets())},
+                  "duck_db": N, "duck_mode": {"type": "string", "enum": ["envelope", "sidechain"]}},
                  ["out"]), "risky", director_mix_audio),
         Tool("director_loudnorm", "Two-pass loudness normalisation with a verified result. preset: social -14 LUFS "
              "(default), podcast -16, ebu_r128 -23 (alias broadcast), atsc_a85 -24, arib_tr_b32 -24; or platform "
@@ -280,8 +292,9 @@ STUDIO = StudioSpec(
              "picks a font that covers the characters, wraps by script (CJK about 16 characters a line) and refuses "
              "rather than showing boxes, naming the free Noto font to install. lang is a language code (ur, zh-Hans, "
              "zh-Hant, ja, ko ...) and matters for Urdu and Han text. grab >= 0 also saves a frame PNG to look at. "
+             "Line breaks written in the captions file are kept when they fit (rewrap=true wraps every cue). "
              "Creates a new file.",
-             obj({"video": S, "captions": S, "out": S, "lang": S, "font_family": S, "grab": N, "timeout": INT},
+             obj({"video": S, "captions": S, "out": S, "lang": S, "font_family": S, "grab": N, "timeout": INT, "rewrap": B},
                  ["video", "captions", "out"]), "risky", director_burn_captions),
         Tool("director_brand_mark", "Add the person's OWN mark (text in any script and/or a PNG logo) inside the safe "
              "area. There is no default mark: it uses text/logo given here or the project's brand.json (config) and "
@@ -342,30 +355,43 @@ STUDIO = StudioSpec(
              "faster-whisper (MIT) engines and their pinned models are installed, which Whisper size suits this "
              "computer (small models on CPU-only machines), download progress, and copyable setup and manual-download "
              "commands with checksums. Reads only.", obj({}), "safe", director_engines),
-        Tool("director_models_download", "Download a pinned model for narration (engine=kokoro: Kokoro-82M plus stock "
-             "voices, default one per language) or captions (engine=whisper, size tiny|base|small|medium|large-v3; "
-             "default = the pick for this computer) from huggingface.co at a fixed revision; each file must match its "
-             "SHA-256 or it is discarded. Runs in the background; check with director_engines. Uses the network; asks first.",
-             obj({"engine": {"type": "string", "enum": ["kokoro", "whisper"]},
+        Tool("director_models_download", "Download pinned voice or caption files from huggingface.co at a fixed revision; "
+             "each file must match its SHA-256 or it is discarded. engine=kokoro (Kokoro-82M + stock voices, default one "
+             "per language), canora / piper (give voices, e.g. [\"zofia\"], [\"ro_RO-mihai-medium\"]; director_voices "
+             "lists them), parler (Indic Parler-TTS for Bangla/Hindi: gated, so this returns copyable sign-in steps), "
+             "whisper (size tiny|base|small|medium|large-v3; default = the pick for this computer). Runs in the "
+             "background; check with director_engines. Uses the network; asks first.",
+             obj({"engine": {"type": "string", "enum": ["kokoro", "whisper", "canora", "piper", "parler"]},
                   "size": {"type": "string", "enum": ["tiny", "base", "small", "medium", "large-v3"]},
                   "voices": ARR}, ["engine"]), "risky", director_models_download),
-        Tool("director_voice_options", "Before narrating: can the local voice (Kokoro: English US/UK, Spanish, French, "
-             "Hindi, Italian, Japanese, Brazilian Portuguese, Mandarin) say this? For other languages (Bangla, Urdu, "
-             "Arabic ...) returns the lines as copy blocks plus free-first voice options (record it yourself, cloud "
-             "voices with free tiers, terms and links). Give lang + text, or a shotlist (and optional shot). Reads only.",
+        Tool("director_voices", "The accent picker: every language and accent (British, American, Bangla, Hindi, Arabic "
+             "MSA plus Gulf, Egyptian, Levantine, Maghrebi and Iraqi, French FR/CA, German, Polish, Romanian, Ukrainian, "
+             "Spanish Spain/Latin America and more), each with its stock voices as engine:voice ids, the licence, and an "
+             "honest status: local (spoken on this computer) or fallback (copy-ready lines; nothing faked). lang narrows "
+             "it to one language. Reads only.", obj({"lang": S}), "safe", director_voices),
+        Tool("director_voice_options", "Before narrating: which local voice would say each line (engine and voice, by "
+             "language and accent), and for lines with no local voice the lines as copy blocks plus free-first options "
+             "(record it yourself, cloud voices with free tiers, terms and links). Give lang + text, or a shotlist (and "
+             "optional shot). Reads only.",
              obj({"lang": S, "text": S, "shotlist": S, "shot": S}), "safe", director_voice_options),
-        Tool("director_narrate", "Voice-over with Kokoro-82M stock voices, offline once downloaded: text + lang + out "
-             "(one .wav), or shotlist (each shot's vo/dialogue -> audio/<shot_id>_vo.wav, ready for director_mix_audio; "
-             "character voices from style_bible). Text is used exactly as written. Lines in a language Kokoro does not "
-             "speak are NOT voiced: you get copyable lines and options instead. No voice cloning. Creates files.",
+        Tool("director_narrate", "Voice-over with local stock voices, offline once downloaded, in the language AND accent "
+             "you pick: text + lang (en-GB, en-US, bn, hi, ar, fr-FR, de, pl, ro, uk, es-ES, es-419 ...) + out (one .wav), or "
+             "shotlist (each shot's vo/dialogue -> audio/<shot_id>_vo.wav; a voice per line from vo.voice or the style "
+             "bible's character voice). voice = engine:voice (kokoro:bf_emma, piper:en_GB-alba-medium, canora:zofia, "
+             "parler:Aditi; director_voices lists them). Text is used exactly as written. Lines with no local voice are "
+             "NOT voiced: you get copyable lines and options instead. No voice cloning. Creates files.",
              obj({"out": S, "text": S, "lang": S, "voice": S, "shotlist": S, "audio_dir": S, "style_bible": S,
                   "shots": ARR, "speed": N, "credits": S, "timeout": INT}), "risky", director_narrate),
         Tool("director_transcribe", "Auto-captions with faster-whisper, offline once downloaded: speech in an audio or "
              "video file -> <out_dir>/<name>.srt + .vtt + .words.json, cues sized for the writing system (about 99 "
              "languages incl. Bangla, Urdu, Arabic, CJK, Thai; lang=auto detects). model defaults to the pick for this "
-             "computer. compare (script file) or shotlist checks the speech against the script. Creates files.",
+             "computer (GPU falls back to CPU by itself). compare (script file) or shotlist checks the speech against the "
+             "script. align_script = captions in YOUR script's exact words, timed by the speech (hand_cues: one caption "
+             "per script line, ' / ' = line break). glossary = file of brand words (one per line, 'heard => Right' "
+             "fix-ups) to get names right. Creates files.",
              obj({"media": S, "out_dir": S, "name": S, "lang": S,
                   "model": {"type": "string", "enum": ["tiny", "base", "small", "medium", "large-v3"]},
-                  "compare": S, "shotlist": S, "timeout": INT}, ["media"]), "risky", director_transcribe),
+                  "compare": S, "shotlist": S, "timeout": INT, "align_script": S, "hand_cues": B, "glossary": S},
+                 ["media"]), "risky", director_transcribe),
     ),
 )

@@ -1,6 +1,7 @@
 """Test stand-in for ``faster_whisper``: timed words from FAKE_WHISPER_TEXT spread over the audio length."""
 from __future__ import annotations
 
+import json
 import os
 import wave
 from pathlib import Path
@@ -15,6 +16,18 @@ class WhisperModel:
         self.device, self.compute_type = device, compute_type
 
     def transcribe(self, audio, language=None, word_timestamps=False, vad_filter=False, beam_size=5, **kw):
+        log = os.environ.get("FAKE_WHISPER_LOG")
+        if log:
+            with open(log, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps({"device": self.device, "compute_type": self.compute_type,
+                                     "initial_prompt": kw.get("initial_prompt"), "hotwords": kw.get("hotwords")}) + "\n")
+        if os.environ.get("FAKE_WHISPER_CRASH") == "1":
+            raise ValueError("a bug that is not about the GPU")
+        if os.environ.get("FAKE_WHISPER_CUDA_FAIL") == "1" and self.device == "cuda":
+            def broken():  # like ctranslate2: the GPU libraries fail when the segments are first read
+                raise RuntimeError("Library cublas64_12.dll is not found or cannot be loaded")
+                yield  # pragma: no cover
+            return broken(), SimpleNamespace(language=language or "en", language_probability=0.9, duration=1.0)
         try:
             with wave.open(str(audio), "rb") as w:
                 dur = w.getnframes() / float(w.getframerate())

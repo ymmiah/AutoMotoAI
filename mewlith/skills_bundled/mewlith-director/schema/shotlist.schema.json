@@ -77,6 +77,7 @@
     "line": {
       "type": "object", "additionalProperties": false, "required": ["character", "lang", "text"],
       "properties": {"character": {"type": "string"}, "lang": {"type": "string"}, "text": {"type": "string", "minLength": 1},
+                     "voice": {"type": "string"},
                      "translation_en": {"type": "string"}, "religious_text": {"$ref": "#/$defs/religious_text"}}
     },
     "line_vo": {

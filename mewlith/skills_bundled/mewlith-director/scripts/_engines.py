@@ -16,8 +16,12 @@ import wave
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "engines.json"
-NOT_COVERED = 5   # narrate.py: a language Kokoro cannot speak (the fallback options were printed)
-NO_ENGINE = 6     # the Python package or the pinned model files are missing (install steps were printed)
+# Exit codes shared by the engine scripts. Each outcome has its own number, so a crash (Python's 1) is never
+# mistaken for a result: 2 bad input, 3 consent refused (consent_gate), 4 no font (burn_captions).
+NOT_COVERED = 5     # narrate.py: some lines have no local voice (the fallback options were printed)
+NO_ENGINE = 6       # the Python package or the pinned model files are missing (install steps were printed)
+SCRIPT_MISMATCH = 7  # transcribe.py: the speech does not match the script (captions were still written)
+ENGINE_FAILED = 8   # the engine started but failed while working (message printed; nothing half-written)
 
 
 def pins() -> dict:
@@ -39,8 +43,23 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def git_sha1(path: Path) -> str:
+    """Git's blob id (for small files of gated repos, where the Hub publishes no SHA-256)."""
+    h = hashlib.sha1(f"blob {path.stat().st_size}\0".encode(), usedforsecurity=False)
+    with path.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def file_ok(path: Path, meta: dict) -> bool:
+    if "sha256" in meta:
+        return sha256(path) == meta["sha256"]
+    return git_sha1(path) == meta["git_sha1"]
+
+
 def check_files(root: Path, files: dict, *, deep: bool = False) -> list[str]:
-    """Problems with the pinned files under root (missing, wrong size, or with deep=True wrong SHA-256)."""
+    """Problems with the pinned files under root (missing, wrong size, or with deep=True wrong checksum)."""
     bad = []
     for rel, meta in files.items():
         p = root / rel
@@ -48,7 +67,7 @@ def check_files(root: Path, files: dict, *, deep: bool = False) -> list[str]:
             bad.append(f"missing {rel}")
         elif p.stat().st_size != int(meta["size"]):
             bad.append(f"wrong size {rel}")
-        elif deep and sha256(p) != meta["sha256"]:
+        elif deep and not file_ok(p, meta):
             bad.append(f"checksum mismatch {rel}")
     return bad
 
