@@ -21,6 +21,9 @@
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -CheckPythonDownload
   (downloads the pinned python.org installer and checks its SHA-256 and signature, without installing)
+.EXAMPLE
+  powershell -ExecutionPolicy Bypass -File scripts\install.ps1 -UpdateDesktop -Yes
+  (download the latest Mewlith Windows app installer from GitHub, check it against SHA256SUMS.txt, then run it silently)
 #>
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSAvoidUsingWriteHost', '', Justification = 'interactive installer: coloured console output')]
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Yes', Justification = 'used inside Confirm-Step')]
@@ -40,7 +43,11 @@ param(
     [switch]$Yes,
     [switch]$Uninstall,
     [switch]$Purge,
-    [switch]$CheckPythonDownload
+    [switch]$CheckPythonDownload,
+    [switch]$UpdateDesktop,
+    [ValidateSet("", "stable", "beta")]
+    [string]$Channel = "",
+    [switch]$Msi
 )
 
 Set-StrictMode -Version Latest
@@ -89,7 +96,80 @@ function Remove-FromUserPath([string]$dir) {
     }
 }
 
+function Get-DesktopChannel([string]$Requested) {
+    if ($Requested) { return $Requested }
+    if ($Version -match '-' -or $Version -match '\d+b\d+') { return "beta" }
+    return "stable"
+}
+
+function Update-DesktopApp {
+    # Download the GitHub Windows installer for this channel, check SHA256SUMS.txt
+    # (and Authenticode when a signature is present), then run it silently.
+    # Never used by the Microsoft Store build (that edition is updated by the Store).
+    $ch = Get-DesktopChannel $Channel
+    Say "Looking up the latest $ch release of the Mewlith Windows app on GitHub"
+    $headers = @{ "User-Agent" = "Mewlith-Updater"; "Accept" = "application/vnd.github+json" }
+    $releases = Invoke-RestMethod -UseBasicParsing -Headers $headers -Uri "https://api.github.com/repos/$Repo/releases?per_page=20"
+    $rel = $null
+    foreach ($r in $releases) {
+        $tag = ([string]$r.tag_name).TrimStart("v")
+        $isPre = [bool]$r.prerelease -or $tag.Contains("-")
+        if ($ch -eq "beta") {
+            if ($isPre -and -not $r.draft) { $rel = $r; break }
+        } elseif (-not $isPre -and -not $r.draft) { $rel = $r; break }
+    }
+    if (-not $rel) { throw "No $ch GitHub release was found for $Repo." }
+    $tag = [string]$rel.tag_name
+    $ver = $tag.TrimStart("v")
+    $assetName = if ($Msi) { "Mewlith-$ver-Windows-x64.msi" } else { "Mewlith-Setup-$ver-Windows-x64.exe" }
+    $sumsName = "SHA256SUMS.txt"
+    $base = "https://github.com/$Repo/releases/download/$tag"
+    $tmp = Join-Path $env:TEMP ("mewlith-update-" + [guid]::NewGuid().ToString("n"))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $sumsFile = Join-Path $tmp $sumsName
+        Say "Downloading $sumsName from $tag"
+        Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri "$base/$sumsName" -OutFile $sumsFile
+        $want = $null
+        foreach ($line in Get-Content $sumsFile) {
+            if ($line -match '^([0-9a-fA-F]{64}) [ *](.+?)\s*$') {
+                $name = $Matches[2].Trim().TrimStart("*")
+                if ($name -eq $assetName) { $want = $Matches[1].ToLowerInvariant(); break }
+            }
+        }
+        if (-not $want) { throw "$sumsName on $tag has no checksum for $assetName." }
+        $file = Join-Path $tmp $assetName
+        Say "Downloading $assetName"
+        Invoke-WebRequest -UseBasicParsing -Headers $headers -Uri "$base/$assetName" -OutFile $file
+        $got = (Get-FileHash -Algorithm SHA256 -Path $file).Hash.ToLowerInvariant()
+        if ($got -ne $want) { throw "SHA-256 mismatch for $assetName. Expected $want, got $got. The file was left in $tmp." }
+        Say "SHA-256 matches SHA256SUMS.txt"
+        $sig = Get-AuthenticodeSignature -FilePath $file
+        if ($sig.Status -eq "Valid") {
+            Say "Authenticode signature is valid ($($sig.SignerCertificate.Subject))"
+        } elseif ($sig.Status -eq "NotSigned") {
+            Warn "This installer is not Authenticode-signed; the SHA-256 check against SHA256SUMS.txt still passed."
+        } else {
+            throw "Authenticode signature is $($sig.Status). The file was left in $tmp."
+        }
+        if ($Msi -or $assetName -like "*.msi") {
+            Say "Running the MSI silently"
+            $p = Start-Process -FilePath "msiexec.exe" -ArgumentList @("/i", $file, "/passive", "/norestart") -Wait -PassThru
+            if ($p.ExitCode -ne 0 -and $p.ExitCode -ne 3010) { throw "msiexec exited $($p.ExitCode)" }
+        } else {
+            Say "Running the installer silently"
+            $p = Start-Process -FilePath $file -ArgumentList @("/S") -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Installer exited $($p.ExitCode)" }
+        }
+        Say "The Windows app was updated to $ver. Start Mewlith from the Start menu if it did not reopen."
+    } finally {
+        if (Test-Path $tmp) { Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue }
+    }
+}
+
 $TaskName = "Mewlith"
+if ($UpdateDesktop) { Update-DesktopApp; return }
+
 if ($Uninstall) {
     if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) {
         Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue

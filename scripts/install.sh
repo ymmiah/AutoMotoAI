@@ -74,6 +74,7 @@ Options:
   --bin-dir DIR      where the \`mewlith\` command goes (default $BIN_DIR)
   --service          start Mewlith automatically at login (Linux: systemd user service, macOS: launchd agent)
   --yes              don't ask before --system-deps / --uninstall --purge
+  --update-desktop   there is no Linux/macOS desktop installer on GitHub; this updates the engine (SHA-256 checked)
   --uninstall        remove the virtualenv and the command (keeps $DATA_DIR)
   --purge            with --uninstall: also delete $DATA_DIR (chats, memory, files, keys)
 USAGE
@@ -94,6 +95,7 @@ while [ $# -gt 0 ]; do
     --venv) VENV="${2:?}"; shift 2 ;;
     --bin-dir) BIN_DIR="${2:?}"; shift 2 ;;
     --yes|-y) YES=1; shift ;;
+    --update-desktop|--update-app) warn "GitHub Releases do not ship a Linux or macOS desktop installer; updating the engine instead (the wheel is SHA-256 checked)."; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
     --purge) PURGE=1; shift ;;
     -h|--help) usage; exit 0 ;;

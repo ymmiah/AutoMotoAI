@@ -564,30 +564,104 @@ async function openAbout(given = {}) {
       $('[data-a="copy"]', m).onclick = async (e) => { const b = e.currentTarget; if (await copyToClipboard(info)) b.innerHTML = `${icon("check")}Copied`; else toast("Copy failed. Select the text instead.", "warn"); };
     } });
 }
-// state: checking | latest | available | store | error. The desktop app calls window.mewlithUpdates(...) with the
-// result of its signed updater check; the browser and server builds read the GitHub release feed link only.
+// state: checking | latest | available | store | downloading | installing | error | browser.
+// The desktop app calls window.mewlithUpdates(...) with the result of its signed updater check and
+// the install kind (nsis / msi / msix / winget / portable). Browser / server builds show the
+// copyable commands only. A Microsoft Store copy never self-updates.
+const UPDATE_PS = "$d = Join-Path $env:TEMP 'mewlith-install.ps1'; Invoke-WebRequest -UseBasicParsing -Uri 'https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/install.ps1' -OutFile $d; powershell -NoProfile -ExecutionPolicy Bypass -File $d -UpdateDesktop -Yes";
+const UPDATE_PS_BETA = UPDATE_PS + " -Channel beta";
+const UPDATE_SH = "curl -fsSL https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/install.sh -o /tmp/mewlith-install.sh && bash /tmp/mewlith-install.sh";
+function updateCommands(st) {
+  const inst = st.install || {};
+  const ch = String(st.channel || inst.channel || "").toLowerCase().includes("beta") ? "beta" : "stable";
+  return {
+    powershell: inst.powershell || (ch === "beta" ? UPDATE_PS_BETA : UPDATE_PS),
+    bash: inst.bash || UPDATE_SH,
+    winget: inst.winget_command || (ch === "beta" ? "winget upgrade --id ymmiah.AutoMotoAI.Beta" : "winget upgrade --id ymmiah.Mewlith"),
+    store: inst.store_url || "https://apps.microsoft.com/detail/9N9J7FLSSFG8",
+    kind: inst.kind || "",
+    os: inst.os || (isMac ? "macos" : /win/i.test(navigator.platform || "") ? "windows" : "linux"),
+    label: inst.label || "",
+    canSelf: inst.can_self_update === true,
+  };
+}
 function openUpdates(st = { state: "checking" }) {
   const cur = st.current || versionInfo();
   const notes = st.notes_url || "https://github.com/ymmiah/AutoMotoAI/releases";
+  const cmd = updateCommands(st);
   const rows = {
     checking: ["", `<span class="spin" aria-hidden="true"></span>`, "Checking for updates…"],
     latest: ["ok", icon("ok_circle"), `You have the latest version (${esc(st.version || cur)}).`],
     available: ["new", icon("download"), `Version ${esc(st.version || "")} is available. You have ${esc(cur)}.`],
     store: ["ok", icon("ok_circle"), `This copy (${esc(cur)}) comes from the Microsoft Store, which installs updates automatically.`],
-    error: ["bad", icon("warn_circle"), `Couldn't check for updates: ${esc(st.error || "unknown error")}`],
-    browser: ["ok", icon("info"), "This page is served by your Mewlith engine. The desktop app, the Microsoft Store or your server's admin installs updates."],
+    downloading: ["", `<span class="spin" aria-hidden="true"></span>`, st.detail ? esc(st.detail) : `Downloading the update… ${st.percent != null ? esc(String(st.percent)) + "%" : ""}`],
+    installing: ["", `<span class="spin" aria-hidden="true"></span>`, "Installing. The app will restart when this finishes."],
+    error: ["bad", icon("warn_circle"), `Couldn't update: ${esc(st.error || "unknown error")}`],
+    browser: ["ok", icon("info"), "This page is served by your Mewlith engine. Use the desktop app for a one-click update, or the command below."],
   }[st.state] || ["", icon("info"), esc(st.state)];
-  const close = openModal(`<div class="about"><div class="about-head"><span class="about-logo" aria-hidden="true">${icon("refresh")}</span><div><h3>Updates</h3><div class="muted">${esc(BRAND)} ${esc(cur)}</div></div></div>
+  const kindLine = cmd.label ? `<p class="muted small">Installed as: ${esc(cmd.label)}</p>` : "";
+  const pct = st.state === "downloading" && st.percent != null ? `<div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(st.percent))}"><span style="width:${Number(st.percent) || 0}%"></span></div>` : "";
+  const cmdBox = (label, text) => text ? `<div class="upd-cmd"><span class="muted small">${label}</span><pre class="copyable" data-copy-label="${esc(label)}">${esc(text)}</pre></div>` : "";
+  const win = cmd.os === "windows";
+  const osName = cmd.os === "macos" ? "macOS" : "Linux";
+  const commands = st.state === "store" ? "" : win
+    ? `<div class="upd-cmds"><h4 class="muted" style="margin:12px 0 6px">Or update from PowerShell</h4>
+    <p class="muted small">The script is saved to a temp file first, so nothing is piped into a shell. It reads the latest ${esc(st.channel && String(st.channel).toLowerCase().includes("beta") ? "beta" : "stable")} release from GitHub, checks the installer against SHA256SUMS.txt, and only then runs it.</p>
+    ${cmd.kind === "winget" ? cmdBox("winget (this copy was installed with winget)", cmd.winget) : ""}
+    ${cmdBox("PowerShell (GitHub .exe / .msi, SHA-256 checked)", cmd.powershell)}
+    ${cmd.kind === "winget" ? "" : cmdBox("winget (if you installed with winget)", cmd.winget)}</div>`
+    : `<div class="upd-cmds"><h4 class="muted" style="margin:12px 0 6px">Or update from a terminal</h4>
+    <p class="muted small">GitHub does not publish a ${osName} desktop installer, so there is nothing for the app to download and run. This command updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it. A .deb, .rpm or AppImage copy is updated with your package manager or by replacing the file from the release page.</p>
+    ${cmdBox(osName + " (engine, SHA-256 checked)", cmd.bash)}</div>`;
+  let actions = `<button type="button" class="btn" data-a="close">Close</button>`;
+  if (st.state === "available" && cmd.canSelf) {
+    actions = `<button type="button" class="btn" data-a="later">Later</button><button type="button" class="btn primary" data-a="install">${icon("download")}Update now</button>`;
+  } else if (st.state === "available" && cmd.kind === "winget") {
+    actions = `<button type="button" class="btn" data-a="copy-winget">${icon("copy")}Copy winget command</button><button type="button" class="btn primary" data-a="close">Close</button>`;
+  } else if (st.state === "store") {
+    actions = `<button type="button" class="btn" data-a="store">${icon("globe")}Open Microsoft Store</button><button type="button" class="btn primary" data-a="close">Close</button>`;
+  } else if (st.state === "downloading" || st.state === "installing") {
+    actions = st.state === "downloading" ? `<button type="button" class="btn" data-a="cancel">Cancel</button>` : `<span class="muted small">Please wait…</span>`;
+  } else if (st.state === "error") {
+    actions = `<button type="button" class="btn" data-a="copy">${icon("copy")}Copy error</button><button type="button" class="btn primary" data-a="close">Close</button>`;
+  }
+  const html = `<div class="about" data-upd="1"><div class="about-head"><span class="about-logo" aria-hidden="true">${icon("refresh")}</span><div><h3>Updates</h3><div class="muted">${esc(BRAND)} ${esc(cur)}${st.channel ? ` · ${esc(st.channel)}` : ""}</div></div></div>
+    <div class="upd-body">${kindLine}
     <div class="upd-state ${rows[0]}" role="status" aria-live="polite">${rows[1]}<div>${rows[2]}</div></div>
+    ${pct}
     <div class="about-links"><a href="${esc(notes)}" target="_blank" rel="noopener">${icon("book")}Release notes</a></div>
-    <div class="row">${st.state === "error" ? `<button type="button" class="btn" data-a="copy">${icon("copy")}Copy error</button>` : ""}${st.state === "available" ? `<button type="button" class="btn" data-a="later">Later</button><button type="button" class="btn primary" data-a="install">${icon("download")}Install update</button>` : `<button type="button" class="btn primary" data-a="close">Close</button>`}</div></div>`,
-    { label: "Updates", onMount: (m, close) => {
-      $('[data-a="close"]', m)?.addEventListener("click", close);
-      $('[data-a="later"]', m)?.addEventListener("click", close);
-      $('[data-a="copy"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(String(st.error || ""))) toast("Copied"); });
-      $('[data-a="install"]', m)?.addEventListener("click", () => { close(); window.__TAURI_INTERNALS__?.invoke?.("chrome_action", { action: "install-update" }).catch((e) => toast(String(e), "bad")); });
-    } });
-  return close;
+    ${st.state === "downloading" || st.state === "installing" ? "" : commands}</div>
+    <div class="row">${actions}</div></div>`;
+  const bind = (m, close) => {
+    $('[data-a="close"]', m)?.addEventListener("click", close);
+    $('[data-a="later"]', m)?.addEventListener("click", close);
+    $('[data-a="copy"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(String(st.error || ""))) toast("Copied"); });
+    $('[data-a="copy-winget"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(cmd.winget)) toast("Copied"); });
+    $('[data-a="store"]', m)?.addEventListener("click", () => {
+      const url = cmd.store;
+      if (window.__TAURI_INTERNALS__?.invoke) window.__TAURI_INTERNALS__.invoke("chrome_action", { action: "store" }).catch(() => window.open(url, "_blank", "noopener"));
+      else window.open(url, "_blank", "noopener");
+    });
+    $('[data-a="install"]', m)?.addEventListener("click", () => {
+      window.__TAURI_INTERNALS__?.invoke?.("chrome_action", { action: "install-update" }).catch((e) => toast(String(e), "bad", { copy: true }));
+    });
+    $('[data-a="cancel"]', m)?.addEventListener("click", () => {
+      window.__TAURI_INTERNALS__?.invoke?.("chrome_action", { action: "cancel-update" }).catch(() => {});
+      close();
+      toast("Update cancelled.");
+    });
+    if (typeof installCopyButtons === "function") installCopyButtons(m);
+  };
+  const box = $("#modal");
+  if (box && !box.hidden && box.querySelector("[data-upd]")) {
+    const inner = box.querySelector(".modal-box") || box;
+    inner.innerHTML = html;
+    hydrateIcons(box);
+    const close = () => { box.hidden = true; box.innerHTML = ""; };
+    bind(box, close);
+    return close;
+  }
+  return openModal(html, { label: "Updates", onMount: bind });
 }
 window.mewlithAbout = (p) => openAbout(p || {});
 window.mewlithUpdates = (st) => openUpdates(st || { state: "checking" });
