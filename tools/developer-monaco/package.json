@@ -10,9 +10,9 @@
   "devDependencies": {
     "esbuild": "0.28.2",
     "monaco-editor": "0.57.0",
-    "dompurify": "3.4.17"
+    "dompurify": "3.5.1"
   },
   "overrides": {
-    "dompurify": "3.4.17"
+    "dompurify": "3.5.1"
   }
 }
