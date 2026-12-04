@@ -1,6 +1,6 @@
 # Mewlith — Windows app (Tauri 2)
 
-> **5.6.2-beta.1.** The window keeps Mewlith's own caption bar (minimize, maximize, close, drag). Store steps: [docs/store/RELEASE_STEPS.md](../../docs/store/RELEASE_STEPS.md).
+> **5.6.2-beta.2.** The window keeps Mewlith's own caption bar (minimize, maximize, close, drag). Store steps: [docs/store/RELEASE_STEPS.md](../../docs/store/RELEASE_STEPS.md).
 
 The **Mewlith app** is a small native window (Tauri 2, the system WebView2 on Windows) that opens on a
 **sign-in screen** with two choices:
