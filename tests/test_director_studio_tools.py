@@ -29,7 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SKILL_DIR = ROOT / "mewlith" / "skills_bundled" / director.SKILL
 CTX = ToolContext()
 READS = {"director_status", "director_validate_shotlist", "director_consent_check", "director_consent_verify",
-         "director_presets", "director_tts_voices", "director_prompt_pack"}
+         "director_presets", "director_tts_voices", "director_prompt_pack", "director_engines", "director_voice_options"}
 HAVE_FFMPEG = bool(shutil.which("ffmpeg") and shutil.which("ffprobe"))
 needs_ffmpeg = pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg/ffprobe not installed on this runner")
 BANNED_NAME = "Chat" + "GPT"
@@ -123,7 +123,9 @@ def test_local_only_never_hosted_and_still_there_offline(monkeypatch):
     assert names <= registry.hosted_blocked()
     monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     registry.reset()
-    assert names <= set(tools_mod.build())  # no network: nothing to hide in offline mode
+    offline = set(tools_mod.build())
+    # only the pinned model download uses the network; everything else (narration and captions too) stays offline
+    assert names - {"director_models_download"} <= offline and "director_models_download" not in offline
     registry.reset()
 
 

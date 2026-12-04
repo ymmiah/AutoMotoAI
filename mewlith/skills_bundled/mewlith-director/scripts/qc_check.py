@@ -9,9 +9,12 @@ Checks (PASS / WARN / FAIL):
   silence     dead air (audio below -45 dB)                                       WARN if > 0.6 s
   loudness    integrated LUFS and true peak vs target (default -14 LUFS / -1 dBTP) FAIL if off by > 1 LU / peak > -0.7
   flicker     frame-to-frame brightness jumps away from planned cuts/transitions  WARN if >= 3 events
+  captions    with --captions: cues inside the video, no overlaps, on screen >= 0.7 s, <= 2 lines,
+              reading speed (<= 20 characters/s, <= 10 for CJK/Thai)               FAIL outside/overlap, WARN others
 Writes <video>.qc.json and <video>.qc.md, and with --contact-sheet a PNG with one frame per shot.
 
-Usage: qc_check.py final.mp4 --shotlist shotlist.json [--timeline final.mp4.timeline.json] [--lufs -14] [--contact-sheet]
+Usage: qc_check.py final.mp4 --shotlist shotlist.json [--timeline final.mp4.timeline.json] [--lufs -14 | --platform tiktok]
+                   [--captions captions/Project.srt] [--contact-sheet]
 Exit: 0 no FAIL, 1 at least one FAIL.
 """
 from __future__ import annotations
@@ -25,7 +28,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from _common import ASPECTS, all_shots, ffprobe_json, load_json, need, run, timeline, total_duration  # noqa: E402
+from _common import ASPECTS, all_shots, die, ffprobe_json, load_json, need, run, timeline, total_duration  # noqa: E402
+import _scripts  # noqa: E402
 
 AI_MANUAL = [
     "Identity: same face/hair/wardrobe for each character across ALL shots (compare the contact sheet side by side)",
@@ -51,6 +55,52 @@ def _rate(text: str) -> float:
         return 0.0
     return float(f)
 
+def parse_cue_times(text: str) -> list[tuple[float, float, str]]:
+    """(start s, end s, text) for every cue of an .srt or .vtt file."""
+    out = []
+    pat = re.compile(r"(?:(\d+):)?(\d\d):(\d\d)[.,](\d{3})\s*-->\s*(?:(\d+):)?(\d\d):(\d\d)[.,](\d{3})")
+    for block in re.split(r"\n\s*\n", text.replace("\r\n", "\n").lstrip("\ufeff").strip()):
+        lines = [l for l in block.split("\n") if l.strip()]
+        for i, l in enumerate(lines):
+            m = pat.search(l)
+            if m:
+                g = [int(x) if x else 0 for x in m.groups()]
+                t0 = g[0] * 3600 + g[1] * 60 + g[2] + g[3] / 1000
+                t1 = g[4] * 3600 + g[5] * 60 + g[6] + g[7] / 1000
+                out.append((t0, t1, "\n".join(lines[i + 1:])))
+                break
+    return out
+
+
+def caption_checks(cues: list[tuple[float, float, str]], dur: float) -> tuple[str, str]:
+    if not cues:
+        return "WARN", "no caption cues in the file"
+    problems, warns = [], []
+    for k, (t0, t1, txt) in enumerate(cues, start=1):
+        if t1 <= t0:
+            problems.append(f"#{k} ends before it starts")
+        if t0 > dur + 0.05 or t1 > dur + 0.5:
+            problems.append(f"#{k} runs past the video end ({t1:.2f}s > {dur:.2f}s)")
+        if k < len(cues) and cues[k][0] < t1 - 0.01:
+            problems.append(f"#{k} overlaps #{k + 1}")
+        flat = txt.replace("\n", " ").strip()
+        if not flat:
+            warns.append(f"#{k} is empty"); continue
+        if t1 - t0 < 0.7:
+            warns.append(f"#{k} on screen {t1 - t0:.2f}s (< 0.7 s)")
+        if txt.count("\n") >= 2:
+            warns.append(f"#{k} has {txt.count(chr(10)) + 1} lines (keep to 2)")
+        scripts = _scripts.detect(flat)
+        main = max(scripts, key=scripts.get) if scripts else "latin"
+        cap = 10 if _scripts.SCRIPTS.get(main, {}).get("nospace") else 20
+        cps = len(flat.replace(" ", "")) / max(0.01, t1 - t0)
+        if cps > cap:
+            warns.append(f"#{k} reads at {cps:.0f} characters/s (> {cap})")
+    level = "FAIL" if problems else "WARN" if warns else "PASS"
+    detail = f"{len(cues)} cue(s)" + ("; " + "; ".join((problems + warns)[:8]) if problems or warns else ", timing and reading speed fine")
+    return level, detail
+
+
 def parse_intervals(stderr: str, start_key: str, end_key: str) -> list[tuple[float, float]]:
     starts = [float(x) for x in re.findall(start_key + r"[:=]\s*([\d.]+)", stderr)]
     ends = [float(x) for x in re.findall(end_key + r"[:=]\s*([\d.]+)", stderr)]
@@ -65,8 +115,18 @@ def main() -> int:
     ap.add_argument("video"); ap.add_argument("--shotlist"); ap.add_argument("--timeline")
     ap.add_argument("--lufs", type=float, default=-14.0); ap.add_argument("--tp", type=float, default=-1.0)
     ap.add_argument("--contact-sheet", action="store_true")
+    ap.add_argument("--captions", help=".srt/.vtt to check against the video (timing, overlaps, reading speed)")
+    ap.add_argument("--platform", help="take the loudness target from this platform preset (presets.py list)")
     a = ap.parse_args()
     need("ffmpeg"); need("ffprobe")
+    if a.platform:
+        import presets
+        try:
+            pv = presets.platform(a.platform)["loudness_values"]
+        except KeyError as e:
+            die(str(e.args[0]))
+            raise
+        a.lufs, a.tp = float(pv["lufs"]), float(pv["tp"])
     v = Path(a.video)
     results: list[dict] = []
 
@@ -165,6 +225,14 @@ def main() -> int:
             add("contact-sheet", "PASS", f"{sp} - check identity drift / hands / text by eye")
         except ImportError:
             add("contact-sheet", "WARN", "Pillow not installed; pip install pillow")
+
+    if a.captions:
+        try:
+            cue_text = Path(a.captions).read_text(encoding="utf-8")
+        except OSError as e:
+            die(f"cannot read captions {a.captions}: {e}")
+            raise
+        add("captions", *caption_checks(parse_cue_times(cue_text), dur))
 
     if sl:  # provenance: imported assets that are not cleared for commercial use (from import_asset.py)
         flagged = [(sh["shot_id"], x["provider"]) for sh in all_shots(sl)
