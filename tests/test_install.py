@@ -86,7 +86,9 @@ def test_install_scripts_pin_the_release_checksum():
     beta3 = "48dbf3a3f08c95781221fef287b8377f80a7caecba79e9b07a15a04a6f488216"  # mewlith-5.6.0b3 wheel
     assert beta3 in sh and beta3 in ps
     for text in (sh, ps):  # never pipe downloads into a shell
-        assert "| bash" not in text and "| sh" not in text and "iex" not in text.lower().replace("index", "")
+        low = text.lower()
+        assert "| bash" not in text and "| sh" not in text
+        assert "| iex" not in low and "invoke-expression" not in low
 
 
 def test_install_scripts_pin_the_5_6_0_wheel():
