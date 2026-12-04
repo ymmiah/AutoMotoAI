@@ -19,16 +19,16 @@ const vs=path.join(packageRoot,"esm/vs");
 const input=(part)=>path.join(vs,part);
 // Monaco 0.57.0 embeds DOMPurify 3.4.15 in its ESM source, independently
 // of the npm dependency graph. A dependency override alone is insufficient.
-// Replace only the vendor shim before compiling with audited DOMPurify 3.4.17,
+// Replace only the vendor shim before compiling with audited DOMPurify 3.5.1,
 // and fail closed if the upstream file layout/contents change.
-const sanitizer="3.4.17";
+const sanitizer="3.5.1";
 const sanitizerPackage=JSON.parse(readFileSync(path.join(dir,"node_modules/dompurify/package.json"),"utf8"));
 if(sanitizerPackage.version!==sanitizer)throw new Error("Unexpected DOMPurify version");
 const embedded=input("base/browser/dompurify/dompurify.js");
 if(!existsSync(embedded))throw new Error("Monaco embedded sanitizer shim moved");
 const original=readFileSync(embedded,"utf8");
 if(!original.toLowerCase().includes("dompurify"))throw new Error("Unrecognised Monaco sanitizer shim");
-writeFileSync(embedded, `// Mewlith build-time patch: use audited npm DOMPurify 3.4.17
+writeFileSync(embedded, `// Mewlith build-time patch: use audited npm DOMPurify 3.5.1
 export { default } from "dompurify";
 `);
 const entries=[

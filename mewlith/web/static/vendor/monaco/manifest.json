@@ -2,7 +2,7 @@
   "name": "mewlith-offline-monaco",
   "version": "0.57.0",
   "format": "esm",
-  "sanitizer": "dompurify@3.4.17",
+  "sanitizer": "dompurify@3.5.1",
   "files": {
     "assets/codicon-LTRFOK3N.ttf": {
       "size": 153228,
@@ -37,12 +37,12 @@
       "sha256": "29df1f6c949ecd5626a1229fa624e59812e93e70127f04a526c69ade569be03d"
     },
     "monaco.js": {
-      "size": 4596553,
-      "sha256": "d804e366563f892fbfbdb43a5f35821a77262e1ddbc5fbde1ec85f5baae1aae5"
+      "size": 4598276,
+      "sha256": "3b4e031fe05d803505a23d73042f5db283026f7e0b982cdfda00412a6c8723fc"
     },
     "monaco.js.LEGAL.txt": {
-      "size": 743,
-      "sha256": "756e8d2fdf9027fc21a8fb863128bb136c8a8fe102d77b513f2c07438b4a4f1b"
+      "size": 741,
+      "sha256": "63fc9e97052ae3ffb69043b6a26cca782f5a707bba166f2b7a01e7366367d756"
     },
     "ts.worker.js": {
       "size": 7037397,
