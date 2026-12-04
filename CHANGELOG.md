@@ -2,7 +2,7 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
-## Unreleased — Touch the orb, no old AutoMoto AI window
+## 5.6.2-beta.2 — Fresh look, Offline AI fixed, one-click update, touch the orb
 
 - **One-click update for a GitHub-installed Windows app.** The themed Updates dialog detects how this copy was installed (NSIS under `%LOCALAPPDATA%\Mewlith`, MSI, Microsoft Store, winget, or portable). "Update now" uses the signed Tauri updater, then falls back to downloading the matching installer from GitHub Releases, checking it against `SHA256SUMS.txt` (and Authenticode when a signature is present), running it silently and restarting. The Microsoft Store build never self-updates (it opens the Store page). A winget install shows `winget upgrade` instead of running the GitHub installer. Progress, cancel, and a copyable error are shown. A copyable PowerShell command writes `install.ps1` to a temp file and runs `-UpdateDesktop` (nothing is piped into a shell); macOS (.app) and Linux (.deb, .rpm, AppImage) copies are recognised too; GitHub ships no desktop installer for them, so the dialog says so and shows the engine installer command (`install.sh`, wheel SHA-256 checked). Only the command for the user's own system is shown, and the dialog scrolls so the buttons stay visible on small screens. Tests: `tests/test_desktop_update.py`, plus Rust unit tests in `update.rs`.
 - **Security: DOMPurify 3.5.1.** Fixes GHSA-qm7q-q8h9-jg8q and GHSA-hrxw-jjj6-2g2j (SAFE_FOR_TEMPLATES bypass; patched in 3.4.18 / 3.5.0). The app's own `purify.min.js` and the offline Monaco editor build (`tools/developer-monaco`, rebuilt with its lockfile) now use 3.5.1, so `npm audit` in the security job is clean again.

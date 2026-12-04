@@ -3,9 +3,30 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
-      "version": "unreleased",
-      "title": "What's new",
+      "version": "5.6.2-beta.2",
+      "title": "What's new in Mewlith 5.6.2 Beta 2",
       "cards": [
+        {
+          "id": "fresh-look",
+          "icon": "palette",
+          "title": "A fresher look in every theme",
+          "body": "New spacing, cards, dialogs and icons for each theme, nicer pop-up messages, and an About and Updates window that match. Your layout stays where it was.",
+          "why": "Easier to read and to find things, on a big screen or a phone."
+        },
+        {
+          "id": "offline-ai-fixed",
+          "icon": "chip",
+          "title": "Offline AI loads again",
+          "body": "The built-in engine now starts with settings it understands, shows progress while a model loads, and tells you what went wrong. It picks the best model for your computer.",
+          "why": "Models that stopped loading in Beta 1 work, and you can copy the details if something fails."
+        },
+        {
+          "id": "one-click-update",
+          "icon": "shield",
+          "title": "Update with one click",
+          "body": "Open Updates and press Update now. Mewlith finds how it was installed, downloads the new version from GitHub, checks it, installs it quietly and restarts. The Microsoft Store and winget copies keep their own update.",
+          "why": "No hunting for installers. You also get a command to copy if you prefer the terminal."
+        },
         {
           "id": "mewlith-everywhere",
           "icon": "sparkle",

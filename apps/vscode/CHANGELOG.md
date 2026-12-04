@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.6.2 (pre-release, part of Mewlith 5.6.2-beta.2)
+- Packaged as `mewlith-5.6.2-beta.2.vsix` (VS Code pre-release). The engine in this beta fixes Offline AI loading, adds the refreshed look and the one-click app update.
+
 ## 5.6.2 (pre-release, part of Mewlith 5.6.2-beta.1)
 - Packaged as `mewlith-5.6.2-beta.1.vsix` (VS Code pre-release). The engine in this beta adds the 3D launch intro, the What's new tour, the in-chat assistant orb, and the brand kit sounds.
 
