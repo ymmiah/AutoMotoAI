@@ -37,7 +37,7 @@ def test_a_small_pc_cannot_run_a_large_model_and_a_large_pc_can():
     assert "32" in by_name["kimi-k2-distill-32b"]["reason"]
     assert by_name["qwen2.5-3b"]["can_run"] is True
     assert by_name["kimi-vl-a3b"]["can_run"] is False
-    assert view["best"] == "qwen2.5-3b"
+    assert view["best"] == "qwen3-4b"   # newer Qwen3 4B (Apache-2.0) beats Qwen 2.5 3B at the same size
     big = gguf_runtime.recommend({"ram_gb": 64.0, "gpu": None})
     fitted = {row["id"]: row for row in big["models"]}
     assert fitted["kimi-vl-a3b"]["can_run"] is True
@@ -173,3 +173,18 @@ class _Body:
 def test_status_json_is_serialisable():
     payload = gguf_runtime.catalog_view()
     json.dumps(payload)
+
+
+def test_recommendation_follows_the_graphics_card_and_memory():
+    """16 GB + RTX 5060 8 GB (the 5.6.2-beta.1 bug report PC): Qwen3 8B is best and says why."""
+    hw = {"ram_gb": 15.6, "gpu": {"name": "NVIDIA GeForce RTX 5060", "vram_gb": 8.0, "kind": "nvidia"}}
+    view = gguf_runtime.recommend(hw)
+    rows = {row["id"]: row for row in view["models"]}
+    assert view["best"] == "qwen3-8b"
+    assert rows["qwen3-8b"]["license"] == "Apache-2.0" and rows["qwen3-8b"]["checked"]
+    assert rows["qwen3-8b"]["fit_note"].startswith("Best for this computer.")
+    assert "graphics memory" in rows["qwen3-8b"]["fit_note"]
+    assert "slower" in rows["kimi-vl-a3b"]["fit_note"] and "images" in rows["kimi-vl-a3b"]["fit_note"]
+    assert "RTX 5060" in view["why"]
+    cpu_only = gguf_runtime.recommend({"ram_gb": 15.6, "gpu": None})
+    assert "CPU" in cpu_only["why"]

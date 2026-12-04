@@ -18,8 +18,12 @@ def test_threads_follow_physical_cores_and_a_16gb_cpu_stays_responsive():
     assert spec["backend"] == "cpu-avx2"
     flags = command_flags(spec)
     assert flags[flags.index("-t") + 1] == "4"
-    assert "--mmap" in flags and "-fa" in flags and "q8_0" in flags
-    assert "-ngl" not in flags
+    # b12360 removed --mmap; memory mapping is "-lm mmap" now (regression: the app passed --mmap and the
+    # engine refused to start, shown to users as "stopped while loading the model. Pick a smaller model.")
+    assert "--mmap" not in flags and flags[flags.index("-lm") + 1] == "mmap"
+    assert flags[flags.index("-fa") + 1] == "on" and "q8_0" in flags
+    assert flags[flags.index("-ngl") + 1] == "0"
+    assert flags[flags.index("-np") + 1] == "1"
 
 
 def test_gpu_build_is_chosen_when_one_is_published():
@@ -45,9 +49,9 @@ def test_engine_command_keeps_loopback_and_adds_the_tuned_flags(tmp_path):
     cpu_cmd = gguf_runtime.build_command(tmp_path / "llama-server", tmp_path / "m.gguf", 27123, 4096, spec=spec)
     assert cpu_cmd[cpu_cmd.index("--host") + 1] == "127.0.0.1"
     assert "0.0.0.0" not in cpu_cmd
-    assert "-ngl" not in cpu_cmd
+    assert cpu_cmd[cpu_cmd.index("-ngl") + 1] == "0"
     assert cpu_cmd[cpu_cmd.index("-c") + 1] == "4096"
-    assert "--mmap" in cpu_cmd and "-fa" in cpu_cmd
+    assert "-lm" in cpu_cmd and "-fa" in cpu_cmd
     gpu_cmd = gguf_runtime.build_command(tmp_path / "cuda" / "llama-server", tmp_path / "m.gguf", 27123, 8192, spec=spec)
     assert gpu_cmd[gpu_cmd.index("-ngl") + 1] == "999"
 
@@ -88,9 +92,58 @@ def test_sse_tokens_and_idle_unload(monkeypatch):
 
 def test_catalog_marks_the_model_that_fits():
     view = gguf_runtime.recommend({"ram_gb": 8.0, "cpus": 4, "physical_cores": 2, "gpu": None, "isa": "avx2"})
-    assert view["best"] == "qwen2.5-3b"
+    assert view["best"] == "qwen3-4b"
     shown = gguf_runtime.catalog_view()
     assert shown["tune"]["threads"] >= 1
     assert shown["tune"]["mmap"] is True
     marked = [row["id"] for row in shown["models"] if row.get("recommended")]
     assert marked == [shown["best"]]
+
+
+def test_flags_follow_what_the_installed_engine_accepts():
+    spec = tune({"ram_gb": 16, "cpus": 8, "physical_cores": 4, "gpu": None, "isa": "avx2"})
+    old = command_flags(spec, supported=frozenset({"-c", "--ctx-size", "--mmap", "--no-mmap", "--flash-attn",
+                                                   "--cache-type-k", "--n-gpu-layers"}))
+    assert "--mmap" in old and "-lm" not in old and "-np" not in old
+    new = command_flags(spec, supported=frozenset({"-c", "--ctx-size", "--load-mode", "--flash-attn", "--parallel"}))
+    assert "--mmap" not in new and "-lm" in new and "-ctk" not in new and "-ngl" not in new
+
+
+def test_safe_spec_is_cpu_only_without_flash_attention():
+    from mewlith.offline_tune import safe_spec
+
+    spec = tune({"ram_gb": 16, "cpus": 8, "physical_cores": 4,
+                 "gpu": {"vram_gb": 8, "kind": "nvidia"}, "isa": "avx2"})
+    safe = safe_spec(spec)
+    assert safe["gpu_layers"] == 0 and safe["flash_attn"] is False and safe["kv_type"] == "f16"
+    assert safe["context"] <= 4096
+    flags = command_flags(safe)
+    assert flags[flags.index("-fa") + 1] == "off" and "-ctk" not in flags
+
+
+def test_nvidia_without_a_cuda_asset_gets_the_vulkan_build_and_an_honest_label():
+    from mewlith.offline_tune import backend_label
+
+    spec = tune({"ram_gb": 16, "cpus": 10, "physical_cores": 10,
+                 "gpu": {"name": "RTX 5060", "vram_gb": 8, "kind": "nvidia"}, "isa": "avx2"})
+    assert choose_asset_key("win32", "AMD64", spec, gguf_runtime._ASSETS) == ("win32", "AMD64", "vulkan")
+    assert backend_label("C:/x/llama/b12360/vulkan/llama-server.exe", spec) == "GPU offload (Vulkan)"
+    assert backend_label("C:/x/llama/b12360/llama-server.exe", spec) == "CPU only"
+
+
+def test_the_real_pinned_engine_accepts_the_flags(tmp_path):
+    """If a llama-server binary is available (MEWLITH_TEST_LLAMA_SERVER), the flags we build must parse."""
+    import os
+    import subprocess
+    from pathlib import Path
+
+    import pytest
+
+    exe = os.environ.get("MEWLITH_TEST_LLAMA_SERVER")
+    if not exe or not Path(exe).is_file():
+        pytest.skip("no llama-server binary to try")
+    sup = gguf_runtime.supported_flags(Path(exe))
+    assert sup and "--load-mode" in sup
+    cmd = gguf_runtime.build_command(Path(exe), tmp_path / "missing.gguf", 27999, 2048, supported=sup)
+    out = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
+    assert "invalid argument" not in (out.stdout + out.stderr)

@@ -48,7 +48,18 @@ _ASSETS: dict[tuple[str, str], tuple[str, str]] = {
                           "b60dc211e4ba206bb04bbc9eb06294364c43d0aab8fc308c44a361477466ba4c"),
     ("linux", "aarch64"): ("llama-b12360-bin-ubuntu-arm64.tar.gz",
                            "a8e2783d74e3e77c4f5e31fbe88e6365c98dffbeb203a1031737121764b62a2a"),
+    # Vulkan builds: GPU offload with only the graphics driver installed (NVIDIA incl. RTX 50, AMD, Intel Arc).
+    # Digests from the GitHub release API for b12360 (3 Dec 2026).
+    ("win32", "AMD64", "vulkan"): ("llama-b12360-bin-win-vulkan-x64.zip",
+                                   "42a6f9df608b99c1c83fcaf77284a516e3f167b32a4690f4e4e364c377547055"),
+    ("win32", "ARM64", "vulkan"): ("llama-b12360-bin-win-vulkan-arm64.zip",
+                                   "e126f9990ae79a1c039d3d4c67bed55c1abbbc5d392a551e3385b36035f9255f"),
+    ("linux", "x86_64", "vulkan"): ("llama-b12360-bin-ubuntu-vulkan-x64.tar.gz",
+                                    "2133682fba36e101ec1059ee646287bd1768916d3d0479fa4d6135f40f02e309"),
+    ("linux", "aarch64", "vulkan"): ("llama-b12360-bin-ubuntu-vulkan-arm64.tar.gz",
+                                     "e475abf45095ebf3db483c0bfe1a7e258881dee5c1efc8ec767158653bce459c"),
 }
+_GPU_DIRS = ("vulkan",)
 _ID = re.compile(r"^[a-z][a-z0-9.-]{0,48}$")
 _CUSTOM = re.compile(r"^custom-[a-z0-9-]{1,40}$")
 _MAGIC = b"GGUF"
@@ -62,6 +73,8 @@ _LAST_USED = 0.0
 _WATCH_STARTED = False
 _GEN_CANCEL = threading.Event()
 _ACTIVE_RESP: Any = None
+_LOAD: dict[str, Any] = {"state": "idle", "model": None, "percent": 0, "attempt": "", "note": ""}
+_HELP_CACHE: dict[tuple[str, int], frozenset[str]] = {}
 
 
 @dataclass(frozen=True)
@@ -79,6 +92,8 @@ class GGUFModel:
     note: str
     license: str
     downloadable: bool = True
+    score: int = 0          # quality tie-break among models of the same size (higher is better)
+    checked: str = ""       # date the size and licence were checked against the source repo
 
 
 # Sizes are the Q4_K_M files named below (checked against the Hugging Face repos, Nov 2026).
@@ -108,6 +123,21 @@ CATALOG: tuple[GGUFModel, ...] = (
         "A community distill of Kimi K2's thinking style into Qwen3 32B. It is not Moonshot's "
         "original trillion-parameter weights. Q4_K_M is about 20 GB and wants about 32 GB of memory.",
         "Community quant of a Qwen3 distill",
+    ),
+    GGUFModel(
+        "qwen3-8b", "Qwen", "Qwen3 8B (Q4)",
+        "Qwen/Qwen3-8B-GGUF", "Qwen3-8B-Q4_K_M.gguf",
+        5.0, 10, 16, "8B", True,
+        "Qwen's official Qwen3 8B, Q4_K_M (5.03 GB). Strong at reasoning, writing and tool steps. "
+        "Fits fully on an 8 GB graphics card.",
+        "Apache-2.0", score=3, checked="2026-12-03",
+    ),
+    GGUFModel(
+        "qwen3-4b", "Qwen", "Qwen3 4B (Q4)",
+        "Qwen/Qwen3-4B-GGUF", "Qwen3-4B-Q4_K_M.gguf",
+        2.5, 6, 8, "4B", True,
+        "Qwen's official Qwen3 4B, Q4_K_M (2.50 GB). A capable everyday model for 8 GB laptops.",
+        "Apache-2.0", score=3, checked="2026-12-03",
     ),
     GGUFModel(
         "qwen2.5-0.5b", "Qwen", "Qwen 2.5 0.5B Instruct (Q4)",
@@ -344,6 +374,34 @@ def assess(model: GGUFModel, hw: dict[str, Any], *, free_gb: float | None = None
             "reason": " ".join(reasons)}
 
 
+def fit_note(row: dict[str, Any], hw: dict[str, Any], *, best: bool = False) -> str:
+    """One honest line on how this model will run here (shown under the model name)."""
+    if not row.get("downloadable"):
+        return ""
+    gpu = hw.get("gpu") or {}
+    vram = float((gpu.get("vram_gb") or 0) if isinstance(gpu, dict) else 0)
+    ram = float(hw.get("ram_gb") or 0)
+    size = float(row.get("download_gb") or 0)
+    if not row.get("can_run"):
+        return "Too big for this computer."
+    bits = []
+    if best:
+        bits.append("Best for this computer.")
+    if vram and size + 1.2 <= vram:
+        bits.append(f"Fits fully in the {vram:.0f} GB graphics memory, so answers are fast.")
+    elif vram:
+        bits.append(f"Larger than the {vram:.0f} GB graphics memory: part runs on the CPU, so it is slower.")
+    elif ram and ram + 0.6 < float(row.get("comfort_ram_gb") or 0):
+        bits.append("Runs on the CPU here and will be slow.")
+    else:
+        bits.append("Runs on the CPU.")
+    if row.get("id") == "kimi-vl-a3b":
+        bits.append("Pick it only if you need its thinking style; this download cannot read images.")
+    if not row.get("tools"):
+        bits.append("No native tool calling.")
+    return " ".join(bits)
+
+
 def recommend(hw: dict[str, Any] | None = None) -> dict[str, Any]:
     from mewlith import local_llm
 
@@ -361,15 +419,21 @@ def recommend(hw: dict[str, Any] | None = None) -> dict[str, Any]:
             runnable_tools.append(model)
     ram = hw.get("ram_gb") or 0
     comfortable = [model for model in runnable_tools if ram + 0.6 >= model.comfort_ram_gb] or runnable_tools
-    best = max(comfortable, key=lambda model: (model.min_ram_gb, model.id)).id if comfortable else None
+    best = max(comfortable, key=lambda model: (model.min_ram_gb, model.score, model.id)).id if comfortable else None
     if best is None:
         for row in rows:
             if row["downloadable"] and row["can_run"]:
                 best = row["id"]
                 break
+    for row in rows:
+        row["fit_note"] = fit_note(row, hw, best=row["id"] == best)
+    gpu = hw.get("gpu") or {}
+    vram = (gpu.get("vram_gb") or 0) if isinstance(gpu, dict) else 0
     if best:
-        why = (f"This computer has about {ram:.0f} GB of memory. " if ram else
-               "Memory size could not be read. ") + "The built-in engine runs a GGUF file on the CPU. No Ollama install is required."
+        where = (f"a {gpu.get('name') or 'graphics card'} with about {vram:.0f} GB, so models that fit there answer fast"
+                 if vram else "no graphics card the engine can use, so models run on the CPU")
+        why = (f"This computer has about {ram:.0f} GB of memory and {where}. " if ram else
+               "Memory size could not be read. ") + "No Ollama install is required."
     else:
         why = "No curated model fits the memory that could be read on this computer."
     return {"best": best, "why": why, "hardware": hw, "free_gb": None if free is None else round(free, 1),
@@ -401,8 +465,17 @@ def _asset() -> tuple[str, str]:
     return found
 
 
+def _asset_dir(asset: str) -> Path:
+    """Where one engine build is unpacked. GPU builds get their own folder; the CPU build keeps the old place."""
+    for tag in _GPU_DIRS:
+        if f"-{tag}-" in asset:
+            path = runtime_dir() / tag
+            path.mkdir(parents=True, exist_ok=True)
+            return path
+    return runtime_dir()
+
+
 def runtime_status() -> dict[str, Any]:
-    binary = _find_binary(runtime_dir())
     try:
         asset, digest = _asset()
         supported = True
@@ -411,20 +484,54 @@ def runtime_status() -> dict[str, Any]:
         message = str(exc)
     else:
         message = ""
+    binary = _find_binary(_asset_dir(asset)) if asset else _find_binary(runtime_dir())
+    cpu_binary = _find_binary(runtime_dir())
     running = _PROC is not None and _PROC.poll() is None
+    from mewlith.offline_tune import backend_label, tune
+
+    shown = binary or cpu_binary
+    label = backend_label(str(shown), tune(_hw())) if shown else ""
     return {"tag": RUNTIME_TAG, "installed": binary is not None, "running": running,
-            "binary": str(binary) if binary else None, "asset": asset, "sha256": digest,
-            "supported": supported, "message": message, "port": _PROC_PORT if running else None}
+            "binary": str(binary) if binary else None, "cpu_binary": str(cpu_binary) if cpu_binary else None,
+            "asset": asset, "sha256": digest, "backend": label,
+            "supported": supported, "message": message, "port": _PROC_PORT if running else None,
+            "load": dict(_LOAD)}
 
 
 def _find_binary(root: Path) -> Path | None:
     name = "llama-server.exe" if sys.platform == "win32" else "llama-server"
     if not root.is_dir():
         return None
+    skip = {root / tag for tag in _GPU_DIRS} if root == runtime_dir() else set()
     for path in root.rglob(name):
+        if any(_inside(path, other) for other in skip):
+            continue
         if path.is_file() and _inside(path, root):
             return path
     return None
+
+
+def supported_flags(binary: Path) -> frozenset[str] | None:
+    """Option names this llama-server build accepts, read once from its ``--help``. None if unreadable."""
+    try:
+        key = (str(binary), binary.stat().st_mtime_ns)
+    except OSError:
+        return None
+    if key in _HELP_CACHE:
+        return _HELP_CACHE[key]
+    options: dict[str, Any] = {"capture_output": True, "text": True, "timeout": 20, "stdin": subprocess.DEVNULL}
+    if os.name == "nt":
+        options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    try:
+        out = subprocess.run([str(binary), "--help"], check=False, **options)  # nosec B603 - our pinned binary
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
+    text = (out.stdout or "") + (out.stderr or "")
+    found = frozenset(re.findall(r"(?<![\w-])(--?[a-z][a-z0-9-]*)", text))
+    if "--ctx-size" not in found and "-c" not in found:
+        return None
+    _HELP_CACHE[key] = found
+    return found
 
 
 def _sha256(path: Path) -> str:
@@ -526,24 +633,29 @@ def _safe_extract(archive: Path, dest: Path) -> None:
 
 
 def ensure_runtime() -> dict[str, Any]:
-    """Download the pinned llama.cpp CPU build once. Later chats do not need the network."""
+    """Download the pinned llama.cpp build for this PC once (Vulkan when a GPU is found, else CPU)."""
     current = runtime_status()
     if current["installed"]:
         return {**current, "downloaded": False}
     if not current["supported"]:
         raise ValueError(current["message"])
     name, digest = current["asset"], current["sha256"]
-    archive = runtime_dir() / name
+    target = _asset_dir(name)
+    archive = target / name
     url = f"{RUNTIME_REPO}/{name}"
     _JOBS["runtime"] = {"id": "runtime", "state": "downloading", "percent": 0, "error": None}
     try:
         _download(url, archive, expected=digest, job="runtime")
-        _safe_extract(archive, runtime_dir())
+        _safe_extract(archive, target)
         archive.unlink(missing_ok=True)
     except Exception as exc:
         _JOBS["runtime"] = {"id": "runtime", "state": "error", "percent": 0, "error": str(exc)[:300]}
+        if current.get("cpu_binary") and target != runtime_dir():
+            # the GPU build could not be fetched (offline?): keep using the CPU build already here
+            return {**current, "binary": current["cpu_binary"], "installed": True, "downloaded": False,
+                    "message": f"The GPU engine could not be downloaded ({str(exc)[:120]}). Using the CPU engine."}
         raise
-    binary = _find_binary(runtime_dir())
+    binary = _find_binary(target)
     if binary is None:
         raise ValueError("The engine archive did not contain llama-server.")
     if sys.platform != "win32":
@@ -688,6 +800,48 @@ def use(model_id: str) -> dict[str, Any]:
     return {"id": model_id, "selected": True}
 
 
+def legacy_duplicates() -> list[dict[str, Any]]:
+    """GGUF files left in the AutoMoto-era ``~/.automoto/models/gguf`` that are byte-for-byte the same size and name
+    as a file Mewlith already has. Only listed: deleting needs the user's OK (``delete_legacy_duplicates``)."""
+    from mewlith import legacy
+
+    old = legacy.old_data_dir() / "models" / "gguf"
+    if not old.is_dir():
+        return []
+    try:
+        if old.resolve() == models_dir().resolve():
+            return []
+    except OSError:
+        return []
+    found = []
+    for path in sorted(old.glob("*.gguf")):
+        twin = models_dir() / path.name
+        try:
+            if path.is_file() and not path.is_symlink() and twin.is_file() and path.stat().st_size == twin.stat().st_size:
+                found.append({"name": path.name, "path": str(path), "bytes": path.stat().st_size})
+        except OSError:
+            continue
+    return found
+
+
+def delete_legacy_duplicates(confirm: bool = False) -> dict[str, Any]:
+    """Delete only the duplicates listed above, and only with ``confirm=True`` (the user pressed the button)."""
+    if not confirm:
+        raise ValueError("Confirm first: this deletes the old AutoMoto copies of models you already have.")
+    from mewlith import legacy
+
+    old = legacy.old_data_dir() / "models" / "gguf"
+    freed, removed = 0, []
+    for item in legacy_duplicates():
+        path = Path(item["path"])
+        if not _inside(path, old):
+            continue
+        freed += item["bytes"]
+        path.unlink(missing_ok=True)
+        removed.append(item["name"])
+    return {"ok": True, "removed": removed, "freed_gb": round(freed / 1024 ** 3, 1)}
+
+
 def jobs() -> dict[str, Any]:
     return {key: dict(value) for key, value in _JOBS.items()}
 
@@ -711,8 +865,11 @@ def catalog_view() -> dict[str, Any]:
 
     for row in rec.get("models") or []:
         row["recommended"] = row.get("id") == rec.get("best")
+    dupes = legacy_duplicates()
     return {**rec, "custom": custom, "selected": _selected(), "runtime": runtime_status(),
-            "jobs": jobs(), "tune": tune(rec.get("hardware") or {})}
+            "jobs": jobs(), "tune": tune(rec.get("hardware") or {}),
+            "legacy_duplicates": {"files": [d["name"] for d in dupes],
+                                  "gb": round(sum(d["bytes"] for d in dupes) / 1024 ** 3, 1)}}
 
 
 def server_url() -> str | None:
@@ -722,6 +879,8 @@ def server_url() -> str | None:
 
 
 def active_filename() -> str | None:
+    if _PROC is not None and _PROC.poll() is None and _PROC_MODEL:
+        return Path(_PROC_MODEL).name
     selected = _selected()
     path = _installed_path(selected) if selected else None
     return path.name if path else None
@@ -731,14 +890,15 @@ def ready() -> bool:
     return _installed_path(_selected() or "") is not None
 
 
-def build_command(binary: Path, model: Path, port: int, ctx: int, *, spec: dict[str, Any] | None = None) -> list[str]:
+def build_command(binary: Path, model: Path, port: int, ctx: int, *, spec: dict[str, Any] | None = None,
+                  supported: frozenset[str] | None = None) -> list[str]:
     """Loopback-only llama-server command, tuned for this PC. ``ctx`` is the context window."""
     from mewlith.offline_tune import command_flags, offload_with_binary, tune
 
     tuned = dict(spec or tune(_hw()))
     if not offload_with_binary(str(binary), tuned):
         tuned["gpu_layers"] = 0
-    flags = command_flags(tuned, context=ctx)
+    flags = command_flags(tuned, context=ctx, supported=supported)
     return [str(binary), "-m", str(model), "--host", "127.0.0.1", "--port", str(port), *flags]
 
 
@@ -850,52 +1010,164 @@ def stop() -> None:
         proc.kill()
 
 
-def ensure_running() -> str:
-    """Start llama-server for the selected model. Returns the OpenAI-compatible base URL."""
+def engine_log_path() -> Path:
+    """llama-server's own output, so a failed load can say why (it used to go to DEVNULL)."""
+    path = home.base() / "logs" / "llama-server.log"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
+def _log_tail(path: Path, lines: int = 6) -> str:
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    keep = [ln.strip() for ln in text.splitlines() if ln.strip()]
+    errors = [ln for ln in keep if re.search(r"error|failed|unable|out of memory|invalid", ln, re.I)]
+    return " | ".join((errors or keep)[-lines:])[:400]
+
+
+def load_state() -> dict[str, Any]:
+    return dict(_LOAD)
+
+
+def _load_timeout() -> float:
+    raw = os.environ.get("MEWLITH_LLAMA_LOAD_S", "")
+    try:
+        return max(10.0, float(raw)) if raw else 300.0
+    except ValueError:
+        return 300.0
+
+
+def _label(model_id: str) -> str:
+    model = by_id(model_id)
+    if model:
+        return model.label
+    entry = _load_index().get(model_id) or {}
+    return str(entry.get("label") or model_id)
+
+
+def _start_once(binary: Path, model: Path, spec: dict[str, Any], attempt: str) -> tuple[str | None, str]:
+    """Start llama-server once and wait for /health. Returns (url, "") or (None, why it failed)."""
     global _PROC, _PROC_PORT, _PROC_MODEL
-    selected = _selected()
-    model = _installed_path(selected or "")
-    if model is None:
-        raise ValueError("Choose a downloaded model in Settings > Offline AI first.")
-    if _PROC is not None and _PROC.poll() is None and _PROC_MODEL == str(model) and _PROC_PORT:
-        return f"http://127.0.0.1:{_PROC_PORT}/v1"
-    stop()
-    info = ensure_runtime()
-    binary = Path(info["binary"] or "")
-    if not binary.is_file():
-        raise ValueError(info.get("message") or "The built-in engine is not available on this computer.")
     port = _free_port()
-    ctx = _context(_hw())
-    command = build_command(binary, model, port, ctx)
-    if "127.0.0.1" not in command:
+    command = build_command(binary, model, port, int(spec["context"]), spec=spec,
+                            supported=supported_flags(binary))
+    if command[command.index("--host") + 1] != "127.0.0.1":
         raise ValueError("The engine must listen on this computer only.")
-    options: dict[str, Any] = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL,
-                               "stderr": subprocess.DEVNULL}
+    log_path = engine_log_path()
+    log = log_path.open("w", encoding="utf-8", errors="replace")
+    log.write(f"# Mewlith {attempt}: {' '.join(command[1:])}\n")
+    log.flush()
+    options: dict[str, Any] = {"stdin": subprocess.DEVNULL, "stdout": log, "stderr": subprocess.STDOUT}
     if os.name == "nt":
         options["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     else:
         options["start_new_session"] = True
-    _PROC = subprocess.Popen(command, **options)
+    try:
+        _PROC = subprocess.Popen(command, **options)  # nosec B603 - pinned binary, loopback only
+    except OSError as exc:
+        log.close()
+        return None, f"could not start the engine: {exc}"
     _PROC_PORT = port
     _PROC_MODEL = str(model)
-    touch()
-    _ensure_watcher()
     url = f"http://127.0.0.1:{port}/v1"
-    deadline = time.monotonic() + 180
-    while time.monotonic() < deadline:
-        if _PROC.poll() is not None:
-            stop()
-            raise ValueError("The built-in engine stopped while loading the model. Pick a smaller model.")
-        try:
-            health = url + "/models"
-            _loopback_http(health)
-            with urllib.request.urlopen(health, timeout=2) as response:  # nosec B310 - 127.0.0.1 checked above
-                if response.status == 200:
-                    return url
-        except (urllib.error.URLError, OSError, TimeoutError):
-            time.sleep(0.4)
+    health = f"http://127.0.0.1:{port}/health"
+    _loopback_http(health)
+    started = time.monotonic()
+    deadline = started + _load_timeout()
+    size = max(model.stat().st_size, 1) if model.exists() else 1
+    try:
+        while time.monotonic() < deadline:
+            code = _PROC.poll()
+            if code is not None:
+                _PROC = None
+                _PROC_PORT = None
+                _PROC_MODEL = None
+                log.flush()
+                return None, f"the engine exited with code {code}" + (f": {_log_tail(log_path)}" if _log_tail(log_path) else "")
+            # rough progress: a CPU reads about 0.5 GB/s from an SSD, plus warm-up
+            elapsed = time.monotonic() - started
+            _LOAD["percent"] = min(95, int(100 * elapsed / max(4.0, size / 5e8 + 4)))
+            try:
+                with urllib.request.urlopen(health, timeout=2) as response:  # nosec B310 - 127.0.0.1 checked above
+                    if response.status == 200:
+                        return url, ""
+            except urllib.error.HTTPError as exc:
+                if exc.code != 503:  # 503 = still loading the model
+                    time.sleep(0.4)
+                else:
+                    time.sleep(0.5)
+            except (urllib.error.URLError, OSError, TimeoutError):
+                time.sleep(0.5)
+        stop()
+        return None, f"it was still loading after {int(_load_timeout())} s"
+    finally:
+        log.close()
+
+
+def ensure_running(model_id: str | None = None) -> str:
+    """Start llama-server for the selected model (or ``model_id``). Returns the OpenAI-compatible base URL.
+
+    The selected model is always tried first, with the settings tuned for this PC. If it will not load,
+    it is tried again with safe settings (CPU only, no flash attention, f16 KV cache, 4k context), and
+    then the smaller downloaded models are tried for this session only. The choice in Settings is not
+    changed, and ``load_state()["note"]`` says what happened so the chat can tell the user.
+    """
+    from mewlith.offline_tune import safe_spec, tune
+
+    wanted = model_id or _selected()
+    model = _installed_path(wanted or "")
+    if model is None:
+        raise ValueError("Choose a downloaded model in Settings > Offline AI first.")
+    if _PROC is not None and _PROC.poll() is None and _PROC_PORT and _PROC_MODEL:
+        if _PROC_MODEL == str(model) or (model_id is None and _LOAD.get("fallback_for") == str(model)):
+            return f"http://127.0.0.1:{_PROC_PORT}/v1"
     stop()
-    raise ValueError("The model did not finish loading. It may be too large for this computer.")
+    info = ensure_runtime()
+    binary = Path(info.get("binary") or "")
+    if not binary.is_file():
+        raise ValueError(info.get("message") or "The built-in engine is not available on this computer.")
+    tuned = tune(_hw())
+    tuned["context"] = _context(_hw())
+    attempts: list[tuple[str, Path, dict[str, Any], str]] = [
+        (str(wanted), model, tuned, "tuned settings"),
+        (str(wanted), model, safe_spec(tuned), "safe settings (CPU only, no flash attention, f16 cache, 4k context)"),
+    ]
+    cpu = Path(info.get("cpu_binary") or "")
+    size = model.stat().st_size
+    for other in sorted(installed_ids(), key=lambda m: (_installed_path(m) or model).stat().st_size):
+        path = _installed_path(other)
+        if other == wanted or path is None or path.stat().st_size >= size:
+            continue
+        attempts.append((other, path, safe_spec(tuned), "a smaller downloaded model"))
+    failures: list[str] = []
+    _LOAD.update({"state": "loading", "model": wanted, "percent": 0, "note": "", "fallback_for": None})
+    for which, path, spec, attempt in attempts:
+        _LOAD.update({"attempt": attempt, "model": which, "percent": 0})
+        url, why = _start_once(binary, path, spec, attempt)
+        if url is None and attempt.startswith("safe") and cpu.is_file() and cpu != binary:
+            url, why = _start_once(cpu, path, spec, attempt + " on the CPU engine")
+        if url:
+            touch()
+            _ensure_watcher()
+            note = ""
+            if which != wanted:
+                note = (f"{_label(str(wanted))} would not load ({failures[-1] if failures else 'unknown'}), "
+                        f"so {_label(which)} is answering for now. Your choice in Settings is unchanged.")
+                _LOAD["fallback_for"] = str(model)
+            elif spec is not tuned:
+                note = f"{_label(which)} loaded with safe settings because the tuned settings failed ({failures[-1]})."
+            _LOAD.update({"state": "ready", "percent": 100, "note": note, "model": which})
+            return url
+        failures.append(why)
+    _LOAD.update({"state": "error", "percent": 0})
+    tried = "; ".join(f"{a[3]}: {w}" for a, w in zip(attempts, failures))
+    raise ValueError(
+        f"The built-in engine could not load {_label(str(wanted))}. Tried {tried}. "
+        f"Engine log: {engine_log_path()}. What to do: pick a smaller model in Settings > Offline AI, "
+        "close other apps to free memory, or add a free Gemini or Groq key in Settings > Providers as a backup."
+    )
 
 
 def complete(messages: list[dict[str, Any]], *, max_tokens: int = 512, temperature: float = 0.0,
@@ -959,19 +1231,20 @@ def iter_chat(messages: list[dict[str, Any]], *, max_tokens: int = 1024, tempera
 
 
 def test_model(model_id: str) -> dict[str, Any]:
-    """Load one downloaded model and ask it for a short reply. No network after the files exist."""
+    """Load one downloaded model and ask it for a short reply. No network after the files exist.
+
+    Testing does not change which model is in use (it used to save the tested model as the selection,
+    so pressing Test on one row silently switched chat to that model).
+    """
     if _installed_path(model_id) is None:
         raise ValueError("That model is not downloaded yet.")
-    from mewlith import settings
-
-    previous = _selected()
-    settings.update({"gguf_model": model_id})
-    if previous != model_id:
-        stop()
     started = time.monotonic()
     try:
-        url = ensure_running()
-        body = {"model": active_filename() or model_id,
+        url = ensure_running(model_id)
+        if _PROC_MODEL != str(_installed_path(model_id)):
+            raise ValueError(_LOAD.get("note") or "That model would not load on this computer.")
+        path = _installed_path(model_id)
+        body = {"model": path.name if path else model_id,
                 "messages": [{"role": "user", "content": "Reply with the single word OK."}],
                 "max_tokens": 16, "temperature": 0}
         chat = url.rstrip("/") + "/chat/completions"
@@ -988,8 +1261,9 @@ def test_model(model_id: str) -> dict[str, Any]:
     choices = data.get("choices") or []
     message = (choices[0].get("message") or {}) if choices else {}
     reply = str(message.get("content") or "").strip()
-    return {"ok": bool(reply), "model": model_id, "reply": reply[:150],
-            "seconds": round(time.monotonic() - started, 1), "engine": "llama.cpp"}
+    return {"ok": bool(reply), "model": model_id, "reply": reply[:150], "note": _LOAD.get("note") or "",
+            "seconds": round(time.monotonic() - started, 1), "engine": "llama.cpp",
+            "backend": runtime_status().get("backend")}
 
 
 def reset_for_tests() -> None:
@@ -998,6 +1272,8 @@ def reset_for_tests() -> None:
     cancel_generation()
     stop()
     _JOBS.clear()
+    _HELP_CACHE.clear()
+    _LOAD.update({"state": "idle", "model": None, "percent": 0, "attempt": "", "note": "", "fallback_for": None})
     _LAST_USED = 0.0
     _ACTIVE_RESP = None
     _GEN_CANCEL.clear()

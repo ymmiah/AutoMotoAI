@@ -581,6 +581,7 @@ class RecommendIn(BaseModel):
     task: str = ""
     has_image: bool = False
     keys: dict[str, str] | None = None
+    only: str | None = None   # /api/doctor: test one provider (the per-provider Test button)
 
 
 class ExecuteIn(BaseModel):
@@ -825,7 +826,7 @@ def doctor_run(body: RecommendIn, request: Request) -> dict[str, Any]:
         raise HTTPException(404, "not available on a hosted Mewlith server")
     from mewlith import doctor
 
-    return doctor.run(body.keys or None)
+    return doctor.run(body.keys or None, only=(body.only or None))
 
 
 @app.post("/api/recommend")
@@ -1122,7 +1123,8 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
             if meter:
                 meter.add(elapsed, requests=1, tokens=max(count, 1), kind="chat", detail=f"local/{model}")
             yield "data: " + json.dumps({"done": True, "text": full, "tps": tps,
-                                        "provider": "local", "model": model}) + "\n\n"
+                                        "provider": "local", "model": model,
+                                        "notice": gguf_runtime.load_state().get("note") or ""}) + "\n\n"
             return
         res = _run_chat(history, prefer=body.prefer, need_vision=False, keys=None if meter else body.keys,
                         client=body.client, desktop=desktop, meter=meter)
@@ -1210,12 +1212,27 @@ def settings_put(body: dict[str, Any], request: Request) -> dict[str, Any]:
 def local_ai_status(request: Request, fresh: int = 0) -> dict[str, Any]:
     """Offline AI panel: hardware, recommended models, Ollama status, downloads in progress.
 
-    Hardware is cached after the first read. ``fresh=1`` probes Ollama again.
+    Hardware is cached after the first read. ``fresh=1`` (the Refresh button) reads the hardware again and
+    probes Ollama again, so the recommendations follow a new graphics card or freed memory.
     """
     _authorise(request, local_only=True)
     from mewlith import local_llm
 
+    if fresh:
+        local_llm._HW.clear()
     return local_llm.status(fresh=bool(fresh))
+
+
+@app.post("/api/local/gguf/cleanup-legacy")
+def local_gguf_cleanup_legacy(body: dict[str, Any], request: Request) -> dict[str, Any]:
+    """Delete AutoMoto-era duplicate model files, only after the user confirmed in the Offline AI panel."""
+    _authorise(request, local_only=True)
+    from mewlith import gguf_runtime
+
+    try:
+        return gguf_runtime.delete_legacy_duplicates(confirm=body.get("confirm") is True)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from exc
 
 
 @app.post("/api/local/pull")

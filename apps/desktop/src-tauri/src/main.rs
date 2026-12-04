@@ -32,6 +32,23 @@ const DEFAULT_SERVER: Option<&str> = match option_env!("MEWLITH_DEFAULT_SERVER")
     None => option_env!("AUTOMOTO_DEFAULT_SERVER"), // the CI variable's name before the rename
 };
 const CHANNEL: &str = "Release";
+
+/// "Beta" for a pre-release version such as 5.6.2-beta.1 (it used to say "Release" there), else CHANNEL.
+fn channel() -> &'static str {
+    if env!("CARGO_PKG_VERSION").contains('-') { "Beta" } else { CHANNEL }
+}
+
+/// Show an in-app themed dialog (window.mewlithAbout / window.mewlithUpdates in the Mewlith page) instead of a
+/// plain Windows message box. Pages without those functions (the start page, an older engine) ask for the
+/// native box via `fallback`, so the user always sees an answer.
+fn page_dialog(app: &AppHandle, func: &str, payload: &Value, fallback: &str) -> bool {
+    let Some(window) = app.get_webview_window("main") else { return false };
+    let fb = serde_json::to_string(fallback).unwrap_or_else(|_| "\"\"".into());
+    let script = format!(
+        "(function(){{var f=window.{func};var p={payload};if(typeof f==='function'){{f(p);}}else if(window.__TAURI_INTERNALS__){{window.__TAURI_INTERNALS__.invoke('chrome_action',{{action:{fb}}});}}}})();"
+    );
+    window.eval(script).is_ok()
+}
 const TITLE: &str = "Mewlith";
 const GUIDE: &str = "https://ymmiah.github.io/AutoMotoAI/GUI-GUIDE.html";
 const STORE: &str = "https://apps.microsoft.com/detail/9N9J7FLSSFG8";
@@ -131,7 +148,7 @@ async fn app_info(app: AppHandle, webview: tauri::Webview) -> Result<Value, Stri
     let running = if local::port_busy() { local::probe_running().await } else { None };
     Ok(json!({
         "version": env!("CARGO_PKG_VERSION"),
-        "channel": CHANNEL,
+        "channel": channel(),
         "default_server": DEFAULT_SERVER.unwrap_or(""),
         "server": server,
         "username": s.username,
@@ -341,7 +358,8 @@ fn engine_version(app_version: &str) -> String {
 #[tauri::command]
 fn chrome_action(app: AppHandle, action: String) -> Result<(), String> {
     match action.as_str() {
-        "home" | "reload" | "updates" | "signout" | "quit" | "guide" | "store" | "releases" | "log" | "about" => {
+        "home" | "reload" | "updates" | "signout" | "quit" | "guide" | "store" | "releases" | "log" | "about"
+        | "about-native" | "updates-native" | "install-update" => {
             on_menu(&app, &action);
             Ok(())
         }
@@ -377,17 +395,24 @@ fn store_package() -> bool {
 }
 
 #[cfg(desktop)]
-async fn check_updates(app: AppHandle, interactive: bool) {
+async fn check_updates(app: AppHandle, interactive: bool, native: bool) {
     use tauri_plugin_updater::UpdaterExt;
+    let current = env!("CARGO_PKG_VERSION");
+    let notes = "https://github.com/ymmiah/AutoMotoAI/releases";
+    let themed = interactive && !native;
     if store_package() {
-        if interactive {
+        if themed {
+            page_dialog(&app, "mewlithUpdates", &json!({"state": "store", "current": current, "notes_url": notes}), "updates-native");
+        } else if interactive {
             app.dialog()
-                .message(format!("This copy of Mewlith ({}) comes from the Microsoft Store, which installs updates for it automatically.",
-                                 env!("CARGO_PKG_VERSION")))
+                .message(format!("This copy of Mewlith ({current}) comes from the Microsoft Store, which installs updates for it automatically."))
                 .title("Updates")
                 .show(|_| {});
         }
         return;
+    }
+    if themed {
+        page_dialog(&app, "mewlithUpdates", &json!({"state": "checking", "current": current, "notes_url": notes}), "updates-native");
     }
     let res = match app.updater() {
         Ok(u) => u.check().await,
@@ -396,34 +421,65 @@ async fn check_updates(app: AppHandle, interactive: bool) {
     match res {
         Ok(Some(update)) => {
             let version = update.version.clone();
+            if themed || !interactive {
+                // the page shows "Install update" / "Later"; Install calls chrome_action("install-update")
+                page_dialog(&app, "mewlithUpdates",
+                            &json!({"state": "available", "version": version, "current": current, "notes_url": notes}),
+                            "updates-native");
+                return;
+            }
             let app2 = app.clone();
             app.dialog()
-                .message(format!("Mewlith app {version} ({CHANNEL}) is available (you have {}).\n\nInstall it now? The app restarts when it's done.",
-                                 env!("CARGO_PKG_VERSION")))
+                .message(format!("Mewlith app {version} ({}) is available (you have {current}).\n\nInstall it now? The app restarts when it's done.", channel()))
                 .title("Update available")
                 .buttons(MessageDialogButtons::OkCancelCustom("Install update".into(), "Later".into()))
                 .show(move |yes| {
-                    if !yes {
-                        return;
+                    if yes {
+                        tauri::async_runtime::spawn(install_update(app2));
                     }
-                    tauri::async_runtime::spawn(async move {
-                        if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
-                            app2.dialog().message(format!("The update failed: {e}")).title("Update").show(|_| {});
-                            return;
-                        }
-                        app2.restart();
-                    });
                 });
         }
         Ok(None) => {
-            if interactive {
-                app.dialog().message(format!("You have the latest version ({}).", env!("CARGO_PKG_VERSION"))).title("Updates").show(|_| {});
+            if themed {
+                page_dialog(&app, "mewlithUpdates", &json!({"state": "latest", "version": current, "current": current, "notes_url": notes}), "updates-native");
+            } else if interactive {
+                app.dialog().message(format!("You have the latest version ({current}).")).title("Updates").show(|_| {});
             }
         }
         Err(e) => {
-            if interactive {
+            if themed {
+                page_dialog(&app, "mewlithUpdates", &json!({"state": "error", "error": e.to_string(), "current": current, "notes_url": notes}), "updates-native");
+            } else if interactive {
                 app.dialog().message(format!("Couldn't check for updates: {e}")).title("Updates").show(|_| {});
             }
+        }
+    }
+}
+
+/// Check again (the signed feed decides) and install. Called by the themed dialog's "Install update" button.
+#[cfg(desktop)]
+async fn install_update(app: AppHandle) {
+    use tauri_plugin_updater::UpdaterExt;
+    if store_package() {
+        return;
+    }
+    let found = match app.updater() {
+        Ok(u) => u.check().await,
+        Err(e) => Err(e),
+    };
+    match found {
+        Ok(Some(update)) => {
+            if let Err(e) = update.download_and_install(|_, _| {}, || {}).await {
+                if !page_dialog(&app, "mewlithUpdates", &json!({"state": "error", "error": format!("The update failed: {e}")}), "updates-native") {
+                    app.dialog().message(format!("The update failed: {e}")).title("Update").show(|_| {});
+                }
+                return;
+            }
+            app.restart();
+        }
+        Ok(None) => {}
+        Err(e) => {
+            page_dialog(&app, "mewlithUpdates", &json!({"state": "error", "error": e.to_string()}), "updates-native");
         }
     }
 }
@@ -468,7 +524,15 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         "updates" => {
             #[cfg(desktop)]
-            tauri::async_runtime::spawn(check_updates(app.clone(), true));
+            tauri::async_runtime::spawn(check_updates(app.clone(), true, false));
+        }
+        "updates-native" => {
+            #[cfg(desktop)]
+            tauri::async_runtime::spawn(check_updates(app.clone(), true, true));
+        }
+        "install-update" => {
+            #[cfg(desktop)]
+            tauri::async_runtime::spawn(install_update(app.clone()));
         }
         "signout" => {
             let app = app.clone();
@@ -498,10 +562,13 @@ fn on_menu(app: &AppHandle, id: &str) {
             }
         }
         "about" => {
+            page_dialog(app, "mewlithAbout", &json!({"app_version": env!("CARGO_PKG_VERSION"), "channel": channel()}), "about-native");
+        }
+        "about-native" => {
             app.dialog()
-                .message(format!("Mewlith app {} - {CHANNEL}\n\nAutoMoto, the AI agent by Mewlith.\n\n\
+                .message(format!("Mewlith app {} - {}\n\nAutoMoto, the AI agent by Mewlith.\n\n\
                                   Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)\nAGPL-3.0-only, with a commercial licence available\ngithub.com/ymmiah/AutoMotoAI",
-                                 env!("CARGO_PKG_VERSION")))
+                                 env!("CARGO_PKG_VERSION"), channel()))
                 .title("About Mewlith")
                 .show(|_| {});
         }
@@ -588,7 +655,7 @@ fn main() {
                 let h = handle.clone();
                 tauri::async_runtime::spawn(async move {
                     std::thread::sleep(std::time::Duration::from_secs(4));
-                    check_updates(h, false).await;
+                    check_updates(h, false, false).await;
                 });
             }
             Ok(())

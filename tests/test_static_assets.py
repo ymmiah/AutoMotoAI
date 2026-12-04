@@ -51,3 +51,25 @@ def test_no_static_module_import_is_left_unversioned():
             if "?v=" not in m.group(1):
                 left.append((f.name, m.group(1)))
     assert not left, left
+
+
+def test_css_and_icon_assets_revalidate_and_the_page_versions_every_stylesheet():
+    """5.6.2-beta.1 WebView2 kept old CSS/SVGs: every stylesheet link is versioned and they all revalidate."""
+    import re
+
+    from mewlith.server import app
+
+    c = TestClient(app)
+    for path in ("/static/app.css", "/static/refresh.css", "/static/brand/mewlith-favicon.svg"):
+        r = c.get(path)
+        assert r.status_code == 200, path
+        assert "no-cache" in r.headers.get("cache-control", ""), path
+    from pathlib import Path
+
+    import mewlith
+
+    page = (Path(mewlith.__file__).parent / "web" / "index.html").read_text(encoding="utf-8")
+    links = re.findall(r'<link rel="stylesheet"[^>]*href="(/static/[^"]+)"', page)
+    own = [h for h in links if "/vendor/" not in h]
+    assert own[-1].startswith("/static/refresh.css"), "refresh.css must load after our other sheets so it restyles them"
+    assert own and all("?v=__MEWLITH_VERSION__" in h for h in own), own

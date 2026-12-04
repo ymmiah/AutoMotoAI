@@ -30,6 +30,9 @@ def version_imports(source: str, version: str) -> str:
     return _SPECIFIER.sub(add, source)
 
 
+_REVALIDATE = (".css", ".svg", ".png", ".webp", ".ico", ".json", ".woff2")
+
+
 class VersionedStaticFiles(StaticFiles):
     """``StaticFiles`` that versions the module imports of our own ``.js`` files (not ``vendor/``)."""
 
@@ -40,7 +43,12 @@ class VersionedStaticFiles(StaticFiles):
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         if not path.endswith(".js") or path.startswith("vendor/") or scope["method"] not in ("GET", "HEAD"):
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
+            if path.endswith(_REVALIDATE) and not path.startswith("vendor/"):
+                # CSS, icons and images: always ask the server (a cheap 304 when unchanged), so a WebView2 cache
+                # from an older release can never keep showing the old look (5.6.2-beta.1 kept old CSS/SVGs).
+                response.headers["Cache-Control"] = "no-cache"
+            return response
         full_path, stat = self.lookup_path(path)
         if stat is None or not Path(full_path).is_file():
             return await super().get_response(path, scope)
