@@ -238,7 +238,8 @@ def test_narrate_text_offline_with_the_pinned_files(engines):
     ev = _events(engines)
     say = [e for e in ev if e["event"] == "say"]
     assert say and say[0]["lang_code"] == "b" and say[0]["voice"] == "bf_emma.pt"
-    assert say[0]["text"] == "Hello from Mewlith.\nSecond line."  # used exactly as written
+    # Product words are rewritten for the voice (Misaki markup); captions keep the spelling.
+    assert say[0]["text"] == "Hello from [Mewlith](/ˈmjuːlɪθ/).\nSecond line."
     assert all(e["offline"] == "1" for e in ev)
 
 
@@ -265,7 +266,7 @@ def test_voice_options_reads_only(engines):
     bn = _tool("director_voice_options")(CTX, lang="bn", text="আমার রিপোর্টটা শেষ করে দাও।")
     assert "another route" in bn and "```text" in bn and ("Bengali" in bn or "bn" in bn)
     en = _tool("director_voice_options")(CTX, lang="en", text="-Dash first is fine.")
-    assert en.startswith("Kokoro can voice all of this locally")
+    assert en.startswith("All of this can be voiced locally")
     assert sorted(p.name for p in ws.rglob("*")) == before
     assert not _events(engines)  # --check never loads the engine
 
@@ -355,10 +356,13 @@ def test_narration_mix_ducks_music_and_hits_the_platform_loudness():
     _tone(ws / "audio" / "music" / "M1.wav", 8.0, freq=110, amp=0.5)
     out = _tool("director_mix_audio")(CTX, out="audio/mix.wav", narration="audio/narration.wav", narration_at=0.5,
                                       music="audio/music/M1.wav", stems="audio/stems", platform="tiktok")
-    assert "ducked=yes" in out and "tiktok loudness" in out
+    assert "ducked=12 dB" in out and "tiktok loudness" in out
     assert not (ws / "audio" / "mix.premix.wav").exists()
     stem = ws / "audio" / "stems" / "music_ducked.wav"
-    assert _rms_db(stem, 3.2, 4.8) < _rms_db(stem, 1.0, 2.2) - 3  # music at least 3 dB down under speech
+    depth = _rms_db(stem, 1.6, 2.3) - _rms_db(stem, 3.2, 4.8)  # clear window after the 1.5 s fade-in
+    assert 11.0 <= depth <= 13.0  # exactly the asked-for 12 dB under speech, whatever the voice level
+    rec = json.loads((ws / "audio" / "mix.wav.ducking.json").read_text(encoding="utf-8"))
+    assert rec["depth_db"] == 12 and rec["speech_spans"] and abs(rec["speech_spans"][0][0] - 2.5) < 0.1
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(ws / "audio" / "mix.wav"), "-af",
                         "loudnorm=I=-14:TP=-1:print_format=json", "-f", "null", "-"], capture_output=True, text=True)
     m = json.loads(re.search(r"\{[^{}]*\"input_i\"[^{}]*\}", r.stderr, re.S).group(0))

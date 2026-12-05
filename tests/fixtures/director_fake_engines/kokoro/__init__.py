@@ -45,3 +45,13 @@ class KPipeline:
         _log({"event": "say", "lang_code": self.lang_code, "voice": Path(voice).name, "text": text, "speed": speed})
         n = int(24000 * max(0.3, 0.06 * len(text)) / float(speed))
         yield _Result([0.3 * math.sin(2 * math.pi * 220 * i / 24000) for i in range(n)])
+
+
+def _model_call(self, phonemes, ref_s=None, speed=1, return_output=False):
+    """KModel(phonemes, ref_s, speed) -> audio, as Canora (Kokoro architecture) calls it."""
+    _log({"event": "phonemes", "phonemes": phonemes, "speed": speed})
+    n = int(24000 * max(0.2, 0.05 * len(phonemes)) / float(speed))
+    return [0.25 * math.sin(2 * math.pi * 330 * i / 24000) for i in range(n)]
+
+
+KModel.__call__ = _model_call

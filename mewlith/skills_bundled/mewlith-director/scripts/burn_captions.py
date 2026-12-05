@@ -9,7 +9,8 @@
 * Needs ffmpeg built with libass + harfbuzz (complex-script shaping); checked and reported. libass applies the
   Unicode bidi algorithm; RTL cues get a right-to-left mark so a line that starts with a number or a Latin
   word keeps the right base direction. ALWAYS look at the --grab frame for RTL and Indic scripts.
-* Wraps to <=2 lines using a script-aware line length (Latin ~32, Indic ~28, Arabic ~28, Thai ~26, CJK ~16
+* Keeps the line breaks written in the .srt/.vtt (up to 3 lines, each within the line length + 25%), so a
+  hand-broken caption stays as written; other cues (or --rewrap) are wrapped to <=2 lines using a script-aware line length (Latin ~32, Indic ~28, Arabic ~28, Thai ~26, CJK ~16
   full-width characters). Text without spaces (CJK, Thai, Lao, Khmer, Myanmar) breaks between characters and
   keeps closing punctuation off the start of a line. Keeps captions inside the vertical safe zone.
 * Han characters are shared by Chinese/Japanese/Korean: pass --lang zh-Hans | zh-Hant | ja | ko (or let kana/
@@ -48,7 +49,7 @@ def parse_cues(text: str) -> list[tuple[str, str, str]]:
                 g = m.groups()
                 t0 = f"{int((g[0] or '0:')[:-1]):02d}:{g[1]}:{g[2]},{g[3]}"
                 t1 = f"{int((g[4] or '0:')[:-1]):02d}:{g[5]}:{g[6]},{g[7]}"
-                cues.append((t0, t1, " ".join(x.strip() for x in lines[i + 1:])))
+                cues.append((t0, t1, "\n".join(" ".join(x.split()) for x in lines[i + 1:])))
                 break
     return cues
 
@@ -103,6 +104,19 @@ def plan(alltext: str, lang: str = "") -> dict:
             "nospace": bool(_scripts.SCRIPTS[primary].get("nospace")), "fonts": fonts}
 
 
+def _line_width(line: str, nospace: bool) -> int:
+    return sum(_scripts._width(c) for c in line) if nospace else len(line)
+
+
+def layout_cue(text: str, width: int, nospace: bool, rewrap: bool = False) -> str:
+    """The author's line breaks when they fit (<=3 lines, each <= width + 25%); otherwise script-aware wrapping."""
+    rows = [r.strip() for r in text.split("\n") if r.strip()]
+    limit = width * (2 if nospace else 1) * 1.25
+    if not rewrap and 1 < len(rows) <= 3 and all(_line_width(r, nospace) <= limit for r in rows):
+        return "\n".join(rows)
+    return _scripts.wrap(("" if nospace else " ").join(rows), width, nospace=nospace)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("video"); ap.add_argument("captions"); ap.add_argument("out")
@@ -111,6 +125,7 @@ def main() -> int:
     ap.add_argument("--size", type=int, default=0, help="font size px at output resolution (default: 5%% of the short edge)")
     ap.add_argument("--grab", type=float, help="also write <out>.grab.png of the rendered frame at this time")
     ap.add_argument("--check-only", action="store_true", help="only check fonts + libass, do not render")
+    ap.add_argument("--rewrap", action="store_true", help="ignore the line breaks in the captions file and wrap every cue")
     a = ap.parse_args()
     need("ffmpeg"); need("ffprobe")
 
@@ -165,7 +180,7 @@ def main() -> int:
     nospace = pl["nospace"]
 
     def cue_text(tx: str) -> str:
-        return esc(_scripts.wrap(tx, width, nospace=nospace))
+        return esc(layout_cue(tx, width, nospace, a.rewrap))
     ass = tmp / "captions.ass"
     head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {W}\nPlayResY: {H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
             "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "

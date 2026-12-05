@@ -57,8 +57,13 @@ def main() -> int:
     if m1["input_i"] in ("-inf", "inf"):
         die("input is silent; nothing to normalise")
     work_src = src
+    is_video = bool(re.search(r"Video:", run(["ffmpeg", "-hide_banner", "-i", src], check=False).stderr))
+    # AAC encoding adds a few tenths of a dB of inter-sample overshoot, so lossy outputs aim a little lower.
+    margin = 0.0 if (dst.suffix.lower() == ".wav" and not is_video) else 0.5
+    tp_aim = tp - margin
+
     def short_of_headroom(m):  # dB the true peak would overshoot the ceiling after the linear gain needed
-        return float(m["input_tp"]) + (i - float(m["input_i"])) - tp
+        return float(m["input_tp"]) + (i - float(m["input_i"])) - tp_aim
     if short_of_headroom(m1) > 0.2:
         # Linear gain alone would clip, ffmpeg would silently drop to dynamic mode and land off target.
         # Tame the peaks first: gentle compressor, then a limiter whose ceiling is set from the measured headroom.
@@ -84,9 +89,8 @@ def main() -> int:
     # dynamic mode and can land more than 1 LU off target (narration over ducked music easily measures LRA > 11).
     # Loudness range is not what a platform normalises, so widen the LRA to fit (ffmpeg accepts up to 20).
     lra2 = min(20.0, max(lra, float(m1["input_lra"]) + 0.5))
-    flt = (f"loudnorm=I={i}:TP={tp}:LRA={lra2}:measured_I={m1['input_i']}:measured_TP={m1['input_tp']}:"
+    flt = (f"loudnorm=I={i}:TP={tp_aim}:LRA={lra2}:measured_I={m1['input_i']}:measured_TP={m1['input_tp']}:"
            f"measured_LRA={m1['input_lra']}:measured_thresh={m1['input_thresh']}:offset={m1['target_offset']}:linear=true")
-    is_video = bool(re.search(r"Video:", run(["ffmpeg", "-hide_banner", "-i", src], check=False).stderr))
     audio_in = work_src
     cmd = ["ffmpeg", "-y", "-v", "error", "-i", src]
     if is_video and work_src != src:

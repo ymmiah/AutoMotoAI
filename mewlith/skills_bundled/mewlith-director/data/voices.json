@@ -1,0 +1,1174 @@
+{
+ "checked": "2026-12-04",
+ "note": "Voices per language and accent. Every engine and voice listed here allows commercial use worldwide (UK included) - read the per-voice licence and credit line. status: local = voiced on this computer; fallback = copy-ready lines plus free-first options (record it, or a service you choose); nothing is faked. Voice ids are engine:voice; a Piper voice with many speakers takes #<number>.",
+ "engines": {
+  "canora": {
+   "name": "Canora (Kokoro-82M architecture), EmpirioLabs",
+   "licence": "Apache-2.0",
+   "licence_source": "https://huggingface.co/empiriolabsai/canora-polish",
+   "credit": "Voice: Canora {lang} by EmpirioLabs.ai (Apache-2.0), Kokoro-82M architecture. Voices are designed (not of real people); the model card does not list the training data.",
+   "sample_rate": 24000,
+   "needs": "the kokoro package (same as Kokoro) and the espeak-ng program (GPL-3.0, run as its own program)",
+   "models": {
+    "pl": {
+     "id": "canora-polish",
+     "label": "Polish (Poland)",
+     "repo": "empiriolabsai/canora-polish",
+     "revision": "63cffee2f1f05962712df5223c782d1d8a461fbc",
+     "model": "canora-polish.pth",
+     "g2p": "g2p_pl",
+     "g2p_class": "PolishG2P",
+     "files": {
+      "canora-polish.pth": {
+       "size": 327230835,
+       "sha256": "427ff6e778dc6c7682cd30f1f24615afc9d63875b9c16cb7f96629cf8fa7c5ff"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_pl.py": {
+       "size": 18665,
+       "sha256": "280ee773f39c16299bafa7704fc72ed64ea18581d25f713185e182b965b9d1a0"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/zofia.pt": {
+       "size": 523739,
+       "sha256": "d81b1cb186a6e3bee16c9b71eee82b6550ad731c3cf6304b41f2fcc94d416af0"
+      },
+      "voices/jakub.pt": {
+       "size": 523739,
+       "sha256": "ac7d2e7b0409f3bd0644b6e7f2dad43a8e8a946d4877a0b360d05a95f0400d72"
+      }
+     },
+     "voices": [
+      "jakub",
+      "zofia"
+     ]
+    },
+    "de": {
+     "id": "canora-german",
+     "label": "German (Germany)",
+     "repo": "empiriolabsai/canora-german",
+     "revision": "eae7fd96ecb3501b53d65c8cb5f2e458f88df88d",
+     "model": "canora-german.pth",
+     "g2p": "g2p_de",
+     "g2p_class": "GermanG2P",
+     "files": {
+      "canora-german.pth": {
+       "size": 327230835,
+       "sha256": "66bcb34e598f6726c7a0fed6c2c868fbd1632b2f61b17310cb1e0241518ee5c5"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_de.py": {
+       "size": 41675,
+       "sha256": "ec3986f3a154843642059bb4af9bcebfc4ba36ef354952202feb49685b4af89a"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/lena.pt": {
+       "size": 523732,
+       "sha256": "f024aae9da19d1047424c50dc65cb65875ece1c19442700ef607e15b1b365776"
+      },
+      "voices/jonas.pt": {
+       "size": 523739,
+       "sha256": "f37c41ceb5de4233db67e4d1b1a6e5aa577609976756ba55dbcc8cdab417c238"
+      }
+     },
+     "voices": [
+      "jonas",
+      "lena"
+     ]
+    },
+    "fr": {
+     "id": "canora-french",
+     "label": "French (France)",
+     "repo": "empiriolabsai/canora-french",
+     "revision": "ad819cc011783a5badb6591e137abd243afaa3ea",
+     "model": "canora-french.pth",
+     "g2p": "g2p_fr",
+     "g2p_class": "FrenchG2P",
+     "files": {
+      "canora-french.pth": {
+       "size": 327230835,
+       "sha256": "b9ca27e15ed42e5749a2ecf6f66d6a0540fe98bdc8081acccba0d8dc909a7a11"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_fr.py": {
+       "size": 49090,
+       "sha256": "d91cc28f244fcdf1c69246655e72379940a18d9c543510a4c19ade36bfd7de0d"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/camille.pt": {
+       "size": 523817,
+       "sha256": "114346f6c1bae8a11102fa572ca813f1879919c76d19da9214e05bc8692bfcb1"
+      },
+      "voices/louis.pt": {
+       "size": 523739,
+       "sha256": "7a393cfe0f4006f744a996393dc80a243434cc0c17a1d8380eb2dd1b60eb1c4c"
+      }
+     },
+     "voices": [
+      "camille",
+      "louis"
+     ]
+    },
+    "es": {
+     "id": "canora-spanish",
+     "label": "Spanish (Spain)",
+     "repo": "empiriolabsai/canora-spanish",
+     "revision": "37d88fb270e7501cf2796ee78306d06afbf67877",
+     "model": "canora-spanish.pth",
+     "g2p": "g2p_es",
+     "g2p_class": "SpanishG2P",
+     "files": {
+      "canora-spanish.pth": {
+       "size": 327231389,
+       "sha256": "e22f7434dfe45de40a7d8ac5cc13995e4d366ea4c15b10b422d47e9d74886a6a"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_es.py": {
+       "size": 54767,
+       "sha256": "aa7e5a32c876304df0a4d532aff6070401e8cecd6a868cc20735a89b7745d5da"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/lucia.pt": {
+       "size": 523739,
+       "sha256": "6d910d9f47d6e4184254105e30f88df8657f21a2d5a88dfa0d6914065766e631"
+      },
+      "voices/mateo.pt": {
+       "size": 523739,
+       "sha256": "ac46327a5a27ff61536858d9eda554a37767cdd5a8efadfebbf2bb8b6470c4f5"
+      }
+     },
+     "voices": [
+      "lucia",
+      "mateo"
+     ]
+    },
+    "it": {
+     "id": "canora-italian",
+     "label": "Italian",
+     "repo": "empiriolabsai/canora-italian",
+     "revision": "0f2f34378ff39cb3355453a90954b577b95f3f4b",
+     "model": "canora-italian.pth",
+     "g2p": "g2p_it",
+     "g2p_class": "ItalianG2P",
+     "files": {
+      "canora-italian.pth": {
+       "size": 327231389,
+       "sha256": "738527a3e137408d17f46297459a684ff3b57f0dced2ab8607e7fec2200a90f3"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_it.py": {
+       "size": 65371,
+       "sha256": "a705033cd5c565c7b37f8536c5ac917bfd4acc4fdb134c133c89278f061dfadb"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/giulia.pt": {
+       "size": 523746,
+       "sha256": "3726fcd659932ae62c4ec121685b407fcd4839f882c0deadeefb5522045c6e7b"
+      }
+     },
+     "voices": [
+      "giulia"
+     ]
+    },
+    "pt": {
+     "id": "canora-portuguese",
+     "label": "Portuguese",
+     "repo": "empiriolabsai/canora-portuguese",
+     "revision": "31b9c7c904c196c84c530df7d3211e64dc8cd4b4",
+     "model": "canora-portuguese.pth",
+     "g2p": "g2p_pt",
+     "g2p_class": "PortugueseG2P",
+     "files": {
+      "canora-portuguese.pth": {
+       "size": 327233051,
+       "sha256": "a7b2294712a40f29b2d4f04dd961e74a7cf57044ce255144084d8b5390894594"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_pt.py": {
+       "size": 74299,
+       "sha256": "bd9988877cd638589e689cb5ae92d4b86fb529e6f34ebfc588f1e94b6f68d117"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/beatriz.pt": {
+       "size": 523817,
+       "sha256": "6fee5050889fdd47ebcf60db798ce3f8d57cd581e0a07bdce51629ae85be8177"
+      },
+      "voices/rafael.pt": {
+       "size": 523746,
+       "sha256": "9b4e2eb0f477e11beed812ced3ca3670766e47222028537097a4bd80d6612b39"
+      }
+     },
+     "voices": [
+      "beatriz",
+      "rafael"
+     ]
+    },
+    "ru": {
+     "id": "canora-russian",
+     "label": "Russian",
+     "repo": "empiriolabsai/canora-russian",
+     "revision": "a94b594fce2b86373556baa21c1de0eeca8eb192",
+     "model": "canora-russian.pth",
+     "g2p": "g2p_ru",
+     "g2p_class": "RussianG2P",
+     "files": {
+      "canora-russian.pth": {
+       "size": 327231389,
+       "sha256": "d72ae0906e978ab1e99c1aac1da655898dd44c8294e2b2cf48494c69c8adcfc5"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_ru.py": {
+       "size": 90798,
+       "sha256": "0b5075ad304a420d7581276a562f8e8817caf1c912921e4c211619f109f48d4d"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/vera.pt": {
+       "size": 523732,
+       "sha256": "8e31ba0f5ee7b383ec8239fdb3a1e8ba593b1bc44d635e4510cadc1aba10b950"
+      }
+     },
+     "voices": [
+      "vera"
+     ]
+    },
+    "nl": {
+     "id": "canora-dutch",
+     "label": "Dutch",
+     "repo": "empiriolabsai/canora-dutch",
+     "revision": "4a4920ea737fc14af4d33eaba01271757ba967e3",
+     "model": "canora-dutch.pth",
+     "g2p": "g2p_nl",
+     "g2p_class": "DutchG2P",
+     "files": {
+      "canora-dutch.pth": {
+       "size": 327230281,
+       "sha256": "61043431a222e8fcd33cf19080a19fac83c9525e4e5ab3016a637ca629bd8b38"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_nl.py": {
+       "size": 15222,
+       "sha256": "7654405b8da9293e8ecc3371c3ea4a3c18f1df952826921e5b6ff2f3849f1af9"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/noor.pt": {
+       "size": 523732,
+       "sha256": "9c5b6876292c55b2135cdf37fb0c0b54c4a60566e105f1e6307113f7da3b643c"
+      },
+      "voices/daan.pt": {
+       "size": 523732,
+       "sha256": "5f7db0d0078ae27ad6444027ff83f52ae52705acc990e2b27bd71d338505c1c4"
+      }
+     },
+     "voices": [
+      "daan",
+      "noor"
+     ]
+    },
+    "tr": {
+     "id": "canora-turkish",
+     "label": "Turkish",
+     "repo": "empiriolabsai/canora-turkish",
+     "revision": "26d21703451b577bd6f63a2e5f6895122dd59263",
+     "model": "canora-turkish.pth",
+     "g2p": "g2p_tr",
+     "g2p_class": "TurkishG2P",
+     "files": {
+      "canora-turkish.pth": {
+       "size": 327231389,
+       "sha256": "28a0d1b2b85b26a7645fd63f0edb8c8556f11011095d5e1e633e0dc8d1c39b19"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_tr.py": {
+       "size": 14779,
+       "sha256": "90eeb572d0e9557c8d8a830dc2128ea5c9f77c0ac389679ec773100ecdc13a61"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/elif.pt": {
+       "size": 523732,
+       "sha256": "4f5f03ad3d3d9fdf9c9bdc0fbf156bd418bec23311f7106eb8a85146a8d1e0cd"
+      },
+      "voices/emre.pt": {
+       "size": 523732,
+       "sha256": "7753b719f424b4fbdb655e0f1e1879be1e963fe47f08ca7692ba23be86c2ff29"
+      }
+     },
+     "voices": [
+      "elif",
+      "emre"
+     ]
+    },
+    "no": {
+     "id": "canora-norwegian",
+     "label": "Norwegian",
+     "repo": "empiriolabsai/canora-norwegian",
+     "revision": "1beb26bfd5ed3669614e02c874ac1d5209225490",
+     "model": "canora-norwegian.pth",
+     "g2p": "g2p_no",
+     "g2p_class": "NorwegianG2P",
+     "files": {
+      "canora-norwegian.pth": {
+       "size": 327232497,
+       "sha256": "1bb464c1a0e127a875e89435d21bba974264466d1c5ac4db03642bdd91984393"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_no.py": {
+       "size": 32831,
+       "sha256": "cca76faefc3206762d9ac66d18115972ab4753e690c42ca630995e83a9fa4adf"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/ingrid.pt": {
+       "size": 523746,
+       "sha256": "574c75f3f541b54711093b5f0289386e1f9dae492d9e3ad2ec323af848f2e345"
+      },
+      "voices/lars.pt": {
+       "size": 523732,
+       "sha256": "492fab52ec2e0a0615909df90819352cf9a9c387bef3b2c415729f561f9b9c7e"
+      }
+     },
+     "voices": [
+      "ingrid",
+      "lars"
+     ]
+    },
+    "ko": {
+     "id": "canora-korean",
+     "label": "Korean",
+     "repo": "empiriolabsai/canora-korean",
+     "revision": "ad11531a683672b83385582ac4321a30ebb4d182",
+     "model": "canora-korean.pth",
+     "g2p": "g2p_ko",
+     "g2p_class": "KoreanG2P",
+     "files": {
+      "canora-korean.pth": {
+       "size": 327230835,
+       "sha256": "f0ccded4da8cfdbaf728cbed494da18718f10b9597e96c02d0b3240984ff5490"
+      },
+      "config.json": {
+       "size": 2542,
+       "sha256": "e4da95d48ae0f937adeda8dd99a804941913327e6d7607a7a15de11abb69a120"
+      },
+      "g2p_ko.py": {
+       "size": 20386,
+       "sha256": "7a2136d3365693aa564785885d5373f63cc6e7005950199fce78dc0a2d1b9429"
+      },
+      "LICENSE": {
+       "size": 11358,
+       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      "NOTICE": {
+       "size": 255,
+       "sha256": "9ea8a9db4c5481d79bddc37aae8546c26813c16edfef55925ef3daac744adb82"
+      },
+      "voices/seoyeon.pt": {
+       "size": 523817,
+       "sha256": "7c86553368fe97d9c85246b99e3ae7f129a39d7b10f8f70717ffee3bf2c4228c"
+      },
+      "voices/minjun.pt": {
+       "size": 523746,
+       "sha256": "35000df3fe33b4ad0fb373cca5a4d61e46fcee0dad0c8060abe9af8cdb2897d8"
+      }
+     },
+     "voices": [
+      "minjun",
+      "seoyeon"
+     ]
+    }
+   }
+  },
+  "piper": {
+   "name": "Piper voices (rhasspy/piper-voices)",
+   "repo": "rhasspy/piper-voices",
+   "revision": "0e65c26a78e9a841beb05f417d0240aca74d38cb",
+   "id": "piper-voices",
+   "licence": "per voice (below); engine piper-tts is GPL-3.0-or-later and runs as its own process",
+   "licence_source": "each voice's MODEL_CARD in https://huggingface.co/rhasspy/piper-voices",
+   "credit": "Voice: Piper {voice} (rhasspy/piper-voices), dataset licence {licence}.",
+   "voices": {
+    "en_GB-alba-medium": {
+     "licence": "CC BY 4.0 (dataset, University of Edinburgh)",
+     "verdict": "OK",
+     "note": "Scottish English, female",
+     "files": {
+      "en/en_GB/alba/medium/en_GB-alba-medium.onnx": {
+       "size": 63221984,
+       "sha256": "1f9da809b6da1ef4190bb5dd6cce4f4af803274539e9cf9e0693085150bac3d7"
+      },
+      "en/en_GB/alba/medium/en_GB-alba-medium.onnx.json": {
+       "size": 6295,
+       "sha256": "ed4b1f015a8aae5eb26d4bdeed7b712c660f5698a0dd954aa6df9c8be60b900b"
+      }
+     }
+    },
+    "en_GB-cori-high": {
+     "licence": "Public domain (LibriVox recording)",
+     "verdict": "OK",
+     "note": "Southern English, female",
+     "files": {
+      "en/en_GB/cori/high/en_GB-cori-high.onnx": {
+       "size": 114219352,
+       "sha256": "470b4dd634c98f8a4850d7626ffc3dfc90774628eeef6605a6dd8f88f30a5903"
+      },
+      "en/en_GB/cori/high/en_GB-cori-high.onnx.json": {
+       "size": 4963,
+       "sha256": "9e7fb5b5671612c22f3c81cbe46c1ae87b031a4632bcb509e499dad6f1e2adec"
+      }
+     }
+    },
+    "en_GB-vctk-medium": {
+     "licence": "CC BY 4.0 (VCTK, University of Edinburgh; 109 speakers, UK accents)",
+     "verdict": "OK",
+     "note": "109 UK and Irish speakers with regional accents (speaker number after #, e.g. #12)",
+     "files": {
+      "en/en_GB/vctk/medium/en_GB-vctk-medium.onnx": {
+       "size": 76972979,
+       "sha256": "fc3d92d266b1a6c03af2a38215e0eee430ca7fb360f641d7c3dcb17c7670c0f3"
+      },
+      "en/en_GB/vctk/medium/en_GB-vctk-medium.onnx.json": {
+       "size": 8061,
+       "sha256": "8cc5a7678bf893c35cb6fde5d0812fb7e2b63e1eef54db250afd525277471f2d"
+      }
+     }
+    },
+    "en_US-ljspeech-high": {
+     "licence": "Public domain (LJ Speech)",
+     "verdict": "OK",
+     "note": "US female",
+     "files": {
+      "en/en_US/ljspeech/high/en_US-ljspeech-high.onnx": {
+       "size": 114199011,
+       "sha256": "5d4f08ba6a2a48c44592eed3ce56bf85e9de3dd4e20df90541ae68a8310c029a"
+      },
+      "en/en_US/ljspeech/high/en_US-ljspeech-high.onnx.json": {
+       "size": 4970,
+       "sha256": "7e1f4634af596d83cca997fb7a931ba80b70f8a316a2655ee69c55365e0ace14"
+      }
+     }
+    },
+    "en_US-joe-medium": {
+     "licence": "CC0",
+     "verdict": "OK",
+     "note": "US male",
+     "files": {
+      "en/en_US/joe/medium/en_US-joe-medium.onnx": {
+       "size": 63221984,
+       "sha256": "abf4b998e34045cbd00eaf050de2de620f81ded6eb8b85a24b022a1c2b3f08d2"
+      },
+      "en/en_US/joe/medium/en_US-joe-medium.onnx.json": {
+       "size": 6284,
+       "sha256": "9b91a652090ffa8a49e36569afa9acc8ead2b3a22a950e8e6ca11914f3e85d56"
+      }
+     }
+    },
+    "en_US-kathleen-medium": {
+     "licence": "CC0",
+     "verdict": "OK",
+     "note": "US female",
+     "files": {
+      "en/en_US/kathleen/medium/en_US-kathleen-medium.onnx": {
+       "size": 63221984,
+       "sha256": "173115e17ff8efb7aa895a4957fb0bccf7c6d9048d82f8c5821902a68f959cc3"
+      },
+      "en/en_US/kathleen/medium/en_US-kathleen-medium.onnx.json": {
+       "size": 6285,
+       "sha256": "9cb87b28715abfe6d73a70df52283fe29849950ecce74d2c36556db91d93c124"
+      }
+     }
+    },
+    "es_ES-davefx-medium": {
+     "licence": "CC0",
+     "verdict": "OK",
+     "note": "Spain, male",
+     "files": {
+      "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx": {
+       "size": 63221984,
+       "sha256": "d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07"
+      },
+      "es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json": {
+       "size": 6175,
+       "sha256": "7d82d069eccca0f87963bd23c33166fe1ef6d24a6b231543931bfe692397f256"
+      }
+     }
+    },
+    "es_MX-claude-high": {
+     "licence": "Apache-2.0 (dataset)",
+     "verdict": "OK",
+     "note": "Mexico, male",
+     "files": {
+      "es/es_MX/claude/high/es_MX-claude-high.onnx": {
+       "size": 63122309,
+       "sha256": "3ef40a71ea63852cd8ab7e6fa7d2ecdcfa67a0b47c9c48e3f10e02ee02083ea0"
+      },
+      "es/es_MX/claude/high/es_MX-claude-high.onnx.json": {
+       "size": 4963,
+       "sha256": "1afc81f703c0e4cb3b4d7c0dca096b8b54a98806807f0170cf5eb5557723c12d"
+      }
+     }
+    },
+    "es_MX-ald-medium": {
+     "licence": "Unlicense (dataset)",
+     "verdict": "OK",
+     "note": "Mexico, male",
+     "files": {
+      "es/es_MX/ald/medium/es_MX-ald-medium.onnx": {
+       "size": 63221984,
+       "sha256": "6ca4b9bc22b3fa19792c212822186fa0f34cb73c1bdced6be83e4038aa946e10"
+      },
+      "es/es_MX/ald/medium/es_MX-ald-medium.onnx.json": {
+       "size": 6173,
+       "sha256": "94bd0137c7736b2b13ec5c04943e4a0a121b2793ad4bf20c64d625365839edc9"
+      }
+     }
+    },
+    "fr_FR-siwis-medium": {
+     "licence": "CC BY 4.0 (SIWIS, University of Edinburgh)",
+     "verdict": "OK",
+     "note": "France, female",
+     "files": {
+      "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx": {
+       "size": 63221984,
+       "sha256": "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef"
+      },
+      "fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json": {
+       "size": 6369,
+       "sha256": "3b3efdbcdcae930c40d8255527170ec5c87bf05e510b67f53d75fd028df40f43"
+      }
+     }
+    },
+    "de_DE-thorsten-high": {
+     "licence": "CC0 (Thorsten-Voice)",
+     "verdict": "OK",
+     "note": "Germany, male",
+     "files": {
+      "de/de_DE/thorsten/high/de_DE-thorsten-high.onnx": {
+       "size": 113895201,
+       "sha256": "9df1c43c61149ef9b39e618e2b861fbe41e1fcea9390b2dac62e8761573ea4f1"
+      },
+      "de/de_DE/thorsten/high/de_DE-thorsten-high.onnx.json": {
+       "size": 4875,
+       "sha256": "6de734444e4c3f9e33b7ebe2746dbc19b71e85f613e79c65acf623200b99a76a"
+      }
+     }
+    },
+    "pl_PL-gosia-medium": {
+     "licence": "CC0",
+     "verdict": "OK",
+     "note": "Poland, female",
+     "files": {
+      "pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx": {
+       "size": 63221984,
+       "sha256": "d322ded1f1daffeab41bbacd43d6f62ac83a4a5d4d63a297aa39f345f506b358"
+      },
+      "pl/pl_PL/gosia/medium/pl_PL-gosia-medium.onnx.json": {
+       "size": 6131,
+       "sha256": "f0cc2f4f53d60274a79bf6ec9d8d17c02e188ae3c7cc170f6d308a97526c351b"
+      }
+     }
+    },
+    "pl_PL-darkman-medium": {
+     "licence": "CC0",
+     "verdict": "OK",
+     "note": "Poland, male",
+     "files": {
+      "pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx": {
+       "size": 63221984,
+       "sha256": "cf757ee307e3a7c23d5d8f69934deab51683d01c1c6be376d3e13146020f1530"
+      },
+      "pl/pl_PL/darkman/medium/pl_PL-darkman-medium.onnx.json": {
+       "size": 6133,
+       "sha256": "1208a7d257daba8d0a421e9f55ec8210db009d785cd4f7e0b0c9936b3168f1a0"
+      }
+     }
+    },
+    "ro_RO-mihai-medium": {
+     "licence": "CC0",
+     "verdict": "OK",
+     "note": "Romania, male",
+     "files": {
+      "ro/ro_RO/mihai/medium/ro_RO-mihai-medium.onnx": {
+       "size": 63221984,
+       "sha256": "ac9e1be65c059279c53500f11e8c276657c7e48a2d33b733add35dbe75748e29"
+      },
+      "ro/ro_RO/mihai/medium/ro_RO-mihai-medium.onnx.json": {
+       "size": 6164,
+       "sha256": "676076b40563fd494fca394265b0a90f9a984f2949b89ed3c83447917b3e8f3a"
+      }
+     }
+    },
+    "uk_UA-tetiana-high": {
+     "licence": "Apache-2.0 (dataset)",
+     "verdict": "OK",
+     "note": "Ukraine, female",
+     "files": {
+      "uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx": {
+       "size": 114204024,
+       "sha256": "1206d8447b99632badeb63d6132241f76cf551874e5254eb8836db36aed7c85c"
+      },
+      "uk/uk_UA/tetiana/high/uk_UA-tetiana-high.onnx.json": {
+       "size": 4905,
+       "sha256": "c96a051028976afc74269f73470651384deb6872431f890cad3b6424d09e812b"
+      }
+     }
+    },
+    "uk_UA-mykyta-high": {
+     "licence": "Apache-2.0 (dataset)",
+     "verdict": "OK",
+     "note": "Ukraine, male",
+     "files": {
+      "uk/uk_UA/mykyta/high/uk_UA-mykyta-high.onnx": {
+       "size": 114204024,
+       "sha256": "081d253cd246d7d4d698c6dd147b74cad498dafd213527887a3a490519138243"
+      },
+      "uk/uk_UA/mykyta/high/uk_UA-mykyta-high.onnx.json": {
+       "size": 4904,
+       "sha256": "b5db6b4efb02d4a0e8f128253fd64e82dfa72d1105e9060b0c6fd9610eec6a4f"
+      }
+     }
+    },
+    "ar_JO-clartts-medium": {
+     "licence": "CC BY 4.0 (ClArTTS)",
+     "verdict": "OK",
+     "note": "Modern Standard / Classical Arabic, male (ClArTTS audiobook)",
+     "files": {
+      "ar/ar_JO/clartts/medium/ar_JO-clartts-medium.onnx": {
+       "size": 63221984,
+       "sha256": "51b34b7b88800a6c76ec6e7ea9a6f968b7c8a76803ca7cf4410b0fc801bc8a09"
+      },
+      "ar/ar_JO/clartts/medium/ar_JO-clartts-medium.onnx.json": {
+       "size": 6064,
+       "sha256": "45a33261eefcb92547bda8a2dd3b3071dc3be1b55a9bdaed266a0dd2deb189bd"
+      }
+     }
+    },
+    "bn_BD-google-medium": {
+     "licence": "CC BY-SA 4.0 (OpenSLR 37) - share-alike",
+     "verdict": "SHARE-ALIKE",
+     "note": "Bangladesh, 16 speakers (#0-#15)",
+     "files": {
+      "bn/bn_BD/google/medium/bn_BD-google-medium.onnx": {
+       "size": 76782515,
+       "sha256": "825dd8c2315957e0287a14b9744eca1852a688bc369ae33cf8d005b28d9e4ab1"
+      },
+      "bn/bn_BD/google/medium/bn_BD-google-medium.onnx.json": {
+       "size": 6556,
+       "sha256": "d33f871f293f8351498884ee61b23eba39daf92e760e997d7532d819258788fb"
+      }
+     }
+    }
+   }
+  },
+  "parler": {
+   "name": "Indic Parler-TTS (AI4Bharat)",
+   "id": "indic-parler-tts",
+   "repo": "ai4bharat/indic-parler-tts",
+   "revision": "660bc53c64ae83150613264111708a0465211237",
+   "licence": "Apache-2.0",
+   "licence_source": "https://huggingface.co/ai4bharat/indic-parler-tts",
+   "gated": "Hugging Face asks you to sign in and accept the (Apache-2.0) terms once, so Mewlith cannot fetch it for you: the copyable steps do it with your own account.",
+   "credit": "Voice: Indic Parler-TTS by AI4Bharat and Hugging Face (Apache-2.0), speaker {voice}. Training data credited by the model card: IndicTTS, LIMMITS and Rasa (CC BY 4.0) and GLOBE.",
+   "sample_rate": 44100,
+   "files": {
+    "config.json": {
+     "size": 7338,
+     "git_sha1": "16b7203d25b7827bf0d3cd2eca43f687638866f1"
+    },
+    "generation_config.json": {
+     "size": 223,
+     "git_sha1": "317ab0c2dcb070d9c6b6de9a8bfaea506311c49f"
+    },
+    "model.safetensors": {
+     "size": 3751321772,
+     "sha256": "c68daecb60f80c8f1faf0a6d2e6ddd6de8e224fb19750f3e9a33bca43c552c90"
+    },
+    "preprocessor_config.json": {
+     "size": 206,
+     "git_sha1": "6a86814ebf860588057d969d67d7a3e1adacf636"
+    },
+    "special_tokens_map.json": {
+     "size": 552,
+     "git_sha1": "8bedc05a6476080d7f473a9da72394f2cee48340"
+    },
+    "tokenizer.json": {
+     "size": 10272460,
+     "git_sha1": "4e69255622d209ad444a019a340bfbab4a602fb5"
+    },
+    "tokenizer.model": {
+     "size": 1795391,
+     "sha256": "bc8fa773221597d09cfadb23a2b1bd717488a0481505469ea56d42cb044de9b5"
+    },
+    "tokenizer_config.json": {
+     "size": 990,
+     "git_sha1": "77573bd5e710bb4ceca8d2947788a9bd6d4d75de"
+    }
+   },
+   "tokenizer": {
+    "id": "flan-t5-large-tokenizer",
+    "repo": "google/flan-t5-large",
+    "revision": "0613663d0d48ea86ba8cb3d7a44f0f65dc596a2a",
+    "licence": "Apache-2.0",
+    "files": {
+     "config.json": {
+      "size": 662,
+      "sha256": "bfa5beeb5a4630a97f043f071b9b5d858c842604cff5db874680f33b56090c8c"
+     },
+     "special_tokens_map.json": {
+      "size": 2201,
+      "sha256": "5c87151ef0f72a99d1f766a4c418bd2a1f90aaa30a8e22fe5eca9641daebb64f"
+     },
+     "spiece.model": {
+      "size": 791656,
+      "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86"
+     },
+     "tokenizer.json": {
+      "size": 2424064,
+      "sha256": "fe2ebbbbde2985be723e0ce18217853e4020c5e9d35bd07be2c27ab9d3ead57a"
+     },
+     "tokenizer_config.json": {
+      "size": 2539,
+      "sha256": "5d19985330a9123285cc583fc60616d083aa9df7435812b5d8bb3e749f435d56"
+     }
+    }
+   },
+   "speakers": {
+    "bn": [
+     "Aditi",
+     "Arjun",
+     "Tapan",
+     "Rashmi",
+     "Arnav",
+     "Riya"
+    ],
+    "hi": [
+     "Divya",
+     "Rohit"
+    ]
+   },
+   "style": "{voice} speaks {pace} with a clear, natural tone in a close-sounding studio recording with very little background noise."
+  }
+ },
+ "locales": {
+  "en-GB": {
+   "name": "English - British",
+   "status": "local",
+   "voices": [
+    "kokoro:bf_emma",
+    "kokoro:bm_george",
+    "kokoro:bf_isabella",
+    "kokoro:bm_lewis",
+    "kokoro:bf_alice",
+    "kokoro:bf_lily",
+    "kokoro:bm_daniel",
+    "kokoro:bm_fable",
+    "piper:en_GB-cori-high",
+    "piper:en_GB-alba-medium",
+    "piper:en_GB-vctk-medium"
+   ],
+   "accents": "Southern British (Kokoro, cori); Scottish (alba); many UK and Irish regional accents (vctk)."
+  },
+  "en-US": {
+   "name": "English - American",
+   "status": "local",
+   "voices": [
+    "kokoro:af_heart",
+    "kokoro:am_michael",
+    "kokoro:af_bella",
+    "kokoro:am_adam",
+    "kokoro:af_nicole",
+    "kokoro:am_eric",
+    "kokoro:af_sarah",
+    "kokoro:am_liam",
+    "piper:en_US-ljspeech-high",
+    "piper:en_US-joe-medium",
+    "piper:en_US-kathleen-medium"
+   ]
+  },
+  "bn": {
+   "name": "Bangla (Bengali)",
+   "status": "local",
+   "voices": [
+    "parler:Aditi",
+    "parler:Arjun",
+    "parler:Tapan",
+    "parler:Rashmi",
+    "parler:Arnav",
+    "parler:Riya",
+    "piper:bn_BD-google-medium"
+   ],
+   "accents": "Indic Parler speakers are from India's Bengali recordings (IndicTTS); the Bangladesh voice (piper bn_BD) is share-alike, so it is offered only when you pick it.",
+   "setup": "Indic Parler needs a free Hugging Face sign-in once (gated download)."
+  },
+  "hi": {
+   "name": "Hindi",
+   "status": "local",
+   "voices": [
+    "kokoro:hf_alpha",
+    "kokoro:hf_beta",
+    "kokoro:hm_omega",
+    "kokoro:hm_psi",
+    "parler:Divya",
+    "parler:Rohit"
+   ]
+  },
+  "ar": {
+   "name": "Arabic - Modern Standard (fusha)",
+   "status": "local",
+   "voices": [
+    "piper:ar_JO-clartts-medium"
+   ],
+   "accents": "One male MSA/Classical voice. Piper adds the diacritics (tashkeel) itself; text with your own diacritics reads best for names and religious text."
+  },
+  "ar-SA": {
+   "name": "Arabic - Gulf / Saudi",
+   "status": "fallback",
+   "voices": [],
+   "note": "No local model is shipped yet. Candidate checked: Audar-TTS Flash (AudarAI Open License v1.0, commercial use allowed) speaks MSA and Gulf/Emirati; it is planned for a later Director update. Today: record it, or a voice service you choose."
+  },
+  "ar-EG": {
+   "name": "Arabic - Egyptian",
+   "status": "fallback",
+   "voices": [],
+   "note": "Every open Egyptian model checked is non-commercial at its base (Habibi-TTS from F5-TTS CC-BY-NC, VoiceTuT from OmniVoice CC-BY-NC, Replica Harf custom NC). Record it or use a voice service you choose."
+  },
+  "ar-LEV": {
+   "name": "Arabic - Levantine (Syria, Lebanon, Jordan, Palestine)",
+   "status": "fallback",
+   "voices": [],
+   "note": "No commercially licensed local Levantine voice found. Record it or use a voice service you choose."
+  },
+  "ar-MA": {
+   "name": "Arabic - Maghrebi (Morocco, Algeria, Tunisia)",
+   "status": "fallback",
+   "voices": [],
+   "note": "No commercially licensed local Maghrebi voice found (Habibi-TTS MAR/ALG are non-commercial at the base). Record it or use a voice service you choose."
+  },
+  "ar-IQ": {
+   "name": "Arabic - Iraqi",
+   "status": "fallback",
+   "voices": [],
+   "note": "No commercially licensed local Iraqi voice found. Record it or use a voice service you choose."
+  },
+  "fr-FR": {
+   "name": "French - France",
+   "status": "local",
+   "voices": [
+    "canora:camille",
+    "canora:louis",
+    "kokoro:ff_siwis",
+    "piper:fr_FR-siwis-medium"
+   ]
+  },
+  "fr-CA": {
+   "name": "French - Canada (Quebec)",
+   "status": "fallback",
+   "voices": [],
+   "note": "No commercially licensed local Canadian French voice found; the France voices are a stand-in only if you accept the accent."
+  },
+  "de-DE": {
+   "name": "German",
+   "status": "local",
+   "voices": [
+    "canora:lena",
+    "canora:jonas",
+    "piper:de_DE-thorsten-high"
+   ]
+  },
+  "pl-PL": {
+   "name": "Polish",
+   "status": "local",
+   "voices": [
+    "canora:zofia",
+    "canora:jakub",
+    "piper:pl_PL-gosia-medium",
+    "piper:pl_PL-darkman-medium"
+   ]
+  },
+  "ro-RO": {
+   "name": "Romanian",
+   "status": "local",
+   "voices": [
+    "piper:ro_RO-mihai-medium"
+   ],
+   "accents": "One male voice (CC0)."
+  },
+  "uk-UA": {
+   "name": "Ukrainian",
+   "status": "local",
+   "voices": [
+    "piper:uk_UA-tetiana-high",
+    "piper:uk_UA-mykyta-high"
+   ]
+  },
+  "es-ES": {
+   "name": "Spanish - Spain",
+   "status": "local",
+   "voices": [
+    "canora:lucia",
+    "canora:mateo",
+    "piper:es_ES-davefx-medium"
+   ]
+  },
+  "es-419": {
+   "name": "Spanish - Latin America",
+   "status": "local",
+   "voices": [
+    "piper:es_MX-claude-high",
+    "piper:es_MX-ald-medium",
+    "kokoro:ef_dora",
+    "kokoro:em_alex"
+   ],
+   "accents": "Mexican (Piper). Kokoro's Spanish voices are a general stand-in (the model card does not name their accent). Argentine/Colombian: no commercial voice found (es_AR daniela is share-alike)."
+  },
+  "it": {
+   "name": "Italian",
+   "status": "local",
+   "voices": [
+    "canora:giulia",
+    "kokoro:if_sara",
+    "kokoro:im_nicola"
+   ]
+  },
+  "pt-BR": {
+   "name": "Portuguese - Brazil",
+   "status": "local",
+   "voices": [
+    "kokoro:pf_dora",
+    "kokoro:pm_alex"
+   ]
+  },
+  "pt-PT": {
+   "name": "Portuguese - Portugal",
+   "status": "local",
+   "voices": [
+    "canora:beatriz",
+    "canora:rafael"
+   ]
+  },
+  "nl": {
+   "name": "Dutch",
+   "status": "local",
+   "voices": [
+    "canora:noor",
+    "canora:daan"
+   ]
+  },
+  "ru": {
+   "name": "Russian",
+   "status": "local",
+   "voices": [
+    "canora:vera"
+   ]
+  },
+  "tr": {
+   "name": "Turkish",
+   "status": "local",
+   "voices": [
+    "canora:elif",
+    "canora:emre"
+   ]
+  },
+  "no": {
+   "name": "Norwegian",
+   "status": "local",
+   "voices": [
+    "canora:ingrid",
+    "canora:lars"
+   ]
+  },
+  "ko": {
+   "name": "Korean",
+   "status": "local",
+   "voices": [
+    "canora:seoyeon",
+    "canora:minjun"
+   ]
+  },
+  "ja": {
+   "name": "Japanese",
+   "status": "local",
+   "voices": [
+    "kokoro:jf_alpha",
+    "kokoro:jm_kumo"
+   ]
+  },
+  "zh": {
+   "name": "Mandarin Chinese",
+   "status": "local",
+   "voices": [
+    "kokoro:zf_xiaoxiao",
+    "kokoro:zm_yunxi"
+   ]
+  }
+ },
+ "aliases": {
+  "en": "en-US",
+  "en-us": "en-US",
+  "en-gb": "en-GB",
+  "en-uk": "en-GB",
+  "bn-bd": "bn",
+  "bn-in": "bn",
+  "ben": "bn",
+  "hi-in": "hi",
+  "ar-msa": "ar",
+  "arb": "ar",
+  "ar-ae": "ar-SA",
+  "ar-kw": "ar-SA",
+  "ar-qa": "ar-SA",
+  "ar-bh": "ar-SA",
+  "ar-om": "ar-SA",
+  "ar-gulf": "ar-SA",
+  "ar-sa": "ar-SA",
+  "ar-eg": "ar-EG",
+  "arz": "ar-EG",
+  "ar-sy": "ar-LEV",
+  "ar-lb": "ar-LEV",
+  "ar-jo": "ar-LEV",
+  "ar-ps": "ar-LEV",
+  "apc": "ar-LEV",
+  "ar-lev": "ar-LEV",
+  "ar-ma": "ar-MA",
+  "ar-dz": "ar-MA",
+  "ar-tn": "ar-MA",
+  "ary": "ar-MA",
+  "ar-iq": "ar-IQ",
+  "acm": "ar-IQ",
+  "fr": "fr-FR",
+  "fr-fr": "fr-FR",
+  "fr-be": "fr-FR",
+  "fr-ch": "fr-FR",
+  "fr-ca": "fr-CA",
+  "de": "de-DE",
+  "de-de": "de-DE",
+  "de-at": "de-DE",
+  "de-ch": "de-DE",
+  "pl": "pl-PL",
+  "pl-pl": "pl-PL",
+  "ro": "ro-RO",
+  "ro-ro": "ro-RO",
+  "uk": "uk-UA",
+  "uk-ua": "uk-UA",
+  "es": "es-ES",
+  "es-es": "es-ES",
+  "es-mx": "es-419",
+  "es-us": "es-419",
+  "es-ar": "es-419",
+  "es-co": "es-419",
+  "es-cl": "es-419",
+  "es-pe": "es-419",
+  "es-419": "es-419",
+  "es-latam": "es-419",
+  "it-it": "it",
+  "pt": "pt-BR",
+  "pt-br": "pt-BR",
+  "pt-pt": "pt-PT",
+  "nl-nl": "nl",
+  "nl-be": "nl",
+  "ru-ru": "ru",
+  "tr-tr": "tr",
+  "nb": "no",
+  "nb-no": "no",
+  "ko-kr": "ko",
+  "ja-jp": "ja",
+  "zh-hans": "zh",
+  "zh-cn": "zh",
+  "cmn": "zh"
+ }
+}
