@@ -281,7 +281,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     const idea = h("textarea", { class: "input ed-idea", id: "qsIdea", rows: "4", maxlength: "2000", dir: "auto",
       placeholder: "What is the video about? e.g. A calm morning by the sea: waves, a fox on the dunes, coffee on a terrace, mist over a lake.", "aria-label": "Your idea" });
     const seg = (name, opts, cur, set) => h("div", { class: "ed-seg", role: "radiogroup", "aria-label": name },
-      ...opts.map(([v, t]) => h("button", { type: "button", role: "radio", class: "ed-segb", "aria-checked": String(String(v) === String(cur)), dataset: { v: String(v) },
+      ...opts.map(([v, t]) => h("button", { type: "button", role: "radio", class: "ed-segb", title: t, "aria-checked": String(String(v) === String(cur)), dataset: { v: String(v) },
         onclick: (e) => { set(v); e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b === e.currentTarget))); } }, t)));
     const langSel = h("select", { class: "input", id: "qsLang", "aria-label": "Language and accent" });
     const voiceSel = h("select", { class: "input", id: "qsVoice", "aria-label": "Voice" });
@@ -1207,7 +1207,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       h("button", { type: "button", class: "icon-btn sm", "aria-label": `Duplicate ${id}`, title: "Duplicate (Ctrl+D)", onclick: duplicateSel }, ico("copy")),
       h("button", { type: "button", class: "icon-btn sm", "aria-label": `Remove ${id}`, title: "Delete (Delete)", onclick: removeSel }, ico("trash")), close);
     const tabRow = h("div", { class: "ed-seg ed-itabs", role: "tablist", id: "edInspTabs", "aria-label": "Clip settings" }, ...tabs.map(([k, t]) =>
-      h("button", { type: "button", role: "tab", class: "ed-segb", id: `edIT-${k}`, "aria-selected": String(S.inspTab === k), "aria-checked": String(S.inspTab === k), onclick: () => { S.inspTab = k; drawInspector(); } }, t)));
+      h("button", { type: "button", role: "tab", class: "ed-segb", title: t, id: `edIT-${k}`, "aria-selected": String(S.inspTab === k), "aria-checked": String(S.inspTab === k), onclick: () => { S.inspTab = k; drawInspector(); } }, t)));
     const body = h("div", { class: "ed-insbody", id: "edInsBody", role: "tabpanel", "aria-labelledby": `edIT-${S.inspTab}` });
     if (S.inspTab === "clip") {
       const inS = inOf(e); const ci = canIn(e); const len = a.clip_meta?.length_s;
@@ -1357,7 +1357,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   /** A row of choice buttons that keeps its own highlight. `cur` is a value or null (nothing chosen). */
   function choice(name, opts, cur, pick, extra = "") {
     const box = h("div", { class: `ed-seg ed-choice ${extra}`, role: "radiogroup", "aria-label": name });
-    for (const [v, t] of opts) box.append(h("button", { type: "button", role: "radio", class: "ed-segb", dataset: { v: String(v) }, "aria-checked": String(cur !== null && String(v) === String(cur)),
+    for (const [v, t] of opts) box.append(h("button", { type: "button", role: "radio", class: "ed-segb", title: t, dataset: { v: String(v) }, "aria-checked": String(cur !== null && String(v) === String(cur)),
       onclick: (e) => { box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b === e.currentTarget))); pick(v); } }, t));
     return box;
   }

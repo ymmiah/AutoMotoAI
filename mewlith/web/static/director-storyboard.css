@@ -315,6 +315,8 @@ button.sb-chip { cursor: pointer; }
 .ed-narrow .ed-left, .ed-narrow .ed-insp { transform: translateY(105%); visibility: hidden; transition: transform .22s ease, visibility .22s; }
 .ed-narrow .ed-left.open, .ed-narrow .ed-insp.open { transform: none; visibility: visible; }
 .ed-narrow .ed-drawer, .ed-narrow .ed-exportp { max-height: 86vh; }
+.ed-narrow .ed-insp { max-height: 54vh; } /* the preview stays in view while you edit the clip or text */
+.ed-narrow .ed-left { max-height: 66vh; }
 .ed-narrow .ed-left { display: block; overflow: auto; }
 .ed-narrow .ed-right { display: contents; }
 .ed-narrow .ed-tabs { display: none; }
@@ -354,7 +356,7 @@ button.sb-chip { cursor: pointer; }
 .ed-sub { display: grid; gap: 12px; transition: opacity .2s ease; }
 .ed-sub.off { opacity: .45; }
 .ed-choice { display: flex; width: 100%; }
-.ed-choice .ed-segb { flex: 1; text-align: center; min-height: 38px; transition: background .18s ease, color .18s ease, box-shadow .18s ease; }
+.ed-choice .ed-segb { flex: 1; min-width: 0; white-space: normal; line-height: 1.2; text-align: center; min-height: 38px; transition: background .18s ease, color .18s ease, box-shadow .18s ease; }
 .ed-segb:focus-visible, .ed-switch input:focus-visible + .ed-knob, .ed-range:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ed-segb:disabled { cursor: default; }
 .ed-switchrow { display: flex; align-items: center; justify-content: space-between; gap: 14px; cursor: pointer; }
