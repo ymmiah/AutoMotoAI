@@ -37,8 +37,8 @@ Partner Center → your app → Product identity:
 
 - `MSSTORE_IDENTITY_NAME` = `ymmiah.AutoMotoAI`
 - `MSSTORE_PUBLISHER` = the `CN=...` string on that page
-- `MSSTORE_PUBLISHER_DISPLAY_NAME` = `Yasin Mohammed Miah`
-- `MSSTORE_DISPLAY_NAME` = `Mewlith`
+- `MSSTORE_PUBLISHER_DISPLAY_NAME` = `ymmiah` (exactly what Partner Center shows)
+- (`MSSTORE_DISPLAY_NAME` is no longer read: the package always shows the name **Mewlith**, so reserve exactly "Mewlith" in Partner Center.)
 
 Re-run the Windows app workflow after those variables are set if the artifact still shows the
 placeholder publisher.
@@ -136,9 +136,8 @@ SELLER_ID
 
 6. Check the repository variables still match Partner Center (**Product identity**):
    `MSSTORE_IDENTITY_NAME` = `ymmiah.AutoMotoAI`, `MSSTORE_PUBLISHER` = the `CN=...` string,
-   `MSSTORE_PUBLISHER_DISPLAY_NAME` = the publisher display name shown there, and
-   `MSSTORE_DISPLAY_NAME` = a name you have reserved for the app (package manifest display
-   name; the Store checks it against your reserved names).
+   `MSSTORE_PUBLISHER_DISPLAY_NAME` = the publisher display name shown there. The app name in
+   the package is always **Mewlith** (reserve that name; the Store checks it against your reserved names).
 7. Test it without a release: **Actions → Windows app → Run workflow**, tick **store_upload**.
    The job log should say `Uploaded as a draft`, and Partner Center shows a draft submission.
 

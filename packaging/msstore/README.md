@@ -1,4 +1,4 @@
-# Microsoft Store kit (Mewlith Beta)
+# Microsoft Store kit (Mewlith)
 
 Everything to fill in the Store listing in Partner Center. Copy and paste; edit freely.
 Step-by-step instructions are in [docs/WINDOWS-DISTRIBUTION.md](../../docs/WINDOWS-DISTRIBUTION.md#chosen-route-the-microsoft-store-msix).

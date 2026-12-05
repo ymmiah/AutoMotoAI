@@ -42,16 +42,21 @@ def test_manifest_placeholder_and_variables():
     ident = root.find("m:Identity", NS)
     assert ident.get("Version") == "5.6.3.0" and ident.get("ProcessorArchitecture") == "x64"
     assert ident.get("Publisher").startswith("CN=")
-    assert "Beta" in root.find("m:Properties/m:DisplayName", NS).text
+    assert root.find("m:Properties/m:DisplayName", NS).text == "Mewlith"
+    assert "Beta" not in root.find("m:Properties/m:Description", NS).text
     app = root.find("m:Applications/m:Application", NS)
     assert app.get("Executable") == "Mewlith.exe" and app.get("EntryPoint") == "Windows.FullTrustApplication"
     caps = [c.get("Name") for c in root.find("m:Capabilities", NS)]
     assert caps == ["internetClient", "runFullTrust"]
     env = {"MSSTORE_IDENTITY_NAME": "12345YasinMohammedMiah.MewlithBeta", "MSSTORE_PUBLISHER": "CN=ABCD-1234",
-           "MSSTORE_PUBLISHER_DISPLAY_NAME": "Yasin Mohammed Miah", "MSSTORE_DISPLAY_NAME": "Mewlith (Beta)"}
+           "MSSTORE_PUBLISHER_DISPLAY_NAME": "Yasin Mohammed Miah", "MSSTORE_DISPLAY_NAME": "AutoMotoAI"}
     root = ET.fromstring(msix.manifest("5.6.0-beta.3", env=env).encode())
     assert root.find("m:Identity", NS).get("Name") == env["MSSTORE_IDENTITY_NAME"]
     assert root.find("m:Identity", NS).get("Publisher") == "CN=ABCD-1234"
+    # the app name people see is always the product name, whatever the old repository variable says
+    names = [root.find("m:Properties/m:DisplayName", NS).text,
+             root.find("m:Applications/m:Application/uap:VisualElements", NS).get("DisplayName")]
+    assert names == ["Mewlith", "Mewlith"]
     assert not msix.is_placeholder(env) and msix.is_placeholder({})
     with pytest.raises(ValueError):
         msix.manifest("5.6.0-beta.3", env={**env, "MSSTORE_PUBLISHER": "Yasin"})
