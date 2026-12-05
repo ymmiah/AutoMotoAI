@@ -716,7 +716,8 @@ def models_download(engine: str, size: str = "", voices: list[str] | None = None
     except eng.EngineError as exc:
         raise DirectorError(str(exc)) from None
     total = job.get("total") or 0
-    return (f"{engine}{' ' + size if engine == 'whisper' else ''}: {job['state']}"
+    size = job["job"].split(":", 1)[1] if ":" in job["job"] else size
+    return (f"{engine}{' ' + size if engine in ('whisper', 'wan', 'flux') else ''}: {job['state']}"
             + (f", {total / 1e6:,.0f} MB to fetch from huggingface.co (pinned revision, SHA-256 checked per file)" if total else "")
             + (f" - {job.get('message')}" if job.get("message") else "")
             + ". Check progress with director_engines.")
@@ -846,3 +847,98 @@ def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str 
     if code == ENGINE_FAILED:
         raise DirectorError("faster-whisper started but failed (it also tried the CPU when the GPU failed):\n" + out[-3000:])
     raise DirectorError(f"transcription failed (exit {code}) - this is a crash, not a script mismatch:\n{out[-3000:]}")
+
+
+# -- pictures and motion (stills + per-clip image-to-video) ---------------------------------------------
+_STAGES = ("stills", "clips", "all")
+_METHODS = ("auto", "i2v", "kenburns")
+
+
+def _visual_args(shotlist: str) -> tuple[Path, list[str]]:
+    sl = path(shotlist, must_exist=True, outside=True, kind="shot list")
+    return sl, [str(sl), "--project", str(sl.parent.parent)]
+
+
+def _shots(shots: list[str] | None) -> list[str]:
+    out = [str(x).strip() for x in (shots or []) if str(x).strip()]
+    if len(out) > 200 or not all(_SHOT.fullmatch(x) for x in out):
+        raise DirectorError("shots: ids such as S01-01")
+    return out
+
+
+def visuals(shotlist: str = "") -> str:
+    """This computer's tier, the pinned models, and (with a shot list) the method each shot gets and why. Reads only
+    (it writes the plan to gen/visuals.json in the project)."""
+    from mewlith import director_engines as eng, director_visuals as dv
+
+    report = ""
+    if shotlist:
+        _, args = _visual_args(shotlist)
+        py, _ = dv.visual_python()
+        code, out = run("make_visuals.py", [*args, "--stage", "plan", "--tier", dv.pick()["tier"],
+                                            "--models-dir", str(eng.models_root())], timeout=120, python=py, extra_env=_ENGINE_ENV)
+        if code not in (0, NOT_COVERED):
+            raise DirectorError(out)
+        report = out
+    return dv.status_markdown(report)
+
+
+def make_visuals(shotlist: str, stage: str = "all", shots: list[str] | None = None, method: str = "auto",
+                 max_frames: int = 0) -> str:
+    """Start making stills and/or clips for the shot list (or the listed shots), in the background."""
+    from mewlith import director_visuals as dv
+
+    if stage not in _STAGES:
+        raise DirectorError("stage: stills, clips or all")
+    if method not in _METHODS:
+        raise DirectorError("method: auto, i2v or kenburns")
+    sl, args = _visual_args(shotlist)
+    ids = _shots(shots)
+    args += ["--stage", stage, "--method", method, "--tier", dv.pick()["tier"]]
+    if ids:
+        args += ["--shots", ",".join(ids)]
+    if max_frames:
+        if not 5 <= int(max_frames) <= 121:
+            raise DirectorError("max_frames: 5 to 121")
+        args += ["--max-frames", str(int(max_frames))]
+    env = {**_env(), **_ENGINE_ENV}
+    line = dv.start(args, what=f"make {stage}" + (f" for {', '.join(ids)}" if ids else ""),
+                    log=sl.parent.parent / "gen" / "visuals.log", cwd=sl.parent.parent, env=env)
+    return ("Started in the background: " + line + "\nCheck progress with director_visuals (an 8 GB GPU takes about "
+            "20 minutes per image-to-video clip; Ken Burns clips take seconds). Clips land in gen/video/, pictures in gen/images/.")
+
+
+def regenerate_clip(shotlist: str, shot: str, part: str = "clip", seed: int | None = None, prompt: str = "",
+                    method: str = "auto", use_version: int = 0) -> str:
+    """Make a new take of ONE shot (clip, still or both), keeping the old take in versions/; or put an old take back."""
+    from mewlith import director_visuals as dv
+
+    if not _SHOT.fullmatch(str(shot or "")):
+        raise DirectorError("shot: an id such as S01-02")
+    if part not in ("clip", "still", "both"):
+        raise DirectorError("part: clip, still or both")
+    if method not in _METHODS:
+        raise DirectorError("method: auto, i2v or kenburns")
+    sl, args = _visual_args(shotlist)
+    args += ["--shots", shot, "--tier", dv.pick()["tier"]]
+    if use_version:
+        code, out = run("make_visuals.py", [*args, "--use-version", str(int(use_version))], timeout=120)
+        if code != 0:
+            raise DirectorError(out)
+        return out
+    args += ["--stage", {"clip": "clips", "still": "stills", "both": "all"}[part], "--regenerate", "--method", method]
+    if seed is not None:
+        args += ["--seed", str(int(seed))]
+    if prompt:
+        args.append("--prompt=" + _script_text(prompt, 2000).replace("\n", " "))
+    env = {**_env(), **_ENGINE_ENV}
+    line = dv.start(args, what=f"regenerate {part} {shot}", log=sl.parent.parent / "gen" / "visuals.log",
+                    cwd=sl.parent.parent, env=env)
+    return ("Started: " + line + "\nThe previous take is kept in gen/video/versions/ (pictures in gen/images/versions/); "
+            "use_version=N puts an old take back.")
+
+
+def visuals_cancel() -> str:
+    from mewlith import director_visuals as dv
+
+    return dv.cancel()

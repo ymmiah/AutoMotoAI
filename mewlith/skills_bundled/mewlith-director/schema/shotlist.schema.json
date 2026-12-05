@@ -31,6 +31,7 @@
         "shot_id": {"type": "string", "pattern": "^S[0-9]{2,3}-[0-9]{2,3}$"},
         "duration_s": {"type": "number", "exclusiveMinimum": 0.5, "maximum": 30},
         "source": {"enum": ["generate", "footage", "graphics"]},
+        "motion": {"enum": ["auto", "i2v", "kenburns", "still"]},
         "camera": {
           "type": "object", "additionalProperties": false,
           "required": ["shot_size", "angle", "lens_mm", "movement"],

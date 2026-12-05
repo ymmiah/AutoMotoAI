@@ -1,0 +1,307 @@
+{
+ "checked": "2026-12-05",
+ "note": "Pinned local models for Director's stills (FLUX.1-schnell) and per-clip image-to-video (Wan2.2 TI2V-5B). Every file is fetched from huggingface.co at the exact revision below and must match its SHA-256 (LFS pointer from the Hugging Face API, or hashed from the file) - or, for small files in a gated repo that Mewlith cannot fetch, its git blob id. Licences read on the checked date from each model card. GGUF files are quantised copies and keep the base model's licence. Not legal advice.",
+ "flux": {
+  "name": "FLUX.1-schnell",
+  "kind": "still",
+  "licence": "Apache-2.0",
+  "licence_source": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+  "credit": "Stills: FLUX.1-schnell by Black Forest Labs (Apache-2.0); GGUF quantisation by city96 (Apache-2.0).",
+  "base": {
+   "id": "flux1-schnell",
+   "repo": "black-forest-labs/FLUX.1-schnell",
+   "revision": "169573f54945f633efbe126a40a5676b4228363c",
+   "gated": true,
+   "files": {
+    "model_index.json": {
+     "size": 536,
+     "git_sha1": "f2dcd899e03be059304cc980a87bb9389008ba2f"
+    },
+    "scheduler/scheduler_config.json": {
+     "size": 274,
+     "git_sha1": "0bdb1b0ee10b0b31745d2654369613d432dc297a"
+    },
+    "text_encoder/config.json": {
+     "size": 613,
+     "git_sha1": "5ebd923ce51522c605f64ab3d26ea024672777b6"
+    },
+    "text_encoder/model.safetensors": {
+     "size": 246144352,
+     "sha256": "893d67a23f4693ed42cdab4cbad7fe3e727cf59609c40da28a46b5470f9ed082"
+    },
+    "text_encoder_2/config.json": {
+     "size": 782,
+     "git_sha1": "b00a8a6908682a2091f1194b81f220fd2b67c41c"
+    },
+    "text_encoder_2/model-00001-of-00002.safetensors": {
+     "size": 4994582224,
+     "sha256": "ec87bffd1923e8b2774a6d240c922a41f6143081d52cf83b8fe39e9d838c893e"
+    },
+    "text_encoder_2/model-00002-of-00002.safetensors": {
+     "size": 4530066360,
+     "sha256": "a5640855b301fcdbceddfa90ae8066cd9414aff020552a201a255ecf2059da00"
+    },
+    "text_encoder_2/model.safetensors.index.json": {
+     "size": 19885,
+     "git_sha1": "c8728bc3dca59d2616a2a594cbac3ddb9eb77d5b"
+    },
+    "tokenizer/merges.txt": {
+     "size": 524619,
+     "git_sha1": "76e821f1b6f0a9709293c3b6b51ed90980b3166b"
+    },
+    "tokenizer/special_tokens_map.json": {
+     "size": 588,
+     "git_sha1": "cf0682d6de72c1547f41b4f6d7c59f62deffef94"
+    },
+    "tokenizer/tokenizer_config.json": {
+     "size": 705,
+     "git_sha1": "180a4e1be2a7d0b38a44108d6f24f585f35147b1"
+    },
+    "tokenizer/vocab.json": {
+     "size": 1059962,
+     "git_sha1": "469be27c5c010538f845f518c4f5e8574c78f7c8"
+    },
+    "tokenizer_2/special_tokens_map.json": {
+     "size": 2543,
+     "git_sha1": "17ade346a1042cbe0c1436f5bedcbd85c099d582"
+    },
+    "tokenizer_2/spiece.model": {
+     "size": 791656,
+     "sha256": "d60acb128cf7b7f2536e8f38a5b18a05535c9e14c7a355904270e15b0945ea86"
+    },
+    "tokenizer_2/tokenizer.json": {
+     "size": 2424235,
+     "git_sha1": "21ed409afa3df5a822caa0fd5da30d13941f90b5"
+    },
+    "tokenizer_2/tokenizer_config.json": {
+     "size": 20817,
+     "git_sha1": "b336fa236135e6c87e246485e4d69e415cc57da0"
+    },
+    "transformer/config.json": {
+     "size": 321,
+     "git_sha1": "67e7b3526946734ed5f9014dc8fc2557714cce3e"
+    },
+    "vae/config.json": {
+     "size": 774,
+     "git_sha1": "b43183d0f5f0274bccd8054cd0069fc1d5f64586"
+    },
+    "vae/diffusion_pytorch_model.safetensors": {
+     "size": 167666902,
+     "sha256": "f5b59a26851551b67ae1fe58d32e76486e1e812def4696a4bea97f16604d40a3"
+    }
+   }
+  },
+  "quants": {
+   "Q4_K_S": {
+    "id": "flux1-schnell-gguf",
+    "repo": "city96/FLUX.1-schnell-gguf",
+    "revision": "f495746ed9c5efcf4661f53ef05401dceadc17d2",
+    "gated": false,
+    "files": {
+     "flux1-schnell-Q4_K_S.gguf": {
+      "size": 6783943712,
+      "sha256": "4fd16477b3a5296d0cf722c4b92a9fd7f30d09ac7495826e4465d8de9c9fd973"
+     }
+    }
+   },
+   "Q8_0": {
+    "id": "flux1-schnell-gguf",
+    "repo": "city96/FLUX.1-schnell-gguf",
+    "revision": "f495746ed9c5efcf4661f53ef05401dceadc17d2",
+    "gated": false,
+    "files": {
+     "flux1-schnell-Q8_0.gguf": {
+      "size": 12687821728,
+      "sha256": "f6694941193b10148dbf1f0f498d4ccd3e9875c127fc53946213b68580c66f10"
+     }
+    }
+   }
+  },
+  "steps": 4,
+  "guidance_scale": 0.0,
+  "max_sequence_length": 256
+ },
+ "wan": {
+  "name": "Wan2.2 TI2V-5B",
+  "kind": "image_to_video",
+  "licence": "Apache-2.0",
+  "licence_source": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+  "credit": "Motion: Wan2.2 TI2V-5B by the Wan team, Alibaba (Apache-2.0); GGUF quantisation by QuantStack (Apache-2.0).",
+  "base": {
+   "id": "wan22-ti2v-5b-diffusers",
+   "repo": "Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+   "revision": "b8fff7315c768468a5333511427288870b2e9635",
+   "gated": false,
+   "files": {
+    "model_index.json": {
+     "size": 499,
+     "sha256": "6a72faeb564b0e894aea8fc4ef27241106eb739e8584e869b61589a65473add7"
+    },
+    "scheduler/scheduler_config.json": {
+     "size": 820,
+     "sha256": "571a3eed68bcd943a61b9fea8efa9e141472216ada59f928c8b5128ce24b32e0"
+    },
+    "text_encoder/config.json": {
+     "size": 855,
+     "sha256": "a2bcb24699f6c009a2427432bdd483ef8b2b42a712abc9503759cdc77d171f07"
+    },
+    "text_encoder/model-00001-of-00003.safetensors": {
+     "size": 4935812536,
+     "sha256": "a8e861969c7433e707cc5a74065d795d36cca07ec96eb6763eb4083df7248f58"
+    },
+    "text_encoder/model-00002-of-00003.safetensors": {
+     "size": 4983103192,
+     "sha256": "d57d948ece4837d850b7a859a4415121d57cacf8b9ee1d4db200c67f592902d7"
+    },
+    "text_encoder/model-00003-of-00003.safetensors": {
+     "size": 1442935480,
+     "sha256": "0da9ee284e21d1406df708788db1d502d95d75f69faa25cd26151bf8829b7c5f"
+    },
+    "text_encoder/model.safetensors.index.json": {
+     "size": 22476,
+     "sha256": "31c4c7bcce679eaa0dd4667462394ddb013dc2f748e0bffc893dc9146a320dab"
+    },
+    "tokenizer/special_tokens_map.json": {
+     "size": 7079,
+     "sha256": "456b58fd240a06c743a7c2cf8008bec501240d68ebd1fc4018ea569505fea270"
+    },
+    "tokenizer/spiece.model": {
+     "size": 4548313,
+     "sha256": "e3909a67b780650b35cf529ac782ad2b6b26e6d1f849d3fbb6a872905f452458"
+    },
+    "tokenizer/tokenizer.json": {
+     "size": 16837459,
+     "sha256": "20a46ac256746594ed7e1e3ef733b83fbc5a6f0922aa7480eda961743de080ef"
+    },
+    "tokenizer/tokenizer_config.json": {
+     "size": 61758,
+     "sha256": "1d8d2a216bf8e70ac15b7ddcea566c4dd0433c024b39a58ca5e4c66bd78defbd"
+    },
+    "transformer/config.json": {
+     "size": 495,
+     "sha256": "dc00d9866e72cf77db6b531aaa33be4dc7148fef9338442bd0ae9181f7075e9b"
+    },
+    "vae/config.json": {
+     "size": 1701,
+     "sha256": "d996c340fe9a7df5d7371f76a7d8d6956f6c98256080074d8434fa5eeac11360"
+    },
+    "vae/diffusion_pytorch_model.safetensors": {
+     "size": 2818777808,
+     "sha256": "62cd18f19438e35b32ac63020e2852f566e9b02f46b6cdbd87972a356e3c6f4b"
+    }
+   }
+  },
+  "quants": {
+   "Q4_K_M": {
+    "id": "wan22-ti2v-5b-gguf",
+    "repo": "QuantStack/Wan2.2-TI2V-5B-GGUF",
+    "revision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+    "gated": false,
+    "files": {
+     "Wan2.2-TI2V-5B-Q4_K_M.gguf": {
+      "size": 3433116000,
+      "sha256": "95b19697b7f98e65b0a543640e9ca7b4dfec32e2a6e3731e8e10708be52655e2"
+     }
+    }
+   },
+   "Q8_0": {
+    "id": "wan22-ti2v-5b-gguf",
+    "repo": "QuantStack/Wan2.2-TI2V-5B-GGUF",
+    "revision": "57437632ddd08bdcbd1508c866aa22e126ed51d2",
+    "gated": false,
+    "files": {
+     "Wan2.2-TI2V-5B-Q8_0.gguf": {
+      "size": 5400179040,
+      "sha256": "57bece983817ab2f957546683bb670f13be7d99022d45674840cd999a050ea8f"
+     }
+    }
+   }
+  },
+  "fps": 24,
+  "max_frames": 121,
+  "sizes": {
+   "16:9": [
+    1280,
+    704
+   ],
+   "9:16": [
+    704,
+    1280
+   ]
+  },
+  "steps": 20,
+  "guidance_scale": 5.0,
+  "negative_prompt": "static, blurry, low quality, jpeg artifacts, distorted, deformed, extra limbs, text, watermark, subtitles"
+ },
+ "tiers": {
+  "cpu": {
+   "label": "CPU only (or a GPU under 6 GB / not NVIDIA)",
+   "stills": null,
+   "motion": "kenburns",
+   "why": "Image-to-video needs an NVIDIA GPU with 6 GB or more. Stills move with Ken Burns / parallax; new pictures come from your own images or the copy-ready prompts (free and paid options)."
+  },
+  "gpu8": {
+   "label": "NVIDIA 6-11 GB (e.g. RTX 5060 / 4060 8 GB)",
+   "stills": {
+    "quant": "Q4_K_S",
+    "offload": "model"
+   },
+   "motion": "i2v",
+   "i2v": {
+    "quant": "Q4_K_M",
+    "max_frames": 49,
+    "steps": 20,
+    "vae": "bfloat16",
+    "all_on_gpu_free_gb": 7.0
+   },
+   "why": "Q4 GGUF models, the text encoders run on the CPU once per shot, clips up to 49 frames (2 s) at 1280x704 and are slowed (up to 2x) or held to fill the shot."
+  },
+  "gpu12": {
+   "label": "NVIDIA 12-19 GB",
+   "stills": {
+    "quant": "Q8_0",
+    "offload": "model"
+   },
+   "motion": "i2v",
+   "i2v": {
+    "quant": "Q8_0",
+    "max_frames": 121,
+    "steps": 20,
+    "vae": "float32",
+    "all_on_gpu_free_gb": 11.0
+   },
+   "why": "Q8 GGUF models, full 5 s clips (121 frames) at 1280x704."
+  },
+  "gpu24": {
+   "label": "NVIDIA 20 GB or more",
+   "stills": {
+    "quant": "Q8_0",
+    "offload": "none"
+   },
+   "motion": "i2v",
+   "i2v": {
+    "quant": "Q8_0",
+    "max_frames": 121,
+    "steps": 30,
+    "vae": "float32",
+    "all_on_gpu_free_gb": 14.0
+   },
+   "why": "Q8 GGUF models fully on the GPU, 5 s clips, more steps for detail."
+  }
+ },
+ "measured": [
+  {
+   "gpu": "NVIDIA GeForce RTX 5060 8 GB (Windows 11, torch 2.11 cu128, diffusers 0.39)",
+   "date": "2026-12-05",
+   "model": "Wan2.2 TI2V-5B Q4_K_M GGUF, all on GPU, VAE bf16, text encoder on CPU",
+   "size": "1280x704",
+   "frames": 49,
+   "steps": 20,
+   "s_per_step": 60.3,
+   "decode_s": 51.0,
+   "total_s": 1258.0,
+   "peak_vram_gb": 6.78,
+   "text_encoder_cpu_s": 31.5
+  }
+ ]
+}
