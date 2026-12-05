@@ -166,33 +166,78 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
     if (await page.locator('#sbMsg pre').count()) assert.ok(await page.locator('#sbMsg [data-copy-ui]').count() >= 1, 'setup commands have copy buttons');
   }
 
-  // settings drawer: words (copy buttons), captions glossary, joins, music dip
+  // settings drawer: four plain sections, no jargon on the first screen, auto-saved (no Save button)
   await page.locator('#edGear').click();
+  const first = await page.locator('#edDrawer').innerText();
+  assert.ok(!/LUFS|crossfade|glossary|\bdB\b/i.test(await page.locator('#edDrawer .ed-card').allInnerTexts().then(a => a.join(' '))), 'no jargon on the first screen');
+  assert.ok(await page.locator('#edDrawer .ed-card').count() >= 5, 'sound, captions, transitions, words, AI label');
+  assert.equal(await page.locator('#edDrawer button', { hasText: /^\s*Save\s*$/ }).count(), 0, 'no Save button');
+  assert.equal(await page.locator('#edMore').evaluate(el => el.open), false, 'More options starts closed');
+  assert.equal(await page.locator('#edDSave').innerText(), 'Saved');
+  // sound: Soft / Medium / Strong -> duck dB; loudness preset
+  assert.equal(await page.locator('#sbDuckLive').innerText(), 'Medium');
+  await page.locator('#sbDuckEasy').fill('2'); await page.locator('#sbDuckEasy').dispatchEvent('change');
+  assert.equal(await page.locator('#sbDuckLive').innerText(), 'Strong');
+  await page.locator('#sbPlatform').selectOption('tiktok');
+  // captions: off hides style/size, on again, box style, large size
+  await page.locator('label[for="sbCaptions"]').click();
+  assert.ok(await page.locator('.ed-choice[aria-label="Caption style"] button').first().isDisabled(), 'style is greyed out while captions are off');
+  await page.locator('label[for="sbCaptions"]').click();
+  await page.locator('.ed-choice[aria-label="Caption style"] button', { hasText: 'On a box' }).click();
+  await page.locator('.ed-choice[aria-label="Caption size"] button', { hasText: 'Large' }).click();
+  // transitions: None / Quick / Smooth -> every join
+  await page.locator('.ed-choice[aria-label="Transitions"] button', { hasText: 'Smooth' }).click();
+  // AI label toggle
+  await page.locator('label[for="sbAiToggle"]').click();
+  // words and names: a pronunciation (copy buttons), and a caption spelling merged into the same list
   await page.locator('#edDrawer #sbWord').fill('Siobhan'); await page.locator('#sbSay').fill('shi-VAWN');
+  await page.locator('#sbScope').evaluate(el => { el.closest('details').open = true; });
   await page.locator('#sbScope').selectOption('project');
   await page.locator('#sbWordAdd').click();
-  await page.locator('#sbWords td', { hasText: 'Siobhan' }).first().waitFor();
+  await page.locator('#sbWords .ed-word', { hasText: 'Siobhan' }).first().waitFor();
   assert.ok(existsSync(path.join(proj, 'script', 'pronunciations.json')));
   assert.ok(await page.locator('#sbWords [data-copy-ui]').count() >= 2, 'words have copy buttons');
+  assert.ok(await page.getByRole('button', { name: 'Play Siobhan' }).count() === 1, 'inline play');
+  await page.locator('.ed-choice[aria-label="What is it for?"] button', { hasText: 'spelled' }).click();
+  await page.locator('#sbWord').fill('Mulith'); await page.locator('#sbSay').fill('Mewlith');
+  await page.locator('#sbWordAdd').click();
+  await page.locator('#sbWords .ed-word', { hasText: 'written “Mewlith”' }).waitFor();
+  assert.equal(await page.locator('#sbGlossary').inputValue(), 'Mulith => Mewlith', 'the spelling is kept in the glossary text');
   await page.getByRole('button', { name: 'Remove Siobhan' }).click();
   await page.waitForFunction(() => !/Siobhan/.test(document.querySelector('#sbWords')?.textContent || ''));
+  // more options: exact numbers
+  assert.equal(await page.locator('#edMore').evaluate(el => el.open), true);
   await page.locator('#sbGlossary').fill('Mewlith\nMulith => Mewlith');
+  await page.locator('#sbDuck').fill('18'); await page.locator('#sbDuck').dispatchEvent('change');
   await page.locator('#sbCrossfade').fill('0.5'); await page.locator('#sbCrossfade').dispatchEvent('change');
   await page.locator('#sbApplyXfade').click();
-  await page.locator('#sbDuck').fill('18'); await page.locator('#sbDuck').dispatchEvent('change');
   await saved(page);
+  await page.waitForFunction(() => /Saved/.test(document.querySelector('#edDSave')?.textContent || ''));
   const side = JSON.parse(readFileSync(path.join(proj, 'script', 'storyboard.json'), 'utf8'));
   assert.equal(side.settings.duck_db, 18); assert.equal(side.settings.crossfade_s, 0.5);
+  assert.equal(side.settings.platform, 'tiktok'); assert.equal(side.settings.caption_style, 'box'); assert.equal(side.settings.caption_size, 'large');
+  assert.equal(side.settings.captions, true); assert.equal(side.settings.ai_label, 'none');
   assert.equal(readFileSync(path.join(proj, 'script', 'glossary.txt'), 'utf8').trim(), 'Mewlith\nMulith => Mewlith');
   const after = await api(`/project?project=${encodeURIComponent(proj)}`);
   assert.deepEqual(after.shotlist.scenes[0].shots.map(s => s.transition_out.type), ['dissolve', 'dissolve', 'cut']);
+  // reset to defaults keeps words and music, puts the rest back
+  await page.locator('#sbReset').click();
+  await page.locator('[data-a="yes"]', { hasText: 'Reset' }).click();
+  await saved(page);
+  const side2 = JSON.parse(readFileSync(path.join(proj, 'script', 'storyboard.json'), 'utf8'));
+  assert.deepEqual([side2.settings.duck_db, side2.settings.crossfade_s, side2.settings.platform, side2.settings.caption_style, side2.settings.caption_size, side2.settings.ai_label], [12, 0.3, '', 'classic', 'medium', 'start']);
+  assert.equal(side2.settings.glossary.trim(), 'Mewlith\nMulith => Mewlith');
+  assert.equal(await page.locator('#sbDuckLive').innerText(), 'Medium');
+  assert.equal(await page.locator('.ed-choice[aria-label="Transitions"] button[aria-checked="true"]').innerText(), 'Quick');
   await page.locator('#edDrawerX').click();
   assert.ok(await page.locator('#edDrawer').isHidden());
 
-  // export panel: the eight steps, Export and Stop (no render here: no voice engines on CI)
+  // export panel: one Export button, Stop only while running, the eight steps tucked away (no render here: no voice engines on CI)
   await page.locator('#edExport').click();
   assert.equal(await page.locator('#sbSteps li').count(), 8);
-  assert.ok(await page.locator('#sbRender').isEnabled()); assert.ok(await page.locator('#sbStop').isDisabled());
+  assert.ok(await page.locator('#sbRender').isEnabled()); assert.ok(await page.locator('#sbStop').isHidden(), 'Stop shows only while exporting');
+  assert.equal(await page.locator('#edStepsBox').evaluate(el => el.open), false);
+  assert.equal(await page.locator('#edExportP select').count(), 0, 'no settings repeated in the export panel');
   await page.keyboard.press('Escape');
   assert.ok(await page.locator('#edExportP').isHidden());
 
@@ -249,6 +294,9 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   assert.ok(await page.locator('#edAllApply').isVisible());
   await page.locator('#edLeft .ed-sheetx').click();
   await page.locator('.ed-mobilebar .ed-mtab', { hasText: 'Settings' }).click();
+  await page.waitForTimeout(250);
+  assert.ok(await page.locator('#edDrawer .ed-choice .ed-segb').first().evaluate(el => el.getBoundingClientRect().height) >= 44, 'large touch targets');
+  await page.locator('#edMore summary').click();
   await page.waitForTimeout(250);
   sw = await page.evaluate(() => document.documentElement.scrollWidth);
   assert.ok(sw <= 391, `settings: no sideways scroll (scrollWidth ${sw})`);

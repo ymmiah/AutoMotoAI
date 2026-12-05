@@ -461,7 +461,8 @@ def loudnorm(src: str, dst: str, preset: str = "social", timeout: int | None = N
 
 
 def burn_captions(video: str, captions: str, out: str, lang: str = "", font_family: str = "",
-                  grab: float = -1, timeout: int | None = None, rewrap: bool = False) -> str:
+                  grab: float = -1, timeout: int | None = None, rewrap: bool = False,
+                  scale: float = 1.0, style: str = "classic") -> str:
     """Burn captions; the line breaks written in the .srt/.vtt are kept when they fit (rewrap=True wraps every cue)."""
     _need_ffmpeg()
     v = path(video, must_exist=True, outside=True, kind="video")
@@ -480,6 +481,9 @@ def burn_captions(video: str, captions: str, out: str, lang: str = "", font_fami
         args += ["--grab", str(float(grab))]
     if rewrap:
         args.append("--rewrap")
+    if style not in ("classic", "box"):
+        raise DirectorError("style: classic or box")
+    args += ["--style", style, "--scale", str(max(0.6, min(2.0, float(scale or 1.0))))]
     code, text = run("burn_captions.py", args, timeout=timeout)
     if code == 4:
         raise DirectorError("No installed font covers these characters, so nothing was burnt in (no tofu boxes). "

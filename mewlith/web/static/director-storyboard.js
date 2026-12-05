@@ -318,7 +318,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
         h("button", { type: "button", class: "icon-btn", id: "edUndo", "aria-label": "Undo", title: "Undo (Ctrl+Z)", onclick: undo }, ico("back")),
         h("button", { type: "button", class: "icon-btn", id: "edRedo", "aria-label": "Redo", title: "Redo (Ctrl+Shift+Z)", onclick: redo }, ico("forward")),
         aspect,
-        h("button", { type: "button", class: "icon-btn", id: "edGear", "aria-label": "Settings", title: "Pronunciations, captions, sound", onclick: () => openDrawer() }, ico("settings")),
+        h("button", { type: "button", class: "icon-btn", id: "edGear", "aria-label": "Settings", title: "Sound, captions, transitions, words", onclick: () => openDrawer() }, ico("settings")),
         h("button", { type: "button", class: "btn primary ed-export", id: "edExport", onclick: () => openExport() }, ico("download"), "Export")),
       h("div", { id: "sbJob", class: "ed-job", hidden: true }),
       h("div", { id: "sbMsg", class: "sb-msgs", "aria-live": "polite" }),
@@ -375,11 +375,13 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     if (!S.proj || !q("#edTracks")) return;
     const t = q("#edTitle"); if (t && document.activeElement !== t) t.value = S.sl.title || S.view.name;
     q("#edAspect")?.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.v === (S.sl.aspect || "16:9"))));
-    drawSave(); drawUndo(); drawLeft(); drawTimeline(); drawInspector(); seek(Math.min(S.t, model.total(S.sl)));
+    drawSave(); drawUndo(); drawLeft(); drawTimeline(); drawInspector();
+    { const dr = q("#edDrawer"); if (dr && !dr.hidden && !dr.contains(document.activeElement)) drawDrawer(); } seek(Math.min(S.t, model.total(S.sl)));
   }
   function drawSave() {
     const el = q("#edSave"); if (!el) return;
     const [cls, txt] = S.conflict ? ["bad", "Changed elsewhere"] : S.saving ? ["", "Saving…"] : S.saveErr && dirty() ? ["bad", "Not saved"] : dirty() ? ["", "Edited"] : ["ok", "Saved"];
+    const ds = q("#edDSave"); if (ds) { ds.className = `ed-dsave ${cls}`; ds.replaceChildren(...(cls === "ok" ? [ico("check"), "Saved"] : [txt])); }
     el.className = `ed-save ${cls}`; el.replaceChildren(h("span", { class: "ed-dot", "aria-hidden": "true" }), txt);
     if (S.conflict || (S.saveErr && dirty())) el.append(h("button", { type: "button", class: "btn sm", id: "edReload", onclick: S.conflict ? () => { S.rev = S.saved; reload(); } : save }, S.conflict ? "Reload" : "Try again"));
   }
@@ -500,7 +502,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
           h("span", { text: ` ${model.voicesFor(S.voices, ln.lang)?.name || ln.lang}${ln.voice ? ` · ${ln.voice}` : ""}` }),
           st && st !== "none" ? h("span", { class: `pill ${st}`, text: { missing: "not recorded", changed: "changed", ready: "recorded" }[st] || st }) : null);
       }))),
-      h("button", { type: "button", class: "btn ghost sm", onclick: () => openDrawer("words") }, ico("book"), "Pronunciations…"));
+      h("button", { type: "button", class: "btn ghost sm", onclick: () => openDrawer("words") }, ico("book"), "Words and names…"));
   }
   function panelText(p) {
     const cap = h("input", { type: "checkbox", id: "edCapToggle", checked: !!S.settings.captions, onchange: (e) => edit(() => { S.settings.captions = e.target.checked; }) });
@@ -515,7 +517,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       for (const ln of ls) li.append(textBox(shot, ln.key, `${ln.who} line in ${shot.shot_id}`, 2));
       list.append(li);
     }
-    p.append(list, h("button", { type: "button", class: "btn ghost sm", onclick: () => openDrawer("captions") }, ico("list"), "Caption spellings…"));
+    p.append(list, h("button", { type: "button", class: "btn ghost sm", onclick: () => openDrawer("words") }, ico("book"), "Names and spellings…"));
   }
   /** A textarea bound to a line's text; one undo step per focus. */
   function textBox(shot, key, label, rows) {
@@ -871,112 +873,205 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     return box;
   }
 
-  // ---------- settings drawer
+  // ---------- settings drawer: four plain sections, exact numbers under "More options"
+  const DUCK = [["Soft", 6], ["Medium", 12], ["Strong", 18]];
+  const XFADE = [["None", 0], ["Quick", 0.3], ["Smooth", 0.8]];
+  const CAP_STYLES = [["classic", "Classic"], ["box", "On a box"]];
+  const CAP_SIZES = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
+  const PLATFORM_NAMES = { "": "Standard: YouTube and social media", broadcast_eu: "TV (Europe)", broadcast_jp: "TV (Japan)", broadcast_us: "TV (USA)", whatsapp_status: "WhatsApp Status", x: "X", vk: "VK", youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", bilibili: "Bilibili", douyin: "Douyin", kuaishou: "Kuaishou" };
+  const nearest = (list, v, tol) => { let best = null; for (const [, n] of list) if (Math.abs(n - Number(v)) <= tol && (best === null || Math.abs(n - v) < Math.abs(best - v))) best = n; return best; };
+  const ENV_DEFAULTS = { duck_db: 12, crossfade_s: 0.3, captions: true, caption_style: "classic", caption_size: "medium", platform: "", ai_label: "start" };
   function openDrawer(section) {
     closeExport();
     const d = q("#edDrawer"); if (!d) return;
     drawDrawer(); d.hidden = false; q("#edScrim").hidden = false;
     if (section) d.querySelector(`[data-sec="${section}"]`)?.scrollIntoView({ block: "start" });
-    d.querySelector("button,input,select,textarea")?.focus();
+    d.querySelector("#edDrawerX")?.focus();
   }
   function closeDrawer() { const d = q("#edDrawer"); if (d && !d.hidden) { d.hidden = true; } if (q("#edScrim")) q("#edScrim").hidden = !S.sheet || !root.classList.contains("ed-narrow"); }
+  /** A row of choice buttons that keeps its own highlight. `cur` is a value or null (nothing chosen). */
+  function choice(name, opts, cur, pick, extra = "") {
+    const box = h("div", { class: `ed-seg ed-choice ${extra}`, role: "radiogroup", "aria-label": name });
+    for (const [v, t] of opts) box.append(h("button", { type: "button", role: "radio", class: "ed-segb", dataset: { v: String(v) }, "aria-checked": String(cur !== null && String(v) === String(cur)),
+      onclick: (e) => { box.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b === e.currentTarget))); pick(v); } }, t));
+    return box;
+  }
+  function toggle(id, label, hint, checked, onChange) {
+    const input = h("input", { type: "checkbox", role: "switch", id, checked: !!checked });
+    input.addEventListener("change", () => onChange(input.checked));
+    return h("label", { class: "ed-switchrow", for: id }, h("span", { class: "ed-switchtxt" }, h("b", { text: label }), h("small", { text: hint })),
+      h("span", { class: "ed-switch" }, input, h("span", { class: "ed-knob", "aria-hidden": "true" })));
+  }
+  const card = (sec, ic, title, hint, ...kids) => h("section", { class: "ed-card", dataset: { sec } },
+    h("div", { class: "ed-cardhead" }, h("span", { class: "ed-cardico" }, ico(ic)), h("div", {}, h("h4", { text: title }), h("p", { text: hint }))), ...kids);
+  const field = (label, hint, ...kids) => h("div", { class: "ed-field" }, h("span", { class: "ed-fl", text: label }), hint ? h("small", { text: hint }) : null, ...kids);
+
   function drawDrawer() {
     const d = q("#edDrawer"); const s = S.settings;
     const set = (k, v) => edit(() => { s[k] = v; }, false);
-    const gl = h("textarea", { class: "input", rows: "5", id: "sbGlossary", placeholder: "One word per line, e.g.\nMewlith\nMulith => Mewlith", "aria-label": "Caption spellings" }); gl.value = s.glossary || "";
-    let gm = false; gl.addEventListener("focus", () => { gm = false; });
-    gl.addEventListener("input", () => { if (!gm) { mark(); gm = true; } s.glossary = gl.value; touch(); });
-    const cf = h("input", { type: "number", class: "input", min: "0", max: "3", step: "0.05", value: String(s.crossfade_s), id: "sbCrossfade", "aria-label": "Crossfade seconds" });
-    cf.addEventListener("change", () => set("crossfade_s", Math.max(0, Math.min(3, Number(cf.value) || 0))));
-    const dk = h("input", { type: "range", min: "0", max: "30", step: "1", value: String(s.duck_db), id: "sbDuck", "aria-label": "Music dip under speech (dB)" });
-    const dkv = h("output", { for: "sbDuck", text: `${s.duck_db} dB` });
-    dk.addEventListener("input", () => { dkv.textContent = `${dk.value} dB`; });
-    dk.addEventListener("change", () => set("duck_db", Number(dk.value)));
-    const mu = h("select", { class: "input", id: "sbMusic", "aria-label": "Music" }, h("option", { value: "", text: "No music" }), ...(S.view.music || []).map((m) => h("option", { value: m, text: m, selected: s.music === m })));
+    const setMany = (o) => edit(() => { Object.assign(s, o); }, false);
+    // Sound
+    const duckIdx = (() => { const n = nearest(DUCK, s.duck_db, 3); return n === null ? -1 : DUCK.findIndex(([, x]) => x === n); })();
+    const duckOut = h("output", { class: "ed-live", id: "sbDuckLive", text: duckIdx < 0 ? `Custom (${s.duck_db} dB)` : DUCK[duckIdx][0] });
+    const duck = h("input", { type: "range", class: "ed-range", id: "sbDuckEasy", min: "0", max: "2", step: "1", value: String(Math.max(0, duckIdx)), "aria-label": "Music volume under voice", "aria-valuetext": duckOut.textContent });
+    duck.addEventListener("input", () => { duckOut.textContent = DUCK[duck.value][0]; duck.setAttribute("aria-valuetext", duckOut.textContent); });
+    duck.addEventListener("change", () => { const db = DUCK[duck.value][1]; set("duck_db", db); const ex = q("#sbDuck"); if (ex) { ex.value = String(db); q("#sbDuckVal").textContent = `${db} dB`; } });
+    const mu = h("select", { class: "input", id: "sbMusic", "aria-label": "Background music" }, h("option", { value: "", text: "No music" }), ...(S.view.music || []).map((m) => h("option", { value: m, text: m.split("/").pop(), selected: s.music === m })));
     mu.addEventListener("change", () => { set("music", mu.value); drawTimeline(); drawLeft(); });
-    const pl = platformSel("sbPlatform");
-    const ai = aiSel("sbAiLabel");
-    const cap = h("input", { type: "checkbox", id: "sbCaptions", checked: !!s.captions });
-    cap.addEventListener("change", () => { set("captions", cap.checked); drawTimeline(); caption(); });
-    d.replaceChildren(
-      h("div", { class: "ed-dhead" }, h("b", { text: "Settings" }), h("span", { class: "ed-gap" }), h("button", { type: "button", class: "icon-btn sm", id: "edDrawerX", "aria-label": "Close settings", onclick: closeDrawer }, ico("x"))),
-      h("div", { class: "ed-dbody" },
-        h("section", { class: "ed-sec", dataset: { sec: "words" } }, h("h4", {}, ico("book"), "Pronunciations"),
-          h("p", { class: "muted small", text: "How voices say names, brands and places. Captions keep the normal spelling." }), h("div", { id: "sbWordsBox" })),
-        h("section", { class: "ed-sec", dataset: { sec: "captions" } }, h("h4", {}, ico("list"), "Captions"),
-          h("label", { class: "ed-check" }, cap, " Burn captions into the video (also saved as .srt)"),
-          h("label", { class: "ed-col" }, "Brand words and names spelled your way", gl),
-          h("small", { class: "muted", text: "Words in your pronunciation list are added automatically." })),
-        h("section", { class: "ed-sec", dataset: { sec: "sound" } }, h("h4", {}, ico("volume"), "Sound"),
-          h("label", { class: "ed-col" }, "Music", mu),
-          h("label", { class: "ed-col" }, "Music dips under speech by", h("span", { class: "ed-row" }, dk, dkv)),
-          h("label", { class: "ed-col" }, "Loudness for", pl)),
-        h("section", { class: "ed-sec", dataset: { sec: "joins" } }, h("h4", {}, ico("link"), "Joins"),
-          h("label", { class: "ed-row" }, "Crossfade ", cf, " seconds"),
-          h("button", { type: "button", class: "btn sm", id: "sbApplyXfade", onclick: () => { edit(() => model.crossfade(S.sl, s.crossfade_s) ?? true); toast?.(s.crossfade_s ? `Every join is now a ${s.crossfade_s} s dissolve` : "Every join is now a cut"); } }, "Apply to every join")),
-        h("section", { class: "ed-sec", dataset: { sec: "label" } }, h("h4", {}, ico("badge"), "AI label"), ai)));
-    drawWords();
-    hydrateIcons(d);
-  }
-  function platformSel(id) {
-    const s = S.settings;
-    const pl = h("select", { class: "input", id, "aria-label": "Loudness for" }, h("option", { value: "", text: "Social (-14 LUFS)" }), ...((S.status?.platforms) || []).map((p) => h("option", { value: p, text: p, selected: s.platform === p })));
-    pl.addEventListener("change", () => edit(() => { s.platform = pl.value; }, false));
-    return pl;
-  }
-  function aiSel(id) {
-    const s = S.settings;
-    const ai = h("select", { class: "input", id, "aria-label": "AI label" }, ...[["start", "On screen for the first seconds, and in the file"], ["always", "On screen all the time, and in the file"], ["none", "In the file only"]].map(([v, t]) => h("option", { value: v, text: t, selected: s.ai_label === v })));
-    ai.addEventListener("change", () => edit(() => { s.ai_label = ai.value; }, false));
-    return ai;
-  }
-  // pronunciations
-  function drawWords() {
-    const box = q("#sbWordsBox"); if (!box) return;
-    const word = h("input", { class: "input", id: "sbWord", placeholder: "Word, e.g. Siobhan", "aria-label": "Word" });
-    const sayI = h("input", { class: "input", id: "sbSay", placeholder: "Say it like, e.g. shiv-AWN", "aria-label": "Say it like" });
-    const scope = h("select", { class: "input", id: "sbScope", "aria-label": "Keep it in" }, h("option", { value: "user", text: "My list (all videos)" }), h("option", { value: "project", text: "This video only" }));
-    const tv = h("select", { class: "input", id: "sbTestVoice", "aria-label": "Test voice" });
+    const pl = h("select", { class: "input", id: "sbPlatform", "aria-label": "Where will you post it?" },
+      ...["", ...((S.status?.platforms) || [])].map((p) => h("option", { value: p, text: PLATFORM_NAMES[p] || p.replace(/_/g, " ").replace(/^./, (c) => c.toUpperCase()), selected: (s.platform || "") === p })));
+    pl.addEventListener("change", () => set("platform", pl.value));
+    // Captions
+    const capBody = h("div", { class: "ed-sub" },
+      field("Style", "", choice("Caption style", CAP_STYLES, s.caption_style, (v) => set("caption_style", v))),
+      field("Size", "", choice("Caption size", CAP_SIZES, s.caption_size, (v) => set("caption_size", v))));
+    capBody.classList.toggle("off", !s.captions);
+    const capT = toggle("sbCaptions", "Show captions", "Words appear on the video as people speak. A .srt file is saved too.", s.captions, (on) => { set("captions", on); capBody.classList.toggle("off", !on); capBody.querySelectorAll("button").forEach((b) => { b.disabled = !on; }); drawTimeline(); caption(); });
+    capBody.querySelectorAll("button").forEach((b) => { b.disabled = !s.captions; });
+    // Transitions
+    const xIdx = nearest(XFADE, s.crossfade_s, 0.05);
+    const trans = choice("Transitions", XFADE.map(([t, v]) => [v, t]), xIdx, (v) => {
+      edit(() => { s.crossfade_s = v; model.crossfade(S.sl, v); return true; }, false);
+      const ex = q("#sbCrossfade"); if (ex) ex.value = String(v);
+      drawTimeline();
+    }, "ed-choice-3");
+    // AI label
+    const aiOn = s.ai_label !== "none"; if (aiOn) S.aiPrev = s.ai_label;
+    const aiT = toggle("sbAiToggle", "Show a “Made with AI” label", "A small label on the video. The file always records that it was made with AI.", aiOn, (on) => {
+      set("ai_label", on ? (S.aiPrev || "start") : "none"); const sel = q("#sbAiLabel"); if (sel) { sel.value = s.ai_label; sel.disabled = !on; }
+    });
+    // More options (exact numbers and technical choices)
+    const dk = h("input", { type: "range", min: "0", max: "30", step: "1", value: String(s.duck_db), id: "sbDuck", "aria-label": "Music dip under speech in decibels" });
+    const dkv = h("output", { id: "sbDuckVal", text: `${s.duck_db} dB` });
+    dk.addEventListener("input", () => { dkv.textContent = `${dk.value} dB`; });
+    dk.addEventListener("change", () => { set("duck_db", Number(dk.value)); const n = nearest(DUCK, dk.value, 3); const i = n === null ? -1 : DUCK.findIndex(([, x]) => x === n); duck.value = String(Math.max(0, i)); duckOut.textContent = i < 0 ? `Custom (${dk.value} dB)` : DUCK[i][0]; });
+    const cf = h("input", { type: "number", class: "input", min: "0", max: "3", step: "0.05", value: String(s.crossfade_s), id: "sbCrossfade", "aria-label": "Transition length in seconds" });
+    cf.addEventListener("change", () => {
+      const v = Math.max(0, Math.min(3, Number(cf.value) || 0)); cf.value = String(v);
+      edit(() => { s.crossfade_s = v; model.crossfade(S.sl, v); return true; }, false); drawTimeline();
+      const n = nearest(XFADE, v, 0.05); trans.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(n !== null && Number(b.dataset.v) === n)));
+    });
+    const gl = h("textarea", { class: "input", rows: "4", id: "sbGlossary", placeholder: "One per line, e.g.\nMewlith\nMulith => Mewlith", "aria-label": "Caption spellings, one per line" }); gl.value = s.glossary || "";
+    let gm = false; gl.addEventListener("focus", () => { gm = false; });
+    gl.addEventListener("input", () => { if (!gm) { mark(); gm = true; } s.glossary = gl.value; touch(); renderWordList(); });
+    const ai = h("select", { class: "input", id: "sbAiLabel", "aria-label": "When the AI label shows", disabled: !aiOn },
+      ...[["start", "For the first seconds"], ["always", "All the time"], ["none", "Not on screen (file only)"]].map(([v, t]) => h("option", { value: v, text: t, selected: s.ai_label === v })));
+    ai.addEventListener("change", () => { set("ai_label", ai.value); const on = ai.value !== "none"; const t = q("#sbAiToggle"); if (t) t.checked = on; if (on) S.aiPrev = ai.value; });
+    const more = h("details", { class: "ed-more", id: "edMore" }, h("summary", {}, h("span", { text: "More options" }), ico("chev_down")),
+      h("div", { class: "ed-moreb" },
+        field("Music dip under voice", "Exact amount, 0 to 30 dB (Soft 6, Medium 12, Strong 18).", h("div", { class: "ed-row ed-nowrap" }, dk, dkv)),
+        field("Transition length", "Seconds, 0 to 3. Applies to every join.", h("div", { class: "ed-row ed-nowrap" }, cf, h("button", { type: "button", class: "btn sm", id: "sbApplyXfade", onclick: () => { edit(() => model.crossfade(S.sl, s.crossfade_s) ?? true, false); drawTimeline(); toast?.(s.crossfade_s ? `Every join is now a ${s.crossfade_s} s dissolve` : "Every join is now a cut"); } }, "Apply to all"))),
+        field("Loudness", "The standard setting is −14 LUFS, the level YouTube, TikTok and Instagram use."),
+        field("AI label on screen", "", ai),
+        field("Caption spellings", "One per line. “Mulith => Mewlith” fixes a word the captions get wrong. Also editable in Words and names.", gl),
+        field("Keep new words in", "", h("select", { class: "input", id: "sbScope", "aria-label": "Keep new words in" }, h("option", { value: "user", text: "My list (all my videos)" }), h("option", { value: "project", text: "This video only" }))),
+        field("Test voice", "The voice used by the play buttons.", h("select", { class: "input", id: "sbTestVoice", "aria-label": "Test voice" })),
+        h("div", { id: "sbWordFiles" })));
+    const tv = more.querySelector("#sbTestVoice");
     for (const [code, e] of Object.entries(S.voices?.locales || {})) for (const v of e.voices || []) tv.append(h("option", { value: `${code}|${v}`, text: `${e.name} · ${v}` }));
     tv.value = [...tv.options].find((o) => o.value.startsWith(`${lang0()}|`))?.value || [...tv.options].find((o) => o.value.startsWith("en-GB|"))?.value || tv.value;
+    d.replaceChildren(
+      h("div", { class: "ed-dhead" }, h("b", { text: "Settings" }), h("span", { class: "ed-dsave", id: "edDSave", role: "status", "aria-live": "polite" }), h("span", { class: "ed-gap" }),
+        h("button", { type: "button", class: "icon-btn sm", id: "edDrawerX", "aria-label": "Close settings", onclick: closeDrawer }, ico("x"))),
+      h("div", { class: "ed-dbody" },
+        card("sound", "volume", "Sound", "Music and volume.",
+          field("Background music", "", mu),
+          field("Music volume under voice", "How quiet the music gets while someone speaks.", h("div", { class: "ed-sliderrow" }, duck, duckOut),
+            h("div", { class: "ed-ticks", "aria-hidden": "true" }, h("span", { text: "Soft" }), h("span", { text: "Medium" }), h("span", { text: "Strong" }))),
+          field("Where will you post it?", "Sets the volume to match other videos there.", pl)),
+        card("captions", "list", "Captions", "Words on screen.", capT, capBody),
+        card("transitions", "link", "Transitions", "How one shot flows into the next.", trans, h("small", { class: "ed-fine", text: "Applies to every join. Change a single join in the clip panel." })),
+        card("words", "book", "Words and names", "Teach the voice a name, or fix a caption spelling.", h("div", { id: "sbWordsBox" })),
+        card("label", "badge", "AI label", "Be open that AI helped.", aiT),
+        more,
+        h("div", { class: "ed-resetrow" }, h("button", { type: "button", class: "btn ghost", id: "sbReset", onclick: resetSettings }, ico("refresh"), "Reset to defaults"),
+          h("small", { text: "Puts sound, captions, transitions and the label back. Your words and music stay." }))));
+    drawWords();
+    drawSave();
+    hydrateIcons(d);
+  }
+  async function resetSettings() {
+    if (!(await ask("Put sound, captions, transitions and the AI label back to their defaults? Your words and music choice stay.", "Reset", false))) return;
+    edit(() => { Object.assign(S.settings, ENV_DEFAULTS); model.crossfade(S.sl, ENV_DEFAULTS.crossfade_s); return true; }, true);
+    drawDrawer(); toast?.("Settings are back to their defaults");
+  }
+  // ---- words and names: pronunciations (how it sounds) and caption spellings (how it is written), one list
+  const parseGlossary = (t) => String(t || "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#")).map((l) => {
+    const p = l.split("=>"); return p.length > 1 ? { line: l, heard: p[0].trim(), right: p.slice(1).join("=>").trim() } : { line: l, heard: "", right: l };
+  });
+  function drawWords() {
+    const box = q("#sbWordsBox"); if (!box) return;
+    S.wordKind = S.wordKind || "voice";
+    const word = h("input", { class: "input", id: "sbWord", autocomplete: "off", maxlength: "60" });
+    const sayI = h("input", { class: "input", id: "sbSay", autocomplete: "off", maxlength: "100" });
     const audio = h("audio", { controls: true, preload: "none", class: "ed-audio", hidden: true });
-    const act = async (action, w, sv) => {
-      const [lang, voice] = (tv.value || "en-GB|").split("|");
-      try {
-        const r = await call("/pronunciations", { action, word: w, say: sv || "", scope: scope.value, project: S.proj, voice, lang });
-        if (r.file) { audio.src = media(r.file) + `&t=${Date.now()}`; audio.hidden = false; audio.play().catch(() => {}); }
-        say(String(r.message || "").replace(/\s*Test it with action=test\.?/, "")); loadWords();
-      } catch (e) { fail(e); }
+    const play = h("button", { type: "button", class: "btn", id: "sbWordPlay", onclick: () => (word.value.trim() ? act("test", word.value.trim(), sayI.value.trim()) : say("Type a word to hear it.", "warn")) }, ico("volume"), "Play");
+    const add = h("button", { type: "button", class: "btn primary", id: "sbWordAdd", onclick: () => addWord(word, sayI) }, ico("plus"), "Add");
+    const kind = choice("What is it for?", [["voice", "How it sounds"], ["caption", "How it’s spelled"]], S.wordKind, (v) => { S.wordKind = v; labels(); }, "ed-choice-2");
+    const labels = () => {
+      const v = S.wordKind === "voice";
+      word.placeholder = v ? "Word or name, e.g. Siobhan" : "What the captions get wrong (optional), e.g. Mulith"; word.setAttribute("aria-label", v ? "Word or name" : "What the captions get wrong");
+      sayI.placeholder = v ? "Says like, e.g. shi-VAWN" : "Write it as, e.g. Mewlith"; sayI.setAttribute("aria-label", v ? "Says like" : "Write it as");
+      play.hidden = !v;
     };
     S.wordAct = act;
-    box.replaceChildren(h("div", { class: "ed-form" }, word, sayI, h("div", { class: "ed-grid2" }, scope, tv),
-      h("div", { class: "ed-row" },
-        h("button", { type: "button", class: "btn sm primary", id: "sbWordAdd", onclick: () => (word.value.trim() && sayI.value.trim() ? act("add", word.value.trim(), sayI.value.trim()) : say("Type the word and how to say it.", "warn")) }, ico("plus"), "Add"),
-        h("button", { type: "button", class: "btn sm", onclick: () => (word.value.trim() ? act("test", word.value.trim(), sayI.value.trim()) : say("Type a word to hear it.", "warn")) }, ico("volume"), "Test"), audio)),
-      h("div", { class: "sb-words", id: "sbWords" }, h("p", { class: "muted", text: "Loading…" })), h("div", { id: "sbSuggest" }));
+    async function act(action, w, sv) {
+      const [lang, voice] = ((q("#sbTestVoice")?.value) || "en-GB|").split("|");
+      try {
+        const r = await call("/pronunciations", { action, word: w, say: sv || "", scope: q("#sbScope")?.value || "user", project: S.proj, voice, lang });
+        if (r.file) { audio.src = media(r.file) + `&t=${Date.now()}`; audio.hidden = false; audio.play().catch(() => {}); }
+        const msg = String(r.message || "").replace(/\s*Test it with action=test\.?/, "");
+        if (action === "test") { if (msg && !r.file) say(msg, "warn"); } else { toast?.(msg || "Saved"); word.value = ""; sayI.value = ""; loadWords(); }
+      } catch (e) { fail(e); }
+    }
+    box.replaceChildren(h("div", { class: "ed-form" }, kind, h("div", { class: "ed-grid2 ed-stack" }, word, sayI), h("div", { class: "ed-row" }, add, play, audio)),
+      h("div", { class: "ed-words", id: "sbWords", role: "list", "aria-label": "Words and names" }, h("p", { class: "muted", text: "Loading…" })), h("div", { id: "sbSuggest" }));
+    labels();
     loadWords();
   }
+  async function addWord(word, sayI) {
+    const w = word.value.trim(), sv = sayI.value.trim();
+    if (S.wordKind === "voice") { if (!w || !sv) { say("Type the word and how it sounds.", "warn"); return; } S.wordAct("add", w, sv); return; }
+    if (!sv) { say("Type how the captions should write it.", "warn"); return; }
+    if (/[\n\r]|=>/.test(w + sv) || sv.length > 100 || w.length > 100) { say("Keep it short, on one line, without “=>”.", "warn"); return; }
+    const line = w ? `${w} => ${sv}` : sv;
+    if (parseGlossary(S.settings.glossary).some((x) => x.line === line)) { toast?.("That spelling is already in the list"); return; }
+    edit(() => { S.settings.glossary = `${(S.settings.glossary || "").replace(/\s+$/, "")}${S.settings.glossary ? "\n" : ""}${line}`; return true; }, false);
+    word.value = ""; sayI.value = ""; syncGloss(); renderWordList();
+  }
+  function removeSpelling(line) {
+    edit(() => { const L = String(S.settings.glossary || "").split("\n"); const i = L.findIndex((x) => x.trim() === line); if (i < 0) return false; L.splice(i, 1); S.settings.glossary = L.join("\n"); return true; }, false);
+    syncGloss(); renderWordList();
+  }
+  const syncGloss = () => { const g = q("#sbGlossary"); if (g && g.value !== S.settings.glossary) g.value = S.settings.glossary || ""; };
   async function loadWords() {
     const list = q("#sbWords"); if (!list) return;
     try { S.words = await call(`/pronunciations?project=${encodeURIComponent(S.proj)}`); } catch (e) { list.replaceChildren(); fail(e); return; }
-    list.replaceChildren(h("table", { class: "sb-table" },
-      h("thead", {}, h("tr", {}, h("th", { text: "Word" }), h("th", { text: "Said as" }), h("th", { text: "Where" }), h("th", { text: "" }))),
-      h("tbody", {}, ...S.words.entries.map((e) => h("tr", {},
-        h("td", {}, h("span", { "data-copy": e.word, text: e.word })), h("td", {}, h("span", { "data-copy": e.say, text: e.say })), h("td", {}, h("span", { class: "pill", text: e.scope })),
-        h("td", { class: "sb-acts" },
-          h("button", { type: "button", class: "icon-btn sm", "aria-label": `Test ${e.word}`, title: "Test", onclick: () => S.wordAct("test", e.word, "") }, ico("volume")),
-          e.scope === "built-in" ? null : h("button", { type: "button", class: "icon-btn sm", "aria-label": `Remove ${e.word}`, title: "Remove", onclick: () => S.wordAct("remove", e.word, "") }, ico("trash"))))))),
-    h("p", { class: "muted small" }, "Your list: ", h("code", { "data-copy": "", text: S.words.user_file })));
-    const sg = q("#sbSuggest"); sg.replaceChildren();
+    renderWordList();
+    const wf = q("#sbWordFiles"); if (wf) wf.replaceChildren(h("small", { class: "muted", text: "Your word list is saved here:" }), h("code", { "data-copy": "", text: S.words.user_file }));
+    const sg = q("#sbSuggest"); if (!sg) return; sg.replaceChildren();
     if (S.words.suggestions?.length) {
-      sg.append(h("b", { class: "small", text: "Names in this script a voice may get wrong" }),
-        h("div", { class: "sb-sugg" }, ...S.words.suggestions.slice(0, 30).map((s) => h("button", { type: "button", class: "sb-chip", title: `${s.why}, ${s.count}×`,
-          onclick: () => { q("#sbWord").value = s.word; q("#sbSay").focus(); } }, ico("plus"), s.word))));
+      sg.append(h("small", { class: "ed-fl", text: "Names in this script a voice may get wrong" }),
+        h("div", { class: "sb-sugg" }, ...S.words.suggestions.slice(0, 12).map((x) => h("button", { type: "button", class: "sb-chip", title: `${x.why}, ${x.count}×`,
+          onclick: () => { S.wordKind = "voice"; drawWords(); q("#sbWord").value = x.word; q("#sbSay").focus(); } }, ico("plus"), x.word))));
     }
     hydrateIcons(q("#sbWordsBox"));
   }
+  function renderWordList() {
+    const list = q("#sbWords"); if (!list || !S.words) return;
+    const row = (left, right, pill, acts) => h("div", { class: "ed-word", role: "listitem" },
+      h("div", { class: "ed-wordtxt" }, h("span", { class: "ed-wl", "data-copy": left.copy, text: left.text }), h("span", { class: "ed-wr", "data-copy": right.copy, text: right.text })),
+      h("div", { class: "ed-wordacts" }, h("span", { class: "pill", text: pill }), ...acts));
+    const rows = S.words.entries.map((e) => row({ copy: e.word, text: e.word }, { copy: e.say, text: e.say }, e.scope === "built-in" ? "built in" : e.scope === "project" ? "this video" : "mine", [
+      h("button", { type: "button", class: "icon-btn sm", "aria-label": `Play ${e.word}`, title: "Play", onclick: () => S.wordAct("test", e.word, "") }, ico("volume")),
+      e.scope === "built-in" ? null : h("button", { type: "button", class: "icon-btn sm", "aria-label": `Remove ${e.word}`, title: "Remove", onclick: () => S.wordAct("remove", e.word, "") }, ico("trash"))]));
+    for (const g of parseGlossary(S.settings.glossary)) rows.push(row({ copy: g.heard || g.right, text: g.heard || g.right }, { copy: g.right, text: g.heard ? `written “${g.right}”` : "always written this way" }, "captions", [
+      h("button", { type: "button", class: "icon-btn sm", "aria-label": `Remove spelling ${g.right}`, title: "Remove", onclick: () => removeSpelling(g.line) }, ico("trash"))]));
+    list.replaceChildren(...(rows.length ? rows : [h("p", { class: "muted", text: "No words yet." })]));
+    hydrateIcons(list);
+  }
 
-  // ---------- export
+  // ---------- export: one button, one progress line
   function openExport() {
     closeDrawer(); stop();
     const p = q("#edExportP"); if (!p) return;
@@ -986,23 +1081,21 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   function closeExport() { const p = q("#edExportP"); if (p) p.hidden = true; if (q("#edScrim")) q("#edScrim").hidden = !(S.sheet && root.classList.contains("ed-narrow")) && (q("#edDrawer")?.hidden ?? true); }
   function drawExport() {
     const p = q("#edExportP"); if (!p) return;
-    const r = S.status?.render || {}; const running = r.state === "running";
-    const cap = h("input", { type: "checkbox", id: "edExpCap", checked: !!S.settings.captions, onchange: (e) => { edit(() => { S.settings.captions = e.target.checked; }, false); drawTimeline(); caption(); } });
+    const r = S.status?.render || {}; const running = r.state === "running" && r.project === S.proj;
+    const bits = [model.tc(model.total(S.sl)), S.sl.aspect || "16:9", `${S.sl.fps || 24} fps`, S.settings.captions ? "captions on" : "captions off"];
     p.replaceChildren(
       h("div", { class: "ed-dhead" }, h("b", { text: "Export video" }), h("span", { class: "ed-gap" }), h("button", { type: "button", class: "icon-btn sm", "aria-label": "Close export", onclick: closeExport }, ico("x"))),
       h("div", { class: "ed-dbody" },
-        h("dl", { class: "ed-facts" }, h("dt", { text: "File" }), h("dd", {}, h("code", { text: `exports/${S.view.name}_Storyboard_Final.mp4` })),
-          h("dt", { text: "Shape" }), h("dd", { text: `${S.sl.aspect || "16:9"} · ${S.sl.fps || 24} fps` }), h("dt", { text: "Length" }), h("dd", { text: model.tc(model.total(S.sl)) })),
-        h("label", { class: "ed-col" }, "Loudness for", platformSel("edExpPlatform")),
-        h("label", { class: "ed-col" }, "AI label", aiSel("edExpAi")),
-        h("label", { class: "ed-check" }, cap, " Captions"),
-        h("div", { class: "ed-row" },
-          h("button", { type: "button", class: "btn primary", id: "sbRender", disabled: running, onclick: startExport }, ico("download"), running ? "Exporting…" : "Export"),
-          h("button", { type: "button", class: "btn", id: "sbStop", disabled: !running, onclick: async () => { try { say((await call("/render/cancel", {})).message); } catch (e) { fail(e); } poll(); } }, ico("stop"), "Stop")),
-        h("progress", { id: "edExpBar", max: String(r.n || 8), value: String(r.project === S.proj ? r.i || 0 : 0), "aria-label": "Export progress", hidden: !(running && r.project === S.proj) }),
-        h("ol", { class: "sb-steps", id: "sbSteps" }),
+        h("div", { class: "ed-sumcard" }, h("b", { text: S.sl.title || S.view.name }), h("span", { class: "muted", id: "edExpSum", text: bits.join(" · ") }),
+          h("code", { class: "ed-fine", text: `exports/${S.view.name}_Storyboard_Final.mp4` })),
+        h("div", { class: "ed-row ed-nowrap" },
+          h("button", { type: "button", class: "btn primary ed-bigbtn", id: "sbRender", disabled: running, onclick: startExport }, ico("download"), running ? "Exporting…" : "Export"),
+          h("button", { type: "button", class: "btn", id: "sbStop", hidden: !running, onclick: async () => { try { say((await call("/render/cancel", {})).message); } catch (e) { fail(e); } poll(); } }, ico("stop"), "Stop")),
+        h("div", { class: "ed-prog", id: "edProg", hidden: !running }, h("span", { id: "edProgTxt" }), h("progress", { id: "edExpBar", max: String(r.n || 8), value: String(r.i || 0), "aria-label": "Export progress" })),
+        h("details", { class: "ed-more ed-steps", id: "edStepsBox", open: running }, h("summary", {}, h("span", { text: "What happens" }), ico("chev_down")), h("ol", { class: "sb-steps", id: "sbSteps" })),
         h("div", { id: "sbOut" }),
-        S.view.exports?.length ? h("details", { class: "ed-det" }, h("summary", { text: `Earlier exports (${S.view.exports.length})` }),
+        h("button", { type: "button", class: "ed-link ed-tosettings", onclick: () => openDrawer("sound") }, ico("settings"), "Change loudness, captions and more"),
+        S.view.exports?.length ? h("details", { class: "ed-more" }, h("summary", {}, h("span", { text: `Earlier exports (${S.view.exports.length})` }), ico("chev_down")),
           h("ul", { class: "ed-exports" }, ...S.view.exports.map((f) => h("li", {}, h("a", { href: media(f, true), download: "", text: f }))))) : null));
     drawSteps();
     hydrateIcons(p);
@@ -1018,7 +1111,11 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       const n = i + 1; const st = !mine ? "" : r.state === "done" ? "done" : (r.i || 0) > n ? "done" : r.step === k ? (r.state === "running" ? "now" : r.state) : "";
       return h("li", { class: `sb-step ${st}` }, h("span", { class: "sb-dot", "aria-hidden": "true" }), t, st === "now" ? h("small", { text: " — working…" }) : null);
     }));
-    const bar = q("#edExpBar"); if (bar) { bar.hidden = !(mine && r.state === "running"); bar.max = r.n || 8; bar.value = r.i || 0; }
+    const run = mine && r.state === "running";
+    const bar = q("#edExpBar"); if (bar) { bar.max = r.n || 8; bar.value = r.i || 0; }
+    const pr = q("#edProg"); if (pr) { pr.hidden = !run; q("#edProgTxt").textContent = run ? `Step ${r.i || 0} of ${r.n || 8}: ${STEP_LABEL[r.step] || r.step}` : ""; }
+    const stop_ = q("#sbStop"); if (stop_) stop_.hidden = !run;
+    const sb = q("#edStepsBox"); if (sb && run) sb.open = true;
     const out = q("#sbOut"); if (!out) return;
     out.replaceChildren();
     if (!mine) return;
@@ -1027,11 +1124,12 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     if (r.state === "cancelled") out.append(h("p", { class: "muted", text: "Stopped. Files already made are kept." }));
     if (r.state === "done" && r.output) {
       const abs = `${S.proj.replace(/[\\/]+$/, "")}/${r.output}`;
+      if (sb) sb.open = false;
       out.append(h("div", { class: "ed-result" },
         h("video", { src: media(r.output) + `&t=${Math.round(r.finished || 0)}`, controls: true, preload: "metadata", class: "ed-player", "aria-label": "Finished video" }),
         h("div", { class: "ed-row" },
-          h("a", { class: "btn sm primary", id: "edDownload", href: media(r.output, true), download: "" }, ico("download"), "Download"),
-          h("button", { type: "button", class: "btn sm", onclick: () => { const v = out.querySelector("video"); v.requestFullscreen?.().catch(() => {}); v.play().catch(() => {}); } }, ico("play"), "Watch")),
+          h("a", { class: "btn primary", id: "edDownload", href: media(r.output, true), download: "" }, ico("download"), "Download"),
+          h("button", { type: "button", class: "btn", onclick: () => { const v = out.querySelector("video"); v.requestFullscreen?.().catch(() => {}); v.play().catch(() => {}); } }, ico("play"), "Watch")),
         h("p", { class: "small" }, "Saved in the project: ", h("code", { "data-copy": "", text: abs }))));
     }
     hydrateIcons(out);
@@ -1075,7 +1173,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   }
   async function poll() {
     if (!root.isConnected) { clearInterval(S.timer); S.timer = 0; return; }
-    try { const r = await call("/job"); S.status = { ...(S.status || {}), ...r }; drawJob(); drawSteps(); if (q("#sbRender")) { const run = S.status.render?.state === "running"; q("#sbRender").disabled = run; q("#sbStop").disabled = !run; } } catch { /* next tick */ }
+    try { const r = await call("/job"); S.status = { ...(S.status || {}), ...r }; drawJob(); drawSteps(); if (q("#sbRender")) { const run = S.status.render?.state === "running" && S.status.render?.project === S.proj; q("#sbRender").disabled = run; q("#sbRender").lastChild.textContent = run ? "Exporting…" : "Export"; } } catch { /* next tick */ }
   }
 
   // ---------- keys, resize, leaving

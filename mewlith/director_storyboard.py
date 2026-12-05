@@ -48,7 +48,9 @@ MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".web
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
 DEFAULTS: dict[str, Any] = {"duck_db": 12.0, "crossfade_s": 0.3, "glossary": "", "captions": True, "music": "",
-                            "platform": "", "ai_label": "start"}
+                            "platform": "", "ai_label": "start",
+                            "caption_style": "classic", "caption_size": "medium"}
+CAPTION_SCALE = {"small": 0.8, "medium": 1.0, "large": 1.3}
 _SHOT = re.compile(r"^S[0-9]{2,3}-[0-9]{2,3}$")
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _RENDER: dict[str, Any] = {}
@@ -143,6 +145,8 @@ def _clean_settings(raw: dict[str, Any]) -> dict[str, Any]:
     if platform and platform not in director.platforms():
         raise HTTPException(422, f"Platform: one of {', '.join(director.platforms())}, or empty for -14 LUFS social.")
     s["platform"] = platform
+    s["caption_style"] = raw.get("caption_style") if raw.get("caption_style") in ("classic", "box") else "classic"
+    s["caption_size"] = raw.get("caption_size") if raw.get("caption_size") in CAPTION_SCALE else "medium"
     s["ai_label"] = raw.get("ai_label") if raw.get("ai_label") in ("none", "start", "always") else "start"
     return s
 
@@ -872,7 +876,8 @@ def _run_render(proj: Path) -> None:
                 notes.append("Captions were skipped: the caption engine is not set up on this computer yet.\n" + cap)
             else:
                 burnt = work / "captioned.mp4"
-                director.burn_captions(str(ln), str(srt), str(burnt), timeout=3600)
+                director.burn_captions(str(ln), str(srt), str(burnt), timeout=3600, style=s.get("caption_style") or "classic",
+                                         scale=CAPTION_SCALE.get(s.get("caption_size"), 1.0))
                 current = burnt
         step("label")
         out = proj / "exports" / f"{proj.name}_Storyboard_Final.mp4"

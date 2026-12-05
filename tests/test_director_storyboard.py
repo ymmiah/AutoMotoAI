@@ -297,3 +297,51 @@ def test_quickstart_refuses_bad_input(client):
     assert client.post(API + "/quickstart", json={"idea": "x"}).status_code == 422
     assert client.post(API + "/quickstart", json={"idea": "A good idea", "seconds": 999}).status_code == 422
     assert client.post(API + "/quickstart", json={"idea": "A good idea", "run": "rm -rf /"}).status_code == 422
+
+
+def test_easy_settings_are_stored_clean_and_old_files_still_load(client):
+    proj = _create(client, "Easy_Settings")
+    view = client.get(API + "/project", params={"project": str(proj)}).json()
+    assert view["settings"]["caption_style"] == "classic" and view["settings"]["caption_size"] == "medium"
+    body = {"project": str(proj), "shotlist": view["shotlist"], "sha": view["sha"],
+            "settings": {**view["settings"], "caption_style": "box", "caption_size": "large", "duck_db": 18, "crossfade_s": 0.8,
+                         "platform": "tiktok", "ai_label": "none"}}
+    saved = client.put(API + "/project", json=body).json()["settings"]
+    assert (saved["caption_style"], saved["caption_size"], saved["duck_db"], saved["crossfade_s"], saved["platform"], saved["ai_label"]) \
+        == ("box", "large", 18.0, 0.8, "tiktok", "none")
+    # unknown style/size values fall back to the defaults instead of being stored
+    assert sb._clean_settings({"caption_style": "rainbow; rm -rf", "caption_size": "huge"})["caption_style"] == "classic"
+    assert sb._clean_settings({"caption_size": "huge"})["caption_size"] == "medium"
+    # a sidecar written before these options existed loads with the defaults
+    side = proj / "script" / "storyboard.json"
+    data = json.loads(side.read_text(encoding="utf-8"))
+    for k in ("caption_style", "caption_size"):
+        data["settings"].pop(k, None)
+    side.write_text(json.dumps(data), encoding="utf-8")
+    old = client.get(API + "/project", params={"project": str(proj)}).json()["settings"]
+    assert old["caption_style"] == "classic" and old["caption_size"] == "medium" and old["duck_db"] == 18.0
+
+
+def test_burn_captions_passes_style_and_size(monkeypatch, tmp_path):
+    from mewlith import director
+    seen = {}
+    monkeypatch.setattr(director, "_need_ffmpeg", lambda: None)
+    monkeypatch.setattr(director, "path", lambda p, **k: Path(p))
+    monkeypatch.setattr(director, "_output", lambda out, *a: Path(out))
+    monkeypatch.setattr(director, "_carry_timeline", lambda *a: None)
+    monkeypatch.setattr(director, "_done", lambda code, text, what: text)
+    srt = tmp_path / "a.srt"
+    srt.write_text("1\n00:00:00,000 --> 00:00:01,000\nHi\n", encoding="utf-8")
+
+    def fake_run(script, args, timeout=None):
+        seen["args"] = args
+        return 0, "ok"
+
+    monkeypatch.setattr(director, "run", fake_run)
+    director.burn_captions("v.mp4", str(srt), str(tmp_path / "o.mp4"), style="box", scale=1.3)
+    a = seen["args"]
+    assert a[a.index("--style") + 1] == "box" and a[a.index("--scale") + 1] == "1.3"
+    director.burn_captions("v.mp4", str(srt), str(tmp_path / "o.mp4"), scale=9)
+    assert seen["args"][seen["args"].index("--scale") + 1] == "2.0"
+    with pytest.raises(director.DirectorError):
+        director.burn_captions("v.mp4", str(srt), str(tmp_path / "o.mp4"), style="neon")
