@@ -37,7 +37,9 @@ from mewlith import home, skills
 SKILL = "mewlith-director"
 DATA = skills.BUNDLED / SKILL / "data" / "engines.json"
 VOICES = skills.BUNDLED / SKILL / "data" / "voices.json"
-ENGINES = ("kokoro", "whisper", "canora", "piper", "parler")
+VISUALS = skills.BUNDLED / SKILL / "data" / "visual_models.json"
+ENGINES = ("kokoro", "whisper", "canora", "piper", "parler", "wan", "flux")
+VISUAL_ENGINES = ("wan", "flux")
 SIZES = ("tiny", "base", "small", "medium", "large-v3")
 _REV = re.compile(r"^[0-9a-f]{40}$")
 _HEX = re.compile(r"^[0-9a-f]{64}$")
@@ -45,9 +47,9 @@ _JOBS: dict[str, dict[str, Any]] = {}
 _LOCK = threading.Lock()
 _PY_CACHE: dict[str, dict[str, Any]] = {}
 KOKORO_PIP = '"kokoro>=0.9.4,<1"'
-WHISPER_PIP = '"faster-whisper>=1.1,<2"'
+WHISPER_PIP = '"faster-whisper>=1.1,<2" "av<19"'  # faster-whisper 1.2 passes an argument PyAV 19 removed
 PIPER_PIP = '"piper-tts>=1.3,<2"'
-PARLER_PIP = '"parler-tts==0.2.3"'
+PARLER_PIP = '"parler-tts==0.2.3" "protobuf>=7.36"'  # parler-tts pins an old protobuf; the tokenizer files need 7.x
 
 
 class EngineError(Exception):
@@ -61,6 +63,28 @@ def pins() -> dict[str, Any]:
 def voices() -> dict[str, Any]:
     """The voice catalogue: languages and accents -> pinned stock voices (Kokoro, Canora, Piper, Indic Parler)."""
     return json.loads(VOICES.read_text(encoding="utf-8"))
+
+
+def visual_models() -> dict[str, Any]:
+    """Pinned stills (FLUX.1-schnell) and image-to-video (Wan2.2 TI2V-5B) models, with the hardware tiers."""
+    return json.loads(VISUALS.read_text(encoding="utf-8"))
+
+
+def visual_quants(engine: str) -> tuple[str, ...]:
+    return tuple(visual_models()[engine]["quants"])
+
+
+def _visual_parts(engine: str, quant: str) -> list[dict[str, Any]]:
+    m = visual_models()[engine]
+    if quant not in m["quants"]:
+        raise EngineError(f"size for {engine} must be one of {', '.join(m['quants'])} (the GGUF quantisation; "
+                          "director_visuals shows the pick for this computer)")
+    parts = []
+    for x in (m["base"], m["quants"][quant]):
+        pt = _part(x["repo"], x["revision"], models_root() / x["id"], x["files"])
+        pt["gated"] = bool(x.get("gated"))
+        parts.append(pt)
+    return parts
 
 
 def models_root() -> Path:
@@ -263,7 +287,13 @@ def _voice_parts(engine: str, want: list[str]) -> list[dict[str, Any]]:
 
 def plan_download(engine: str, size: str = "", voices: list[str] | None = None) -> dict[str, Any]:
     want = [str(x).split(":", 1)[-1].split("#", 1)[0] for x in (voices or [])]
-    if engine in ("canora", "piper", "parler"):
+    if engine in VISUAL_ENGINES:
+        if not size:
+            from mewlith import director_visuals
+
+            size = director_visuals.pick()["quants"].get(engine) or visual_quants(engine)[0]
+        parts = _visual_parts(engine, size)
+    elif engine in ("canora", "piper", "parler"):
         parts = _voice_parts(engine, want)
     else:
         entry, root, files = _entry(engine, size)
@@ -281,7 +311,8 @@ def plan_download(engine: str, size: str = "", voices: list[str] | None = None) 
     return {"engine": engine, "size": size, "parts": parts, "root": first["root"], "repo": first["repo"],
             "revision": first["revision"], "files": first["files"],
             "missing": {k: v for pt in parts for k, v in pt["missing"].items()},
-            "bytes": sum(pt["bytes"] for pt in parts), "gated": engine == "parler"}
+            "bytes": sum(pt["bytes"] for pt in parts), "gated": engine == "parler",
+            "gated_missing": [pt for pt in parts if pt.get("gated") and pt["missing"]]}
 
 
 def offline_message() -> str:
@@ -300,15 +331,24 @@ def download(engine: str, size: str = "", voices: list[str] | None = None) -> di
     from mewlith import local_llm
 
     plan = plan_download(engine, size, voices)
-    job = f"{engine}:{size}" if engine == "whisper" else engine
+    job = f"{engine}:{plan['size'] or size}" if engine in ("whisper", *VISUAL_ENGINES) else engine
     if not plan["missing"]:
         return {"job": job, "state": "done", "percent": 100, "message": "already downloaded and the right size"}
+    gated_note = ""
+    if plan["gated_missing"]:
+        gated_note = (f"{visual_models()[engine]['name']} is free (Apache-2.0), but Hugging Face asks each person to sign in and "
+                      "accept its terms once, so Mewlith does not fetch that part for you. Follow these steps with your own "
+                      "account:\n\n" + manual_steps(engine, plan["size"], voices, only_gated=True))
+        plan["parts"] = [pt for pt in plan["parts"] if not pt.get("gated")]
+        plan["bytes"] = sum(pt["bytes"] for pt in plan["parts"])
+        if not plan["bytes"]:
+            raise EngineError(gated_note)
     if plan["gated"]:
         raise EngineError("Indic Parler-TTS is free (Apache-2.0) but Hugging Face asks each person to sign in and accept its terms "
                           "once, so Mewlith does not fetch it for you. Follow these steps with your own account:\n\n"
                           + manual_steps(engine, size, voices))
     if local_llm.offline():
-        raise EngineError(offline_message() + "\n\n" + manual_steps(engine, size, voices))
+        raise EngineError(offline_message() + "\n\n" + manual_steps(engine, plan["size"], voices))
     with _LOCK:
         cur = _JOBS.get(job)
         if cur and cur.get("state") == "downloading":
@@ -331,7 +371,8 @@ def download(engine: str, size: str = "", voices: list[str] | None = None) -> di
             _JOBS[job].update(state="error", error=str(exc)[:300])
 
     threading.Thread(target=run, daemon=True, name=f"director-pull-{job}").start()
-    return {k: v for k, v in _JOBS[job].items() if k != "cancel"}
+    out = {k: v for k, v in _JOBS[job].items() if k != "cancel"}
+    return {**out, "message": gated_note} if gated_note else out
 
 
 def jobs() -> list[dict[str, Any]]:
@@ -390,9 +431,14 @@ def _sum_line(rel: str, m: dict[str, Any]) -> str:
     return f"{m['sha256']}  {rel}" if "sha256" in m else f"git blob {m['git_sha1']}  {rel}"
 
 
-def manual_steps(engine: str, size: str = "", voices: list[str] | None = None) -> str:
+def manual_steps(engine: str, size: str = "", voices: list[str] | None = None, *, only_gated: bool = False) -> str:
     """Copyable download commands with the pinned checksums, for a computer with offline mode on (or no app download)."""
     plan = plan_download(engine, size, voices)
+    size = plan["size"] or size
+    if only_gated:
+        plan["parts"] = [pt for pt in plan["parts"] if pt.get("gated")]
+        plan["missing"] = {k: v for pt in plan["parts"] for k, v in pt["missing"].items()}
+        plan["bytes"] = sum(pt["bytes"] for pt in plan["parts"])
     lines = [f"### Copy the {engine}{' ' + size if size else ''} files in by hand ({_mb(plan['bytes'])} still missing)", "",
              "Put each file in the folder shown (keep the sub-folders), then check its checksum matches. "
              "Download on any computer and copy the folder across if this one stays offline.", ""]
@@ -407,9 +453,10 @@ def manual_steps(engine: str, size: str = "", voices: list[str] | None = None) -
         root = pt["root"]
         sh.append(f'mkdir -p "{root.as_posix()}"')
         ps.append(f'New-Item -ItemType Directory -Force "{root}" | Out-Null')
-        if plan["gated"] and pt["repo"] == plan["repo"]:
+        if pt.get("gated") or (plan["gated"] and pt["repo"] == plan["repo"]):
             names = " ".join(pt["missing"])
-            lines += ["**Indic Parler-TTS is gated:** sign in to Hugging Face and accept the terms once at "
+            label = "Indic Parler-TTS" if engine == "parler" else visual_models()[engine]["name"]
+            lines += [f"**{label} is gated:** sign in to Hugging Face and accept the terms once at "
                       f"https://huggingface.co/{pt['repo']} (free; Apache-2.0). Then, on the computer that will download "
                       "(your own token stays with you: Mewlith never sees it):", "",
                       "```bash", 'python -m pip install -U "huggingface_hub[cli]"', "hf auth login", "```", ""]

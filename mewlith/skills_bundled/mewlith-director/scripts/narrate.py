@@ -474,7 +474,7 @@ def main() -> int:
         die("--models-dir is required")
     if not 0.5 <= a.speed <= 2.0:
         die("speed: 0.5 to 2.0")
-    models = Path(a.models_dir)
+    models = Path(a.models_dir).resolve()  # absolute: Piper runs in its own temp folder
     bible = json.loads(Path(a.style_bible).read_text(encoding="utf-8")) if a.style_bible else None
 
     jobs: list[dict] = []  # one output file each: {"target", "shot", "lines"}

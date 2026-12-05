@@ -133,6 +133,24 @@ def director_models_download(ctx: ToolContext, engine: str, size: str = "", voic
     return _call(director.models_download, engine, size, voices)
 
 
+def director_visuals(ctx: ToolContext, shotlist: str = "") -> str:
+    return _call(director.visuals, shotlist)
+
+
+def director_make_visuals(ctx: ToolContext, shotlist: str, stage: str = "all", shots: list | None = None,
+                          method: str = "auto", max_frames: int = 0, draft: bool = False) -> str:
+    return _call(director.make_visuals, shotlist, stage, shots, method, max_frames, draft)
+
+
+def director_regenerate_clip(ctx: ToolContext, shotlist: str, shot: str, part: str = "clip", seed: int | None = None,
+                             prompt: str = "", method: str = "auto", use_version: int = 0) -> str:
+    return _call(director.regenerate_clip, shotlist, shot, part, seed, prompt, method, use_version)
+
+
+def director_visuals_cancel(ctx: ToolContext) -> str:
+    return _call(director.visuals_cancel)
+
+
 def director_voice_options(ctx: ToolContext, lang: str = "", text: str = "", shotlist: str = "", shot: str = "") -> str:
     return _call(director.voice_options, lang, text, shotlist, shot)
 
@@ -171,7 +189,7 @@ _LOOK = {"type": "string", "enum": ["all", *director.LOOKS]}
 _HOW = ("Follow load_skill('mewlith-director') (sections: stages, safety, qc ...). Call director_status first: "
         "it says whether ffmpeg/numpy are installed; if not, tell the person the one install line and keep going "
         "with what works. Order: director_init_project, write script/shotlist.json + style_bible.json, "
-        "director_validate_shotlist until VALID, director_assemble, director_colour_match / director_make_luts, "
+        "director_validate_shotlist until VALID, director_visuals (with the shotlist) then director_make_visuals (pictures and clips into gen/video; director_regenerate_clip for one shot), director_assemble (clips_dir gen/video), director_colour_match / director_make_luts, "
         "director_mix_audio, director_loudnorm (pass platform), director_burn_captions (any script; pass lang), "
         "director_brand_mark (only the person's own mark; nothing is added unless configured), director_ai_label, "
         "director_qc. Use director_presets for platform aspect and loudness and director_tts_voices for which voice "
@@ -231,6 +249,10 @@ STUDIO = StudioSpec(
         "director_models_download": "Downloading a pinned voice or caption model",
         "director_voice_options": "Checking voice options for the language",
         "director_voices": "Listing voices and accents",
+        "director_visuals": "Checking pictures and motion",
+        "director_make_visuals": "Making pictures and clips",
+        "director_regenerate_clip": "Regenerating a clip",
+        "director_visuals_cancel": "Stopping the clip job",
         "director_narrate": "Recording the narration",
         "director_transcribe": "Writing captions from the speech",
     },
@@ -359,11 +381,34 @@ STUDIO = StudioSpec(
              "each file must match its SHA-256 or it is discarded. engine=kokoro (Kokoro-82M + stock voices, default one "
              "per language), canora / piper (give voices, e.g. [\"zofia\"], [\"ro_RO-mihai-medium\"]; director_voices "
              "lists them), parler (Indic Parler-TTS for Bangla/Hindi: gated, so this returns copyable sign-in steps), "
-             "whisper (size tiny|base|small|medium|large-v3; default = the pick for this computer). Runs in the "
+             "whisper (size tiny|base|small|medium|large-v3; default = the pick for this computer), wan (Wan2.2 TI2V-5B image-to-video, size Q4_K_M|Q8_0) or flux (FLUX.1-schnell stills, size Q4_K_S|Q8_0; its base files are gated, so they come as copyable sign-in steps); default size = the pick for this computer. Runs in the "
              "background; check with director_engines. Uses the network; asks first.",
-             obj({"engine": {"type": "string", "enum": ["kokoro", "whisper", "canora", "piper", "parler"]},
-                  "size": {"type": "string", "enum": ["tiny", "base", "small", "medium", "large-v3"]},
+             obj({"engine": {"type": "string", "enum": ["kokoro", "whisper", "canora", "piper", "parler", "wan", "flux"]},
+                  "size": {"type": "string", "enum": ["tiny", "base", "small", "medium", "large-v3", "Q4_K_M", "Q4_K_S", "Q8_0"]},
                   "voices": ARR}, ["engine"]), "risky", director_models_download),
+        Tool("director_visuals", "Pictures and motion on this computer: the hardware tier (cpu / gpu8 / gpu12 / gpu24 "
+             "from the NVIDIA GPU), the pinned models (FLUX.1-schnell stills, Wan2.2 TI2V-5B image-to-video, both "
+             "Apache-2.0) and what is downloaded, the running job's progress, and - with shotlist - the method each "
+             "shot gets (image-to-video, Ken Burns, or picture needed: copy-ready prompts) and why. Reads only.",
+             obj({"shotlist": S}), "safe", director_visuals),
+        Tool("director_make_visuals", "Make pictures and clips locally for a shot list, in the background: stage=stills "
+             "(gen/images/<shot>.png with FLUX.1-schnell on an NVIDIA GPU), clips (gen/video/<shot>.mp4: Wan2.2 "
+             "image-to-video on the GPU, else Ken Burns/parallax from the picture; any computer), or all. Shots already "
+             "done are skipped. method=kenburns forces the fast fallback. Each take gets a <shot>.json sidecar (model, "
+             "seed, prompt, timing) for credits. Shots with no picture get copy-ready prompts (free and paid). "
+             "draft=true makes smaller, faster clips (832x480). Progress: director_visuals. Creates files.",
+             obj({"shotlist": S, "stage": {"type": "string", "enum": ["stills", "clips", "all"]}, "shots": ARR,
+                  "method": {"type": "string", "enum": ["auto", "i2v", "kenburns"]}, "max_frames": INT,
+                  "draft": {"type": "boolean"}}, ["shotlist"]),
+             "risky", director_make_visuals),
+        Tool("director_regenerate_clip", "Regenerate ONE shot: a new take of its clip (part=clip), its picture (still) "
+             "or both, with a new seed (or the seed you give) and optionally a new prompt or method; the previous take "
+             "is kept in versions/. use_version=N puts take N back. Runs in the background. Creates files.",
+             obj({"shotlist": S, "shot": S, "part": {"type": "string", "enum": ["clip", "still", "both"]}, "seed": INT,
+                  "prompt": S, "method": {"type": "string", "enum": ["auto", "i2v", "kenburns"]}, "use_version": INT},
+                 ["shotlist", "shot"]), "risky", director_regenerate_clip),
+        Tool("director_visuals_cancel", "Stop the running picture/clip job (finished takes are kept).", obj({}), "safe",
+             director_visuals_cancel),
         Tool("director_voices", "The accent picker: every language and accent (British, American, Bangla, Hindi, Arabic "
              "MSA plus Gulf, Egyptian, Levantine, Maghrebi and Iraqi, French FR/CA, German, Polish, Romanian, Ukrainian, "
              "Spanish Spain/Latin America and more), each with its stock voices as engine:voice ids, the licence, and an "
