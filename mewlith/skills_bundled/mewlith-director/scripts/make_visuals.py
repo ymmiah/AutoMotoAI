@@ -9,7 +9,12 @@ Stages (each skips shots that are already done, unless --regenerate):
   all     stills, then clips
 
 Hardware tiers (--tier auto picks from the GPU): cpu (Ken Burns, pictures from you or the copy-ready prompts),
-gpu8 (6-11 GB: Q4 GGUF models, 2 s clips slowed/held to fill the shot), gpu12 and gpu24 (Q8, 5 s clips).
+gpu8 (6-11 GB: Q4 GGUF models at 832x480), gpu12 and gpu24 (Q8 at 1280x704). Every clip is made as long as its shot:
+up to 121 frames (5 s) per segment, and longer shots are chained segment by segment from the last frame. Clips are
+never slowed down (that is what made motion look frozen); a clip that still comes up short holds its last frame.
+Motion check: every image-to-video take is scored (motion_check.py: subject motion with the camera move taken out).
+Below --motion-min (default 8) it is made again with a stronger motion prompt and a new seed, up to --motion-retries
+times (default 2); the best take is kept and marked low_motion in its sidecar when none passes.
 Regenerate one clip: --shots S01-02 --regenerate [--seed N] [--prompt "..."] [--method kenburns|i2v]. The
 previous take is kept in gen/video/versions/ (and gen/images/versions/); --use-version N puts an old take back.
 
@@ -38,7 +43,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _common import ASPECTS, all_shots, die, load_json, run  # noqa: E402
+import _registry as R  # noqa: E402
 from _engines import ENGINE_FAILED, NO_ENGINE, NOT_COVERED, check_files, offline_env  # noqa: E402
+import motion_check  # noqa: E402
 
 CATALOGUE = Path(__file__).resolve().parent.parent / "data" / "visual_models.json"
 IMG_EXT = (".png", ".jpg", ".jpeg", ".webp")
@@ -86,6 +93,10 @@ def packages_missing() -> list[str]:
 
 
 def model_problems(cat: dict, models: Path, key: str, quant: str) -> list[str]:
+    try:
+        R.check(key)  # licence gate (data/engine_registry.json): a refused engine is never "ready"
+    except R.LicenceRefused as exc:
+        return [f"licence gate: {exc}"]
     m = cat[key]
     bad = check_files(models / m["base"]["id"], m["base"]["files"])
     q = m["quants"][quant]
@@ -135,9 +146,19 @@ def still_prompt(shot: dict, style: str) -> str:
     return ", ".join(x for x in [shot.get("image_prompt") or shot["action"], style] if x)
 
 
-def video_prompt(shot: dict) -> str:
+MOTION_WORDS = "natural continuous movement, the subject moves clearly and visibly from the first frame to the last"
+MOTION_BOOST = ("strong clearly visible motion throughout, the subject keeps moving: walking, stepping, turning, "
+                "hair and fur moving in the wind, nothing stays still")
+
+
+def video_prompt(shot: dict, boost: int = 0) -> str:
+    """Subject action first (what moves, and how), then the camera move, then the general motion words.
+    boost 1+ (a retry after a low motion score) adds a stronger motion instruction."""
     cam = shot.get("camera", {}).get("movement", "static")
-    return ", ".join(x for x in [shot.get("video_prompt", ""), MOVE_WORDS.get(cam, ""), shot["action"]] if x)
+    parts = [shot.get("video_prompt", ""), shot["action"], MOVE_WORDS.get(cam, ""), MOTION_WORDS]
+    if boost:
+        parts.insert(0, MOTION_BOOST)
+    return ", ".join(x for x in parts if x)
 
 
 def style_of(proj: Path) -> str:
@@ -252,8 +273,8 @@ class Wan:
     (all on the GPU when it has room, else model offload). Prompt embeddings are moved to the GPU before the
     call (the transformer casts the time embedding to the text embedding's device)."""
 
-    def __init__(self, cat: dict, models: Path, tier: dict, free_gb: float) -> None:
-        self.cat, self.models, self.t, self.free_gb = cat["wan"], models, tier["i2v"], free_gb
+    def __init__(self, cat: dict, models: Path, tier: dict, free_gb: float, seg_override: int = 0) -> None:
+        self.cat, self.models, self.t, self.free_gb, self.seg_override = cat["wan"], models, tier["i2v"], free_gb, seg_override
 
     def make(self, jobs: list[dict]) -> None:
         import torch
@@ -277,7 +298,7 @@ class Wan:
             return torch.cat([h, h.new_zeros(1, 512 - n, h.size(2))], 1)
 
         neg = enc(self.cat["negative_prompt"])
-        embeds = [enc(j["prompt"]) for j in jobs]
+        embeds = [[enc(p) for p in j["prompts"]] for j in jobs]
         del te
         enc_s = round(time.time() - t0, 1)
         vae_dtype = torch.bfloat16 if self.t["vae"] == "bfloat16" else torch.float32
@@ -294,29 +315,97 @@ class Wan:
             pipe.enable_model_cpu_offload()
         if hasattr(pipe.vae, "enable_tiling"):
             pipe.vae.enable_tiling()
-        for n, (j, pe) in enumerate(zip(jobs, embeds), 1):
-            t1, steps_at = time.time(), []
-
-            def cb(_p, i, _t, kw, j=j, steps_at=steps_at):
-                steps_at.append(time.time())
-                progress(j["shot_id"], "clip-step", i + 1, j["steps"])
-                return kw
-
+        seg_cap = int(self.seg_override or self.t.get("segment_frames") or self.cat.get("segment_frames", 121))
+        if not self.seg_override and self.free_gb and self.free_gb < float(self.t.get("long_segment_free_gb", 5.5)):
+            # little free video memory (other programs hold it): a long segment would spill into system memory and run
+            # 40x slower (measured: 686 s per step at 105 frames with 3.3 GB free). Shorter segments, chained.
+            seg_cap = min(seg_cap, 49)
+            log(f"Only {self.free_gb} GB of video memory is free: making clips in chained segments of at most {seg_cap} frames")
+        for n, (j, pes) in enumerate(zip(jobs, embeds), 1):
             progress(j["shot_id"], "clip", n, len(jobs))
-            if hasattr(torch.cuda, "reset_peak_memory_stats"):
-                torch.cuda.reset_peak_memory_stats()
-            w, h = j["width"], j["height"]
-            frames = pipe(image=load_image(j["image"]).resize((w, h)), prompt_embeds=pe.to("cuda", torch.bfloat16),
-                          negative_prompt_embeds=neg.to("cuda", torch.bfloat16), height=h, width=w, num_frames=j["frames"],
-                          num_inference_steps=j["steps"], guidance_scale=self.cat["guidance_scale"],
-                          generator=torch.Generator("cpu").manual_seed(j["seed"]), callback_on_step_end=cb).frames[0]
-            export_to_video(frames, j["raw"], fps=self.cat["fps"])
+            tries, best = [], None
+            for attempt in range(1 + max(0, int(j.get("retries", 0)))):
+                t1, steps_at = time.time(), []
+                if hasattr(torch.cuda, "reset_peak_memory_stats"):
+                    torch.cuda.reset_peak_memory_stats()
+                w, h = j["width"], j["height"]
+                seed = j["seed"] + 7919 * attempt
+                pe = pes[min(attempt, len(pes) - 1)]
+                image = load_image(j["image"]).resize((w, h))
+                frames: list = []
+                segs = split_frames(j["frames"], seg_cap)
+                for k, nf in enumerate(segs):
+                    def cb(_p, i, _t, kw, j=j, steps_at=steps_at, k=k):
+                        steps_at.append(time.time())
+                        progress(j["shot_id"], "clip-step", k * j["steps"] + i + 1, j["steps"] * len(segs))
+                        return kw
+                    out = pipe(image=image, prompt_embeds=pe.to("cuda", torch.bfloat16),
+                               negative_prompt_embeds=neg.to("cuda", torch.bfloat16), height=h, width=w, num_frames=nf,
+                               num_inference_steps=j["steps"], guidance_scale=self.cat["guidance_scale"],
+                               generator=torch.Generator("cpu").manual_seed(seed + k), callback_on_step_end=cb).frames[0]
+                    frames += list(out if not frames else out[1:])  # the next segment starts on this one's last frame
+                    image = _to_pil(out[-1])  # numpy frames have .resize() too, so test the type, not the attribute
+                raw = Path(j["raw"]).with_name(f"{j['shot_id']}.try{attempt}.mp4")
+                export_to_video(frames, str(raw), fps=self.cat["fps"])
+                try:
+                    ms = motion_check.score(str(raw))
+                except (RuntimeError, OSError) as exc:
+                    ms = {"score": None, "error": str(exc)[:200]}
+                rec = {"attempt": attempt + 1, "seed": seed, "motion_score": ms.get("score"), "frames": len(frames),
+                       "segments": len(segs), "seconds": round(time.time() - t1, 1), "boosted": attempt > 0,
+                       "s_per_step": round((steps_at[-1] - steps_at[0]) / (len(steps_at) - 1), 2) if len(steps_at) > 2 else None,
+                       "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2) if hasattr(torch.cuda, "max_memory_allocated") else None,
+                       "raw": str(raw)}
+                tries.append(rec)
+                log(f"MOTION {j['shot_id']} try {attempt + 1}: score {rec['motion_score']} (need {j['motion_min']})")
+                if best is None or (rec["motion_score"] or 0) > (best["motion_score"] or 0):
+                    best = rec
+                if rec["motion_score"] is None or rec["motion_score"] >= j["motion_min"]:
+                    break
+            for r in tries:
+                if r is not best:
+                    Path(r["raw"]).unlink(missing_ok=True)
+            shutil.move(best["raw"], j["raw"])
             j["result"] = {"method": "i2v", "model": f"{self.cat['name']} {self.t['quant']} GGUF", "placement": placement,
-                           "seed": j["seed"], "prompt": j["prompt"], "frames": j["frames"], "size": f"{w}x{h}", "steps": j["steps"],
-                           "seconds": round(time.time() - t1, 1), "text_encoder_s": enc_s,
-                           "s_per_step": round((steps_at[-1] - steps_at[0]) / (len(steps_at) - 1), 2) if len(steps_at) > 2 else None,
-                           "peak_vram_gb": round(torch.cuda.max_memory_allocated() / 2**30, 2) if hasattr(torch.cuda, "max_memory_allocated") else None,
+                           "seed": best["seed"], "prompt": j["prompts"][min(best["attempt"] - 1, len(j["prompts"]) - 1)],
+                           "frames": best["frames"], "segments": best["segments"], "size": f"{j['width']}x{j['height']}",
+                           "steps": j["steps"], "seconds": round(sum(r["seconds"] for r in tries), 1), "text_encoder_s": enc_s,
+                           "s_per_step": best["s_per_step"], "peak_vram_gb": best["peak_vram_gb"],
+                           "motion_score": best["motion_score"], "motion_min": j["motion_min"],
+                           "low_motion": best["motion_score"] is not None and best["motion_score"] < j["motion_min"],
+                           "motion_tries": [{k: r[k] for k in ("attempt", "seed", "motion_score", "boosted", "seconds")} for r in tries],
                            "credit": self.cat["credit"], "licence": self.cat["licence"], "ai_generated": True}
+
+
+def _to_pil(frame):
+    if not hasattr(frame, "dtype"):  # already a PIL image (numpy arrays have .resize() too, so test for dtype)
+        return frame
+    from PIL import Image
+    import numpy as np
+    arr = np.asarray(frame)
+    if arr.dtype != np.uint8:
+        arr = (np.clip(arr, 0, 1) * 255).astype("uint8")
+    return Image.fromarray(arr)
+
+
+def split_frames(total: int, cap: int) -> list[int]:
+    """Segments (each 4n+1 frames, at most cap) that chain to `total` frames: each later segment repeats the previous
+    one's last frame as its first, so the sum is total + (segments - 1)."""
+    cap = max(5, ((int(cap) - 1) // 4) * 4 + 1)
+    if total <= cap:
+        return [total]
+    segs, left = [], total
+    while left > 0:
+        if not segs:
+            nf = min(cap, left)
+            left -= nf
+        else:
+            nf = min(cap, left + 1)
+            nf = max(5, 4 * -(-(nf - 1) // 4) + 1)
+            nf = min(nf, cap)
+            left -= nf - 1
+        segs.append(nf)
+    return segs
 
 
 # -- ffmpeg motion ----------------------------------------------------------------------------------
@@ -348,10 +437,11 @@ def kenburns(still: Path, out: Path, move: str, w: int, h: int, fps: int, frames
          "-c:v", "libx264", "-preset", "medium", "-crf", "16", "-r", str(fps), out])
 
 
-def fit_clip(raw: Path, out: Path, fps: int, frames: int, src_fps: int, src_frames: int) -> float:
-    """Fill the shot: slow the clip down (up to 2x, frame-blended), then hold the last frame. Returns the slow-down."""
+def fit_clip(raw: Path, out: Path, fps: int, frames: int, src_fps: int, src_frames: int, allow_slow: bool = False) -> float:
+    """Fill the shot at normal speed (a clip that is short holds its last frame). Slowing down (up to 2x,
+    frame-blended) only with allow_slow: it smears motion until a walking animal looks frozen. Returns the slow-down."""
     want, have = frames / fps, src_frames / src_fps
-    factor = min(2.0, max(1.0, want / have))
+    factor = min(2.0, max(1.0, want / have)) if allow_slow else 1.0
     vf = f"setpts={factor:.4f}*PTS"
     vf += f",minterpolate=fps={fps}:mi_mode=blend" if factor > 1.05 else f",fps={fps}"
     vf += f",tpad=stop_mode=clone:stop_duration={want + 1:.3f},trim=end_frame={frames},setpts=PTS-STARTPTS,format=yuv420p"
@@ -372,8 +462,9 @@ def parse_size(text: str) -> tuple[int, int]:
 
 
 def wan_frames(duration_s: float, cap: int) -> int:
-    """Frames for the shot, rounded UP to Wan's 4n+1 and capped (a shorter clip is slowed/held to fill the shot)."""
-    want = max(5, round(duration_s * 24))
+    """Frames for the whole shot at 24 fps, rounded UP to Wan's 4n+1. cap only limits a user's --max-frames; long
+    shots are made in chained segments (split_frames), not cut short or slowed down."""
+    want = max(5, round(duration_s * 24) + 1)
     n = 4 * -(-(want - 1) // 4) + 1
     return n if n <= cap else ((int(cap) - 1) // 4) * 4 + 1
 
@@ -403,7 +494,11 @@ def main() -> int:
     ap.add_argument("--regenerate", action="store_true")
     ap.add_argument("--seed", type=int)
     ap.add_argument("--prompt", default="")
-    ap.add_argument("--max-frames", type=int, default=0)
+    ap.add_argument("--max-frames", type=int, default=0, help="limit the frames of a clip (default: the whole shot)")
+    ap.add_argument("--segment-frames", type=int, default=0, help="frames per generated segment (default: 121, or 49 when little video memory is free)")
+    ap.add_argument("--motion-min", type=float, default=motion_check.THRESHOLD, help="motion score a take must reach")
+    ap.add_argument("--motion-retries", type=int, default=2, help="new takes (stronger motion prompt, new seed) when below")
+    ap.add_argument("--allow-slow", action="store_true", help="old behaviour: slow a short clip down (up to 2x) to fill the shot")
     ap.add_argument("--steps", type=int, default=0)
     ap.add_argument("--size", default="", help="clip size WxH for faster drafts, e.g. 832x480 (multiples of 32)")
     ap.add_argument("--use-version", type=int, default=0)
@@ -521,17 +616,21 @@ def do_clips(rows, known, proj, cat, models, t, sl, hw, a) -> int:
         out = clip_path(proj, r["shot_id"])
         out.parent.mkdir(parents=True, exist_ok=True)
         version = archive(out) if out.is_file() else 0
-        sw, shh = a.size_wh or cat["wan"]["sizes"].get(sl.get("aspect"), cat["wan"]["sizes"]["16:9" if W >= H else "9:16"])
-        cap = a.max_frames or t["i2v"]["max_frames"]
+        sizes = t["i2v"].get("size") or cat["wan"]["sizes"]
+        sw, shh = a.size_wh or sizes.get(sl.get("aspect"), sizes["16:9" if W >= H else "9:16"])
+        cap = a.max_frames or 100000  # the whole shot, in chained segments
         raw = proj / "gen" / "work" / f"{r['shot_id']}.wan.mp4"
         raw.parent.mkdir(parents=True, exist_ok=True)
         jobs.append({"shot_id": r["shot_id"], "image": str(proj / r["still"]), "raw": str(raw), "out": out,
-                     "prompt": a.prompt or video_prompt(sh), "seed": take_seed(sh, version, a.seed), "width": sw, "height": shh,
-                     "frames": wan_frames(float(sh["duration_s"]), min(cap, cat["wan"]["max_frames"])),
+                     "prompts": [a.prompt] + ([a.prompt + ", " + MOTION_BOOST] if a.motion_retries > 0 else []) if a.prompt
+                     else [video_prompt(sh)] + ([video_prompt(sh, boost=1)] if a.motion_retries > 0 else []),
+                     "seed": take_seed(sh, version, a.seed), "width": sw, "height": shh,
+                     "frames": wan_frames(float(sh["duration_s"]), cap), "retries": a.motion_retries,
+                     "motion_min": float(sh.get("motion_min") or a.motion_min),
                      "steps": a.steps or t["i2v"]["steps"], "duration_s": float(sh["duration_s"])})
     if jobs:
         try:
-            Wan(cat, models, t, float(hw.get("free_gb") or 0)).make(jobs)
+            Wan(cat, models, t, float(hw.get("free_gb") or 0), a.segment_frames).make(jobs)
         except Exception as exc:  # noqa: BLE001 - fall back to Ken Burns for the shots not done
             log(f"ERROR: image-to-video failed: {type(exc).__name__}: {str(exc)[:300]}. Making Ken Burns motion for the remaining shots instead.")
             code = max(code, ENGINE_FAILED)
@@ -540,11 +639,14 @@ def do_clips(rows, known, proj, cat, models, t, sl, hw, a) -> int:
                 kb.append(next(r for r in i2v if r["shot_id"] == j["shot_id"]))
                 continue
             frames = round(j["duration_s"] * fps)
-            slow = fit_clip(Path(j["raw"]), j["out"], fps, frames, cat["wan"]["fps"], j["frames"])
-            write_side(j["out"], {**j["result"], "slowed": slow, "shot_frames": frames, "fps": fps, "still": j["image"]})
+            got = int(j["result"]["frames"])
+            slow = fit_clip(Path(j["raw"]), j["out"], fps, frames, cat["wan"]["fps"], got, a.allow_slow)
+            held = round(max(0.0, frames / fps - got * slow / cat["wan"]["fps"]), 2)
+            write_side(j["out"], {**j["result"], "slowed": slow, "held_s": held, "shot_frames": frames, "fps": fps, "still": j["image"]})
             Path(j["raw"]).unlink(missing_ok=True)
             log(f"OK clip {j['shot_id']} -> {j['out'].relative_to(proj)} (image-to-video, seed {j['seed']}, {j['result']['seconds']}s"
-                + (f", slowed x{slow}" if slow > 1 else "") + ")")
+                + (f", slowed x{slow}" if slow > 1 else "") + f", motion {j['result']['motion_score']}"
+                + (" LOW MOTION" if j["result"]["low_motion"] else "") + ")")
     for r in kb:
         sh = known[r["shot_id"]]
         out = clip_path(proj, r["shot_id"])

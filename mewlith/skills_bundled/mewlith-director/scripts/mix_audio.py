@@ -2,7 +2,9 @@
 """Build the full audio mix from the timeline: VO/dialogue + music (auto-ducked) + SFX.
 
 File naming in --audio-dir (anything missing is reported, not fatal):
-  <shot_id>_vo.wav            dialogue / voice-over for that shot (placed at shot start + --vo-offset)
+  <shot_id>_vo.wav            dialogue / voice-over for that shot, placed at shot start + --vo-offset, or after the
+                              incoming transition when that is longer (start + transition + 0.05 s), so a line never
+                              plays under a crossfade into the shot before it
   <shot_id>_sfx1.wav, _sfx2…  one file per entry of the shot's "sfx" list, placed at start + at_s
 Music: --music file.wav (looped/trimmed to the runtime, faded in/out, ducked under speech).
 
@@ -52,6 +54,11 @@ def speech_spans(path: Path, offset: float, floor_db: float = -40.0, min_gap: fl
     if t < dur - 0.02:
         spans.append((t, dur))
     return [(max(0.0, a + offset), b + offset) for a, b in spans if b - a > 0.05]
+
+
+def vo_lead(incoming_s: float, vo_offset: float = 0.15) -> float:
+    """Where a shot's voice starts, after the shot starts: past the incoming transition (Storyboard uses the same rule)."""
+    return round(max(vo_offset, incoming_s + 0.05 if incoming_s > 0 else 0.0), 3)
 
 
 def merge(spans: list[tuple[float, float]], hold: float) -> list[tuple[float, float]]:
@@ -124,10 +131,13 @@ def main() -> int:
     if a.shotlist and a.timeline:
         sl, tl = load_json(Path(a.shotlist)), load_json(Path(a.timeline))
         start = {t["shot_id"]: t["start"] for t in tl}
+        # the incoming transition of each shot (the previous shot's transition_out, as actually cut)
+        incoming = {t["shot_id"]: float((tl[i - 1].get("transition_out") or {}).get("duration_s") or 0) if i else 0.0
+                    for i, t in enumerate(tl)}
         total = tl[-1]["end"]
         shots = all_shots(sl)
     else:
-        start, shots, total = {}, [], 0.0
+        start, shots, total, incoming = {}, [], 0.0, {}
     if a.narration:
         need("ffprobe")
         nd = duration_of(Path(a.narration))
@@ -139,7 +149,8 @@ def main() -> int:
         sid = sh["shot_id"]
         if sh.get("vo") or sh.get("dialogue"):
             f = adir / f"{sid}_vo.wav"
-            (vo.append((f, start[sid] + a.vo_offset)) if f.exists() else missing.append(str(f)))
+            lead = vo_lead(incoming.get(sid, 0.0), a.vo_offset)
+            (vo.append((f, start[sid] + lead)) if f.exists() else missing.append(str(f)))
         for n, fx in enumerate(sh.get("sfx", []), start=1):
             f = adir / f"{sid}_sfx{n}.wav"
             (sfx.append((f, start[sid] + fx["at_s"], fx.get("gain_db", 0.0))) if f.exists() else missing.append(str(f)))

@@ -14,11 +14,20 @@ import json
 import os
 import re
 import shutil
+import sys
 from pathlib import Path
 
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
+
+import _registry as R  # noqa: E402 - stdlib-only engine registry and licence gate (same folder)
+
 DATA = Path(__file__).resolve().parent.parent / "data"
-ENGINES = ("kokoro", "canora", "piper", "parler")
-_ID = re.compile(r"^(?:(kokoro|canora|piper|parler):)?([A-Za-z][A-Za-z0-9_.-]{1,40})(?:#(\d{1,3}))?$")
+# Voice engines Director can speak with: the engine registry's active INCLUDE voice engines
+# (MEWLITH_ENGINE_REGISTRY=legacy: the built-in list). Both are kokoro, canora, piper, parler today.
+ENGINES = R.tts_engines()
+_ID = re.compile(r"^(?:(" + "|".join(map(re.escape, ENGINES)) + r"):)?([A-Za-z][A-Za-z0-9_.-]{1,40})(?:#(\d{1,3}))?$")
 
 
 class VoiceError(ValueError):

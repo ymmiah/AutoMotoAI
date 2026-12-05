@@ -123,6 +123,8 @@ def main() -> int:
     ap.add_argument("--lang", default="", help="language code (bn, ur, ar, fa, he, hi, th, zh-Hans, zh-Hant, ja, ko, ...); resolves Urdu vs Arabic and CJK Han")
     ap.add_argument("--font-family", help="force this family; stops (exit 4) if it does not cover the characters used")
     ap.add_argument("--size", type=int, default=0, help="font size px at output resolution (default: 5%% of the short edge)")
+    ap.add_argument("--scale", type=float, default=1.0, help="multiply the default font size (0.6 to 2.0), used when --size is not given")
+    ap.add_argument("--style", choices=("classic", "box"), default="classic", help="classic = white with a dark outline; box = white on a dark box")
     ap.add_argument("--grab", type=float, help="also write <out>.grab.png of the rendered frame at this time")
     ap.add_argument("--check-only", action="store_true", help="only check fonts + libass, do not render")
     ap.add_argument("--rewrap", action="store_true", help="ignore the line breaks in the captions file and wrap every cue")
@@ -161,7 +163,8 @@ def main() -> int:
 
     vs = [s for s in ffprobe_json(Path(a.video))["streams"] if s["codec_type"] == "video"][0]
     W, H = int(vs["width"]), int(vs["height"])
-    size = a.size or max(28, round(min(W, H) * 0.05))
+    sc = max(0.6, min(2.0, a.scale))
+    size = a.size or max(round(28 * sc), round(min(W, H) * 0.05 * sc))
     portrait = H > W
     width = pl["cpl"]
     margin_v = round(H * 400 / 1920) if portrait else round(H * 0.07)
@@ -181,11 +184,14 @@ def main() -> int:
 
     def cue_text(tx: str) -> str:
         return esc(layout_cue(tx, width, nospace, a.rewrap))
+    box = a.style == "box"
+    border = f"3,{max(4, size // 5)},0" if box else f"1,{max(2, size // 18)},1"
+    outline_col = "&HB0000000" if box else "&H00000000"
     ass = tmp / "captions.ass"
     head = (f"[Script Info]\nScriptType: v4.00+\nPlayResX: {W}\nPlayResY: {H}\nWrapStyle: 2\nScaledBorderAndShadow: yes\n\n"
             "[V4+ Styles]\nFormat: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, "
             "Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding\n"
-            f"Style: Default,{font},{size},&H00FFFFFF,&H00FFFFFF,&H00000000,&H80000000,1,0,0,0,100,100,0,0,1,{max(2, size // 18)},1,2,"
+            f"Style: Default,{font},{size},&H00FFFFFF,&H00FFFFFF,{outline_col},&H80000000,1,0,0,0,100,100,0,0,{border},2,"
             f"{margin_lr},{margin_lr},{margin_v},1\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     ass.write_text(head + "".join(f"Dialogue: 0,{ass_t(t0)},{ass_t(t1)},Default,,0,0,0,,{cue_text(tx)}\n"
                                   for t0, t1, tx in cues), encoding="utf-8")

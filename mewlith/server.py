@@ -304,6 +304,8 @@ from mewlith import invoice_processing
 app.include_router(invoice_processing.router)  # Phase 2 invoice extraction, validation and approval
 from mewlith import spreadsheet_release
 app.include_router(spreadsheet_release.router)  # V8 private recovery, verification and readiness
+from mewlith import director_storyboard
+app.include_router(director_storyboard.router)  # Director PR 3: storyboard screen (local desktop only)
 
 
 # -- request guard: Host / Origin checks, rate limits, security headers ------------------
@@ -329,7 +331,9 @@ EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/
              "/api/research/studio/portable/create", "/api/research/studio/portable/inspect",
              "/api/research/studio/portable/stage", "/api/research/studio/portable/download",
              "/api/spreadsheets/import", "/api/spreadsheets/export", "/api/spreadsheets/calculate", "/api/spreadsheets/invoice/export", "/api/spreadsheets/commercial/export", "/api/spreadsheets/finance/export", "/api/spreadsheets/ai/review", "/api/spreadsheets/release/create", "/api/spreadsheets/release/restore", "/api/documents/recovery/save", "/api/documents/recovery/load",
-             "/api/documents/quality/audit")
+             "/api/documents/quality/audit", "/api/director/storyboard/render", "/api/director/storyboard/preview",
+             "/api/director/storyboard/visuals", "/api/director/storyboard/regenerate",
+             "/api/director/storyboard/quickstart")
 _HITS: dict[tuple[str, str], deque] = {}
 _HITS_LOCK = threading.Lock()
 

@@ -23,6 +23,7 @@ Safety, in one place:
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -461,7 +462,8 @@ def loudnorm(src: str, dst: str, preset: str = "social", timeout: int | None = N
 
 
 def burn_captions(video: str, captions: str, out: str, lang: str = "", font_family: str = "",
-                  grab: float = -1, timeout: int | None = None, rewrap: bool = False) -> str:
+                  grab: float = -1, timeout: int | None = None, rewrap: bool = False,
+                  scale: float = 1.0, style: str = "classic") -> str:
     """Burn captions; the line breaks written in the .srt/.vtt are kept when they fit (rewrap=True wraps every cue)."""
     _need_ffmpeg()
     v = path(video, must_exist=True, outside=True, kind="video")
@@ -480,6 +482,9 @@ def burn_captions(video: str, captions: str, out: str, lang: str = "", font_fami
         args += ["--grab", str(float(grab))]
     if rewrap:
         args.append("--rewrap")
+    if style not in ("classic", "box"):
+        raise DirectorError("style: classic or box")
+    args += ["--style", style, "--scale", str(max(0.6, min(2.0, float(scale or 1.0))))]
     code, text = run("burn_captions.py", args, timeout=timeout)
     if code == 4:
         raise DirectorError("No installed font covers these characters, so nothing was burnt in (no tofu boxes). "
@@ -487,6 +492,61 @@ def burn_captions(video: str, captions: str, out: str, lang: str = "", font_fami
     text = _done(code, text, "captions")
     _carry_timeline(v, d)
     return text
+
+
+def burn_text(video: str, spec: str, out: str, timeout: int | None = None) -> str:
+    """Burn text and titles (a JSON list of items: text, start, end, pos, size, color, style) into a video."""
+    _need_ffmpeg()
+    v = path(video, must_exist=True, outside=True, kind="video")
+    sp = path(spec, must_exist=True, outside=True, kind="text list")
+    if sp.suffix.lower() != ".json" or sp.stat().st_size > 512 * 1024:
+        raise DirectorError("the text list must be a .json file up to 512 KB")
+    d = _output(out, v, sp)
+    code, text = run("burn_text.py", [str(v), str(sp), str(d)], timeout=timeout)
+    if code == 4:
+        raise DirectorError("No installed font covers the characters in your text, so nothing was burnt in (no tofu "
+                            "boxes). Install the free Noto font named below and try again.\n" + text[-1500:])
+    text = _done(code, text, "text and titles")
+    _carry_timeline(v, d)
+    return text
+
+
+def sync_check(timeline: str, shotlist: str, audio_dir: str, srt: str = "", out: str = "",
+               timeout: int | None = None) -> dict[str, Any]:
+    """The sync gate: voice lines inside their own shots, no overlaps, captions within 120 ms of the voice."""
+    _need_ffmpeg()
+    tl = path(timeline, must_exist=True, outside=True, kind="timeline")
+    sl = path(shotlist, must_exist=True, outside=True, kind="shot list")
+    ad = path(audio_dir, must_exist=True, outside=True, kind="folder")
+    args = ["--timeline", str(tl), "--shotlist", str(sl), "--audio-dir", str(ad)]
+    if srt:
+        args += ["--srt", str(path(srt, must_exist=True, outside=True, kind="captions"))]
+    if out:
+        o = path(out, outside=True, kind="report")
+        if o.suffix.lower() != ".json":
+            raise DirectorError("the sync report must be a .json file")
+        args += ["--out", str(o)]
+    code, text = run("sync_check.py", args, timeout=timeout)
+    if code not in (0, 3):
+        raise DirectorError(f"the sync check failed to run (exit {code}):\n{text[-1500:]}")
+    try:
+        return json.loads(text[text.index("{"):])
+    except ValueError as exc:
+        raise DirectorError("the sync check gave no report:\n" + text[-800:]) from exc
+
+
+def motion_check(clip: str, threshold: float | None = None, timeout: int | None = 300) -> dict[str, Any]:
+    """Motion score of a clip with the camera move taken out (motion_check.py): low_motion when below threshold."""
+    _need_ffmpeg()
+    c = path(clip, must_exist=True, outside=True, kind="clip")
+    args = [str(c), "--json"] + (["--threshold", str(float(threshold))] if threshold is not None else [])
+    code, text = run("motion_check.py", args, timeout=timeout)
+    if code not in (0, 3):
+        raise DirectorError(f"the motion check failed (exit {code}):\n{text[-800:]}")
+    try:
+        return json.loads(text[text.index("{"):])
+    except ValueError as exc:
+        raise DirectorError("the motion check gave no score:\n" + text[-800:]) from exc
 
 
 def brand_mark(src: str, dst: str, text: str = "", corner: str = "", logo: str = "", config: str = "",
@@ -653,8 +713,11 @@ def consent_register(project: str, speaker: str, relationship: str, statement_au
 
 
 def consent_log_output(project: str, speaker: str, output: str, engine: str, watermarked: bool) -> str:
-    if engine not in ("chatterbox", "openvoice"):
-        raise DirectorError("engine must be chatterbox or openvoice")
+    from mewlith import director_engines
+
+    allowed = director_engines.registry().clone_engines()
+    if engine not in allowed:
+        raise DirectorError("engine must be " + " or ".join(allowed) + " (cloning engines allowed by the licence registry)")
     o = path(output, must_exist=True, outside=True, kind="cloned clip")
     extra = ["--speaker", _speaker(speaker), "--output", str(o), "--engine", engine,
              "--watermarked", "yes" if watermarked else "no"]
@@ -861,7 +924,7 @@ def pronounce(action: str, word: str = "", say: str = "", ipa: str = "", shotlis
 
 def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str = "auto", model: str = "",
                compare: str = "", shotlist: str = "", timeout: int | None = None, align_script: str = "",
-               hand_cues: bool = False, glossary: str = "") -> str:
+               hand_cues: bool = False, glossary: str = "", speech_spans: str = "") -> str:
     """Speech -> timed .srt/.vtt (+ words JSON) with faster-whisper; optional check against the script.
     align_script: captions in the script's own words (exact spelling), timed by the speech; hand_cues: one caption
     per script line, ' / ' = line break. glossary: brand words (one per line, 'heard => Right' fix-ups)."""
@@ -896,6 +959,11 @@ def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str 
         raise DirectorError("hand_cues needs align_script (the script with one caption per line)")
     if glossary:
         args += ["--glossary", str(path(glossary, must_exist=True, outside=True, kind="glossary"))]
+    if speech_spans:
+        sp = path(speech_spans, must_exist=True, outside=True, kind="speech spans")
+        if sp.suffix.lower() != ".json" or sp.stat().st_size > 256 * 1024:
+            raise DirectorError("speech_spans must be a .json file up to 256 KB")
+        args += ["--speech-spans", str(sp)]
     code, out = _engine_run("transcribe.py", args, timeout)
     if code in (0, SCRIPT_MISMATCH):
         return (out + (f"\nPicked Whisper {size} for this computer ({rec['why']})." if not model else "")

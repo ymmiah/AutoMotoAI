@@ -38,8 +38,37 @@ SKILL = "mewlith-director"
 DATA = skills.BUNDLED / SKILL / "data" / "engines.json"
 VOICES = skills.BUNDLED / SKILL / "data" / "voices.json"
 VISUALS = skills.BUNDLED / SKILL / "data" / "visual_models.json"
-ENGINES = ("kokoro", "whisper", "canora", "piper", "parler", "wan", "flux")
-VISUAL_ENGINES = ("wan", "flux")
+REGISTRY = skills.BUNDLED / SKILL / "scripts" / "_registry.py"
+LEGACY_ENGINES = ("kokoro", "whisper", "canora", "piper", "parler", "wan", "flux")
+LEGACY_VISUAL_ENGINES = ("wan", "flux")
+_REG: list[Any] = []
+
+
+def registry() -> Any:
+    """The skill's stdlib-only engine registry and licence gate (``scripts/_registry.py``), loaded once by path."""
+    if not _REG:
+        import importlib.util
+
+        spec = importlib.util.spec_from_file_location("mewlith_director_registry", REGISTRY)
+        mod = importlib.util.module_from_spec(spec)  # type: ignore[arg-type]
+        spec.loader.exec_module(mod)  # type: ignore[union-attr]
+        _REG.append(mod)
+    return _REG[0]
+
+
+def _active() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Downloadable engines and the visual ones: from the engine registry (active entries), legacy order first;
+    MEWLITH_ENGINE_REGISTRY=legacy keeps the built-in lists. Both are the same seven engines today."""
+    r = registry()
+    if r.mode() == "legacy":
+        return LEGACY_ENGINES, LEGACY_VISUAL_ENGINES
+    act = r.engines()
+    order = tuple(e for e in LEGACY_ENGINES if e in act) + tuple(e for e in act if e not in LEGACY_ENGINES)
+    vis = tuple(e for e in order if r.entry(e)["kind"] in ("image", "video"))
+    return order, tuple(e for e in LEGACY_VISUAL_ENGINES if e in vis) + tuple(e for e in vis if e not in LEGACY_VISUAL_ENGINES)
+
+
+ENGINES, VISUAL_ENGINES = _active()
 SIZES = ("tiny", "base", "small", "medium", "large-v3")
 _REV = re.compile(r"^[0-9a-f]{40}$")
 _HEX = re.compile(r"^[0-9a-f]{64}$")
@@ -173,6 +202,20 @@ def recommend(hw: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 # -- what is on disk ----------------------------------------------------------------------------
+def gate(engine: str) -> dict[str, Any]:
+    """The licence gate for a download or a run: EXCLUDE, unknown, not-wired and unaccepted COND engines are refused."""
+    r = registry()
+    try:
+        return r.check(engine)
+    except r.LicenceRefused as exc:
+        raise EngineError(f"licence gate: {exc}") from None
+
+
+def licence_table() -> str:
+    """Every engine Director knows, with its licence verdict (from data/engine_registry.json)."""
+    return registry().table_md()
+
+
 def _entry(engine: str, size: str = "") -> tuple[dict[str, Any], Path, dict[str, Any]]:
     p = pins()
     if engine == "kokoro":
@@ -286,6 +329,7 @@ def _voice_parts(engine: str, want: list[str]) -> list[dict[str, Any]]:
 
 
 def plan_download(engine: str, size: str = "", voices: list[str] | None = None) -> dict[str, Any]:
+    gate(engine)
     want = [str(x).split(":", 1)[-1].split("#", 1)[0] for x in (voices or [])]
     if engine in VISUAL_ENGINES:
         if not size:
@@ -503,7 +547,11 @@ def status_markdown() -> str:
            "(`director_voices` lists them all; `director_voice_options` checks a script).",
            f"- Captions: {p['whisper']['languages']}.", "",
            "Downloads are pinned: exact revision and SHA-256 per file from huggingface.co; a file that does not match is discarded. "
-           "After that everything runs offline."]
+           "After that everything runs offline.",
+           "Licence gate: every engine is checked against the engine registry before it runs or downloads "
+           "(INCLUDE runs; COND only after you accept its conditions; EXCLUDE is refused). "
+           + ("Registry: " + ", ".join(f"{e} {registry().entry(e)['verdict']}" for e in ENGINES) + "."
+              if registry().mode() == "registry" else "Built-in engine list in use (MEWLITH_ENGINE_REGISTRY=legacy).")]
     jl = jobs()
     if jl:
         out += ["", "Downloads: " + "; ".join(f"{j['job']} {j['state']} {j.get('percent', 0)}%" + (f" ({j['error']})" if j.get("error") else "") for j in jl)]

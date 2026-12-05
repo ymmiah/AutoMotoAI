@@ -147,6 +147,7 @@ t presets_show_tiktok $P/presets.py show tiktok
 t loudnorm_platform_broadcast_eu $P/loudnorm_2pass.py audio/S01-01_vo.wav ln_eu.wav --platform broadcast_eu
 tx loudnorm_unknown_platform_refused 2 $P/loudnorm_2pass.py audio/S01-01_vo.wav ln_x.wav --platform nowhere
 t tts_voices_hindi $P/tts_voices.py hi
+t engine_registry_valid $P/_registry.py
 python3 $HERE/tts_voices.py ur 2>&1 | grep -qi "no commercially usable open voice" && ok "tts_voices_ur_says_no_open_voice" || bad "tts_voices_ur_says_no_open_voice"
 t providers_doc_in_sync $P/providers_md.py --check
 t prompt_pack_video $P/prompt_pack.py "$SL" --style-bible "$SB" --shot S01-01 --kind video
