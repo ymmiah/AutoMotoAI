@@ -14,13 +14,14 @@ For a language or accent with no licensed local voice (Egyptian, Levantine, Magh
 Canadian French, Urdu ...) nothing is faked: the line is not voiced and the script prints the copy-ready
 text plus options, free first. No voice cloning here: only stock voices.
 
-Text is used exactly as written (religious or quoted text must be supplied verbatim by the person).
+Text is used exactly as written (religious or quoted text must be supplied verbatim by the person), except that words in the pronunciation list are rewritten for the voice; captions keep the original spelling.
 
 Usage:
   narrate.py --models-dir <dir> --shotlist script/shotlist.json --audio-dir audio [--style-bible sb.json] [--shot S01-01 ...]
   narrate.py --models-dir <dir> --text-file vo.txt | --text "..." --lang en-GB --out audio/narration.wav [--voice piper:en_GB-alba-medium]
   narrate.py --voices [--lang ar]      the accent picker: every language/accent, its voices and status
   options:   [--speed 1.0] [--device auto|cpu|cuda] [--gap 0.25] [--credits CREDITS.md] [--check] [--verify]
+             [--pronounce FILE]   extra pronunciations (JSON); also auto-loads script/pronunciations.json
 --check prints what would be voiced (and by which engine and voice), without loading any engine.
 Exit codes: 0 done, 2 bad input, 5 some lines have no local voice (options printed),
             6 engine or model files missing (install steps printed), 8 an engine failed while speaking.
@@ -40,6 +41,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 import _voices as V  # noqa: E402
+from _pronounce import apply as pronounce, lexicon as load_lexicon  # noqa: E402
 from _engines import ENGINE_FAILED, NO_ENGINE, NOT_COVERED, check_files, die, offline_env, pins, sha256, to_floats, write_wav  # noqa: E402
 
 FOLDER = "kokoro-82m"
@@ -465,6 +467,7 @@ def main() -> int:
     ap.add_argument("--device", choices=["auto", "cpu", "cuda"], default="auto")
     ap.add_argument("--gap", type=float, default=0.25, help="silence between lines of one shot (s)")
     ap.add_argument("--credits"); ap.add_argument("--check", action="store_true"); ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--pronounce", default="", help="JSON pronunciation file (overrides the bundled lexicon; script/pronunciations.json in the project is also loaded when --shotlist is used)")
     ap.add_argument("--voices", action="store_true", help="list languages, accents and voices (the accent picker)")
     a = ap.parse_args()
     if a.voices:
@@ -476,6 +479,10 @@ def main() -> int:
         die("speed: 0.5 to 2.0")
     models = Path(a.models_dir).resolve()  # absolute: Piper runs in its own temp folder
     bible = json.loads(Path(a.style_bible).read_text(encoding="utf-8")) if a.style_bible else None
+    try:
+        lex = load_lexicon(a.shotlist, a.pronounce or None)
+    except (OSError, ValueError) as exc:
+        die(f"pronunciation file: {exc}")
 
     jobs: list[dict] = []  # one output file each: {"target", "shot", "lines"}
     if a.text_file or a.text:
@@ -530,7 +537,8 @@ def main() -> int:
                 engines[e] = ENGINE_CLASSES[e](models, a.device, a.verify)
             eng = engines[e]
             try:
-                samples = eng.say(r["name"], r["speaker"], ln["text"], a.speed)
+                spoken = pronounce(ln["text"], lex, engine=e)
+                samples = eng.say(r["name"], r["speaker"], spoken, a.speed)
             except SystemExit:
                 raise
             except Exception as exc:  # noqa: BLE001 - reported with its own exit code

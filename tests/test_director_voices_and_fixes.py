@@ -406,7 +406,8 @@ def test_captions_fall_back_to_the_cpu_and_use_the_glossary(tmp_path, whisper_mo
     assert "Running on the CPU instead" in r.stdout and "nvidia-cublas-cu12" in r.stdout
     calls = [json.loads(l) for l in log.read_text().splitlines()]
     assert [c["device"] for c in calls] == ["cuda", "cpu"] and calls[1]["compute_type"] == "int8"
-    assert calls[0]["initial_prompt"] == "Glossary: Mewlith." and "Mewlith" in calls[0]["hotwords"]
+    # User glossary plus the built-in product words (Mewlith, mewlith.com, AutoMoto, Mew).
+    assert "Glossary: Mewlith" in calls[0]["initial_prompt"] and "Mewlith" in calls[0]["hotwords"]
     srt = (tmp_path / "caps" / "ad.srt").read_text(encoding="utf-8")
     assert "Meet Mewlith,\nyour own studio." in srt and "It runs offline." in srt
     rec = json.loads((tmp_path / "caps" / "ad.words.json").read_text(encoding="utf-8"))

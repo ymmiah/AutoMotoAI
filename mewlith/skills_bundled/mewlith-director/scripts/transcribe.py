@@ -16,7 +16,8 @@ timing, words it missed are timed from their neighbours. With --hand-cues every 
 script is one caption and " / " inside a line is the line break you want on screen.
 
 --glossary <file> (one term per line, or "heard => Right" fix-ups; # comments) primes Whisper with your
-brand words (initial prompt + hotwords) and corrects near-misses afterwards.
+brand words (initial prompt + hotwords) and corrects near-misses afterwards. The pronunciation lexicon
+(bundled names plus script/pronunciations.json) is always merged in, so Mewlith stays Mewlith.
 
 On Windows the NVIDIA DLLs that pip installs (nvidia-cublas-cu12, nvidia-cudnn-cu12) are found
 automatically; if the GPU still fails (cuBLAS/cuDNN missing), captions run again on the CPU.
@@ -43,6 +44,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import _scripts  # noqa: E402
 from _engines import ENGINE_FAILED, NO_ENGINE, SCRIPT_MISMATCH, check_files, die, offline_env, pins  # noqa: E402
+from _pronounce import glossary_text, lexicon as load_lexicon  # noqa: E402
 
 SIZES = ("tiny", "base", "small", "medium", "large-v3")
 END = re.compile(r"[.!?\u0964\u06d4\u3002\uff01\uff1f\u061f]$")  # . ! ? । ۔ 。 ！ ？ ؟
@@ -148,11 +150,11 @@ def _key(token: str) -> str:
     return "".join(c for c in t if unicodedata.category(c)[0] in "LMN")
 
 
-def read_glossary(path: Path) -> tuple[list[str], dict[str, str]]:
-    """Terms (for the prompt and fuzzy fix-ups) and explicit 'heard => Right' fix-ups."""
+def read_glossary_text(text: str) -> tuple[list[str], dict[str, str]]:
+    """Terms (for the prompt and fuzzy fix-ups) and explicit 'heard => Right' fix-ups, from a string."""
     terms: list[str] = []
     fixes: dict[str, str] = {}
-    for raw in path.read_text(encoding="utf-8").splitlines():
+    for raw in text.splitlines():
         line = raw.split("#", 1)[0].strip()
         if not line:
             continue
@@ -166,6 +168,10 @@ def read_glossary(path: Path) -> tuple[list[str], dict[str, str]]:
     seen: set[str] = set()
     terms = [t for t in terms if not (t in seen or seen.add(t))]
     return terms[:60], fixes
+
+
+def read_glossary(path: Path) -> tuple[list[str], dict[str, str]]:
+    return read_glossary_text(path.read_text(encoding="utf-8"))
 
 
 def glossary_prompt(terms: list[str]) -> str:
@@ -364,6 +370,17 @@ def main() -> int:
         die("--name: letters, digits, _ . - only")
     lang = None if a.lang in ("", "auto") else a.lang.split("-")[0].lower()
     terms, fixes = read_glossary(Path(a.glossary)) if a.glossary else ([], {})
+    try:
+        brand = load_lexicon(a.shotlist, None)
+        bterms, bfixes = read_glossary_text(glossary_text(brand))
+        for t_ in bterms:
+            if t_ not in terms:
+                terms.append(t_)
+        for k, v in bfixes.items():
+            fixes.setdefault(k, v)
+        terms = terms[:60]
+    except (OSError, ValueError):
+        pass
     prompt = glossary_prompt(terms)
     hot = " ".join(terms)[:200]
     models = Path(a.models_dir)

@@ -155,11 +155,21 @@ def director_voice_options(ctx: ToolContext, lang: str = "", text: str = "", sho
     return _call(director.voice_options, lang, text, shotlist, shot)
 
 
+def director_pronunciations(ctx: ToolContext, shotlist: str = "") -> str:
+    return _call(director.pronunciations, shotlist)
+
+
+def director_pronounce(ctx: ToolContext, action: str = "add", word: str = "", say: str = "", ipa: str = "",
+                       shotlist: str = "", scope: str = "user", voice: str = "", lang: str = "en-GB",
+                       out: str = "") -> str:
+    return _call(director.pronounce, action, word, say, ipa, shotlist, scope, voice, lang, out)
+
+
 def director_narrate(ctx: ToolContext, out: str = "", text: str = "", lang: str = "", voice: str = "", shotlist: str = "",
                      audio_dir: str = "", style_bible: str = "", shots: list | None = None, speed: float = 1.0,
-                     credits: str = "", timeout: int = 0) -> str:
+                     credits: str = "", pronounce: str = "", timeout: int = 0) -> str:
     return _call(director.narrate, out, text, lang, voice, shotlist, audio_dir, style_bible, shots, speed, credits,
-                 timeout or None)
+                 pronounce, timeout or None)
 
 
 def director_transcribe(ctx: ToolContext, media: str, out_dir: str = "captions", name: str = "", lang: str = "auto",
@@ -253,6 +263,8 @@ STUDIO = StudioSpec(
         "director_make_visuals": "Making pictures and clips",
         "director_regenerate_clip": "Regenerating a clip",
         "director_visuals_cancel": "Stopping the clip job",
+        "director_pronunciations": "Checking pronunciations",
+        "director_pronounce": "Updating a pronunciation",
         "director_narrate": "Recording the narration",
         "director_transcribe": "Writing captions from the speech",
     },
@@ -419,6 +431,18 @@ STUDIO = StudioSpec(
              "(record it yourself, cloud voices with free tiers, terms and links). Give lang + text, or a shotlist (and "
              "optional shot). Reads only.",
              obj({"lang": S, "text": S, "shotlist": S, "shot": S}), "safe", director_voice_options),
+        Tool("director_pronunciations", "List pronunciations: built-in product words (Mewlith, AutoMoto, Mew) plus "
+             "the person's own names, brands and places. With a shot list, also suggests capitalised names and words "
+             "in other scripts that are not in the list yet. Reads only. Add or change a word with director_pronounce.",
+             obj({"shotlist": S}), "safe", director_pronunciations),
+        Tool("director_pronounce", "Add, remove or test a pronunciation for a name, brand or place (any language). "
+             "action=add needs word + say (a respelling such as NAY-oh, or IPA). action=remove, action=test "
+             "(writes a short wav). scope=user (the person's Mewlith data folder, default) or project "
+             "(script/pronunciations.json). Built-in product words can be overridden, not deleted. Captions keep the "
+             "original spelling. Not voice cloning. Creates or edits files.",
+             obj({"action": {"type": "string", "enum": ["add", "remove", "test"]}, "word": S, "say": S, "ipa": S,
+                  "shotlist": S, "scope": {"type": "string", "enum": ["user", "project"]}, "voice": S, "lang": S,
+                  "out": S}), "risky", director_pronounce),
         Tool("director_narrate", "Voice-over with local stock voices, offline once downloaded, in the language AND accent "
              "you pick: text + lang (en-GB, en-US, bn, hi, ar, fr-FR, de, pl, ro, uk, es-ES, es-419 ...) + out (one .wav), or "
              "shotlist (each shot's vo/dialogue -> audio/<shot_id>_vo.wav; a voice per line from vo.voice or the style "
@@ -426,7 +450,7 @@ STUDIO = StudioSpec(
              "parler:Aditi; director_voices lists them). Text is used exactly as written. Lines with no local voice are "
              "NOT voiced: you get copyable lines and options instead. No voice cloning. Creates files.",
              obj({"out": S, "text": S, "lang": S, "voice": S, "shotlist": S, "audio_dir": S, "style_bible": S,
-                  "shots": ARR, "speed": N, "credits": S, "timeout": INT}), "risky", director_narrate),
+                  "shots": ARR, "speed": N, "credits": S, "pronounce": S, "timeout": INT}), "risky", director_narrate),
         Tool("director_transcribe", "Auto-captions with faster-whisper, offline once downloaded: speech in an audio or "
              "video file -> <out_dir>/<name>.srt + .vtt + .words.json, cues sized for the writing system (about 99 "
              "languages incl. Bangla, Urdu, Arabic, CJK, Thai; lang=auto detects). model defaults to the pick for this "

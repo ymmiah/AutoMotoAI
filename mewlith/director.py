@@ -756,7 +756,7 @@ def voices(lang: str = "") -> str:
 
 def narrate(out: str = "", text: str = "", lang: str = "", voice: str = "", shotlist: str = "", audio_dir: str = "",
             style_bible: str = "", shots: list[str] | None = None, speed: float = 1.0, credits: str = "",
-            timeout: int | None = None) -> str:
+            pronounce: str = "", timeout: int | None = None) -> str:
     """Script -> voice-over WAV with Kokoro stock voices. Languages it lacks get the copyable fallback, never a fake."""
     args: list[str] = []
     if shotlist:
@@ -787,6 +787,8 @@ def narrate(out: str = "", text: str = "", lang: str = "", voice: str = "", shot
     args += ["--speed", str(float(speed or 1.0))]
     if credits:
         args += ["--credits", str(path(credits, outside=True, kind="credits file"))]
+    if pronounce:
+        args += ["--pronounce", str(path(pronounce, must_exist=True, outside=True, kind="pronunciation file"))]
     code, text_out = _engine_run("narrate.py", args, timeout)
     if code == 0:
         return text_out + "\nNext: director_mix_audio (narration or per-shot VO under the music, ducked, at the platform loudness)."
@@ -798,6 +800,63 @@ def narrate(out: str = "", text: str = "", lang: str = "", voice: str = "", shot
     if code == ENGINE_FAILED:
         raise DirectorError("the voice engine started but failed while speaking (nothing was half-written):\n" + text_out[-3000:])
     raise DirectorError(f"narration failed (exit {code}):\n{text_out[-3000:]}")
+
+
+
+def _pronounce():
+    sys.path.insert(0, str(SCRIPTS))
+    import _pronounce as mod
+    return mod
+
+
+def pronunciations(shotlist: str = "") -> str:
+    """List built-in product words and the person's own pronunciations, or suggest names found in a shot list."""
+    P = _pronounce()
+    sl = str(path(shotlist, must_exist=True, outside=True, kind="shot list")) if shotlist else ""
+    text = P.format_list(P.lexicon(sl or None))
+    text += f"\nYour global file: {P.user_file()}"
+    if sl:
+        rows = P.suggest_shotlist(sl)
+        text += f"\nThis project file: {P.project_path(sl)}"
+        if rows:
+            text += "\n\n# Suggested (not added yet)\n" + "\n".join(
+                f"- {r['word']}  ({r['why']}, {r['count']}×)" for r in rows)
+    return text
+
+
+def pronounce(action: str, word: str = "", say: str = "", ipa: str = "", shotlist: str = "",
+              scope: str = "user", voice: str = "", lang: str = "en-GB", out: str = "") -> str:
+    """Add, remove or test a pronunciation. say = a respelling (NAY-oh) or IPA. scope = user (data folder) or project."""
+    P = _pronounce()
+    action, scope = (action or "add").strip().lower(), (scope or "user").strip().lower()
+    sl = str(path(shotlist, must_exist=True, outside=True, kind="shot list")) if shotlist else ""
+    if action == "add":
+        if not word or not (say or ipa):
+            raise DirectorError("add needs a word and say (a respelling such as NAY-oh, or IPA)")
+        e = P.add(word, say, ipa=ipa, scope=scope, shotlist=sl or None)
+        return (f"OK added {e.word} -> {e.hint or e.respell or e.ipa}\n"
+                f"Saved in {P.store_path(scope, sl or None)} (your data, not the app). "
+                f"Captions will keep the original spelling. Test it with action=test.")
+    if action == "remove":
+        if not word:
+            raise DirectorError("remove needs a word")
+        if not P.remove(word, scope=scope, shotlist=sl or None):
+            if word.casefold() in P.bundled_keys():
+                raise DirectorError(f"{word} is a built-in product word. To change how it is said, add an override "
+                                    "with say=; it cannot be removed.")
+            raise DirectorError(f"{word} is not in your {scope} list")
+        return f"OK removed {word} from your {scope} list"
+    if action == "test":
+        if not word:
+            raise DirectorError("test needs a word")
+        if say or ipa:
+            P.add(word, say, ipa=ipa, scope=scope, shotlist=sl or None)
+        dest = out or f"audio/pronounce-{word.replace(' ', '_')[:40]}.wav"
+        spoken = P.apply(word, P.lexicon(sl or None), engine=(voice.split(':', 1)[0] if ':' in voice else 'kokoro'))
+        sample = word if " " in word else f"This is {word}."
+        heard = narrate(out=dest, text=sample, lang=lang or "en-GB", voice=voice, shotlist=sl, timeout=120)
+        return f"SPEAKS {word} as: {spoken}\n{heard}"
+    raise DirectorError("action: add, remove or test")
 
 
 def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str = "auto", model: str = "",

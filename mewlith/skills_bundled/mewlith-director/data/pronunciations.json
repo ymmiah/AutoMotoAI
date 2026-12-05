@@ -1,0 +1,38 @@
+{
+  "checked": "2026-12-05",
+  "note": "Built-in pronunciations for the product's own words only. Each person keeps their own names, brands and places in their data folder (~/.mewlith/director/pronunciations.json) or in the project (script/pronunciations.json). Captions keep the original spelling. This file is not the place for a person's name.",
+  "entries": [
+    {
+      "word": "Mewlith",
+      "hint": "MEW-lith",
+      "ipa": "/ˈmjuː.lɪθ/",
+      "kokoro": "/ˈmjuːlɪθ/",
+      "respell": "Mew-lith",
+      "heard": ["Mulith", "Muleth", "Mulith's", "Mewliths"]
+    },
+    {
+      "word": "mewlith.com",
+      "hint": "MEW-lith dot com",
+      "kokoro": "[Mewlith](/ˈmjuːlɪθ/) dot com",
+      "respell": "Mew-lith dot com",
+      "spoken": true,
+      "heard": ["mulith.com", "mewlithcom"]
+    },
+    {
+      "word": "AutoMoto",
+      "hint": "AW-toh-MOH-toh",
+      "ipa": "/ˈɔːtəʊˌməʊtəʊ/",
+      "kokoro": "/ˈɔːtəʊməʊtəʊ/",
+      "respell": "Auto-Moto",
+      "heard": ["Automoto", "Auto Moto"]
+    },
+    {
+      "word": "Mew",
+      "hint": "MEW",
+      "ipa": "/mjuː/",
+      "kokoro": "/mjuː/",
+      "respell": "Mew",
+      "heard": ["Mu", "Moo"]
+    }
+  ]
+}

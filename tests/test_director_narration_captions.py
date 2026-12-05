@@ -238,7 +238,8 @@ def test_narrate_text_offline_with_the_pinned_files(engines):
     ev = _events(engines)
     say = [e for e in ev if e["event"] == "say"]
     assert say and say[0]["lang_code"] == "b" and say[0]["voice"] == "bf_emma.pt"
-    assert say[0]["text"] == "Hello from Mewlith.\nSecond line."  # used exactly as written
+    # Product words are rewritten for the voice (Misaki markup); captions keep the spelling.
+    assert say[0]["text"] == "Hello from [Mewlith](/ˈmjuːlɪθ/).\nSecond line."
     assert all(e["offline"] == "1" for e in ev)
 
 

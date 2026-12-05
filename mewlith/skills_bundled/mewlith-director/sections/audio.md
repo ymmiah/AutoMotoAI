@@ -68,3 +68,14 @@ Duck depth: measured exactly as asked on a synthetic test (12 dB asked -> 12.0 d
 
 ## 6. Loudness (`scripts/loudnorm_2pass.py`)
 Two-pass EBU R128 with `linear=true`, then re-measure: **-14 LUFS / -1 dBTP** social (default), -16 podcast, -23 broadcast. If peaks leave no headroom for a linear gain, the script compresses/limits first rather than letting ffmpeg silently fall back to dynamic mode. Run it on the **final mixed video** (video stream is copied). QC re-measures it again (`qc_check.py`).
+
+## 7. Pronunciation lexicon
+
+Stock voices read the product's own words from `data/pronunciations.json` (Mewlith = MEW-lith, /ˈmjuːlɪθ/; AutoMoto; Mew). **People's names, and any other brand or place, are not shipped:** each person keeps their own list.
+
+- Global list: `~/.mewlith/director/pronunciations.json` (in the Mewlith data folder)
+- Per project: `script/pronunciations.json` (overrides the global list for that project)
+- `director_pronounce` adds, removes or tests a word (`say` = a respelling such as `NAY-oh`, or IPA). `director_pronunciations` lists the list and can suggest names found in a shot list.
+- Captions keep the original spelling: the same words are merged into the caption glossary.
+
+Kokoro English uses Misaki phoneme markup when IPA is given (`[Mewlith](/ˈmjuːlɪθ/)`); every other engine, and Kokoro when only a respelling is given, uses the plain respelling. Works in any language the voices cover (including Bangla, Hindi and Arabic). This is not voice cloning.
