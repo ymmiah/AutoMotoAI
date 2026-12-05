@@ -23,6 +23,7 @@ Safety, in one place:
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import re
 import subprocess
@@ -489,6 +490,23 @@ def burn_captions(video: str, captions: str, out: str, lang: str = "", font_fami
         raise DirectorError("No installed font covers these characters, so nothing was burnt in (no tofu boxes). "
                             "Install the free Noto font named below and try again.\n" + text[-1500:])
     text = _done(code, text, "captions")
+    _carry_timeline(v, d)
+    return text
+
+
+def burn_text(video: str, spec: str, out: str, timeout: int | None = None) -> str:
+    """Burn text and titles (a JSON list of items: text, start, end, pos, size, color, style) into a video."""
+    _need_ffmpeg()
+    v = path(video, must_exist=True, outside=True, kind="video")
+    sp = path(spec, must_exist=True, outside=True, kind="text list")
+    if sp.suffix.lower() != ".json" or sp.stat().st_size > 512 * 1024:
+        raise DirectorError("the text list must be a .json file up to 512 KB")
+    d = _output(out, v, sp)
+    code, text = run("burn_text.py", [str(v), str(sp), str(d)], timeout=timeout)
+    if code == 4:
+        raise DirectorError("No installed font covers the characters in your text, so nothing was burnt in (no tofu "
+                            "boxes). Install the free Noto font named below and try again.\n" + text[-1500:])
+    text = _done(code, text, "text and titles")
     _carry_timeline(v, d)
     return text
 

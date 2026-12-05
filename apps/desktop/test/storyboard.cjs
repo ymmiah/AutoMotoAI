@@ -96,6 +96,7 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
 
   // inspector: script text is text, never HTML
   await page.locator('.ed-clip[data-shot="S01-02"]').click();
+  await page.locator('#edIT-voice').click();
   const ta = page.locator('#sbInsp .ed-linebox textarea');
   assert.equal(await ta.inputValue(), XSS, 'script text is shown as text');
   assert.ok((await page.locator('.ed-track.captions').innerText()).includes('<img src=x'));
@@ -130,6 +131,7 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   assert.equal(await page.locator('#sbInsp .ed-linebox textarea').inputValue(), XSS, 'undo');
   await page.locator('#edRedo').click();
   assert.equal(await page.locator('#sbInsp .ed-linebox textarea').inputValue(), 'A new line for shot two.', 'redo');
+  await page.locator('#edIT-clip').click();
   await page.locator('#edOut').fill('2.5'); await page.locator('#edOut').dispatchEvent('change');
   await saved(page);
   const v2 = await api(`/project?project=${encodeURIComponent(proj)}`);
@@ -149,6 +151,7 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   fresh.shotlist.title = 'Changed by the assistant';
   await api('/project', { project: proj, shotlist: fresh.shotlist, sha: fresh.sha }, 'PUT');
   await page.locator('.ed-clip[data-shot="S01-02"]').click();
+  await page.locator('#edIT-voice').click();
   await page.locator('#sbInsp .ed-linebox textarea').fill('Edited while the file changed.');
   await page.locator('#edReload').waitFor({ timeout: 8000 });
   assert.match(await page.locator('#edSave').innerText(), /Changed elsewhere/);
@@ -241,6 +244,97 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   await page.keyboard.press('Escape');
   assert.ok(await page.locator('#edExportP').isHidden());
 
+  // ---- editor features (each one is saved with the project and applied by ffmpeg in the export)
+  const P2 = async () => api(`/project?project=${encodeURIComponent(proj)}`);
+  const allShots = (v) => v.shotlist.scenes.flatMap(x => x.shots);
+  // focused editor: the app's sidebar and rail fold away, the way back is in the editor's top bar
+  assert.ok(await page.locator('#sidebar').isHidden(), 'focus mode hides the app sidebar');
+  assert.ok(await page.locator('#edHome').isVisible() && await page.locator('#edExit').isVisible(), 'an obvious way back');
+  // shortcuts help
+  await page.locator('#edTc').click();
+  await page.keyboard.press('?');
+  await page.locator('#edHelp').waitFor();
+  assert.match(await page.locator('#edHelp').innerText(), /Split the clip at the playhead/);
+  await page.keyboard.press('Escape');
+  assert.ok(await page.locator('#edHelp').isHidden());
+  // split at the playhead (S), then undo / redo
+  const n0 = (await order(page)).length;
+  const c01 = await box('.ed-clip[data-shot="S01-01"]'); const rul = await box('#edRuler');
+  await page.mouse.click(c01.x + c01.width / 2, rul.y + rul.height / 2);
+  await page.keyboard.press('s');
+  await saved(page);
+  let v3 = await P2();
+  assert.equal(allShots(v3).length, n0 + 1, 'S splits the clip at the playhead');
+  const part = allShots(v3).find(x => x.source === 'footage');
+  assert.equal(part.footage.file, 'gen/images/S01-01.png', 'the second part plays the same media');
+  await page.keyboard.press('Control+z'); await saved(page);
+  assert.equal(allShots(await P2()).length, n0, 'undo the split');
+  await page.keyboard.press('Control+y'); await saved(page);
+  assert.equal(allShots(await P2()).length, n0 + 1, 'redo the split');
+  await page.keyboard.press('Control+z'); await saved(page);
+  // duplicate (Ctrl+D)
+  await page.locator('.ed-clip[data-shot="S01-02"]').click();
+  await page.locator('#edDup').click(); await saved(page);
+  assert.equal(allShots(await P2()).length, n0 + 1, 'duplicate');
+  await page.locator('#edUndo').click(); await saved(page);
+  // per-clip speed, volume, fit and look
+  await page.locator('.ed-clip[data-shot="S01-01"]').click();
+  await page.locator('#edIT-clip').click();
+  await page.locator('#edSpeed').fill('1.5'); await page.locator('#edSpeed').dispatchEvent('change');
+  await page.locator('#edVol').fill('0.5'); await page.locator('#edVol').dispatchEvent('change');
+  await page.locator('#edFitMode button', { hasText: 'Blur' }).click();
+  await page.locator('#edTab-looks').click();
+  await page.locator('#edPanel [data-look="mono"]').click();
+  await page.locator('#edIT-look').click();
+  await page.locator('#edBright').fill('0.1'); await page.locator('#edBright').dispatchEvent('change');
+  await saved(page);
+  v3 = await P2();
+  assert.deepEqual(v3.fx['S01-01'], { speed: 1.5, volume: 0.5, fit: 'blur', look: 'mono', brightness: 0.1 }, 'clip edits are saved');
+  assert.match(await page.locator('#edScreen .ed-vis').evaluate(el => el.style.filter), /grayscale/, 'the preview shows the look');
+  assert.match(await page.locator('.ed-clip[data-shot="S01-01"] .ed-cfx').innerText(), /1\.5×/);
+  // transition chooser per join
+  await page.locator('#edTab-trans').click();
+  await page.locator('#edPanel [data-tx="wipe_left"]').click(); await saved(page);
+  assert.equal(shotOf(await P2(), 'S01-01').transition_out.type, 'wipe_left');
+  assert.ok(await page.locator('.ed-join').count() >= 1, 'joins show on the timeline');
+  // text and titles: add at the playhead (T), type, place, colour; shows on the preview
+  await page.locator('#edTc').click();
+  await page.keyboard.press('t');
+  await page.locator('#edTextBody').fill('Hello <b>world</b>');
+  await page.locator('#edTextPos [data-pos="tc"]').click();
+  await page.locator('.ed-sw[data-c="#ffe066"]').click();
+  await saved(page);
+  v3 = await P2();
+  assert.equal(v3.overlays.length, 1); assert.equal(v3.overlays[0].text, 'Hello <b>world</b>');
+  assert.equal(v3.overlays[0].pos, 'tc'); assert.equal(v3.overlays[0].color, '#ffe066');
+  assert.equal(await page.locator('.ed-track.text .ed-blk.text').count(), 1);
+  assert.equal(await page.locator('#edTexts .ed-ot').innerText(), 'Hello <b>world</b>', 'text stays text on the preview');
+  assert.equal(await page.locator('#edTexts b').count(), 0);
+  await page.locator('.ed-track.text .ed-blk.text').click();
+  await page.locator('#edTc').click();
+  await page.keyboard.press('Delete'); await saved(page);
+  assert.equal((await P2()).overlays.length, 0, 'Delete removes the text');
+  await page.keyboard.press('Control+z'); await saved(page);
+  assert.equal((await P2()).overlays.length, 1, 'undo brings it back');
+  // import your own media (file picker), then add it to the timeline
+  await page.locator('#edTab-media').click();
+  await page.locator('#edPick').setInputFiles({ name: 'my picture.png', mimeType: 'image/png', buffer: PNG });
+  await page.locator('.ed-mitem.imp[data-file="media/my_picture.png"]').waitFor();
+  assert.equal(await page.locator('#edPanel code').count(), 0, 'no internal paths in the media panel');
+  await page.locator('.ed-mitem.imp .ed-addm').first().click(); await saved(page);
+  v3 = await P2();
+  assert.ok(allShots(v3).some(x => x.footage?.file === 'media/my_picture.png'), 'imported media is on the timeline');
+  await page.locator('#edUndo').click(); await saved(page);
+  // a renamed file is refused by its content
+  await page.locator('#edPick').setInputFiles({ name: 'fake.mp4', mimeType: 'video/mp4', buffer: Buffer.from('MZ not a video at all') });
+  await page.locator('#sbMsg .sb-note.bad').waitFor();
+  assert.match(await page.locator('#sbMsg').innerText(), /not really/);
+  // zoom with the keyboard
+  const zw = (await box('.ed-clip[data-shot="S01-02"]')).width;
+  await page.locator('#edTc').click(); await page.keyboard.press('+');
+  assert.ok((await box('.ed-clip[data-shot="S01-02"]')).width > zw * 1.2, '+ zooms in');
+  await page.keyboard.press('-');
+
   // pure model helpers
   const m = await page.evaluate(async () => {
     const { model } = await import('/static/director-storyboard.js');
@@ -266,6 +360,16 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
     out.ins = model.insertAfter(sl, 'S01-02', 'en-GB'); out.insOrder = sl.scenes[0].shots.map(s => s.shot_id);
     out.layout = model.layout(sl).map(e => [e.id, e.start]); out.total = model.total(sl);
     out.tc = model.tc(75.25); out.snap = [model.snap(1.13, true), model.snap(1.13, true, [1.2]), model.snap(1.137, false)];
+    const s2 = { scenes: [{ scene_id: 'S01', shots: [{ shot_id: 'S01-01', duration_s: 4, source: 'generate', vo: { lang: 'en', text: 'x' }, transition_out: { type: 'dissolve', duration_s: 0.5 } }, { shot_id: 'S01-02', duration_s: 3, transition_out: { type: 'cut', duration_s: 0 } }] },
+      { scene_id: 'S02', shots: [{ shot_id: 'S02-01', duration_s: 3, transition_out: { type: 'cut', duration_s: 0 } }] }] };
+    out.split = model.split(s2, 'S01-01', 1.5, 'gen/video/S01-01.mp4', 1, 2);
+    const sp = s2.scenes[0].shots[1];
+    out.splitShots = s2.scenes[0].shots.map(x => [x.shot_id, x.duration_s, x.transition_out.type]); out.splitIn = sp.footage.in_s; out.splitVo = 'vo' in sp;
+    out.tooClose = model.split(s2, 'S01-01', 0.3, 'a.mp4');
+    out.dup = model.duplicate(s2, 'S01-02', 'gen/images/S01-02.png', 0);
+    out.across = model.moveAcross(s2, 'S01-02', 'S02-01', true, 'gen/video/S01-02.mp4', 0.5);
+    out.acrossShots = s2.scenes.map(x => x.shots.map(y => y.shot_id));
+    out.lanes = model.lanes([{ start: 0, dur: 2 }, { start: 1, dur: 2 }, { start: 2.5, dur: 1 }]).rows;
     return out;
   });
   assert.equal(m.cross, false, 'no drop across scenes');
@@ -278,6 +382,13 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   assert.equal(m.ins, 'S01-03'); assert.deepEqual(m.insOrder, ['S01-02', 'S01-03', 'S01-01']);
   assert.deepEqual(m.layout, [['S01-02', 0], ['S01-03', 3], ['S01-01', 6], ['S02-01', 9]]); assert.equal(m.total, 12);
   assert.equal(m.tc, '01:15.3'); assert.deepEqual(m.snap, [1.25, 1.2, 1.14]);
+  assert.equal(m.split, 'S01-03');
+  assert.deepEqual(m.splitShots, [['S01-01', 1.5, 'cut'], ['S01-03', 2.5, 'dissolve'], ['S01-02', 3, 'cut']]);
+  assert.equal(m.splitIn, 4, 'the second part starts 1.5 s later at 2x speed'); assert.equal(m.splitVo, false);
+  assert.equal(m.tooClose, '', 'no split closer than half a second to an edge');
+  assert.equal(m.dup, 'S01-04');
+  assert.equal(m.across, 'S02-02'); assert.deepEqual(m.acrossShots, [['S01-01', 'S01-03', 'S01-04'], ['S02-01', 'S02-02']]);
+  assert.equal(m.lanes, 2, 'overlapping text goes on separate rows');
 
   // phone: preview, timeline, tools and clip settings as bottom sheets; no sideways scroll
   await page.setViewportSize({ width: 390, height: 844 });

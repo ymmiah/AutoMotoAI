@@ -44,18 +44,40 @@ GLOSSARY = Path("script") / "glossary.txt"
 MAX_SHOTLIST_BYTES = 512 * 1024
 MEDIA = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp",
          ".mp4": "video/mp4", ".mov": "video/quicktime", ".webm": "video/webm", ".m4v": "video/mp4",
-         ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".srt": "text/plain", ".vtt": "text/vtt"}
+         ".wav": "audio/wav", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".srt": "text/plain", ".vtt": "text/vtt",
+         ".flac": "audio/flac", ".mkv": "video/x-matroska"}
+ASPECT_WH = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4:5": (1080, 1350)}
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
 DEFAULTS: dict[str, Any] = {"duck_db": 12.0, "crossfade_s": 0.3, "glossary": "", "captions": True, "music": "",
                             "platform": "", "ai_label": "start",
                             "caption_style": "classic", "caption_size": "medium"}
 CAPTION_SCALE = {"small": 0.8, "medium": 1.0, "large": 1.3}
+# Per-clip edits kept in the sidecar (the shot list schema stays untouched). Each one is applied by ffmpeg in
+# the export (see _clip_args): speed (setpts/atempo), volume and mute, fit/fill/blurred background, a look
+# preset and brightness/contrast/saturation (eq).
+FX_DEFAULT: dict[str, Any] = {"speed": 1.0, "volume": 1.0, "mute": False, "fit": "fit", "look": "none",
+                              "brightness": 0.0, "contrast": 1.0, "saturation": 1.0}
+FITS = ("fit", "fill", "blur")
+LOOKS = {"none": "", "warm": "colorbalance=rs=0.08:gs=0.02:bs=-0.08", "cool": "colorbalance=rs=-0.06:bs=0.08",
+         "mono": "hue=s=0", "vivid": "eq=saturation=1.35:contrast=1.08", "fade": "eq=contrast=0.85:brightness=0.04:saturation=0.8",
+         "noir": "hue=s=0,eq=contrast=1.35:brightness=-0.03"}
+# Text and titles on their own track: burned in by scripts/burn_text.py (ASS through libass).
+TEXT_STYLES = ("title", "subtitle", "lower", "plain")
+TEXT_POS = ("tl", "tc", "tr", "ml", "mc", "mr", "bl", "bc", "br")
+MAX_OVERLAYS = 60
+# Your own media: type by extension AND by the first bytes of the file; size caps per kind.
+IMPORT_KINDS: dict[str, tuple[str, int]] = {
+    ".mp4": ("video", 2 << 30), ".mov": ("video", 2 << 30), ".m4v": ("video", 2 << 30), ".webm": ("video", 2 << 30),
+    ".mkv": ("video", 2 << 30), ".png": ("image", 40 << 20), ".jpg": ("image", 40 << 20), ".jpeg": ("image", 40 << 20),
+    ".webp": ("image", 40 << 20), ".wav": ("audio", 500 << 20), ".mp3": ("audio", 500 << 20), ".m4a": ("audio", 500 << 20),
+    ".flac": ("audio", 500 << 20)}
+CHUNK_MAX = 8 << 20
 _SHOT = re.compile(r"^S[0-9]{2,3}-[0-9]{2,3}$")
 _NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$")
 _RENDER: dict[str, Any] = {}
 _RLOCK = threading.Lock()
-STEPS = ("clips", "voices", "cut", "mix", "picture", "loudness", "captions", "label")
+STEPS = ("clips", "voices", "cut", "mix", "picture", "loudness", "captions", "label")  # picture = sound + text on it
 
 
 # -- guard ----------------------------------------------------------------------------------------
@@ -117,7 +139,75 @@ def _sidecar(proj: Path) -> dict[str, Any]:
     settings = {**DEFAULTS, **{k: v for k, v in (data.get("settings") or {}).items() if k in DEFAULTS}}
     trims = {k: v for k, v in (data.get("trims") or {}).items() if _SHOT.fullmatch(str(k)) and isinstance(v, dict)}
     voiced = {k: v for k, v in (data.get("voiced") or {}).items() if _SHOT.fullmatch(str(k)) and isinstance(v, str)}
-    return {"settings": settings, "trims": trims, "voiced": voiced}
+    try:
+        fx = _clean_fx(data.get("fx") or {})
+    except HTTPException:
+        fx = {}
+    try:
+        overlays = _clean_overlays(data.get("overlays") or [])
+    except HTTPException:
+        overlays = []
+    return {"settings": settings, "trims": trims, "voiced": voiced, "fx": fx, "overlays": overlays}
+
+
+def _num(raw: dict[str, Any], key: str, lo: float, hi: float, what: str) -> float:
+    try:
+        v = float(raw.get(key, FX_DEFAULT.get(key, lo)))
+    except (TypeError, ValueError):
+        raise HTTPException(422, f"{what} must be a number from {lo:g} to {hi:g}.") from None
+    if v != v or v < lo or v > hi:  # NaN or out of range
+        raise HTTPException(422, f"{what} must be a number from {lo:g} to {hi:g}.")
+    return round(v, 3)
+
+
+def _clean_fx(raw: Any, ids: set[str] | None = None) -> dict[str, dict[str, Any]]:
+    """Per-clip edits; only values that differ from the default are kept."""
+    if not isinstance(raw, dict) or len(raw) > 2000:
+        raise HTTPException(422, "Clip edits must be a list of shots.")
+    out: dict[str, dict[str, Any]] = {}
+    for sid, v in raw.items():
+        if not _SHOT.fullmatch(str(sid)) or not isinstance(v, dict) or (ids is not None and sid not in ids):
+            continue
+        c = {"speed": _num(v, "speed", 0.5, 2.0, "Speed"), "volume": _num(v, "volume", 0.0, 2.0, "Volume"),
+             "mute": bool(v.get("mute", False)),
+             "fit": v.get("fit") if v.get("fit") in FITS else "fit",
+             "look": v.get("look") if v.get("look") in LOOKS else "none",
+             "brightness": _num(v, "brightness", -0.5, 0.5, "Brightness"),
+             "contrast": _num(v, "contrast", 0.5, 2.0, "Contrast"),
+             "saturation": _num(v, "saturation", 0.0, 2.0, "Saturation")}
+        c = {k: x for k, x in c.items() if x != FX_DEFAULT[k]}
+        if c:
+            out[str(sid)] = c
+    return out
+
+
+def _fx(side: dict[str, Any], sid: str) -> dict[str, Any]:
+    return {**FX_DEFAULT, **(side.get("fx") or {}).get(sid, {})}
+
+
+def _clean_overlays(raw: Any) -> list[dict[str, Any]]:
+    """Text and titles: what, where, how big, which colour and style, and when (timeline seconds)."""
+    if not isinstance(raw, list) or len(raw) > MAX_OVERLAYS:
+        raise HTTPException(422, f"Up to {MAX_OVERLAYS} text items.")
+    out = []
+    for i, o in enumerate(raw):
+        if not isinstance(o, dict):
+            raise HTTPException(422, "Each text item must be an object.")
+        text = str(o.get("text") or "").replace("\r\n", "\n")
+        if not text.strip() or len(text) > 300 or any(ord(c) < 32 and c != "\n" for c in text):
+            raise HTTPException(422, "Text items need 1 to 300 characters (no control characters).")
+        color = str(o.get("color") or "#ffffff").lower()
+        if not re.fullmatch(r"#[0-9a-f]{6}", color):
+            raise HTTPException(422, "Text colour must look like #ffcc00.")
+        oid = str(o.get("id") or f"t{i + 1}")
+        if not re.fullmatch(r"[a-z0-9]{1,12}", oid):
+            raise HTTPException(422, "Text item ids are 1 to 12 lowercase letters or digits.")
+        out.append({"id": oid, "text": text, "start": _num(o, "start", 0.0, 3600.0, "Text start"),
+                    "dur": _num(o, "dur", 0.2, 600.0, "Text length"),
+                    "pos": o.get("pos") if o.get("pos") in TEXT_POS else "bc",
+                    "size": _num(o, "size", 2.0, 20.0, "Text size"),
+                    "color": color, "style": o.get("style") if o.get("style") in TEXT_STYLES else "title"})
+    return out
 
 
 def _write_json(path: Path, data: Any) -> None:
@@ -205,6 +295,67 @@ def _assets(proj: Path, sid: str) -> dict[str, Any]:
             "takes": takes, "voice": _rel(proj, vo) if vo.is_file() else "", "voice_s": _wav_seconds(vo)}
 
 
+def _footage_file(proj: Path, sh: dict[str, Any]) -> Path | None:
+    """The shot's own file (imported media, or a split/duplicated part of another shot), only inside the project."""
+    f = str((sh.get("footage") or {}).get("file") or "")
+    if not f:
+        return None
+    try:
+        p = _footage_path(proj, f)
+    except (HTTPException, director.DirectorError):
+        return None
+    return p if p.is_file() and p.suffix.lower() in VIDEO_EXT + IMAGE_EXT else None
+
+
+def _footage_path(proj: Path, f: str) -> Path:
+    """Relative paths stay inside the project; an absolute path goes through the Director sandbox."""
+    if Path(f).is_absolute() or re.match(r"^[A-Za-z]:[\\/]", f):
+        return director.path(f, must_exist=False, outside=True, kind="footage")
+    return _inside(proj, f)
+
+
+def _thumb_for(proj: Path, p: Path) -> Path:
+    return proj / "media" / ".thumbs" / f"{p.stem}{p.suffix.lower().replace('.', '_')}.jpg"
+
+
+def _footage_assets(proj: Path, sh: dict[str, Any]) -> dict[str, Any]:
+    p = _footage_file(proj, sh)
+    if not p:
+        return {}
+    if p.suffix.lower() in IMAGE_EXT:
+        return {"still": _rel(proj, p), "clip": "", "source": _rel(proj, p)}
+    th = _thumb_for(proj, p)
+    if not th.is_file():  # a frame of a split generated clip: its own picture
+        sid = p.stem
+        still = _first(proj / "gen" / "images", sid, IMAGE_EXT) if _SHOT.fullmatch(sid) else None
+        return {"clip": _rel(proj, p), "still": _rel(proj, still) if still else "", "source": _rel(proj, p)}
+    return {"clip": _rel(proj, p), "still": _rel(proj, th), "source": _rel(proj, p)}
+
+
+def _imported(proj: Path) -> list[dict[str, Any]]:
+    """Files the person imported (media/ and audio/music/), newest first, with a thumbnail when there is one."""
+    out = []
+    for folder, kinds in ((proj / "media", None), (proj / "audio" / "music", ("audio",))):
+        if not folder.is_dir():
+            continue
+        for p in folder.iterdir():
+            k = IMPORT_KINDS.get(p.suffix.lower())
+            if not p.is_file() or not k or p.name.startswith(".") or (kinds and k[0] not in kinds):
+                continue
+            th = _thumb_for(proj, p)
+            meta = proj / "media" / ".thumbs" / f"{p.name}.json"
+            secs = None
+            if meta.is_file():
+                try:
+                    secs = json.loads(meta.read_text(encoding="utf-8")).get("seconds")
+                except (OSError, ValueError):
+                    secs = None
+            out.append({"file": _rel(proj, p), "name": p.name, "kind": k[0], "seconds": secs,
+                        "thumb": _rel(proj, th) if th.is_file() else (_rel(proj, p) if k[0] == "image" else ""),
+                        "modified": p.stat().st_mtime})
+    return sorted(out, key=lambda x: x["modified"], reverse=True)[:200]
+
+
 def _wav_seconds(path: Path) -> float | None:
     """Length of a recorded line (read from the WAV header only)."""
     if not path.is_file():
@@ -242,6 +393,8 @@ def project_view(proj: Path) -> dict[str, Any]:
     for scene, sh in _shots(sl):
         sid = str(sh.get("shot_id"))
         a = _assets(proj, sid)
+        if sh.get("source") == "footage":
+            a.update(_footage_assets(proj, sh))
         footage_in = float((sh.get("footage") or {}).get("in_s") or 0) if sh.get("source") == "footage" else None
         trim_in = footage_in if footage_in is not None else float((side["trims"].get(sid) or {}).get("in_s") or 0)
         said = side["voiced"].get(sid)
@@ -255,6 +408,7 @@ def project_view(proj: Path) -> dict[str, Any]:
         if (proj / "audio" / "music").is_dir() else []
     return {"project": str(proj), "name": proj.name, "shotlist": sl, "sha": _sha(raw), "shots": shots,
             "settings": side["settings"], "music": music, "exports": [_rel(proj, p) for p in exports[:10]],
+            "fx": side["fx"], "overlays": side["overlays"], "imported": _imported(proj),
             "files": {"shotlist": str(proj / SHOTLIST), "glossary": str(proj / GLOSSARY),
                       "pronunciations": str(proj / "script" / "pronunciations.json")}}
 
@@ -277,6 +431,8 @@ class SaveIn(_In):
     sha: str = Field(min_length=64, max_length=64)
     settings: dict[str, Any] | None = None
     trims: dict[str, float] | None = None
+    fx: dict[str, dict[str, Any]] | None = None
+    overlays: list[dict[str, Any]] | None = Field(None, max_length=MAX_OVERLAYS)
 
 
 class PreviewIn(_In):
@@ -417,6 +573,220 @@ def media(request: Request, project: str, file: str, download: bool = False) -> 
     headers = {"Content-Security-Policy": "default-src 'none'; sandbox", "X-Content-Type-Options": "nosniff"}
     return FileResponse(p, media_type=kind, headers=headers, filename=p.name if download else None,
                         content_disposition_type="attachment" if download else "inline")
+
+
+# -- your own media: chunked import (each request stays under the server's body cap) -------------------
+_UPLOADS: dict[str, dict[str, Any]] = {}
+_ULOCK = threading.Lock()
+
+
+class ImportStartIn(_In):
+    project: str = Field(min_length=1, max_length=1000)
+    name: str = Field(min_length=1, max_length=200)
+    size: int = Field(ge=1, le=2 << 30)
+
+
+class ImportDoneIn(_In):
+    upload: str = Field(min_length=32, max_length=32, pattern=r"^[0-9a-f]{32}$")
+
+
+def _magic_ok(ext: str, head: bytes) -> bool:
+    """The file really is what its extension says (first bytes), so a renamed program is refused."""
+    if ext == ".png":
+        return head.startswith(b"\x89PNG\r\n\x1a\n")
+    if ext in (".jpg", ".jpeg"):
+        return head[:3] == b"\xff\xd8\xff"
+    if ext == ".webp":
+        return head[:4] == b"RIFF" and head[8:12] == b"WEBP"
+    if ext == ".wav":
+        return head[:4] == b"RIFF" and head[8:12] == b"WAVE"
+    if ext == ".flac":
+        return head[:4] == b"fLaC"
+    if ext == ".mp3":
+        return head[:3] == b"ID3" or (len(head) > 1 and head[0] == 0xFF and head[1] & 0xE0 == 0xE0)
+    if ext in (".webm", ".mkv"):
+        return head[:4] == b"\x1a\x45\xdf\xa3"
+    if ext in (".mp4", ".m4v", ".m4a", ".mov"):
+        return head[4:8] in (b"ftyp", b"moov", b"mdat", b"wide", b"free", b"skip")
+    return False
+
+
+def _probe(p: Path) -> dict[str, Any] | None:
+    """ffprobe summary (None when ffprobe is not installed; {} when the file does not decode)."""
+    fp = director.ffprobe_path()
+    if not fp:
+        return None
+    argv = [fp, "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height", "-of", "json", str(p)]
+    try:
+        r = subprocess.run(argv, capture_output=True, text=True, timeout=120, env=director._env())  # fixed argv, no shell
+        data = json.loads(r.stdout or "{}") if r.returncode == 0 else {}
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+        return {}
+    streams = [x.get("codec_type") for x in data.get("streams") or []]
+    try:
+        secs = round(float((data.get("format") or {}).get("duration") or 0), 3) or None
+    except (TypeError, ValueError):
+        secs = None
+    return {"video": "video" in streams, "audio": "audio" in streams, "seconds": secs} if streams else {}
+
+
+def _safe_name(name: str) -> tuple[str, str]:
+    base = Path(str(name).replace("\\", "/")).name
+    ext = Path(base).suffix.lower()
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "_", Path(base).stem).strip("_")[:48] or "file"
+    return stem, ext
+
+
+def _free_file(folder: Path, stem: str, ext: str) -> Path:
+    for n in range(1, 1000):
+        p = folder / (f"{stem}{ext}" if n == 1 else f"{stem}_{n}{ext}")
+        if not p.exists():
+            return p
+    raise HTTPException(409, "Too many files with this name; rename it first.")
+
+
+@router.post("/import/start")
+def import_start(request: Request, body: ImportStartIn) -> dict[str, Any]:
+    """Begin importing a video, picture or sound into this project (checked again when it is complete)."""
+    _auth(request)
+    proj = _project(body.project)
+    stem, ext = _safe_name(body.name)
+    kind = IMPORT_KINDS.get(ext)
+    if not kind:
+        raise HTTPException(415, "Import a video (.mp4 .mov .m4v .webm .mkv), a picture (.png .jpg .webp) "
+                                 "or a sound (.wav .mp3 .m4a .flac).")
+    if body.size > kind[1]:
+        raise HTTPException(413, f"That {kind[0]} is too large (up to {kind[1] >> 20} MB).")
+    folder = proj / "media" / ".uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    now = time.time()
+    with _ULOCK:
+        for k in [k for k, v in _UPLOADS.items() if now - v["t"] > 3600]:  # forget abandoned uploads
+            Path(_UPLOADS.pop(k)["part"]).unlink(missing_ok=True)
+        if sum(1 for v in _UPLOADS.values() if v["proj"] == str(proj)) >= 4:
+            raise HTTPException(429, "Four imports are already running; wait for one to finish.")
+        uid = os.urandom(16).hex()
+        part = folder / f"{uid}.part"
+        part.write_bytes(b"")
+        _UPLOADS[uid] = {"proj": str(proj), "stem": stem, "ext": ext, "kind": kind[0], "size": body.size, "got": 0,
+                         "part": str(part), "t": now}
+    return {"upload": uid, "chunk": CHUNK_MAX}
+
+
+@router.put("/import/chunk")
+async def import_chunk(request: Request, upload: str, offset: int) -> dict[str, Any]:
+    """One piece of the file, in order (raw bytes, up to 8 MB)."""
+    _auth(request)
+    if not re.fullmatch(r"[0-9a-f]{32}", upload or ""):
+        raise HTTPException(422, "Unknown import.")
+    data = bytearray()
+    async for piece in request.stream():
+        data += piece
+        if len(data) > CHUNK_MAX:
+            raise HTTPException(413, "Send the file in pieces of up to 8 MB.")
+    with _ULOCK:
+        u = _UPLOADS.get(upload)
+        if not u:
+            raise HTTPException(404, "That import expired; start it again.")
+        if offset != u["got"] or u["got"] + len(data) > u["size"]:
+            raise HTTPException(409, "Pieces arrived out of order; start the import again.")
+        with open(u["part"], "ab") as fh:
+            fh.write(data)
+        u["got"] += len(data)
+        u["t"] = time.time()
+        return {"received": u["got"], "size": u["size"]}
+
+
+@router.post("/import/finish")
+def import_finish(request: Request, body: ImportDoneIn) -> dict[str, Any]:
+    """Check the whole file (type by its first bytes, then ffprobe), keep it, and make a thumbnail."""
+    _auth(request)
+    with _ULOCK:
+        u = _UPLOADS.pop(body.upload, None)
+    if not u:
+        raise HTTPException(404, "That import expired; start it again.")
+    part = Path(u["part"])
+    proj = Path(u["proj"])
+    try:
+        if u["got"] != u["size"]:
+            raise HTTPException(422, "The file did not arrive completely; import it again.")
+        with open(part, "rb") as fh:
+            head = fh.read(64)
+        if not _magic_ok(u["ext"], head):
+            raise HTTPException(415, f"That file is not really a {u['ext']} {u['kind']}; it was not imported.")
+        info = _probe(part)
+        if info == {} or (info and u["kind"] == "audio" and not info.get("audio")) \
+                or (info and u["kind"] in ("video", "image") and not info.get("video")):
+            raise HTTPException(415, f"That {u['kind']} could not be read; it was not imported.")
+        folder = proj / "audio" / "music" if u["kind"] == "audio" else proj / "media"
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = _free_file(folder, u["stem"], u["ext"])
+        os.replace(part, dest)
+    finally:
+        part.unlink(missing_ok=True)
+    meta = {"seconds": (info or {}).get("seconds"), "audio": bool((info or {}).get("audio"))}
+    thumbs = proj / "media" / ".thumbs"
+    thumbs.mkdir(parents=True, exist_ok=True)
+    _write_json(thumbs / f"{dest.name}.json", meta)
+    if u["kind"] == "video" and director.ffmpeg_path():
+        at = min(0.5, (meta["seconds"] or 1) / 2)
+        argv = [director.ffmpeg_path(), "-y", "-v", "error", "-ss", f"{at:.2f}", "-i", str(dest), "-frames:v", "1",
+                "-vf", "scale=480:-2", str(_thumb_for(proj, dest))]
+        subprocess.run(argv, capture_output=True, timeout=120, env=director._env())  # fixed argv, no shell
+    return {"file": _rel(proj, dest), "kind": u["kind"], "name": dest.name, "seconds": meta["seconds"],
+            "audio": meta["audio"], "project": project_view(proj)}
+
+
+@router.post("/import/cancel")
+def import_cancel(request: Request, body: ImportDoneIn) -> dict[str, str]:
+    _auth(request)
+    with _ULOCK:
+        u = _UPLOADS.pop(body.upload, None)
+    if u:
+        Path(u["part"]).unlink(missing_ok=True)
+    return {"message": "Import stopped."}
+
+
+@router.get("/waveform")
+def waveform(request: Request, project: str, file: str, n: int = 400) -> dict[str, Any]:
+    """Peaks (0..1) of a sound in the project, for drawing its waveform on the timeline. Cached per file version."""
+    _auth(request)
+    proj = _project(project)
+    p = _inside(proj, file)
+    if p.suffix.lower() not in (".wav", ".mp3", ".m4a", ".flac", ".mp4", ".mov", ".m4v", ".webm", ".mkv") or not p.is_file():
+        raise HTTPException(404, "No such sound in this project.")
+    n = max(20, min(2000, int(n)))
+    st = p.stat()
+    key = _sha(f"{_rel(proj, p)}|{st.st_mtime_ns}|{st.st_size}|{n}".encode())[:24]
+    cache = proj / "media" / ".thumbs" / f"wave-{key}.json"
+    if cache.is_file():
+        try:
+            return json.loads(cache.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            pass
+    ff = director.ffmpeg_path()
+    if not ff:
+        raise HTTPException(424, director.INSTALL_FFMPEG)
+    rate = 2000
+    argv = [ff, "-v", "error", "-t", "1800", "-i", str(p), "-vn", "-ac", "1", "-ar", str(rate), "-f", "s16le", "-"]
+    r = subprocess.run(argv, capture_output=True, timeout=300, env=director._env())  # fixed argv, no shell
+    if r.returncode != 0:
+        raise HTTPException(422, "That sound could not be read.")
+    import array
+
+    a = array.array("h")
+    a.frombytes(r.stdout[: len(r.stdout) // 2 * 2])
+    total = len(a)
+    step = max(1, total // n) if total else 1
+    peaks = []
+    for i in range(0, total, step):
+        seg = a[i:i + step]
+        peaks.append(round(max(max(seg), -min(seg)) / 32768, 3) if seg else 0.0)
+    top = max(peaks) if peaks else 0
+    out = {"peaks": [round(x / top, 3) if top else 0 for x in peaks][:n], "seconds": round(total / rate, 3)}
+    cache.parent.mkdir(parents=True, exist_ok=True)
+    _write_json(cache, out)
+    return out
 
 
 @router.get("/pronunciations")
@@ -671,6 +1041,16 @@ def save(request: Request, body: SaveIn) -> dict[str, Any]:
                 if val:
                     trims[k] = {"in_s": round(val, 3)}
         side["trims"] = trims
+    if body.fx is not None:
+        side["fx"] = _clean_fx(body.fx, {str(sh.get("shot_id")) for _, sh in _shots(body.shotlist)})
+    if body.overlays is not None:
+        side["overlays"] = _clean_overlays(body.overlays)
+    for _, sh in _shots(body.shotlist):  # a shot that points at a file must point inside the project
+        if sh.get("source") == "footage" and (sh.get("footage") or {}).get("file"):
+            try:
+                _footage_path(proj, str(sh["footage"]["file"]))
+            except director.DirectorError as exc:
+                raise _fail(exc) from None
     backup = proj / "script" / "shotlist.backup.json"
     backup.write_bytes(raw)
     _write_json(proj / SHOTLIST, body.shotlist)
@@ -772,42 +1152,128 @@ def _set(**kw: Any) -> None:
         _RENDER.update(kw)
 
 
-def _ffmpeg_trim(src: Path, dst: Path, start: float) -> None:
-    ff = director.ffmpeg_path()
-    if not ff:
-        raise director.DirectorError(director.INSTALL_FFMPEG)
-    argv = [ff, "-y", "-v", "error", "-ss", f"{start:.3f}", "-i", str(src), "-c:v", "libx264", "-crf", "16",
-            "-pix_fmt", "yuv420p", "-c:a", "aac", str(dst)]
-    r = subprocess.run(argv, capture_output=True, text=True, timeout=600, env=director._env())  # fixed argv list, no shell
+def _fit_chain(fit: str, w: int, h: int) -> str:
+    """Scale the picture into the frame: fit (letterbox), fill (crop) or a blurred copy behind it."""
+    if fit == "fill":
+        return f"scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},setsar=1"
+    if fit == "blur":
+        return (f"split=2[bga][fga];[bga]scale={w}:{h}:force_original_aspect_ratio=increase,crop={w}:{h},boxblur=24:2[bgb];"
+                f"[fga]scale={w}:{h}:force_original_aspect_ratio=decrease[fgb];[bgb][fgb]overlay=(W-w)/2:(H-h)/2,setsar=1")
+    return f"scale={w}:{h}:force_original_aspect_ratio=decrease,pad={w}:{h}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1"
+
+
+def _look_chain(fx: dict[str, Any]) -> str:
+    parts = [LOOKS.get(fx.get("look") or "none", "")]
+    b, c, sat = float(fx.get("brightness", 0)), float(fx.get("contrast", 1)), float(fx.get("saturation", 1))
+    if (b, c, sat) != (0.0, 1.0, 1.0):
+        parts.append(f"eq=brightness={b:.3f}:contrast={c:.3f}:saturation={sat:.3f}")
+    return ",".join(x for x in parts if x)
+
+
+def _needs_picture(fx: dict[str, Any]) -> bool:
+    return fx["fit"] != "fit" or bool(_look_chain(fx))
+
+
+def _clip_args(ff: str, src: Path, dst: Path, start: float, dur: float, fx: dict[str, Any], w: int, h: int, fps: int,
+               has_audio: bool) -> list[str]:
+    """One ffmpeg argument list (never a shell string) that applies this clip's edits.
+
+    Video: in point, speed (setpts + atempo), fit, look/adjust, volume or mute. Pictures keep the still format
+    (so the export's slow zoom still applies) with fit and look baked in."""
+    vf = ",".join(x for x in (_fit_chain(fx["fit"], w, h), _look_chain(fx)) if x)
+    if src.suffix.lower() in IMAGE_EXT:
+        return [ff, "-y", "-v", "error", "-i", str(src), "-filter_complex", f"[0:v]{vf},format=rgb24[v]", "-map", "[v]",
+                "-frames:v", "1", str(dst)]
+    speed = float(fx["speed"])
+    span = (dur + 1.0) * speed  # read a little more than needed; the cut trims to the exact frame count
+    argv = [ff, "-y", "-v", "error"]
+    if start > 0:
+        argv += ["-ss", f"{start:.3f}"]
+    argv += ["-t", f"{span:.3f}", "-i", str(src)]
+    fc = f"[0:v]setpts=(PTS-STARTPTS)/{speed:.4f},{vf},fps={fps},format=yuv420p[v]"
+    maps = ["-map", "[v]"]
+    if has_audio and not fx["mute"] and float(fx["volume"]) > 0:
+        fc += f";[0:a]asetpts=PTS-STARTPTS,atempo={speed:.4f},volume={float(fx['volume']):.3f}[a]"
+        maps += ["-map", "[a]", "-c:a", "pcm_s16le", "-ar", "48000", "-ac", "2"]
+    else:
+        maps += ["-an"]
+    return argv + ["-filter_complex", fc, *maps, "-c:v", "libx264", "-crf", "16", "-preset", "veryfast",
+                   "-pix_fmt", "yuv420p", str(dst.with_suffix(".mkv"))]
+
+
+def _ff(argv: list[str], what: str, timeout: int = 1800) -> None:
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=director._env())  # fixed argv, no shell
     if r.returncode != 0:
-        raise director.DirectorError(f"Could not trim {src.name}: {(r.stderr or '').strip()[-500:]}")
+        raise director.DirectorError(f"{what} failed: {(r.stderr or '').strip()[-600:]}")
 
 
-def _prepare_clips(proj: Path, sl: dict[str, Any], side: dict[str, Any]) -> tuple[Path, list[str]]:
-    """edit/storyboard/clips/<shot>.* - the current take of each shot, cut at its in point."""
+def _prepare_clips(proj: Path, sl: dict[str, Any], side: dict[str, Any]) -> tuple[Path, list[str], bool]:
+    """edit/storyboard/clips/<shot>.* - the current take of each shot with its in point and edits applied.
+
+    Returns the folder, the shots with nothing to show, and whether any clip brings its own sound."""
     folder = proj / "edit" / "storyboard" / "clips"
     if folder.is_dir():
         shutil.rmtree(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    missing = []
+    w, h = ASPECT_WH.get(str(sl.get("aspect")), (1920, 1080))
+    fps = int(sl.get("fps") or 24)
+    ff = director.ffmpeg_path()
+    if not ff:
+        raise director.DirectorError(director.INSTALL_FFMPEG)
+    missing: list[str] = []
+    sound = False
     for _, sh in _shots(sl):
         sid = str(sh["shot_id"])
         src: Path | None = None
         start = float((side["trims"].get(sid) or {}).get("in_s") or 0)
         if sh.get("source") == "footage" and (sh.get("footage") or {}).get("file"):
-            f = str(sh["footage"]["file"])
-            cand = (proj / f).resolve() if not Path(f).is_absolute() else director.path(f, must_exist=False, outside=True)
-            src = cand if cand.is_file() else None
+            src = _footage_file(proj, sh)
             start = float(sh["footage"].get("in_s") or 0)
         src = src or _first(proj / "gen" / "video", sid, VIDEO_EXT) or _first(proj / "gen" / "images", sid, IMAGE_EXT)
         if not src:
             missing.append(sid)
             continue
-        if start > 0 and src.suffix.lower() in VIDEO_EXT:
-            _ffmpeg_trim(src, folder / f"{sid}.mp4", start)
+        fx = _fx(side, sid)
+        is_img = src.suffix.lower() in IMAGE_EXT
+        if is_img:
+            if _needs_picture(fx):
+                _ff(_clip_args(ff, src, folder / f"{sid}.png", 0, 0, fx, w, h, fps, False), f"Editing the picture for {sid}")
+            else:
+                shutil.copy2(src, folder / f"{sid}{src.suffix.lower()}")
+            continue
+        info = _probe(src) or {}
+        audible = bool(info.get("audio")) and not fx["mute"] and float(fx["volume"]) > 0
+        sound = sound or audible
+        if start > 0 or fx != FX_DEFAULT or info.get("audio"):
+            _ff(_clip_args(ff, src, folder / f"{sid}.mkv", start, float(sh["duration_s"]), fx, w, h, fps, bool(info.get("audio"))),
+                f"Editing the clip for {sid}")
         else:
             shutil.copy2(src, folder / f"{sid}{src.suffix.lower()}")
-    return folder, missing
+    return folder, missing, sound
+
+
+def _map_time(t: float, ui: list[tuple[float, float]], real: list[float]) -> float:
+    """A time on the editor's timeline (shots end to end) -> the same moment in the cut (joins overlap)."""
+    for i, (s0, d) in enumerate(ui):
+        if t < s0 + d or i == len(ui) - 1:
+            return round(real[i] + max(0.0, min(d, t - s0)), 3)
+    return t
+
+
+def _overlay_spec(sl: dict[str, Any], overlays: list[dict[str, Any]], timeline: list[dict[str, Any]]) -> dict[str, Any]:
+    ui, t = [], 0.0
+    for _, sh in _shots(sl):
+        ui.append((t, float(sh["duration_s"])))
+        t += float(sh["duration_s"])
+    real = [float(x["start"]) for x in timeline]
+    end = float(timeline[-1]["end"]) if timeline else t
+    items = []
+    for o in overlays:
+        a = _map_time(float(o["start"]), ui, real)
+        b = min(end, _map_time(float(o["start"]) + float(o["dur"]), ui, real))
+        if b - a >= 0.1:
+            items.append({**{k: o[k] for k in ("text", "pos", "size", "color", "style")}, "start": a, "end": b})
+    return {"items": items}
 
 
 def _run_render(proj: Path) -> None:
@@ -825,7 +1291,7 @@ def _run_render(proj: Path) -> None:
         side = _sidecar(proj)
         s = side["settings"]
         step("clips")
-        clips, missing = _prepare_clips(proj, sl, side)
+        clips, missing, clip_sound = _prepare_clips(proj, sl, side)
         if missing:
             raise director.DirectorError(
                 "These shots have no picture or clip yet: " + ", ".join(missing)
@@ -859,9 +1325,27 @@ def _run_render(proj: Path) -> None:
             music = str(m)
         director.mix_audio(shotlist=str(sl_path), timeline=str(rough) + ".timeline.json", audio_dir=str(proj / "audio"),
                            out=str(mix), music=music, duck_db=float(s["duck_db"]), timeout=1800)
+        ff = director.ffmpeg_path() or "ffmpeg"
+        if clip_sound:  # the clips' own sound (speed, volume and mute already applied), under the voices and music
+            mixed = work / "mix_clips.wav"
+            _ff([ff, "-y", "-v", "error", "-i", str(mix), "-i", str(rough), "-filter_complex",
+                 "[0:a]aresample=48000,aformat=channel_layouts=stereo[m];[1:a]aresample=48000,aformat=channel_layouts=stereo[c];"
+                 "[m][c]amix=inputs=2:duration=first:normalize=0[a]", "-map", "[a]", "-c:a", "pcm_s16le", str(mixed)],
+                "Mixing the clips' own sound")
+            mix = mixed
         step("picture")
         final = work / "final.mp4"
-        director.assemble(str(sl_path), str(clips), str(final), audio=str(mix), timeout=3600)
+        _ff([ff, "-y", "-v", "error", "-i", str(rough), "-i", str(mix), "-map", "0:v", "-map", "1:a", "-c:v", "copy",
+             "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-shortest", "-movflags", "+faststart", str(final)],
+            "Putting the sound on the picture")
+        director._carry_timeline(rough, final)  # the shot timeline (real cut times, transitions) follows the picture
+        if side["overlays"]:
+            tl = json.loads(Path(str(rough) + ".timeline.json").read_text(encoding="utf-8"))
+            spec = work / "text.json"
+            _write_json(spec, _overlay_spec(sl, side["overlays"], tl))
+            texted = work / "final_text.mp4"
+            director.burn_text(str(final), str(spec), str(texted), timeout=3600)
+            final = texted
         step("loudness")
         ln = work / "final_ln.mp4"
         director.loudnorm(str(final), str(ln), platform=s.get("platform") or "", timeout=1800)

@@ -50,11 +50,12 @@ const keys = () => {
 };
 keys();
 async function api(path, body, method) {
+  const raw = typeof Blob !== "undefined" && body instanceof Blob; // file pieces go as raw bytes, never JSON
   const r = await fetch(path, {
     method: method || (body !== undefined ? "POST" : "GET"),
-    headers: { "Content-Type": "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) },
+    headers: { "Content-Type": raw ? "application/octet-stream" : "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) },
     credentials: "same-origin",
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : raw ? body : JSON.stringify(body),
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
@@ -669,6 +670,7 @@ window.mewlithAbout = (p) => openAbout(p || {});
 window.mewlithUpdates = (st) => openUpdates(st || { state: "checking" });
 document.addEventListener("keydown", (e) => {
   if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (document.querySelector("#sbRoot.ed-editing")) return; // the video editor shows its own shortcuts
   const el = document.activeElement;
   if (el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName))) return;
   e.preventDefault(); openShortcuts();

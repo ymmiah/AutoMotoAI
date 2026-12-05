@@ -214,13 +214,13 @@ def test_trimmed_clips_are_prepared_with_in_points(client):
                                            "trims": {"S01-02": 1.0}})
     assert r.status_code == 200, r.text
     sl = json.loads((proj / "script" / "shotlist.json").read_text(encoding="utf-8"))
-    clips, notes = sb._prepare_clips(proj, sl, sb._sidecar(proj))
-    out = clips / "S01-02.mp4"
+    clips, notes, sound = sb._prepare_clips(proj, sl, sb._sidecar(proj))
+    out = clips / "S01-02.mkv"
     assert out.is_file()
     dur = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(out)],
                                capture_output=True, text=True, check=True).stdout.strip())  # noqa: S603,S607
     assert 2.5 < dur < 3.5  # 4 s clip, 1 s cut from the start
-    assert (clips / "S01-01.mp4").is_file() and isinstance(notes, list)
+    assert (clips / "S01-01.mp4").is_file() and isinstance(notes, list) and sound is False
 
 
 def test_project_list_cards_have_thumb_length_and_shape(client):
@@ -345,3 +345,157 @@ def test_burn_captions_passes_style_and_size(monkeypatch, tmp_path):
     assert seen["args"][seen["args"].index("--scale") + 1] == "2.0"
     with pytest.raises(director.DirectorError):
         director.burn_captions("v.mp4", str(srt), str(tmp_path / "o.mp4"), style="neon")
+
+
+# -- round 3: editor features that change the export --------------------------------------------------
+def _probe(p: Path) -> dict:
+    out = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration:stream=codec_type,width,height",
+                          "-of", "json", str(p)], capture_output=True, text=True, check=True).stdout  # noqa: S603,S607
+    return json.loads(out)
+
+
+def test_clip_edits_are_cleaned_and_saved(client):
+    proj = _create(client, "Fx_Video")
+    view = client.get(API + "/project", params={"project": str(proj)}).json()
+    fx = {"S01-01": {"speed": 2, "volume": 0.5, "mute": False, "fit": "blur", "look": "warm", "brightness": 0.1,
+                     "contrast": 1, "saturation": 1}, "S09-09": {"speed": 1.5}, "bad": {"speed": 1}}
+    texts = [{"id": "t1", "text": "Hello", "start": 0.5, "dur": 2, "pos": "tc", "size": 8, "color": "#FFCC00", "style": "title"}]
+    r = client.put(API + "/project", json={"project": str(proj), "shotlist": view["shotlist"], "sha": view["sha"],
+                                           "fx": fx, "overlays": texts})
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["fx"] == {"S01-01": {"speed": 2.0, "volume": 0.5, "fit": "blur", "look": "warm", "brightness": 0.1}}
+    assert v["overlays"][0]["color"] == "#ffcc00" and v["overlays"][0]["pos"] == "tc"
+    for bad_fx in ({"S01-01": {"speed": 3}}, {"S01-01": {"volume": "loud"}}, {"S01-01": {"brightness": 0.9}}):
+        r = client.put(API + "/project", json={"project": str(proj), "shotlist": v["shotlist"], "sha": v["sha"], "fx": bad_fx})
+        assert r.status_code == 422, bad_fx
+    for bad in ([{"text": "", "start": 0, "dur": 1}], [{"text": "x", "start": 0, "dur": 1, "color": "red"}],
+                [{"text": "a\x07b", "start": 0, "dur": 1}], [{"text": "x", "start": 0, "dur": 1}] * 61):
+        r = client.put(API + "/project", json={"project": str(proj), "shotlist": v["shotlist"], "sha": v["sha"], "overlays": bad})
+        assert r.status_code == 422
+
+
+def test_footage_must_stay_inside_the_project(client, tmp_path):
+    proj = _create(client, "Escape_Video")
+    view = client.get(API + "/project", params={"project": str(proj)}).json()
+    sl = view["shotlist"]
+    sl["scenes"][0]["shots"][0]["source"] = "footage"
+    sl["scenes"][0]["shots"][0]["footage"] = {"file": "../../etc/passwd", "in_s": 0}
+    r = client.put(API + "/project", json={"project": str(proj), "shotlist": sl, "sha": view["sha"]})
+    assert r.status_code == 422
+
+
+def _import(client, proj: Path, name: str, data: bytes, chunk: int = 0):
+    r = client.post(API + "/import/start", json={"project": str(proj), "name": name, "size": len(data)})
+    if r.status_code != 200:
+        return r
+    uid, step = r.json()["upload"], chunk or r.json()["chunk"]
+    for off in range(0, len(data), step):
+        c = client.put(API + "/import/chunk", params={"upload": uid, "offset": off}, content=data[off:off + step])
+        assert c.status_code == 200, c.text
+    return client.post(API + "/import/finish", json={"upload": uid})
+
+
+def test_import_checks_type_by_content_and_size(client, tmp_path):
+    proj = _create(client, "Import_Video")
+    assert _import(client, proj, "evil.exe", b"MZ" * 10).status_code == 415
+    assert _import(client, proj, "fake.png", b"MZ\x90\x00" * 20).status_code == 415
+    big = client.post(API + "/import/start", json={"project": str(proj), "name": "huge.png", "size": 41 << 20})
+    assert big.status_code == 413
+    r = client.post(API + "/import/start", json={"project": str(proj), "name": "a.png", "size": 10})
+    uid = r.json()["upload"]
+    assert client.put(API + "/import/chunk", params={"upload": uid, "offset": 5}, content=b"x").status_code == 409
+    assert client.put(API + "/import/chunk", params={"upload": "0" * 32, "offset": 0}, content=b"x").status_code == 404
+    assert not list((proj / "media").glob("*.png"))
+
+
+@pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg/ffprobe not installed on this runner")
+def test_import_video_and_music_then_waveform(client, tmp_path):
+    proj = _create(client, "Import_Real")
+    src = tmp_path / "My Clip!.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=24:d=2", "-f", "lavfi",
+                    "-i", "sine=f=440:d=2", "-shortest", "-pix_fmt", "yuv420p", str(src)], check=True)  # noqa: S603,S607
+    r = _import(client, proj, src.name, src.read_bytes(), chunk=4096)
+    assert r.status_code == 200, r.text
+    j = r.json()
+    assert j["file"] == "media/My_Clip.mp4" and j["kind"] == "video" and 1.5 < j["seconds"] < 2.5 and j["audio"]
+    item = next(x for x in j["project"]["imported"] if x["file"] == "media/My_Clip.mp4")
+    assert item["thumb"].endswith(".jpg") and (proj / item["thumb"]).is_file()
+    wav = tmp_path / "song.wav"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "sine=f=220:d=3", str(wav)], check=True)  # noqa: S603,S607
+    r = _import(client, proj, "song.wav", wav.read_bytes())
+    assert r.status_code == 200 and r.json()["file"] == "audio/music/song.wav"
+    assert "audio/music/song.wav" in r.json()["project"]["music"]
+    w = client.get(API + "/waveform", params={"project": str(proj), "file": "audio/music/song.wav", "n": 50}).json()
+    assert 2.5 < w["seconds"] < 3.5 and len(w["peaks"]) <= 50 and max(w["peaks"]) == 1
+    assert client.get(API + "/waveform", params={"project": str(proj), "file": "../x.wav"}).status_code == 422
+
+
+@pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg/ffprobe not installed on this runner")
+def test_speed_fit_look_and_mute_change_the_prepared_clips(client, tmp_path):
+    proj = _create(client, "Fx_Real")
+    src = proj / "media" / "talk.mp4"
+    src.parent.mkdir(parents=True, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "testsrc2=s=320x240:r=24:d=8", "-f", "lavfi",
+                    "-i", "sine=f=440:d=8", "-shortest", "-pix_fmt", "yuv420p", str(src)], check=True)  # noqa: S603,S607
+    for sid, col in [("S01-02", "green"), ("S01-03", "blue")]:
+        _tone(proj / "gen" / "video" / f"{sid}.mp4", 4.0, col)
+    view = client.get(API + "/project", params={"project": str(proj)}).json()
+    sl = view["shotlist"]
+    first = sl["scenes"][0]["shots"][0]
+    first.update({"source": "footage", "footage": {"file": "media/talk.mp4", "in_s": 1.0}, "duration_s": 2.0})
+    fx = {first["shot_id"]: {"speed": 2.0, "fit": "blur", "look": "mono"}, "S01-02": {"mute": True, "fit": "fill"}}
+    r = client.put(API + "/project", json={"project": str(proj), "shotlist": sl, "sha": view["sha"], "fx": fx})
+    assert r.status_code == 200, r.text
+    assert r.json()["shots"][0]["assets"]["clip"] == "media/talk.mp4"
+    clips, missing, sound = sb._prepare_clips(proj, json.loads((proj / "script" / "shotlist.json").read_text()), sb._sidecar(proj))
+    assert not missing and sound is True
+    a = _probe(clips / f"{first['shot_id']}.mkv")
+    v = next(s for s in a["streams"] if s["codec_type"] == "video")
+    assert (v["width"], v["height"]) == (1920, 1080)  # fitted to the 16:9 frame
+    assert any(s["codec_type"] == "audio" for s in a["streams"])
+    # 2x speed: 3 s of source (2 s shot + 1 s spare) become ~1.5 s... the cut takes exactly 2 s of it
+    assert 2.5 < float(a["format"]["duration"]) < 3.6
+    b = _probe(clips / "S01-02.mp4") if (clips / "S01-02.mp4").exists() else _probe(clips / "S01-02.mkv")
+    assert not any(s["codec_type"] == "audio" for s in b["streams"])  # muted
+
+
+def test_text_times_follow_the_cut():
+    sl = {"scenes": [{"scene_id": "S01", "shots": [{"shot_id": "S01-01", "duration_s": 3}, {"shot_id": "S01-02", "duration_s": 3}]}]}
+    tl = [{"start": 0.0, "end": 3.0}, {"start": 2.5, "end": 5.5}]  # a 0.5 s dissolve overlaps the shots
+    spec = sb._overlay_spec(sl, [{"text": "Hi", "start": 4.0, "dur": 1.0, "pos": "bc", "size": 7, "color": "#ffffff",
+                                  "style": "title"}], tl)
+    assert spec["items"][0]["start"] == 3.5 and spec["items"][0]["end"] == 4.5
+
+
+def test_clip_args_are_argument_lists_with_the_edits():
+    fx = {**sb.FX_DEFAULT, "speed": 0.5, "volume": 1.5, "fit": "fill", "look": "warm", "contrast": 1.2}
+    argv = sb._clip_args("ffmpeg", Path("in; rm -rf.mp4"), Path("/tmp/o.mkv"), 1.0, 2.0, fx, 1080, 1920, 24, True)
+    assert isinstance(argv, list) and "in; rm -rf.mp4" in argv
+    fc = argv[argv.index("-filter_complex") + 1]
+    assert "setpts=(PTS-STARTPTS)/0.5000" in fc and "atempo=0.5000" in fc and "volume=1.500" in fc
+    assert "crop=1080:1920" in fc and "colorbalance" in fc and "contrast=1.200" in fc
+    muted = sb._clip_args("ffmpeg", Path("a.mp4"), Path("/tmp/o.mkv"), 0, 2.0, {**sb.FX_DEFAULT, "mute": True}, 1920, 1080, 24, True)
+    assert "-an" in muted and "atempo" not in muted[muted.index("-filter_complex") + 1]
+
+
+@pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg/ffprobe not installed on this runner")
+def test_burn_text_puts_titles_on_the_video(client, tmp_path):
+    from mewlith import director
+    tmp_path = tmp_path / "ws"
+    src = tmp_path / "in.mp4"
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "color=c=black:s=320x180:r=24:d=2",
+                    "-pix_fmt", "yuv420p", str(src)], check=True)  # noqa: S603,S607
+    spec = tmp_path / "t.json"
+    spec.write_text(json.dumps({"items": [{"text": "TITLE {\\b1}", "start": 0, "end": 2, "pos": "mc", "size": 20,
+                                           "color": "#ffffff", "style": "title"}]}), encoding="utf-8")
+    out = tmp_path / "out.mp4"
+    try:
+        director.burn_text(str(src), str(spec), str(out), timeout=120)
+    except director.DirectorError as exc:
+        if "libass" in str(exc) or "font" in str(exc).lower():
+            pytest.skip(str(exc)[:80])
+        raise
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "1", "-i", str(out), "-frames:v", "1", "-f", "rawvideo",
+                          "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout  # noqa: S603,S607
+    assert max(raw) > 200  # white text on a black frame
