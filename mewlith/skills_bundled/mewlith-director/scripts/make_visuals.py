@@ -268,8 +268,8 @@ class Wan:
     (all on the GPU when it has room, else model offload). Prompt embeddings are moved to the GPU before the
     call (the transformer casts the time embedding to the text embedding's device)."""
 
-    def __init__(self, cat: dict, models: Path, tier: dict, free_gb: float) -> None:
-        self.cat, self.models, self.t, self.free_gb = cat["wan"], models, tier["i2v"], free_gb
+    def __init__(self, cat: dict, models: Path, tier: dict, free_gb: float, seg_override: int = 0) -> None:
+        self.cat, self.models, self.t, self.free_gb, self.seg_override = cat["wan"], models, tier["i2v"], free_gb, seg_override
 
     def make(self, jobs: list[dict]) -> None:
         import torch
@@ -310,7 +310,12 @@ class Wan:
             pipe.enable_model_cpu_offload()
         if hasattr(pipe.vae, "enable_tiling"):
             pipe.vae.enable_tiling()
-        seg_cap = int(self.cat.get("segment_frames", 121))
+        seg_cap = int(self.seg_override or self.t.get("segment_frames") or self.cat.get("segment_frames", 121))
+        if not self.seg_override and self.free_gb and self.free_gb < float(self.t.get("long_segment_free_gb", 5.5)):
+            # little free video memory (other programs hold it): a long segment would spill into system memory and run
+            # 40x slower (measured: 686 s per step at 105 frames with 3.3 GB free). Shorter segments, chained.
+            seg_cap = min(seg_cap, 49)
+            log(f"Only {self.free_gb} GB of video memory is free: making clips in chained segments of at most {seg_cap} frames")
         for n, (j, pes) in enumerate(zip(jobs, embeds), 1):
             progress(j["shot_id"], "clip", n, len(jobs))
             tries, best = [], None
@@ -483,6 +488,7 @@ def main() -> int:
     ap.add_argument("--seed", type=int)
     ap.add_argument("--prompt", default="")
     ap.add_argument("--max-frames", type=int, default=0, help="limit the frames of a clip (default: the whole shot)")
+    ap.add_argument("--segment-frames", type=int, default=0, help="frames per generated segment (default: 121, or 49 when little video memory is free)")
     ap.add_argument("--motion-min", type=float, default=motion_check.THRESHOLD, help="motion score a take must reach")
     ap.add_argument("--motion-retries", type=int, default=2, help="new takes (stronger motion prompt, new seed) when below")
     ap.add_argument("--allow-slow", action="store_true", help="old behaviour: slow a short clip down (up to 2x) to fill the shot")
@@ -617,7 +623,7 @@ def do_clips(rows, known, proj, cat, models, t, sl, hw, a) -> int:
                      "steps": a.steps or t["i2v"]["steps"], "duration_s": float(sh["duration_s"])})
     if jobs:
         try:
-            Wan(cat, models, t, float(hw.get("free_gb") or 0)).make(jobs)
+            Wan(cat, models, t, float(hw.get("free_gb") or 0), a.segment_frames).make(jobs)
         except Exception as exc:  # noqa: BLE001 - fall back to Ken Burns for the shots not done
             log(f"ERROR: image-to-video failed: {type(exc).__name__}: {str(exc)[:300]}. Making Ken Burns motion for the remaining shots instead.")
             code = max(code, ENGINE_FAILED)

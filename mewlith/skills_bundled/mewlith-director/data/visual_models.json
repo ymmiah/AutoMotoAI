@@ -263,9 +263,10 @@
       480,
       832
      ]
-    }
+    },
+    "segment_frames": 49
    },
-   "why": "Q4 GGUF models, the text encoders run on the CPU once per shot; clips are made at 832x480 draft size, up to 121 frames (5 s) per segment and chained from the last frame for longer shots, never slowed down."
+   "why": "Q4 GGUF models, the text encoders run on the CPU once per shot; clips are made at 832x480 draft size in chained segments of 49 frames (2 s, the size that fits 8 GB: 15.7 s per step measured; 105 frames in one go spilled out of video memory at 686 s per step), never slowed down."
   },
   "gpu12": {
    "label": "NVIDIA 12-19 GB",
