@@ -266,11 +266,12 @@ jobs:
 
 
   macos:
-    # Unsigned .dmg for Apple Silicon (aarch64) and Intel (x86_64), built on macos-14
-    # (x86_64 is cross-compiled). No Apple signing or notarisation: do not add
-    # APPLE_* secrets or a signing identity other than "-". The in-app updater
-    # stays Windows-only, so this job never writes latest.json.
-    runs-on: macos-14
+    # Unsigned .dmg for Apple Silicon (aarch64) and Intel (x86_64). The macOS 14
+    # runner image was retired on 2 Nov 2026, so these use macos-15 (arm64) and
+    # macos-15-intel (native x86_64). No Apple signing or notarisation: do not add
+    # APPLE_* secrets or a signing identity other than "-". The in-app updater stays
+    # Windows-only, so this job never writes latest.json.
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     permissions:
       contents: write   # only used on tags, to attach the .dmg to the release
@@ -278,9 +279,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - target: aarch64-apple-darwin
+          - os: macos-15
+            target: aarch64-apple-darwin
             asset: macOS-arm64
-          - target: x86_64-apple-darwin
+          - os: macos-15-intel
+            target: x86_64-apple-darwin
             asset: macOS-x64
     env:
       MEWLITH_DEFAULT_SERVER: ${{ vars.MEWLITH_DEFAULT_SERVER || vars.AUTOMOTO_DEFAULT_SERVER }}

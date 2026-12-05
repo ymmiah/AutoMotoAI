@@ -262,7 +262,7 @@ def test_desktop_workflow_builds_unsigned_macos_dmgs():
     """macOS .dmg jobs must run on PRs, stay unsigned, and never write latest.json."""
     text = (WORKFLOWS / "desktop.yml").read_text(encoding="utf-8")
     assert "\n  macos:" in text or "\n  macos:\n" in text or "  macos:" in text
-    assert "runs-on: macos-14" in text
+    assert "macos-15" in text and "macos-15-intel" in text
     assert "aarch64-apple-darwin" in text and "x86_64-apple-darwin" in text
     assert "macOS-arm64" in text and "macOS-x64" in text
     assert "collect-macos.sh" in text and "release-macos.sh" in text

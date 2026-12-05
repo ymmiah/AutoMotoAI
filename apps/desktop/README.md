@@ -75,8 +75,7 @@ Development: `npm run dev`. Rust checks: `cd src-tauri && cargo test && cargo cl
 
 ## CI and releases
 
-`.github/workflows/desktop.yml` has a `windows` job (windows-latest) and a `macos` matrix (macos-14, Apple
-Silicon and Intel). Both check that all version numbers agree, install toolchains, and build the app. The Windows
+`.github/workflows/desktop.yml` has a `windows` job (windows-latest) and a `macos` matrix (macos-15 for Apple Silicon, macos-15-intel for Intel). Both check that all version numbers agree, install toolchains, and build the app. The Windows
 job runs the Rust tests and clippy, builds the `.exe` and `.msi`, optionally Authenticode-signs them with Azure
 Artifact Signing when those secrets are set (skipped with a notice otherwise; the Store MSIX is never signed here),
 writes Tauri updater signatures after that, then smoke-tests **each** installer on the runner: silent install (`/S`,
