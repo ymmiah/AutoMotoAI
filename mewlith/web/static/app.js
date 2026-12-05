@@ -15,6 +15,8 @@ const BRAND_SHORT = document.querySelector('meta[name="mewlith-brand-short"]')?.
 // Hosted (multi-user) mode: a per-session CSRF token is put in the page; the session itself is an HttpOnly cookie.
 const CSRF = document.querySelector('meta[name="mewlith-csrf"]')?.content || "";
 const HOSTED = document.querySelector('meta[name="mewlith-mode"]')?.content === "multiuser";
+// Director makes videos on the person's own computer, so the hosted service hides its menu entries.
+if (HOSTED) document.querySelectorAll('a[href^="#/storyboard"]').forEach((a) => { a.hidden = true; });
 const DESKTOP_SHELL = document.querySelector('meta[name="mewlith-shell"]')?.content === "desktop";
 // Launch intro: was this profile used before the intro existed? Read before boot
 // writes any cache, so an existing user's first intro counts as an update.
@@ -757,7 +759,7 @@ function drawHeroSuggest() {
 const WB_STUDIOS = [
   ["documents", "file", "Documents"], ["research", "search", "Research"],
   ["spreadsheets", "sheet", "Spreadsheets"], ["visual", "image", "Visual"],
-  ["developer", "code", "Developer"],
+  ["developer", "code", "Developer"], ["storyboard/new", "play", "Video"],
 ];
 const WB_LIVE = (t) => ["running", "waiting_approval", "queued"].includes(t.status) ? 0 : 1;
 async function drawWorkbenchRail(tasks) {
@@ -774,7 +776,7 @@ async function drawWorkbenchRail(tasks) {
       : '<p class="muted wb-empty">No tasks yet — send a request to see progress here.</p>'}
     ${waiting.length ? `<div class="wb-wait"><b>Waiting for you</b>${waiting.slice(0, 2).map((t) => `<p>${esc(t.pending.name || t.title || "Approval needed")}</p><div class="row"><button class="btn primary sm" data-approve="${esc(t.id)}" data-call="${esc(t.pending.id)}">Approve</button><button class="btn sm" data-deny="${esc(t.id)}" data-call="${esc(t.pending.id)}">Edit</button></div>`).join("")}</div>` : ""}
     <h3>Studios</h3>
-    <div class="wb-studios">${WB_STUDIOS.map(([r, i, l]) => `<a class="wb-studio" href="#/${r}">${icon(i)}${l}</a>`).join("")}</div>`;
+    <div class="wb-studios">${WB_STUDIOS.filter(([r]) => !(HOSTED && r.startsWith("storyboard"))).map(([r, i, l]) => `<a class="wb-studio" href="#/${r}">${icon(i)}${l}</a>`).join("")}</div>`;
   $$("[data-approve]", rail).forEach((b) => b.onclick = async () => {
     b.disabled = true;
     try { await api(`/api/tasks/${b.dataset.approve}/approve`, { call_id: b.dataset.call, approve: true }); toast("Approved"); }
@@ -859,7 +861,7 @@ function renderChat(conv) {
       <div class="workspace-label"><span class="workspace-dot" aria-hidden="true"></span>${HOSTED ? "YOUR CONNECTED WORKSPACE" : "YOUR PERSONAL WORKSPACE"}</div>
       <h2>A little idea.<br><span>A lot of possibility.</span></h2>
       <p>Tell me what you need.<br>I'll gather the files, do the steps, and finish it. You don't pick the tools.</p>
-      <div class="workspace-status"><a href="#/${HOSTED ? "account" : "settings"}" class="${ready ? "ready" : "needs-setup"}">${icon(ready ? "check" : "settings")}${ready ? `${ready} AI provider${ready === 1 ? "" : "s"} configured` : "Set up your first AI"}</a><a href="#/tasks">${icon("activity")}Follow your tasks</a><a href="#/files">${icon("folder")}Your files</a></div>
+      <div class="workspace-status"><a href="#/${HOSTED ? "account" : "settings"}" class="${ready ? "ready" : "needs-setup"}">${icon(ready ? "check" : "settings")}${ready ? `${ready} AI provider${ready === 1 ? "" : "s"} configured` : "Set up your first AI"}</a><a href="#/tasks">${icon("activity")}Follow your tasks</a><a href="#/files">${icon("folder")}Your files</a>${HOSTED ? "" : `<a href="#/storyboard/new" class="make-video">${icon("play")}Make a video</a>`}</div>
       <div class="hero-suggest" role="group" aria-label="Suggestions"></div>
       <div class="ideas-heading"><h3>A good place to start</h3><span>Choose an idea, then make it your own</span></div>
       <div class="idea-filters" role="group" aria-label="Filter starting ideas"><button type="button" data-filter="all" aria-pressed="true">Explore all</button><button type="button" data-filter="create" aria-pressed="false">Create</button><button type="button" data-filter="analyse" aria-pressed="false">Analyse</button><button type="button" data-filter="automate" aria-pressed="false">Automate</button></div>
@@ -2476,7 +2478,8 @@ const COMMANDS = [
   { t: "Document Assistant", i: "file", run: () => (location.hash = "#/documents") },
   { t: "Research Studio", i: "search", run: () => (location.hash = "#/research") },
   { t: "Invoices & Spreadsheets", i: "sheet", run: () => (location.hash = "#/spreadsheets") },
-  { t: "Video storyboard (Director)", i: "play", run: () => (location.hash = "#/storyboard") },
+  { t: "Make a video (Director)", i: "play", run: () => (location.hash = "#/storyboard/new") },
+  { t: "Video editor: your videos", i: "play", run: () => (location.hash = "#/storyboard") },
   { t: "Routines", i: "clock", run: () => (location.hash = "#/routines") },
   { t: "Skills", i: "book", run: () => (location.hash = "#/skills") },
   { t: "Tools", i: "wrench", run: () => (location.hash = "#/tools") },
@@ -2655,9 +2658,10 @@ PAGES.visual = async () => {
 };
 
 PAGES.storyboard = async () => {
-  if (HOSTED) { page("Video storyboard", "Director runs on your own computer.", `<p class="muted">Open the Mewlith desktop app on your PC to make and edit videos with the storyboard.</p>`); return; }
+  if (HOSTED) { page("Make a video", "Director runs on your own computer.", `<p class="muted">Open the Mewlith desktop app on your PC to make and edit videos.</p>`); return; }
   const { mountStoryboard } = await import("./director-storyboard.js?v=" + encodeURIComponent(VERSION));
-  return mountStoryboard({ api, page, toast, renderMarkdown, confirmDialog, promptDialog });
+  const startNew = location.hash.split("/")[2] === "new";
+  return mountStoryboard({ api, page, toast, renderMarkdown, confirmDialog, promptDialog, startNew });
 };
 
 PAGES.developer = async () => {

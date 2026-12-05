@@ -221,3 +221,79 @@ def test_trimmed_clips_are_prepared_with_in_points(client):
                                capture_output=True, text=True, check=True).stdout.strip())  # noqa: S603,S607
     assert 2.5 < dur < 3.5  # 4 s clip, 1 s cut from the start
     assert (clips / "S01-01.mp4").is_file() and isinstance(notes, list)
+
+
+def test_project_list_cards_have_thumb_length_and_shape(client):
+    proj = _create(client, "Card_Video")
+    (proj / "gen" / "images").mkdir(parents=True, exist_ok=True)
+    (proj / "gen" / "images" / "S01-01.png").write_bytes(b"\x89PNG\r\n\x1a\n")
+    card = next(p for p in client.get(API + "/projects").json()["projects"] if p["name"] == "Card_Video")
+    assert card["shots"] == 3 and card["aspect"] == "16:9" and card["seconds"] > 0
+    assert card["thumb"] == "gen/images/S01-01.png" and card["modified"] > 0
+
+
+def test_recorded_line_length_is_read_from_the_wav(client):
+    import wave
+    proj = _create(client, "Wav_Video")
+    (proj / "audio").mkdir(exist_ok=True)
+    with wave.open(str(proj / "audio" / "S01-01_vo.wav"), "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"\0\0" * 12000)
+    view = client.get(API + "/project", params={"project": str(proj)}).json()
+    assert view["shots"][0]["assets"]["voice_s"] == 1.5
+    assert view["shots"][1]["assets"]["voice_s"] is None
+
+
+def test_quickstart_without_ai_uses_the_ideas_own_sentences(client, monkeypatch):
+    monkeypatch.setattr(sb, "_draft_ai", lambda *a, **k: None)
+    idea = "A fox wakes on the dunes. Waves roll in at sunrise. Coffee steams on a terrace."
+    r = client.post(API + "/quickstart", json={"idea": idea, "aspect": "9:16", "lang": "en-GB", "voice": "kokoro:bf_emma", "seconds": 15})
+    assert r.status_code == 200, r.text
+    v = r.json()
+    assert v["drafted_by"] == "template" and v["shotlist"]["aspect"] == "9:16"
+    shots = [s for sc in v["shotlist"]["scenes"] for s in sc["shots"]]
+    assert [s["vo"]["text"] for s in shots] == ["A fox wakes on the dunes.", "Waves roll in at sunrise.", "Coffee steams on a terrace."]
+    assert all(s["vo"]["voice"] == "kokoro:bf_emma" and s["vo"]["lang"] == "en-GB" for s in shots)
+    assert shots[-1]["transition_out"]["type"] == "cut"
+    assert 10 <= sum(s["duration_s"] for s in shots) <= 20
+    # a second video from the same idea gets its own folder
+    again = client.post(API + "/quickstart", json={"idea": idea, "seconds": 15}).json()
+    assert again["project"] != v["project"]
+
+
+def test_quickstart_uses_a_valid_ai_draft_and_falls_back_on_a_bad_one(client, monkeypatch):
+    good = {"title": "Dawn", "shots": [{"line": "First line.", "picture": "A fox on a dune", "motion": "slow push in"},
+                                       {"line": "Second line.", "picture": "Waves at sunrise", "motion": "slow pan"}]}
+    monkeypatch.setattr(sb, "_draft_ai", lambda *a, **k: good)
+    v = client.post(API + "/quickstart", json={"idea": "Morning by the sea", "seconds": 15}).json()
+    assert v["drafted_by"] == "ai" and v["shotlist"]["title"] == "Dawn"
+    shots = [s for sc in v["shotlist"]["scenes"] for s in sc["shots"]]
+    assert [s["vo"]["text"] for s in shots] == ["First line.", "Second line."]
+    assert "fox" in shots[0]["image_prompt"].lower()
+
+
+def test_quickstart_ai_text_is_never_trusted(monkeypatch):
+    from mewlith import router
+
+    class Ans:
+        text = 'Sure! ```json\n{"title": "<b>T</b>", "shots": [{"line": "Hi there.", "picture": "p", "motion": "m"}, {"line": "x", "picture": "q", "motion": "n"}]}\n```'
+
+    monkeypatch.setattr(router, "ask", lambda *a, **k: Ans())
+    d = sb._draft_ai("idea", "en-GB", 2)
+    assert d and len(d["shots"]) == 2 and d["shots"][0]["line"] == "Hi there."
+
+    def boom(*a, **k):
+        raise RuntimeError("no provider")
+
+    monkeypatch.setattr(router, "ask", boom)
+    assert sb._draft_ai("idea", "en-GB", 2) is None
+    monkeypatch.setattr(router, "ask", lambda *a, **k: type("A", (), {"text": "not json at all"})())
+    assert sb._draft_ai("idea", "en-GB", 2) is None
+
+
+def test_quickstart_refuses_bad_input(client):
+    assert client.post(API + "/quickstart", json={"idea": "x"}).status_code == 422
+    assert client.post(API + "/quickstart", json={"idea": "A good idea", "seconds": 999}).status_code == 422
+    assert client.post(API + "/quickstart", json={"idea": "A good idea", "run": "rm -rf /"}).status_code == 422

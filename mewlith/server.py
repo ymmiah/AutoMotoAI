@@ -332,7 +332,8 @@ EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/
              "/api/research/studio/portable/stage", "/api/research/studio/portable/download",
              "/api/spreadsheets/import", "/api/spreadsheets/export", "/api/spreadsheets/calculate", "/api/spreadsheets/invoice/export", "/api/spreadsheets/commercial/export", "/api/spreadsheets/finance/export", "/api/spreadsheets/ai/review", "/api/spreadsheets/release/create", "/api/spreadsheets/release/restore", "/api/documents/recovery/save", "/api/documents/recovery/load",
              "/api/documents/quality/audit", "/api/director/storyboard/render", "/api/director/storyboard/preview",
-             "/api/director/storyboard/visuals", "/api/director/storyboard/regenerate")
+             "/api/director/storyboard/visuals", "/api/director/storyboard/regenerate",
+             "/api/director/storyboard/quickstart")
 _HITS: dict[tuple[str, str], deque] = {}
 _HITS_LOCK = threading.Lock()
 
