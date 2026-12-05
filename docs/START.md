@@ -12,7 +12,8 @@ Every code box has a **copy button** in its top-right corner. Click it, then pas
 |---|---|
 | A **Windows 10 or 11** PC or laptop | [A. Windows PC](#a-windows-pc) |
 | An **Android phone** or an **iPhone / iPad** | [B. Phone or tablet](#b-phone-or-tablet-android-and-iphone) |
-| A **Mac** or a **Linux** computer | [C. Mac or Linux](#c-mac-or-linux) |
+| A **Mac** | [C1. Mac desktop app](#c1-mac-desktop-app-unsigned) |
+| A **Linux** computer | [C2. Command-line engine](#c2-command-line-engine-mac-or-linux) |
 | **VS Code** (the code editor) | [D. VS Code](#d-vs-code) |
 | More than one of these | [E. One account on every device](#e-one-account-on-every-device) |
 | I run the server for other people (Yasin, teachers, admins) | [F. For admins](#f-for-admins-running-the-account-server) |
@@ -239,11 +240,35 @@ On the iPhone itself:
 
 ## C. Mac or Linux
 
-The desktop **app is only released for Windows** so far. On a Mac or Linux you have two choices:
+### C1. Mac desktop app (unsigned)
+
+The Mac app is an unsigned `.dmg` from [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest)
+(starting with the next tagged release after this lands). Pick the file that matches your Mac:
+
+* Apple Silicon (M1, M2, M3, M4): `Mewlith-<version>-macOS-arm64.dmg`
+* Intel: `Mewlith-<version>-macOS-x64.dmg`
+
+1. Open the `.dmg` and drag **Mewlith** into **Applications**.
+2. The first time you open it, Finder may say the app can't be opened because it is from an unidentified
+   developer. That is expected: this build is not signed or notarised with Apple. In Finder, **right-click**
+   (or Control-click) **Mewlith** and choose **Open**, then click **Open** again. Or go to **System Settings →
+   Privacy & Security** and click **Open Anyway**.
+3. If macOS still will not open it, paste this in **Terminal**:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Mewlith.app
+```
+
+The app does not update itself. For a new version, download the new `.dmg` and replace the app in Applications.
+The command-line engine in [C2](#c2-command-line-engine-mac-or-linux) still works if you prefer the browser.
+
+### C2. Command-line engine (Mac or Linux)
+
+On a Mac or Linux you can also:
 
 * **Use your account in the browser.** Open the server address in Safari, Chrome or Firefox and sign in, like on a
   phone ([B1](#b1-sign-in)).
-* **Install Mewlith on the computer** (like Local mode) and use it in your browser:
+* **Install the Mewlith engine on the computer** (like Local mode) and use it in your browser:
 
 1. Open **Terminal**.
 2. Get Python and Git. On a **Mac** (needs [Homebrew](https://brew.sh)):

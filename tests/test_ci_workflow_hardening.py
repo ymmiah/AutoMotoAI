@@ -258,6 +258,25 @@ def test_desktop_workflow_signs_before_updater_and_skips_msix():
     assert "docs/signing/TRUSTED_SIGNING_SETUP.md" in text
 
 
+def test_desktop_workflow_builds_unsigned_macos_dmgs():
+    """macOS .dmg jobs must run on PRs, stay unsigned, and never write latest.json."""
+    text = (WORKFLOWS / "desktop.yml").read_text(encoding="utf-8")
+    assert "\n  macos:" in text or "\n  macos:\n" in text or "  macos:" in text
+    assert "macos-15" in text and "macos-15-intel" in text
+    assert "aarch64-apple-darwin" in text and "x86_64-apple-darwin" in text
+    assert "macOS-arm64" in text and "macOS-x64" in text
+    assert "collect-macos.sh" in text and "release-macos.sh" in text
+    assert "--bundles dmg" in text
+    for secret in ("APPLE_CERTIFICATE", "APPLE_ID", "APPLE_API_KEY", "APPLE_TEAM_ID"):
+        assert secret not in text, secret
+    # The updater signing key stays on the Windows job only.
+    macos = text.split("  macos:", 1)[1].split("  store-upload:", 1)[0]
+    assert "TAURI_SIGNING_PRIVATE_KEY" not in macos
+    assert "latest.json" not in macos or "never writes latest.json" in macos or "no darwin" in macos.lower()
+    assert 'signingIdentity": "-"' in text or "signingIdentity: '-'" in text or 'signingIdentity": "-"' in macos
+
+
+
 # -- Phase 4.0 visual regression (G8) ----------------------------------------------
 def test_visual_regression_job_compares_baselines_and_fails():
     """The theme x layout matrix must be compared in CI, and a mismatch must

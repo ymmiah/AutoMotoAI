@@ -13,6 +13,8 @@ def test_names_beta_and_stable():
     n = rn.names("5.6.0-beta.4")
     assert n["setup"] == "Mewlith-Setup-5.6.0-beta.4-Windows-x64.exe"
     assert n["msi"] == "Mewlith-5.6.0-beta.4-Windows-x64.msi"
+    assert n["macos_arm64"] == "Mewlith-5.6.0-beta.4-macOS-arm64.dmg"
+    assert n["macos_x64"] == "Mewlith-5.6.0-beta.4-macOS-x64.dmg"
     assert n["vsix"] == "Mewlith-5.6.0-beta.4-VSCode.vsix"
     assert n["wheel"] == "mewlith-5.6.0b4-py3-none-any.whl"
     assert rn.names("5.7.0")["sdist"] == "mewlith-5.7.0.tar.gz"
@@ -28,6 +30,8 @@ def test_kind_old_and_new_names():
     assert rn.kind("mewlith-5.5.0.vsix") == "vsix"
     assert rn.kind("mewlith-5.5.0.tar.gz") == "sdist"
     assert rn.kind("SHA256SUMS.txt") == "sums"
+    assert rn.kind("Mewlith-5.6.2-macOS-arm64.dmg") == "macos_arm64"
+    assert rn.kind("Mewlith-5.6.2-macOS-x64.dmg") == "macos_x64"
 
 
 def test_table_and_checksums():
@@ -40,6 +44,10 @@ def test_table_and_checksums():
     assert "May show a SmartScreen warning until signed." in t
     assert "releases/download/v5.6.0-beta.4/Mewlith-Setup-5.6.0-beta.4-Windows-x64.exe" in t
     assert "Windows-x64.msi" in t and "VSCode.vsix" in t and "pip install" in t
+    assert "macOS-arm64.dmg" in t and "macOS-x64.dmg" in t
+    assert "right-click → Open" in t
+    assert "**Linux, phone or tablet**" in t
+    assert "**Mac, Linux, phone or tablet**" not in t
     assert "https://ymmiah.github.io/AutoMotoAI/START.html" in t
     assert "mewlith.com/START.html" not in t
     c = rn.checksums(files)
@@ -52,6 +60,8 @@ def test_table_without_windows_app():
     assert "[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)" in t
     assert "no Windows app in this version" in t
     assert "Advanced" not in t
+    assert "**Mac, Linux, phone or tablet**" in t
+    assert "macOS-arm64.dmg" not in t
 
 
 def test_changelog_section_found():

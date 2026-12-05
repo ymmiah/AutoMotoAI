@@ -266,7 +266,8 @@ pub fn is_cancelled() -> bool {
     CANCEL.load(Ordering::SeqCst)
 }
 
-/// macOS and Linux: GitHub Releases ship no desktop installer for these, so the dialog shows the
+/// macOS: GitHub ships an unsigned .dmg, but the in-app updater does not install it (no
+/// darwin entries in latest.json). Linux: no desktop installer yet. The dialog shows the
 /// engine command and the Releases link. The kind is still reported so the right words are shown.
 pub fn detect_unix_kind(exe: Option<&Path>, appimage_env: bool, dpkg_owns: bool, rpm_owns: bool) -> Option<Kind> {
     if appimage_env {

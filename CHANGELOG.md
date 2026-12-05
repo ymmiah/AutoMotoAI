@@ -2,6 +2,10 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
+## Unreleased
+
+- **macOS desktop app.** CI builds unsigned `.dmg` installers for Apple Silicon (`Mewlith-<version>-macOS-arm64.dmg`) and Intel (`Mewlith-<version>-macOS-x64.dmg`) and attaches them to each GitHub release. There is no Apple signing or notarisation, so the first launch is right-click → Open (or System Settings → Privacy & Security → Open Anyway). The in-app updater stays Windows-only: download a new `.dmg` to update.
+
 ## 5.6.2 — Make a video, voices in sync, engine licence gate, fresh look
 
 Stable release of the 5.6.2 betas, plus Director (Make a video). Microsoft Store package version 5.6.299.0.

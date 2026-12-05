@@ -22,6 +22,7 @@ Everything here is free. Latest **stable** release: **v5.6.1** ([downloads](http
 | You want… | Use | Time |
 |---|---|---|
 | The **Windows app**: sign in to a Mewlith account, or Local mode | [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8), or the advanced GitHub installer ([section 3](#windows-app)) | ~2 min |
+| The **Mac app**: sign in to a Mewlith account, or Local mode | The unsigned `.dmg` from [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest) ([section 4](#4-macos-intel-and-apple-silicon)) | ~2 min |
 | Mewlith for **yourself** on Windows / macOS / Linux | The **installer script** for your OS (sections 3–5) | ~5 min |
 | An isolated setup, or the same steps on every OS | **Docker Compose** (section 6) | ~10 min |
 | Friends / classmates use it, with a **1-hour daily limit** | **Hosted mode** (section 7) | ~20 min |
@@ -195,6 +196,30 @@ Open a new window and run `mewlith apps` to see what Mewlith found. (Mewlith als
 
 ## 4. macOS (Intel and Apple Silicon)
 
+### Desktop app (unsigned `.dmg`)
+
+From the next tagged GitHub release, download the installer that matches your Mac from
+[Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest):
+
+* Apple Silicon (M1–M4): `Mewlith-<version>-macOS-arm64.dmg`
+* Intel: `Mewlith-<version>-macOS-x64.dmg`
+
+Open the `.dmg` and drag **Mewlith** into **Applications**. The first time you open it, macOS Gatekeeper will
+warn that the developer cannot be verified. That is expected: the app is not signed or notarised with Apple.
+
+1. In Finder, **right-click** (or Control-click) **Mewlith** and choose **Open**, then click **Open** again.
+2. Or go to **System Settings → Privacy & Security** and click **Open Anyway**.
+3. If it is still blocked, paste this in Terminal:
+
+```bash
+xattr -dr com.apple.quarantine /Applications/Mewlith.app
+```
+
+The Mac app does not update itself (the in-app updater is Windows-only). For a new version, download the new
+`.dmg` and replace the app. To confirm the file, check it against `SHA256SUMS.txt` from the same release.
+
+### Command-line engine
+
 Same steps on Intel and Apple Silicon (M1–M4). Use the **Terminal** app.
 
 **Step 1 — Homebrew, Python, Git.** Install Homebrew with the official instructions at <https://brew.sh>
@@ -244,7 +269,8 @@ brew install --cask libreoffice
 
 **macOS notes**
 
-* **Gatekeeper:** Mewlith itself is a Python package, so there's nothing to approve. If macOS blocks LibreOffice the
+* **Gatekeeper:** the desktop `.dmg` is unsigned, so the first launch is right-click → Open (see above). The
+  Python engine itself has nothing to approve. If macOS blocks LibreOffice the
   first time, open it once from *Applications* (right-click → Open), then Mewlith can use it headless.
 * **Desktop control** (optional `--extras office,desktop`): macOS will ask you to allow Terminal/Python under
   *System Settings → Privacy & Security → Accessibility* and *Screen Recording*. Not needed for anything else.

@@ -619,9 +619,14 @@ async fn install_signed(app: &AppHandle, found: tauri_plugin_updater::Update) ->
     app.restart()
 }
 
-#[cfg(all(desktop, not(windows)))]
+#[cfg(all(desktop, target_os = "macos"))]
 async fn install_from_github(_app: &AppHandle, _kind: update::Kind) -> Result<(), String> {
-    Err("GitHub Releases do not ship a Linux or macOS desktop installer. Use the engine command shown in the dialog.".into())
+    Err("The Mac app does not update itself. Download the new unsigned .dmg from the GitHub release and replace Mewlith in Applications (right-click → Open the first time).".into())
+}
+
+#[cfg(all(desktop, target_os = "linux"))]
+async fn install_from_github(_app: &AppHandle, _kind: update::Kind) -> Result<(), String> {
+    Err("GitHub Releases do not ship a Linux desktop installer. Use the engine command shown in the dialog.".into())
 }
 
 #[cfg(all(desktop, windows))]
