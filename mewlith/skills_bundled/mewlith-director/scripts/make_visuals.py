@@ -43,6 +43,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 from _common import ASPECTS, all_shots, die, load_json, run  # noqa: E402
+import _registry as R  # noqa: E402
 from _engines import ENGINE_FAILED, NO_ENGINE, NOT_COVERED, check_files, offline_env  # noqa: E402
 import motion_check  # noqa: E402
 
@@ -92,6 +93,10 @@ def packages_missing() -> list[str]:
 
 
 def model_problems(cat: dict, models: Path, key: str, quant: str) -> list[str]:
+    try:
+        R.check(key)  # licence gate (data/engine_registry.json): a refused engine is never "ready"
+    except R.LicenceRefused as exc:
+        return [f"licence gate: {exc}"]
     m = cat[key]
     bad = check_files(models / m["base"]["id"], m["base"]["files"])
     q = m["quants"][quant]

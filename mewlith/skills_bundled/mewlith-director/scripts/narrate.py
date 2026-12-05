@@ -40,6 +40,7 @@ import wave
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import _registry as R  # noqa: E402
 import _voices as V  # noqa: E402
 from _pronounce import apply as pronounce, lexicon as load_lexicon  # noqa: E402
 from _engines import ENGINE_FAILED, NO_ENGINE, NOT_COVERED, check_files, die, offline_env, pins, sha256, to_floats, write_wav  # noqa: E402
@@ -92,7 +93,7 @@ def _ready(models: Path, engine: str, name: str) -> bool:
 
 
 def _is_share_alike(engine: str, name: str) -> bool:
-    return engine == "piper" and V.catalogue()["engines"]["piper"]["voices"][name]["verdict"] != "OK"
+    return R.voice_verdict(engine, name, V.catalogue()) != "OK"
 
 
 def route(line: dict, bible: dict | None, override: str, models: Path) -> dict:
@@ -104,6 +105,12 @@ def route(line: dict, bible: dict | None, override: str, models: Path) -> dict:
         if _CLONE.search(want):
             die(f"'{want}' looks like a recording: narration uses stock voices only (no voice cloning here). "
                 "Cloning needs the consent gate (consent_check) and is not part of narration.")
+        asked = want.split(":", 1)[0].strip().lower() if ":" in want else ""
+        if asked and asked not in V.ENGINES and R.entry(asked) is not None:
+            try:
+                R.check(asked)
+            except R.LicenceRefused as exc:
+                die(f"licence gate: {exc} For {lang} use one of: " + ", ".join(voices_for(lang)[:16]))
         try:
             engine, name, spk = V.parse(want)
         except V.VoiceError as exc:
@@ -436,7 +443,20 @@ class Parler:
         return out
 
 
-ENGINE_CLASSES = {"kokoro": Kokoro, "canora": Canora, "piper": Piper, "parler": Parler}
+ENGINE_CLASSES = {"kokoro": Kokoro, "canora": Canora, "piper": Piper, "parler": Parler}  # legacy dispatch
+
+
+def engine_class(engine: str):
+    """The adapter class for a voice engine, after the licence gate (data/engine_registry.json).
+    MEWLITH_ENGINE_REGISTRY=legacy uses the built-in ENGINE_CLASSES; the gate runs either way."""
+    try:
+        R.check(engine)
+        cls = ENGINE_CLASSES.get(engine) if R.mode() == "legacy" else R.resolve(engine)
+    except R.LicenceRefused as exc:
+        die(f"licence gate: {exc}", NO_ENGINE)
+    if cls is None:
+        die(f"no voice engine adapter for '{engine}'", NO_ENGINE)
+    return cls
 
 
 def resample(samples: list[float], src: int, dst: int) -> list[float]:
@@ -534,7 +554,7 @@ def main() -> int:
         for ln, r in plan:
             e = r["engine"]
             if e not in engines:
-                engines[e] = ENGINE_CLASSES[e](models, a.device, a.verify)
+                engines[e] = engine_class(e)(models, a.device, a.verify)
             eng = engines[e]
             try:
                 spoken = pronounce(ln["text"], lex, engine=e)

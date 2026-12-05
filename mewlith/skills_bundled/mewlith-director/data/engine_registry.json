@@ -1,0 +1,287 @@
+{
+ "schema": 1,
+ "checked": "2026-12-05",
+ "note": "Engine manifest: one entry per engine Director knows, with its licence verdict. scripts/_registry.py reads it; every engine run and every download asks it first. INCLUDE runs by default; COND runs only after the person accepts the stated conditions (never the silent default); EXCLUDE is refused in code. Licences are summarised from sections/models.md (working summary, not legal advice). Set MEWLITH_ENGINE_REGISTRY=legacy to use the built-in engine list instead of this manifest for dispatch; the licence gate still runs.",
+ "verdicts": {
+  "INCLUDE": "default allowed",
+  "COND": "allowed only after the person accepts the conditions; never the silent default",
+  "EXCLUDE": "refused: not commercially usable worldwide"
+ },
+ "kinds": [
+  "tts",
+  "asr",
+  "image",
+  "video",
+  "music",
+  "sfx",
+  "clone"
+ ],
+ "statuses": {
+  "active": "wired into Director and runnable",
+  "not-wired": "verdict recorded; no adapter yet",
+  "retired": "no longer offered"
+ },
+ "licence_classes": {
+  "permissive": [
+   "Apache-2.0",
+   "MIT",
+   "BSD-3-Clause",
+   "CC0-1.0",
+   "CC-BY-4.0",
+   "Unlicense",
+   "public-domain"
+  ],
+  "share_alike": [
+   "CC-BY-SA-4.0",
+   "GPL-3.0-or-later",
+   "OpenRAIL++",
+   "OpenRAIL-M"
+  ],
+  "non_commercial": [
+   "CC-BY-NC-4.0",
+   "CC-BY-NC-SA-4.0",
+   "CPML",
+   "flux-1-dev-non-commercial-license"
+  ]
+ },
+ "engines": {
+  "kokoro": {
+   "kind": "tts",
+   "name": "Kokoro-82M v1.0",
+   "licence": "Apache-2.0",
+   "licence_source": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "verdict": "INCLUDE",
+   "status": "active",
+   "run": "in-process",
+   "pins": "engines.json#kokoro",
+   "adapter": "narrate:Kokoro"
+  },
+  "canora": {
+   "kind": "tts",
+   "name": "Canora (Kokoro-82M architecture)",
+   "licence": "Apache-2.0",
+   "licence_source": "https://huggingface.co/empiriolabsai",
+   "verdict": "INCLUDE",
+   "status": "active",
+   "run": "in-process",
+   "pins": "voices.json#engines.canora",
+   "adapter": "narrate:Canora"
+  },
+  "piper": {
+   "kind": "tts",
+   "name": "Piper voices (rhasspy/piper-voices)",
+   "licence": "GPL-3.0-or-later",
+   "licence_source": "https://huggingface.co/rhasspy/piper-voices",
+   "verdict": "INCLUDE",
+   "status": "active",
+   "run": "subprocess",
+   "pins": "voices.json#engines.piper",
+   "adapter": "narrate:Piper",
+   "conditions": "The engine is GPL-3.0 and always runs as its own program. Each voice has its own licence (voices.json verdict): share-alike voices are offered, never picked by default."
+  },
+  "parler": {
+   "kind": "tts",
+   "name": "Indic Parler-TTS (AI4Bharat)",
+   "licence": "Apache-2.0",
+   "licence_source": "https://huggingface.co/ai4bharat/indic-parler-tts",
+   "verdict": "INCLUDE",
+   "status": "active",
+   "run": "in-process",
+   "pins": "voices.json#engines.parler",
+   "adapter": "narrate:Parler",
+   "conditions": "Gated on Hugging Face: each person signs in and accepts once (copyable steps, never fetched for them)."
+  },
+  "whisper": {
+   "kind": "asr",
+   "name": "faster-whisper",
+   "licence": "MIT",
+   "licence_source": "https://github.com/SYSTRAN/faster-whisper",
+   "verdict": "INCLUDE",
+   "status": "active",
+   "run": "in-process",
+   "pins": "engines.json#whisper",
+   "adapter": "transcribe:load_model"
+  },
+  "flux": {
+   "kind": "image",
+   "name": "FLUX.1-schnell (GGUF)",
+   "licence": "Apache-2.0",
+   "licence_source": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+   "verdict": "INCLUDE",
+   "status": "active",
+   "run": "in-process",
+   "pins": "visual_models.json#flux",
+   "adapter": "make_visuals:do_stills"
+  },
+  "wan": {
+   "kind": "video",
+   "name": "Wan2.2 TI2V-5B (GGUF)",
+   "licence": "Apache-2.0",
+   "licence_source": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers",
+   "verdict": "INCLUDE",
+   "status": "active",
+   "run": "in-process",
+   "pins": "visual_models.json#wan",
+   "adapter": "make_visuals:do_clips"
+  },
+  "chatterbox": {
+   "kind": "clone",
+   "name": "Chatterbox",
+   "licence": "MIT",
+   "licence_source": "https://github.com/resemble-ai/chatterbox",
+   "verdict": "INCLUDE",
+   "status": "retired",
+   "run": "in-process",
+   "conditions": "Cloning only with a registered consent record; every clip logged (consent_gate)."
+  },
+  "openvoice": {
+   "kind": "clone",
+   "name": "OpenVoice V2",
+   "licence": "MIT",
+   "licence_source": "https://github.com/myshell-ai/OpenVoice",
+   "verdict": "INCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "conditions": "Cloning only with a registered consent record; every clip logged (consent_gate)."
+  },
+  "ace-step": {
+   "kind": "music",
+   "name": "ACE-Step v1.5",
+   "licence": "MIT",
+   "licence_source": "https://huggingface.co/ACE-Step/Ace-Step1.5",
+   "verdict": "INCLUDE",
+   "status": "not-wired",
+   "run": "in-process"
+  },
+  "stable-audio-open": {
+   "kind": "sfx",
+   "name": "Stable Audio Open 1.0",
+   "licence": "Stability AI Community License",
+   "licence_source": "https://huggingface.co/stabilityai/stable-audio-open-1.0",
+   "verdict": "COND",
+   "status": "not-wired",
+   "run": "in-process",
+   "conditions": "Free including commercial use only if registered and total revenue (you and affiliates) is under US$1M a year."
+  },
+  "ltx-video": {
+   "kind": "video",
+   "name": "LTX-Video / LTX-2",
+   "licence": "LTX-Video Open Weights License",
+   "licence_source": "https://huggingface.co/Lightricks/LTX-Video",
+   "verdict": "COND",
+   "status": "not-wired",
+   "run": "in-process",
+   "conditions": "Entities with US$10M or more annual revenue need a paid licence; use restrictions in Attachment A."
+  },
+  "cogvideox-5b": {
+   "kind": "video",
+   "name": "CogVideoX-5B",
+   "licence": "CogVideoX License",
+   "licence_source": "https://huggingface.co/THUDM/CogVideoX-5b",
+   "verdict": "COND",
+   "status": "not-wired",
+   "run": "in-process",
+   "conditions": "Commercial use needs registration; free up to 1M visits a month; revocable."
+  },
+  "sdxl": {
+   "kind": "image",
+   "name": "SDXL base 1.0",
+   "licence": "OpenRAIL++",
+   "licence_source": "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0",
+   "verdict": "COND",
+   "status": "not-wired",
+   "run": "in-process",
+   "conditions": "Commercial use allowed with use-based restrictions: read the licence text first."
+  },
+  "hunyuanvideo": {
+   "kind": "video",
+   "name": "HunyuanVideo",
+   "licence": "Tencent Hunyuan Community License",
+   "licence_source": "https://huggingface.co/tencent/HunyuanVideo",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "The licence does not apply in the EU, UK and South Korea, so it cannot be a worldwide default."
+  },
+  "flux-dev": {
+   "kind": "image",
+   "name": "FLUX.1-dev / Kontext-dev / FLUX.2-dev",
+   "licence": "flux-1-dev-non-commercial-license",
+   "licence_source": "https://huggingface.co/black-forest-labs/FLUX.1-dev",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Non-commercial."
+  },
+  "xtts-v2": {
+   "kind": "clone",
+   "name": "XTTS-v2",
+   "licence": "CPML",
+   "licence_source": "https://huggingface.co/coqui/XTTS-v2",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Non-commercial, outputs too."
+  },
+  "f5-tts": {
+   "kind": "clone",
+   "name": "F5-TTS",
+   "licence": "CC-BY-NC-4.0",
+   "licence_source": "https://huggingface.co/SWivid/F5-TTS",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Weights are non-commercial."
+  },
+  "mms-tts": {
+   "kind": "tts",
+   "name": "MMS-TTS",
+   "licence": "CC-BY-NC-4.0",
+   "licence_source": "https://huggingface.co/facebook/mms-tts-ben",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Non-commercial."
+  },
+  "habibi-tts": {
+   "kind": "tts",
+   "name": "Habibi-TTS / VoiceTuT / Replica Harf",
+   "licence": "Non-commercial base (F5-TTS / OmniVoice CC-BY-NC-4.0)",
+   "licence_source": "-",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Non-commercial at the base model."
+  },
+  "musicgen": {
+   "kind": "music",
+   "name": "MusicGen",
+   "licence": "CC-BY-NC-4.0",
+   "licence_source": "https://huggingface.co/facebook/musicgen-small",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Non-commercial."
+  },
+  "mmaudio": {
+   "kind": "sfx",
+   "name": "MMAudio",
+   "licence": "CC-BY-NC-4.0",
+   "licence_source": "https://huggingface.co/hkchengrex/MMAudio",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Non-commercial."
+  },
+  "audioldm2": {
+   "kind": "sfx",
+   "name": "AudioLDM2",
+   "licence": "CC-BY-NC-SA-4.0",
+   "licence_source": "https://huggingface.co/cvssp/audioldm2",
+   "verdict": "EXCLUDE",
+   "status": "not-wired",
+   "run": "in-process",
+   "reason": "Non-commercial."
+  }
+ }
+}

@@ -49,6 +49,7 @@ on this computer — no extra installs.
 
 - [Why Mewlith](#why-mewlith)
 - [Key features](#key-features)
+- [Director: make a video](#director-make-a-video)
 - [Screenshots](#screenshots)
 - [Install](#install)
 - [Quick start](#quick-start)
@@ -128,13 +129,99 @@ wait for your approval. Full list: **[Privacy policy](docs/PRIVACY.md)**.
 
 **Make it yours.** Three themes — Midnight, Cloud and Electric Violet — and two chat layouts, Centred and Workbench, in Settings → Appearance.
 
+## Director: make a video
+
+**Make a video** turns an idea into a finished, captioned video on your own computer, then lets you edit it like a
+normal video editor. Open it from the home screen, **Pinned studios**, the Studios menu, the workbench rail or the
+command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>, or <kbd>⌘</kbd>+<kbd>K</kbd> on a Mac). It is new since the 5.6.1 release and ships in the next one; it is not offered on a hosted server.
+
+<table>
+<tr>
+<td width="50%" valign="top" align="center">
+<a href="docs/assets/media/storyboard-sample.mp4"><img src="docs/assets/media/storyboard-sample.jpg" alt="Storyboard sample, 15 seconds: a fox walks through a sunlit forest, waves roll in, coffee steams on a rainy terrace; four voice lines in English, French and Arabic, each inside its own shot" width="100%"></a><br>
+<sub><b>Storyboard sample</b> (15 s, 2.6 MB). Made in the editor: AI clips with real motion, four voice lines, sync check passed (0 overlapping lines, 0 ms caption drift).</sub>
+</td>
+<td width="50%" valign="top" align="center">
+<a href="docs/assets/media/director-demo.mp4"><img src="docs/assets/media/director-demo.jpg" alt="Mewlith Director feature tour, about 2 minutes: voices and accents in many languages, FLUX stills and Wan 2.2 clips made on a local graphics card" width="100%"></a><br>
+<sub><b>Feature tour</b> (2 min, 6.8 MB). Voices and accents, captions, stills and clips. Made with an earlier build, before the sync and motion checks.</sub>
+</td>
+</tr>
+</table>
+
+<sub>Click a picture to open the MP4 (GitHub plays it in the browser, or downloads it).</sub>
+
+- **Quick start.** Type an idea and pick a shape (16:9, 9:16 or 1:1), length and voice. Director drafts the lines
+  and shots with the AI you set up in Mewlith; with none, each sentence becomes a line. The editor then opens.
+- **A familiar editor.** Preview player, a multi-track timeline (video, text, voice, music, captions) with trim,
+  split, duplicate, drag to reorder, snapping and zoom, plus undo/redo and autosave. Per-clip speed, volume, looks,
+  transitions and text, all applied by ffmpeg at export. Import your own video, pictures and music.
+- **Simple settings.** Four plain cards — Sound, Captions, Transitions, Words and names — and an AI-label switch.
+  Exact numbers sit under **More options**.
+- **Voices in sync.** Each line starts 0.15 s after its shot (and after the transition into it) and ends before the
+  next one. **Fit to voices** lengthens shots to their lines; **Lock length** keeps a shot and flags the line instead.
+  The export runs a sync check (overlaps, lines crossing a cut, caption drift over 120 ms) and shows the result.
+- **Clips that move.** Image-to-video with Wan2.2 TI2V-5B on an NVIDIA card (6 GB or more). Clips are as long as the
+  shot and never slowed down; 8 GB cards make them in chained 49-frame segments at 832×480 draft size. A motion check
+  scores each AI clip with the camera move taken out and remakes weak takes (up to 2 retries); each clip shows its score.
+  Without a suitable GPU, stills move with Ken Burns, and you can import pictures or use copy-ready prompts.
+- **Stills.** FLUX.1-schnell (GGUF). On an 8 GB card, Director streams the model in groups when it would not fit
+  whole, instead of spilling out of video memory.
+- **Voices and captions, offline.** Kokoro, Canora, Piper and Indic Parler-TTS stock voices cover 22 languages and
+  accents (including British and American English, Bangla, Hindi, Modern Standard Arabic, French, German, Spanish,
+  Polish, Ukrainian, Japanese and Mandarin). Accents with no licensed local voice get copy-ready text and free-first
+  options instead of a fake. Captions come from faster-whisper.
+- **Pronunciations.** A built-in list for product names, your own list in the Mewlith data folder
+  (`director/pronunciations.json`) and an optional per-project list, edited in the editor's settings under **Words and names**.
+- **Licence gate in code.** Every engine is listed with its licence in an engine registry. Director checks it before
+  any run or download: commercially usable engines run, engines with conditions (such as a revenue cap) are never
+  the silent default, and non-commercial ones are refused. Downloads are pinned (exact revision and SHA-256) and ask for your approval.
+
+How the Director skill works, its models and licences: [`mewlith-director` skill](mewlith/skills_bundled/mewlith-director/SKILL.md)
+· [model and licence table](mewlith/skills_bundled/mewlith-director/sections/models.md).
+
 ## Screenshots
 
-| Chat-first layout | Settings → Offline AI |
-|:---:|:---:|
-| <img src="docs/assets/screenshots/01-chat-dark.png" alt="Mewlith 5.6.1: chat-first layout in dark theme, with studios in the sidebar and idea cards in the main column" width="560"> | <img src="docs/assets/screenshots/02-settings-offline-ai.png" alt="Settings → Offline AI: built-in engine and a catalogue of Kimi, Qwen and other GGUF models, with sizes and a Won't fit warning where needed" width="560"> |
-| **In-app Help** | **Web UI on a phone-sized screen** |
-| <img src="docs/assets/screenshots/03-help-guide.png" alt="In-app Help guide explaining Chat, Tasks, Memory, Routines, Files and Settings in plain language" width="560"> | <img src="docs/assets/screenshots/04-mobile.png" alt="Web UI on a phone-sized screen: the same chat-first home, with idea cards and a compact composer" width="280"> |
+Full-size screenshots of the current build (web UI, dark theme). Click any image to open it at full size.
+
+### Desktop (1440 × 900)
+
+**Home: chat-first, with Make a video**
+
+<img src="docs/assets/screenshots/desktop/01-home-make-a-video.png" alt="Home screen in dark theme: chat-first layout with studios in the sidebar, a Make a video link in Pinned studios and under the headline, idea cards and the composer" width="100%">
+
+**Make a video: quick start**
+
+<img src="docs/assets/screenshots/desktop/02-quick-start.png" alt="Make a video page: type an idea, pick shape, length and voice, then Make my video or Start with a blank video; your videos listed as cards below" width="100%">
+
+**Storyboard editor**
+
+<img src="docs/assets/screenshots/desktop/03-storyboard-editor.png" alt="Storyboard editor: media and tools on the left, preview player in the middle, clip settings on the right, and a timeline with video, text, voice, music and caption tracks; voice blocks sit inside their shots and each AI clip shows a motion score" width="100%">
+
+**Clip timing, Lock length and motion score**
+
+<img src="docs/assets/screenshots/desktop/04-clip-timing-and-motion.png" alt="Editor with the first clip selected: In and Out times, a Lock length switch, speed and clip sound; the clip shows Motion 11.35 on the timeline" width="100%">
+
+**Simple editor settings**
+
+<img src="docs/assets/screenshots/desktop/05-editor-settings.png" alt="Editor settings panel: Sound card with background music, a Soft / Medium / Strong music-under-voice slider and where you will post it, followed by Captions" width="100%">
+
+**Export with the sync check**
+
+<img src="docs/assets/screenshots/desktop/06-export-sync-check.png" alt="Export panel: summary of the video, one Export button, and the last export's result: Sync check passed, 0 overlapping lines, captions within 0 ms" width="100%">
+
+**Settings → Offline AI**
+
+<img src="docs/assets/screenshots/desktop/07-settings-offline-ai.png" alt="Settings, Offline AI: built-in engine status tuned for this computer, and a catalogue of models with sizes, licences and Won't fit labels where a model is too big" width="100%">
+
+**In-app Help**
+
+<img src="docs/assets/screenshots/desktop/08-help-guide.png" alt="In-app Help: plain-language cards for Chat, Tasks, Memory, Routines, Files and Settings, with What's new and Replay intro buttons" width="100%">
+
+### Mobile (390 × 844, phone-sized browser)
+
+| Home | Quick start | Editor | Editor settings | Export |
+|:---:|:---:|:---:|:---:|:---:|
+| <img src="docs/assets/screenshots/mobile/01-home-make-a-video.png" alt="Phone: home screen with Make a video under the headline, idea cards and the composer" width="200"> | <img src="docs/assets/screenshots/mobile/02-quick-start.png" alt="Phone: Make a video quick start with the idea box, shape, length and voice" width="200"> | <img src="docs/assets/screenshots/mobile/03-storyboard-editor.png" alt="Phone: editor with the preview on top, the timeline below and tools in a bottom bar" width="200"> | <img src="docs/assets/screenshots/mobile/04-editor-settings.png" alt="Phone: editor settings sheet with Sound and Captions cards" width="200"> | <img src="docs/assets/screenshots/mobile/05-export-sync-check.png" alt="Phone: export sheet with the sync check passed" width="200"> |
 
 <div align="center"><img src="docs/assets/readme/divider.svg" alt="" width="100%"></div>
 
@@ -200,6 +287,9 @@ Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md)
 4. Press <kbd>F1</kbd> or open **Help** for plain-language guides to every setting,
    studio and tool.
 5. Describe what you want finished, or pick one of the idea cards on the home screen.
+6. To make a video, click **Make a video**, type an idea and press **Make my video**. If this computer does not have
+   the picture and clip models yet, the editor shows **Set up pictures and clips** with the steps; model downloads
+   are pinned by checksum and ask before they start.
 
 The window is chat-first: studios and chats in the sidebar, the conversation in the
 main column, Settings in its own panel. The Windows caption bar is Mewlith's own.
@@ -230,6 +320,17 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 | **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
 | **macOS / Linux desktop app** | The same codebase can be built; those installers are not released or tested in CI yet. Use the Python engine and [Start here](docs/START.md) for now. |
 
+**What's next for Director** (planned, one release at a time; none of these ship yet):
+
+| Step | What it adds |
+|---|---|
+| R2 | Qwen3-TTS expressive voices, and voice cloning only with recorded consent and an AudioSeal watermark |
+| R3 | Better Bangla voices and captions, next to the current ones until a native speaker has checked them |
+| R4 | ACE-Step music, with cuts that snap to the beat and still pass the sync check |
+| R5 | Live local voice chat with AutoMoto that you can interrupt; typing stays as the fallback |
+
+Each one is a new entry in the engine registry, checked by the licence gate, and off until you download it.
+
 ## Docs
 
 | Guide | |
@@ -239,6 +340,7 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 | **[Install](docs/INSTALL.md)** | Every OS, Docker, updates, uninstall, troubleshooting |
 | **[Offline AI](docs/OFFLINE.md)** | Built-in models, sizes, import, and what "won't fit" means |
 | **[What you can ask for](docs/CAPABILITIES.md)** | Tasks and tools the assistant can take on |
+| **[Director](mewlith/skills_bundled/mewlith-director/SKILL.md)** · **[Models and licences](mewlith/skills_bundled/mewlith-director/sections/models.md)** | Make a video: voices, captions, stills, clips, sync and motion checks, and the engine licence gate |
 | **[Studios](docs/STUDIO-ASSISTANT.md)** · **[Version notes](docs/STUDIO-VERSIONS.md)** | Document, spreadsheet, research, visual and developer studios, and what each version added |
 | **[Privacy](docs/PRIVACY.md)** | What the app connects to, and when |
 | **[Hosting](docs/HOSTING.md)** · **[Your own server](docs/SERVER-SETUP.md)** | Accounts, daily limits, first-admin setup |

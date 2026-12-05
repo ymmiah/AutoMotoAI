@@ -29,6 +29,9 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _registry  # noqa: E402 - engine registry and licence gate (stdlib only)
+
 REFUSED = 3
 AUDIO_EXT = {".wav", ".mp3", ".m4a", ".flac", ".ogg", ".opus", ".mp4", ".mov", ".webm"}
 
@@ -175,6 +178,11 @@ def main() -> int:
         out = Path(a.output or "")
         if not out.is_file() or not a.engine or not a.watermarked:
             print("log-output needs --output (existing file) --engine --watermarked", file=sys.stderr); return 2
+        if a.engine not in _registry.clone_engines():
+            e = _registry.entry(a.engine)
+            why = f"{e['name']} is {e['verdict']} ({e['licence']}): {e.get('reason', '')}" if e else "it is not in the engine registry"
+            return refuse(f"cannot log a clip from engine '{a.engine}': {why} Cloning engines allowed: "
+                          + ", ".join(_registry.clone_engines()))
         if a.watermarked != "yes":
             return refuse("outputs from a cloned voice must carry a watermark (Chatterbox/Perth or AudioSeal); not logged")
         log.append({"event": "output", "speaker": a.speaker, "output": str(out), "output_sha256": sha256(out),

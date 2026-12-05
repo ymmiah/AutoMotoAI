@@ -192,3 +192,36 @@ Paid APIs/services: only after the user confirms the cost. Provider options with
 - Voices by accent (Canora, Piper voices, Indic Parler-TTS) are tested in CI with stand-in engines and placeholder files only; their real output quality per accent was not judged here. Canora's training data is not disclosed on its cards. Indic Parler's Bengali speakers are from Indian recordings.
 - Phase 2 engines were tested in CI with stand-in engines and placeholder weights only: real Kokoro and faster-whisper output quality and speed, Kokoro on Python 3.12 with the real wheels, and faster-whisper on a GPU (CUDA, cuDNN) were **not** run on the authoring box.
 - Piper/Kokoro/ACE-Step CPU-only speed, FLUX.1-schnell minimum VRAM, OpenVoice Bengali quality, ACE-Step 1.5 "<4 GB VRAM", Wan2.2 TI2V-5B vertical-clip quality: not measured on this box (no GPU). Numbers above are the vendors' own claims, labelled as such.
+
+## 9. Engine registry (the licence gate in code)
+Every engine above with a verdict is listed in `data/engine_registry.json`; `scripts/_registry.py` enforces it. Each run and download asks the gate first: **INCLUDE** runs, **COND** only after the person accepts the stated conditions (never the silent default), **EXCLUDE**, unknown, retired and not-wired engines are refused (exit 6, or a licence-gate error in the app). Share-alike Piper voices are offered, never picked by default. `MEWLITH_ENGINE_REGISTRY=legacy` switches dispatch back to the built-in engine lists (same result today); the gate still runs. Check: `python scripts/_registry.py`.
+
+Adding an engine: (1) re-check its licence at the source; (2) add an entry with `kind`, `licence`, `licence_source`, `verdict`, `status`, `run` (GPL/share-alike engines: `subprocess`), `conditions` (COND) or `reason` (EXCLUDE); (3) to wire it in, write an adapter (a class with `say()` in `narrate.py`, or a function) and set `adapter` to `module:Name`, `pins` to the pinned file entry and `status` to `active`; (4) add tests. A test keeps this table in sync.
+
+<!-- REGISTRY:begin -->
+| Engine id | Kind | Licence | Verdict | Status |
+|---|---|---|---|---|
+| `kokoro` Kokoro-82M v1.0 | tts | Apache-2.0 | **INCLUDE** | active |
+| `canora` Canora (Kokoro-82M architecture) | tts | Apache-2.0 | **INCLUDE** | active |
+| `piper` Piper voices (rhasspy/piper-voices) | tts | GPL-3.0-or-later | **INCLUDE** | active |
+| `parler` Indic Parler-TTS (AI4Bharat) | tts | Apache-2.0 | **INCLUDE** | active |
+| `whisper` faster-whisper | asr | MIT | **INCLUDE** | active |
+| `flux` FLUX.1-schnell (GGUF) | image | Apache-2.0 | **INCLUDE** | active |
+| `wan` Wan2.2 TI2V-5B (GGUF) | video | Apache-2.0 | **INCLUDE** | active |
+| `chatterbox` Chatterbox | clone | MIT | **INCLUDE** | retired |
+| `openvoice` OpenVoice V2 | clone | MIT | **INCLUDE** | not-wired |
+| `ace-step` ACE-Step v1.5 | music | MIT | **INCLUDE** | not-wired |
+| `stable-audio-open` Stable Audio Open 1.0 | sfx | Stability AI Community License | **COND** | not-wired |
+| `ltx-video` LTX-Video / LTX-2 | video | LTX-Video Open Weights License | **COND** | not-wired |
+| `cogvideox-5b` CogVideoX-5B | video | CogVideoX License | **COND** | not-wired |
+| `sdxl` SDXL base 1.0 | image | OpenRAIL++ | **COND** | not-wired |
+| `hunyuanvideo` HunyuanVideo | video | Tencent Hunyuan Community License | **EXCLUDE** | not-wired |
+| `flux-dev` FLUX.1-dev / Kontext-dev / FLUX.2-dev | image | flux-1-dev-non-commercial-license | **EXCLUDE** | not-wired |
+| `xtts-v2` XTTS-v2 | clone | CPML | **EXCLUDE** | not-wired |
+| `f5-tts` F5-TTS | clone | CC-BY-NC-4.0 | **EXCLUDE** | not-wired |
+| `mms-tts` MMS-TTS | tts | CC-BY-NC-4.0 | **EXCLUDE** | not-wired |
+| `habibi-tts` Habibi-TTS / VoiceTuT / Replica Harf | tts | Non-commercial base (F5-TTS / OmniVoice CC-BY-NC-4.0) | **EXCLUDE** | not-wired |
+| `musicgen` MusicGen | music | CC-BY-NC-4.0 | **EXCLUDE** | not-wired |
+| `mmaudio` MMAudio | sfx | CC-BY-NC-4.0 | **EXCLUDE** | not-wired |
+| `audioldm2` AudioLDM2 | sfx | CC-BY-NC-SA-4.0 | **EXCLUDE** | not-wired |
+<!-- REGISTRY:end -->
