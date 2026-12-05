@@ -1,0 +1,36 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.defaultLocale.1.12.0.schema.json
+# DRAFT - NOT submitted. Companion to ymmiah.Mewlith.installer.yaml (same directory).
+# License block is the AGPL-3.0-only block prescribed for post-beta versions in
+# packaging/winget/README.md. See docs/WINDOWS-DISTRIBUTION.md.
+
+PackageIdentifier: ymmiah.Mewlith
+PackageVersion: 5.6.2
+PackageLocale: en-GB
+Publisher: Yasin Mohammed Miah
+PublisherUrl: https://github.com/ymmiah
+PublisherSupportUrl: https://github.com/ymmiah/AutoMotoAI/issues
+Author: Yasin Mohammed Miah
+PackageName: Mewlith
+PackageUrl: https://github.com/ymmiah/AutoMotoAI
+License: AGPL-3.0-only
+LicenseUrl: https://github.com/ymmiah/AutoMotoAI/blob/v5.6.2/LICENSE
+Copyright: Copyright (C) 2025-2026 Yasin Mohammed Miah
+CopyrightUrl: https://github.com/ymmiah/AutoMotoAI/blob/v5.6.2/NOTICE
+ShortDescription: AI agent for research, Word/Excel/PowerPoint files and tasks, with approvals.
+Description: |-
+  Mewlith is an AI agent that does the work: it researches the web, writes Word, Excel and PowerPoint files,
+  works on archives and data, and asks before risky steps. Sign in to a Mewlith account to see the same chats
+  and files on every device, or use Local mode on this PC with your own free AI key.
+Moniker: mewlith
+Tags:
+- ai
+- agent
+- assistant
+- chatbot
+- productivity
+ReleaseNotesUrl: https://github.com/ymmiah/AutoMotoAI/blob/main/CHANGELOG.md
+Documentations:
+- DocumentLabel: Guide
+  DocumentUrl: https://ymmiah.github.io/AutoMotoAI/GUI-GUIDE.html
+ManifestType: defaultLocale
+ManifestVersion: 1.12.0

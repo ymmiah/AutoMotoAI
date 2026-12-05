@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.version.1.12.0.schema.json
+# Prepared for microsoft/winget-pkgs - NOT submitted. See docs/WINDOWS-DISTRIBUTION.md.
+# DRAFT - NOT submitted to microsoft/winget-pkgs. See docs/WINDOWS-DISTRIBUTION.md.
+
+PackageIdentifier: ymmiah.Mewlith
+PackageVersion: 5.6.2
+DefaultLocale: en-GB
+ManifestType: version
+ManifestVersion: 1.12.0

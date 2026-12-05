@@ -101,23 +101,29 @@ SignPath steps were removed from the workflow. GitHub-installer signing uses Azu
 
 Manifests for the beta are in [`packaging/winget/manifests/y/ymmiah/AutoMotoAI/Beta/5.6.0-beta.3/`](https://github.com/ymmiah/AutoMotoAI/tree/main/packaging/winget/manifests/y/ymmiah/AutoMotoAI/Beta/5.6.0-beta.3)
 as the package **`ymmiah.AutoMotoAI.Beta`** (winget-pkgs keeps pre-releases under their own identifier). The stable
-manifests are in [`packaging/winget/manifests/y/ymmiah/Mewlith/5.6.1/`](https://github.com/ymmiah/AutoMotoAI/tree/main/packaging/winget/manifests/y/ymmiah/Mewlith/5.6.1)
+manifests are in [`packaging/winget/manifests/y/ymmiah/Mewlith/5.6.2/`](https://github.com/ymmiah/AutoMotoAI/tree/main/packaging/winget/manifests/y/ymmiah/Mewlith/5.6.2)
 as the package **`ymmiah.Mewlith`** (schema 1.12, NSIS per-user installer, URL and SHA-256 of the release file). A submission is a pull request to
 `microsoft/winget-pkgs`; an automated process validates the manifest, checks the package against the winget
 policies and checks it isn't known to be malicious (false positives can be sent to Microsoft Defender).
 — [Submit packages to Windows Package Manager](https://learn.microsoft.com/en-us/windows/package-manager/package/repository)
 
-To submit (Yasin, when ready — this has **not** been done):
+To submit the stable package **`ymmiah.Mewlith`** (Yasin, when ready — this has **not** been done, and
+`ymmiah.Mewlith` is not on [microsoft/winget-pkgs](https://github.com/microsoft/winget-pkgs) yet). Wait until the
+GitHub installers are Authenticode-signed; unsigned installers can be flagged by the SmartScreen part of the
+validation. Then:
 
 ```powershell
 winget install wingetcreate
-winget validate --manifest packaging\winget\manifests\y\ymmiah\AutoMotoAI\Beta\5.6.0-beta.3
-winget install --manifest packaging\winget\manifests\y\ymmiah\AutoMotoAI\Beta\5.6.0-beta.3   # test install locally
-wingetcreate submit packaging\winget\manifests\y\ymmiah\AutoMotoAI\Beta\5.6.0-beta.3           # opens a PR on microsoft/winget-pkgs
+winget validate --manifest packaging\winget\manifests\y\ymmiah\Mewlith\5.6.2
+winget install --manifest packaging\winget\manifests\y\ymmiah\Mewlith\5.6.2
+wingetcreate submit packaging\winget\manifests\y\ymmiah\Mewlith\5.6.2
 ```
 
-For later versions: `wingetcreate update ymmiah.AutoMotoAI.Beta --version <new> --urls <setup.exe URL> --submit`.
-Unsigned installers can be flagged by the SmartScreen part of the validation. Wait until the GitHub installers are Authenticode-signed before submitting.
+That opens a PR on `microsoft/winget-pkgs` (a first publication of `ymmiah.Mewlith`, not an update). Later versions:
+`wingetcreate update ymmiah.Mewlith --version <new> --urls <setup.exe URL> --submit`.
+
+The older beta identifier **`ymmiah.AutoMotoAI.Beta`** still has manifests under
+`packaging/winget/manifests/y/ymmiah/AutoMotoAI/Beta/`. Those are historical; new stable releases use `ymmiah.Mewlith`.
 
 ## Update channel
 

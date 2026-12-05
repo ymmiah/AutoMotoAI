@@ -12,11 +12,11 @@ empty. Paste this over the `window.MEWLITH` object. No secrets go in this file.
 window.MEWLITH = {
   downloads: {
     windows: {
-      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-Setup-5.6.1-Windows-x64.exe",
+      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.2/Mewlith-Setup-5.6.2-Windows-x64.exe",
       store: "https://apps.microsoft.com/detail/9N9J7FLSSFG8",
       status: "stable",
       file: "installer for Windows (.exe)",
-      sha256: "d742dbc2ef6c5c4fda65a35881564213d07981e7d452cd28b4e7dad6a1b83645"
+      sha256: "3aadc6143bbc25f176b8e108c5adbc557ee066ea9a8be5ba9cb8468148f76254"
     },
     macos:   { url: "", store: "", status: "soon", file: "app for macOS", sha256: "" },
     linux:   { url: "", store: "", status: "soon", file: "package for Linux", sha256: "" },
@@ -30,13 +30,11 @@ window.MEWLITH = {
 };
 ```
 
-The SHA-256 comes from the release's `SHA256SUMS.txt`. When a newer release with Mewlith-named installers is published,
+The SHA-256 comes from the v5.6.2 release's `SHA256SUMS.txt` (the `.exe` line). When a newer release is published,
 update `url` and `sha256` from that release's `SHA256SUMS.txt`.
 
-Note: the v5.6.0 release itself still ships the pre-rename file name
-`AutoMoto-AI-Setup-5.6.0-Windows-x64.exe` — checked live against the release's `SHA256SUMS.txt` on
-1 December 2026, and the hash above matches it. The `Mewlith-Setup-…` name applies from the next release, so do
-not change the v5.6.0 URL to it: that file does not exist in the v5.6.0 release and the link would 404.
+Note: releases from 5.6.1 on use the `Mewlith-Setup-…` file name. The v5.6.0 release still ships the pre-rename
+name `AutoMoto-AI-Setup-5.6.0-Windows-x64.exe`; do not point a 5.6.0 URL at a Mewlith-named file.
 
 Check it after deploying:
 

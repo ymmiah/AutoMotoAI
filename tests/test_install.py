@@ -105,6 +105,15 @@ def test_install_scripts_pin_the_5_6_1_wheel():
         assert pin in (ROOT / "scripts" / name).read_text(encoding="utf-8"), name
 
 
+def test_install_scripts_pin_the_5_6_2_wheel():
+    # The GitHub 5.6.2 app runs install.ps1 -Version 5.6.2; without this pin local mode can't install.
+    pin = "32487011705d866d240e86763345e37a59ce37b46004ff68a9ef0433fd0f6cb2"  # mewlith-5.6.2 wheel
+    for name in ("install.sh", "install.ps1"):
+        text = (ROOT / "scripts" / name).read_text(encoding="utf-8")
+        assert pin in text, name
+        assert 'VERSION="5.6.2"' in text or '$Version = "5.6.2"' in text
+
+
 def test_install_scripts_name_the_5_6_1_wheel_mewlith():
     # 5.6.1 is the first pinned release published as mewlith-*.whl. Treating every pin as
     # automoto_ai-*.whl 404s on the v5.6.1 asset (mewlith-5.6.1-py3-none-any.whl).

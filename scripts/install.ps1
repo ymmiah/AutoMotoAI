@@ -32,7 +32,7 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'only edits the user PATH during -Uninstall')]
 [CmdletBinding()]
 param(
-    [string]$Version = "5.6.1",
+    [string]$Version = "5.6.2",
     [string]$Sha256 = "",
     [string]$Wheel = "",
     [switch]$FromSource,
@@ -64,6 +64,7 @@ $Pinned = @{
     "5.6.0b3" = "48dbf3a3f08c95781221fef287b8377f80a7caecba79e9b07a15a04a6f488216"   # beta (tag v5.6.0-beta.3)
     "5.6.0"   = "f95bad6d29346839382a4e770e539e800109bc3ab28d91b9c99b48f7f7dc633e"   # stable (tag v5.6.0)
     "5.6.1"   = "05c912fb57f3499d7a62c566e4c29f9937f93e09e09d2e47979b2b73d3301be3"   # stable (tag v5.6.1)
+    "5.6.2"   = "32487011705d866d240e86763345e37a59ce37b46004ff68a9ef0433fd0f6cb2"   # stable (tag v5.6.2)
 }
 # When no Python 3.11+ is found, Mewlith can install this exact python.org build for the current user
 # (no admin rights, PATH left alone). SHA-256 from python.org's release file list; the Authenticode
