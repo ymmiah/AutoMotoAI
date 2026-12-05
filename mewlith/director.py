@@ -713,8 +713,11 @@ def consent_register(project: str, speaker: str, relationship: str, statement_au
 
 
 def consent_log_output(project: str, speaker: str, output: str, engine: str, watermarked: bool) -> str:
-    if engine not in ("chatterbox", "openvoice"):
-        raise DirectorError("engine must be chatterbox or openvoice")
+    from mewlith import director_engines
+
+    allowed = director_engines.registry().clone_engines()
+    if engine not in allowed:
+        raise DirectorError("engine must be " + " or ".join(allowed) + " (cloning engines allowed by the licence registry)")
     o = path(output, must_exist=True, outside=True, kind="cloned clip")
     extra = ["--speaker", _speaker(speaker), "--output", str(o), "--engine", engine,
              "--watermarked", "yes" if watermarked else "no"]

@@ -42,6 +42,7 @@ import unicodedata
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import _registry as R  # noqa: E402
 import _scripts  # noqa: E402
 from _engines import ENGINE_FAILED, NO_ENGINE, SCRIPT_MISMATCH, check_files, die, offline_env, pins  # noqa: E402
 from _pronounce import glossary_text, lexicon as load_lexicon  # noqa: E402
@@ -389,6 +390,10 @@ GPU_ERR = re.compile(r"cublas|cudnn|cuda|cudart|dll|libcu|GPU|device", re.I)
 
 
 def load_model(models: Path, size: str, device: str, compute: str, verify: bool):
+    try:
+        R.check("whisper")  # licence gate (data/engine_registry.json)
+    except R.LicenceRefused as exc:
+        die(f"licence gate: {exc}", NO_ENGINE)
     meta = pins()["whisper"]["sizes"][size]
     root = models / meta["id"]
     bad = check_files(root, meta["files"], deep=verify)
