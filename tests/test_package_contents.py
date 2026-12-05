@@ -56,3 +56,16 @@ def test_main_only_developer_studio_modules_are_python_packages():
                  "developer_task_plan", "developer_debug", "developer_devices",
                  "developer_phone", "developer_phone_wda", "offline_tune", "studio_queue"):
         assert (PKG / f"{name}.py").is_file(), name
+
+
+def test_director_registry_and_editor_ship_in_the_package():
+    """The Store package bundles the wheel built from these patterns: the engine registry, its licence gate,
+    the sync and motion checks and the storyboard editor must be in it."""
+    patterns = _patterns()
+    skill = "skills_bundled/mewlith-director"
+    for rel in (f"{skill}/data/engine_registry.json", f"{skill}/scripts/_registry.py",
+                f"{skill}/scripts/sync_check.py", f"{skill}/scripts/motion_check.py",
+                "web/static/director-storyboard.js", "web/static/director-storyboard.css"):
+        assert (PKG / rel).is_file(), rel
+        assert _covered(rel, patterns), f"{rel} is not matched by a package-data pattern"
+    assert (PKG / "director_engines.py").is_file() and (PKG / "director_storyboard.py").is_file()

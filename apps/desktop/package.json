@@ -1,7 +1,7 @@
 {
   "name": "mewlith-desktop",
   "private": true,
-  "version": "5.6.2-beta.2",
+  "version": "5.6.2",
   "description": "Mewlith desktop app (Tauri 2): sign in to your Mewlith account, or run locally",
   "scripts": {
     "dev": "tauri dev",

@@ -133,7 +133,7 @@ wait for your approval. Full list: **[Privacy policy](docs/PRIVACY.md)**.
 
 **Make a video** turns an idea into a finished, captioned video on your own computer, then lets you edit it like a
 normal video editor. Open it from the home screen, **Pinned studios**, the Studios menu, the workbench rail or the
-command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>, or <kbd>⌘</kbd>+<kbd>K</kbd> on a Mac). It is new since the 5.6.1 release and ships in the next one; it is not offered on a hosted server.
+command palette (<kbd>Ctrl</kbd>+<kbd>K</kbd>, or <kbd>⌘</kbd>+<kbd>K</kbd> on a Mac). It arrives in version 5.6.2 (also on the Microsoft Store) and is not offered on a hosted server.
 
 <table>
 <tr>

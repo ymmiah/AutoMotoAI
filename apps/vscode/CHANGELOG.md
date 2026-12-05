@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.6.2 (stable, part of Mewlith 5.6.2)
+- Packaged as `mewlith-5.6.2.vsix`. The engine in this release adds Make a video (Director), the engine licence gate, the refreshed look and the one-click app update.
+
 ## 5.6.2 (pre-release, part of Mewlith 5.6.2-beta.2)
 - Packaged as `mewlith-5.6.2-beta.2.vsix` (VS Code pre-release). The engine in this beta fixes Offline AI loading, adds the refreshed look and the one-click app update.
 
