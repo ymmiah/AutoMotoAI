@@ -1,4 +1,4 @@
-# Mewlith — Windows app (Tauri 2)
+# Mewlith — desktop app (Tauri 2)
 
 > **5.6.2.** The window keeps Mewlith's own caption bar (minimize, maximize, close, drag). Store steps: [docs/store/RELEASE_STEPS.md](../../docs/store/RELEASE_STEPS.md).
 
@@ -11,11 +11,12 @@ The **Mewlith app** is a small native window (Tauri 2, the system WebView2 on Wi
 * **Local mode** — no account: the app starts the Mewlith engine installed on this PC on `127.0.0.1:8765`, opens
   it, and stops it when the window closes.
 
-Users: [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8) (recommended). Advanced: the
+Users on Windows: [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8) (recommended). Advanced: the
 direct installer on [Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest) may show a SmartScreen
 warning until it is signed — see [docs/INSTALL.md → Windows app](../../docs/INSTALL.md#windows-app) and
-[the GUI guide § 0](../../docs/GUI-GUIDE.md#0-the-windows-app). The Windows build is what CI ships and tests; the
-same code builds on macOS and Linux (`npm run build`) but those builds aren't released or tested in CI.
+[the GUI guide § 0](../../docs/GUI-GUIDE.md#0-the-windows-app). macOS: unsigned `.dmg` files for Apple Silicon and
+Intel are built in CI and attached to each GitHub release; first launch is right-click → Open (no Apple signing).
+Linux builds compile (`npm run build`) but are not released or tested in CI.
 
 ## How it works
 
@@ -74,14 +75,16 @@ Development: `npm run dev`. Rust checks: `cd src-tauri && cargo test && cargo cl
 
 ## CI and releases
 
-`.github/workflows/desktop.yml` (windows-latest) checks that all version numbers agree, runs the Rust tests and
-clippy, builds the `.exe` and `.msi`, optionally Authenticode-signs them with Azure Artifact Signing when those
-secrets are set (skipped with a notice otherwise; the Store MSIX is never signed here), writes Tauri updater
-signatures after that, then smoke-tests **each** installer on the runner: silent install (`/S`,
+`.github/workflows/desktop.yml` has a `windows` job (windows-latest) and a `macos` matrix (macos-14, Apple
+Silicon and Intel). Both check that all version numbers agree, install toolchains, and build the app. The Windows
+job runs the Rust tests and clippy, builds the `.exe` and `.msi`, optionally Authenticode-signs them with Azure
+Artifact Signing when those secrets are set (skipped with a notice otherwise; the Store MSIX is never signed here),
+writes Tauri updater signatures after that, then smoke-tests **each** installer on the runner: silent install (`/S`,
 `msiexec /qn`), launch on the sign-in screen (screenshot), `--local` starts the engine and `/api/health` answers,
-closing the window stops the engine, silent uninstall. Installers and screenshots are uploaded as artifacts. On a
-`v*` tag it also writes the signed `latest.json` and attaches everything to that tag's GitHub Release (created as a
-draft if it doesn't exist yet).
+closing the window stops the engine, silent uninstall. The macOS job builds an unsigned `.dmg` (`signingIdentity`
+is `-`; no Apple secrets), mounts it to check the bundle is named Mewlith, and does not write `latest.json`.
+Installers are uploaded as artifacts. On a `v*` tag the jobs attach the installers to that tag's GitHub Release
+(created as a draft if it doesn't exist yet). The in-app updater stays Windows-only.
 
 Signing, the Microsoft Store and winget: [docs/WINDOWS-DISTRIBUTION.md](../../docs/WINDOWS-DISTRIBUTION.md).
 Azure Artifact Signing setup: [docs/signing/TRUSTED_SIGNING_SETUP.md](../../docs/signing/TRUSTED_SIGNING_SETUP.md).
@@ -91,6 +94,7 @@ Azure Artifact Signing setup: [docs/signing/TRUSTED_SIGNING_SETUP.md](../../docs
 * The Microsoft Store copy is signed by Microsoft. The GitHub `.exe`/`.msi` stay unsigned, and may show a SmartScreen warning, until Azure Artifact Signing is configured.
 * Local mode needs the engine installed separately (one click, but it downloads Python packages).
 * The app shows the server's own web GUI; there is no offline copy of account chats.
-* macOS and Linux builds compile but are not released or tested in CI.
+* The macOS `.dmg` is unsigned (no Apple Developer account), so Gatekeeper requires right-click → Open the first time. The in-app updater stays Windows-only.
+* Linux builds compile but are not released or tested in CI.
 
 Browser checks: `python -m pip install .` from the repository root, then `npm ci && npx playwright install chromium && npm run test:ui` here. Set `PYTHON` if the engine uses a virtual environment. Screenshots are written to `UI_SHOTS` when provided. Store update: [Beta 5 release notes](../../docs/RELEASE-5.6.0-beta.5-MSSTORE.md).

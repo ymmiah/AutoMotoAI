@@ -23,15 +23,17 @@ The **Publish** workflow (`.github/workflows/publish.yml`) then:
 
 | Attach the `.vsix`, wheel and sdist to the tag's GitHub Release (a draft) and write the notes | every `v*` tag | — |
 
-The **Windows app** workflow (`.github/workflows/desktop.yml`) builds and smoke-tests the installers,
-optionally Authenticode-signs the app executable and the `.exe`/`.msi` with **Azure Artifact Signing**
+The **Desktop app** workflow (`.github/workflows/desktop.yml`) builds and smoke-tests the Windows
+installers, optionally Authenticode-signs the app executable and the `.exe`/`.msi` with **Azure Artifact Signing**
 when those secrets are set (skipped with a notice otherwise; never signs the Store package — see
 [Trusted Signing setup](signing/TRUSTED_SIGNING_SETUP.md)), builds the **Microsoft Store package**
-(`mewlith-msstore` artifact, see [Windows distribution](WINDOWS-DISTRIBUTION.md)), and on a tag
-attaches the installers plus `latest.json` to the release. Updater `.sig` files
-are written after Authenticode signing so they match the files people download. The Publish
-workflow then attaches the `.vsix`, wheel and sdist, waits until every expected asset is present,
-and writes `SHA256SUMS.txt` covering all of them (not only the Windows files).
+(`mewlith-msstore` artifact, see [Windows distribution](WINDOWS-DISTRIBUTION.md)), and builds
+unsigned macOS `.dmg` installers (Apple Silicon and Intel) with no Apple signing or notarisation.
+On a tag it attaches the Windows installers plus `latest.json`, and the macOS `.dmg` files, to the
+release. Updater `.sig` files are written after Authenticode signing so they match the files people
+download. The in-app updater stays Windows-only: macOS builds are not added to `latest.json`. The
+Publish workflow then attaches the `.vsix`, wheel and sdist, waits until every expected asset is
+present (including both macOS `.dmg` files), and writes `SHA256SUMS.txt` covering all of them.
 
 **Release file names** (from 5.6.0 Beta 4 on; older releases keep their names):
 
@@ -40,6 +42,8 @@ and writes `SHA256SUMS.txt` covering all of them (not only the Windows files).
 | Microsoft Store ([Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)) | Windows, recommended |
 | `Mewlith-Setup-<version>-Windows-x64.exe` (+ `.sig`) | Advanced: direct installer (may show a SmartScreen warning until signed) |
 | `Mewlith-<version>-Windows-x64.msi` (+ `.sig`) | Advanced: direct installer for IT / all users (may show a SmartScreen warning until signed) |
+| `Mewlith-<version>-macOS-arm64.dmg` | Mac, Apple Silicon (unsigned: right-click → Open the first time) |
+| `Mewlith-<version>-macOS-x64.dmg` | Mac, Intel (unsigned: right-click → Open the first time) |
 | `Mewlith-<version>-VSCode.vsix` | VS Code |
 | `mewlith-<pep440>-py3-none-any.whl`, `mewlith-<pep440>.tar.gz` | pip (names pip needs) |
 | `latest.json`, `SHA256SUMS.txt` | the app's updater; checksums |

@@ -22,6 +22,8 @@ def test_sums_include_wheel_vsix_sdist_and_skip_self(tmp_path: Path):
         "Mewlith-5.6.2-beta.1-VSCode.vsix",
         "Mewlith-5.6.2-beta.1-Windows-x64.msi",
         "Mewlith-5.6.2-beta.1-Windows-x64.msi.sig",
+        "Mewlith-5.6.2-beta.1-macOS-arm64.dmg",
+        "Mewlith-5.6.2-beta.1-macOS-x64.dmg",
         "mewlith-5.6.2b1-py3-none-any.whl",
         "mewlith-5.6.2b1.tar.gz",
         "Mewlith-Setup-5.6.2-beta.1-Windows-x64.exe",
@@ -56,8 +58,10 @@ def test_missing_kinds_detects_python_and_vsix():
         "Mewlith-5.6.2-beta.1-Windows-x64.msi",
         "SHA256SUMS.txt",
     ]
-    assert ws.missing_kinds(only_windows) == ["vsix", "wheel", "sdist"]
+    assert ws.missing_kinds(only_windows) == ["macos_arm64", "macos_x64", "vsix", "wheel", "sdist"]
     complete = only_windows + [
+        "Mewlith-5.6.2-beta.1-macOS-arm64.dmg",
+        "Mewlith-5.6.2-beta.1-macOS-x64.dmg",
         "Mewlith-5.6.2-beta.1-VSCode.vsix",
         "mewlith-5.6.2b1-py3-none-any.whl",
         "mewlith-5.6.2b1.tar.gz",
@@ -82,3 +86,11 @@ def test_windows_release_script_does_not_upload_partial_sums():
     text = (ROOT / "scripts/ci/release-windows.ps1").read_text(encoding="utf-8")
     assert 'Name -ne "SHA256SUMS.txt"' in text
     assert "gh release upload" in text
+
+
+def test_macos_release_script_does_not_upload_partial_sums_or_latest_json():
+    text = (ROOT / "scripts/ci/release-macos.sh").read_text(encoding="utf-8")
+    assert "gh release upload" in text
+    # The skip is in the upload file loop, not only in a comment.
+    assert '"$base" == "SHA256SUMS.txt"' in text
+    assert '"$base" == "latest.json"' in text

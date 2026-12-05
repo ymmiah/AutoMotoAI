@@ -33,6 +33,7 @@ def names(version: str) -> dict[str, str]:
     """Asset names for a new release. Python files keep the names pip needs."""
     py = re.sub(r"-beta\.(\d+)$", r"b\1", version)
     return {"setup": f"{SLUG}-Setup-{version}-Windows-x64.exe", "msi": f"{SLUG}-{version}-Windows-x64.msi",
+            "macos_arm64": f"{SLUG}-{version}-macOS-arm64.dmg", "macos_x64": f"{SLUG}-{version}-macOS-x64.dmg",
             "vsix": f"{SLUG}-{version}-VSCode.vsix", "wheel": f"mewlith-{py}-py3-none-any.whl",
             "sdist": f"mewlith-{py}.tar.gz", "manifest": "latest.json", "sums": "SHA256SUMS.txt"}
 
@@ -55,6 +56,12 @@ def kind(name: str) -> str:
         return "sums"
     if n.endswith(".exe"):
         return "setup"
+    if n.endswith(".dmg"):
+        if "macos-arm64" in n or "aarch64" in n:
+            return "macos_arm64"
+        if "macos-x64" in n or "x86_64" in n or "macos-intel" in n:
+            return "macos_x64"
+        return "macos"
     for ext, k in ((".msi", "msi"), (".vsix", "vsix"), (".whl", "wheel"), (".tar.gz", "sdist")):
         if n.endswith(ext):
             return k
@@ -80,13 +87,22 @@ def table(repo: str, tag: str, files: list[dict]) -> str:
     if "msi" in by:
         rows.append(("**Advanced:** direct installer (`.msi`, IT / company PCs)", link("msi"),
                      "`msiexec /i <file> /qn` for a silent install. May show a SmartScreen warning until signed."))
+    if "macos_arm64" in by:
+        rows.append(("**Mac** (Apple Silicon, M1–M4)", link("macos_arm64"),
+                     "Open the `.dmg` and drag Mewlith to Applications. The app is unsigned: first launch is right-click → Open, or System Settings → Privacy & Security → Open Anyway. It does not update itself."))
+    if "macos_x64" in by:
+        rows.append(("**Mac** (Intel)", link("macos_x64"),
+                     "Open the `.dmg` and drag Mewlith to Applications. The app is unsigned: first launch is right-click → Open, or System Settings → Privacy & Security → Open Anyway. It does not update itself."))
     if "vsix" in by:
         rows.append(("**VS Code**", link("vsix"), "Extensions panel → `…` → *Install from VSIX…*"))
     if "wheel" in by:
         rows.append(("**Python 3.10+** (command line, any OS)", link("wheel"),
                      f"`pip install {url(by['wheel'])}`"))
-    rows.append(("**Mac, Linux, phone or tablet**", f"[Start here: pick your device]({DOCS_SITE}/START.html)",
-                 "No download needed for phones: sign in from the browser."))
+    mac_shipped = "macos_arm64" in by or "macos_x64" in by or "macos" in by
+    start_label = "**Linux, phone or tablet**" if mac_shipped else "**Mac, Linux, phone or tablet**"
+    start_how = ("Phones sign in from the browser. Linux has no desktop installer yet: use the Python engine."
+                 if mac_shipped else "No download needed for phones: sign in from the browser.")
+    rows.append((start_label, f"[Start here: pick your device]({DOCS_SITE}/START.html)", start_how))
     out = ["## Which file do I need?", "", "| You have | Download | How |", "|---|---|---|"]
     out += [f"| {a} | {b} | {c} |" for a, b, c in rows]
     extra = [n for n, k in ((by.get("sdist"), "the Python source package"), ) if n]

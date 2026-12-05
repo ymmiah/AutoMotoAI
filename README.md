@@ -318,7 +318,8 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 | **VS Code** | Extension on the [v5.6.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
 | **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
-| **macOS / Linux desktop app** | The same codebase can be built; those installers are not released or tested in CI yet. Use the Python engine and [Start here](docs/START.md) for now. |
+| **macOS** (Apple Silicon and Intel) | Unsigned `.dmg` installers are built in CI and attached to each GitHub release, starting with the next tagged release. First launch: right-click → Open (no Apple signing). The in-app updater stays Windows-only. See [Start here](docs/START.md#c1-mac-desktop-app-unsigned). |
+| **Linux desktop app** | The same codebase can be built; those installers are not released or tested in CI yet. Use the Python engine and [Start here](docs/START.md) for now. |
 
 **What's next for Director** (planned, one release at a time; none of these ship yet):
 

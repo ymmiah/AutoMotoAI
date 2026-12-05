@@ -614,7 +614,9 @@ function openUpdates(st = { state: "checking" }) {
     ${cmdBox("PowerShell (GitHub .exe / .msi, SHA-256 checked)", cmd.powershell)}
     ${cmd.kind === "winget" ? "" : cmdBox("winget (if you installed with winget)", cmd.winget)}</div>`
     : `<div class="upd-cmds"><h4 class="muted" style="margin:12px 0 6px">Or update from a terminal</h4>
-    <p class="muted small">GitHub does not publish a ${osName} desktop installer, so there is nothing for the app to download and run. This command updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it. A .deb, .rpm or AppImage copy is updated with your package manager or by replacing the file from the release page.</p>
+    <p class="muted small">${cmd.os === "macos"
+      ? "The Mac app does not update itself. Download the new unsigned .dmg from the GitHub release (Apple Silicon: macOS-arm64, Intel: macOS-x64), drag Mewlith to Applications, then right-click and choose Open the first time (or System Settings → Privacy & Security → Open Anyway). This command only updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it."
+      : "GitHub does not publish a Linux desktop installer, so there is nothing for the app to download and run. This command updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it. A .deb, .rpm or AppImage copy is updated with your package manager or by replacing the file from the release page."}</p>
     ${cmdBox(osName + " (engine, SHA-256 checked)", cmd.bash)}</div>`;
   let actions = `<button type="button" class="btn" data-a="close">Close</button>`;
   if (st.state === "available" && cmd.canSelf) {
