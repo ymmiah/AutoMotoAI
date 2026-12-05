@@ -505,7 +505,7 @@ $("#modeSeg").addEventListener("keydown", (e) => {
 
 // ---------------------------------------------------------------- 5.6.2 UI refresh helpers
 const RAIL_FOR = { new: "new", c: "new", tasks: "tasks", files: "files", memory: "memory", routines: "routines", settings: "settings",
-  documents: "studios", research: "studios", spreadsheets: "studios", visual: "studios", developer: "studios", help: "more" };
+  documents: "studios", research: "studios", spreadsheets: "studios", visual: "studios", developer: "studios", storyboard: "studios", help: "more" };
 function syncRail(pg) {
   const want = RAIL_FOR[pg] || (PAGES[pg] ? "" : "new");
   $$("#rail .rail-btn[data-rail]").forEach((b) => {
@@ -2476,6 +2476,7 @@ const COMMANDS = [
   { t: "Document Assistant", i: "file", run: () => (location.hash = "#/documents") },
   { t: "Research Studio", i: "search", run: () => (location.hash = "#/research") },
   { t: "Invoices & Spreadsheets", i: "sheet", run: () => (location.hash = "#/spreadsheets") },
+  { t: "Video storyboard (Director)", i: "play", run: () => (location.hash = "#/storyboard") },
   { t: "Routines", i: "clock", run: () => (location.hash = "#/routines") },
   { t: "Skills", i: "book", run: () => (location.hash = "#/skills") },
   { t: "Tools", i: "wrench", run: () => (location.hash = "#/tools") },
@@ -2651,6 +2652,12 @@ PAGES.spreadsheets = async () => {
 PAGES.visual = async () => {
   const { mountVisualStudio } = await import("./visual-studio.js?v=" + encodeURIComponent(VERSION));
   return mountVisualStudio({ api, page, toast, esc, icon });
+};
+
+PAGES.storyboard = async () => {
+  if (HOSTED) { page("Video storyboard", "Director runs on your own computer.", `<p class="muted">Open the Mewlith desktop app on your PC to make and edit videos with the storyboard.</p>`); return; }
+  const { mountStoryboard } = await import("./director-storyboard.js?v=" + encodeURIComponent(VERSION));
+  return mountStoryboard({ api, page, toast, renderMarkdown, confirmDialog, promptDialog });
 };
 
 PAGES.developer = async () => {
