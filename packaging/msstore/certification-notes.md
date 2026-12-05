@@ -3,7 +3,7 @@
 Paste this and fill in the test key or account (Partner Center keeps these notes private to Microsoft's testers).
 
 ```
-Mewlith (Beta) is a desktop (Win32) app built with Tauri (Rust + Microsoft Edge WebView2), packaged as MSIX. The window uses the app's own caption (Menu, minimize, maximize, close), not the default Windows title-bar buttons. Resize and Alt+F4 still work. Snap with Win+Z or by dragging the caption.
+Mewlith is a desktop (Win32) app built with Tauri (Rust + Microsoft Edge WebView2), packaged as MSIX. The window uses the app's own caption (Menu, minimize, maximize, close), not the default Windows title-bar buttons. Resize and Alt+F4 still work. Snap with Win+Z or by dragging the caption.
 
 Restricted capability runFullTrust: it's a classic desktop app. Full trust is needed to run its own local engine (a Python program in the user's profile, started and stopped by the app on 127.0.0.1:8765), to read and write the documents the user asks it to create, and to store the user's sign-in token in Windows Credential Manager.
 

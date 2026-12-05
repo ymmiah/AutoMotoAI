@@ -37,8 +37,8 @@ Partner Center → your app → Product identity:
 
 - `MSSTORE_IDENTITY_NAME` = `ymmiah.AutoMotoAI`
 - `MSSTORE_PUBLISHER` = the `CN=...` string on that page
-- `MSSTORE_PUBLISHER_DISPLAY_NAME` = `Yasin Mohammed Miah`
-- `MSSTORE_DISPLAY_NAME` = `Mewlith`
+- `MSSTORE_PUBLISHER_DISPLAY_NAME` = `ymmiah` (exactly what Partner Center shows)
+- (`MSSTORE_DISPLAY_NAME` is no longer read: the package always shows the name **Mewlith**, so reserve exactly "Mewlith" in Partner Center.)
 
 Re-run the Windows app workflow after those variables are set if the artifact still shows the
 placeholder publisher.
@@ -103,3 +103,49 @@ by the tag alone.
 - It will not press Submit in Partner Center.
 - It will not create the tag `v5.6.0` or a GitHub release.
 - It will not put store passwords, Azure secrets, or signing keys in the source.
+
+## 5. Automatic Store submissions (one-time setup, then every stable release)
+
+Today the **Windows app** workflow builds the Store package on every release, but its
+`store-upload` job only runs when five values exist: the secrets `AZURE_AD_TENANT_ID`,
+`AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET`, `SELLER_ID` and the
+variable `MSSTORE_PRODUCT_ID` (already set). Without the secrets it skips with a notice.
+Once they are set, a stable tag (`vX.Y.Z`, no `-`) uploads the package to Partner Center
+as a **draft** submission; you open it and press **Submit to the Store**.
+
+Microsoft's rule: the first publication of the app must have been done by hand in Partner
+Center (it was). After that the Store Developer CLI (`msstore`) can submit updates.
+
+1. In Partner Center open **Account settings → Organization profile → Legal info** and copy
+   the **Seller ID**.
+2. Open **Account settings → Tenant administration**, associate your Microsoft Entra ID
+   tenant if none is listed, and copy the **Tenant ID**.
+3. In the same place, open **Microsoft Entra applications → Create Microsoft Entra
+   application**, give it a name such as `mewlith-ci`, and give it the **Manager** role.
+4. Open the new application and copy its **Client ID**, then choose **Add new key** and copy
+   the **Client secret** straight away (it is shown once and expires; set a reminder).
+5. In GitHub open **Settings → Secrets and variables → Actions → New repository secret** and
+   add these four, pasting each value there (never in a chat or an issue):
+
+```text
+AZURE_AD_TENANT_ID
+AZURE_AD_APPLICATION_CLIENT_ID
+AZURE_AD_APPLICATION_SECRET
+SELLER_ID
+```
+
+6. Check the repository variables still match Partner Center (**Product identity**):
+   `MSSTORE_IDENTITY_NAME` = `ymmiah.AutoMotoAI`, `MSSTORE_PUBLISHER` = the `CN=...` string,
+   `MSSTORE_PUBLISHER_DISPLAY_NAME` = the publisher display name shown there. The app name in
+   the package is always **Mewlith** (reserve that name; the Store checks it against your reserved names).
+7. Test it without a release: **Actions → Windows app → Run workflow**, tick **store_upload**.
+   The job log should say `Uploaded as a draft`, and Partner Center shows a draft submission.
+
+The workflow runs `msstore publish --noCommit`, so it never submits for certification by
+itself. Fully hands-off submissions would mean dropping `--noCommit` in
+`.github/workflows/desktop.yml`; that is a deliberate choice for the owner, not the default.
+
+**Updates on the user's PC.** The Store updates installed copies by itself when the user has
+automatic app updates on (the Windows default); a higher package version is all it needs
+(stable releases use `X.Y.Z` mapped to `X.Y.(Z*100+99).0`, for example 5.6.2 is `5.6.299.0`).
+The Store build never updates itself from GitHub.

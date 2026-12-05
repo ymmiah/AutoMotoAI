@@ -3,8 +3,8 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
-      "version": "5.6.2-beta.2",
-      "title": "What's new in Mewlith 5.6.2 Beta 2",
+      "version": "5.6.2",
+      "title": "What's new in Mewlith 5.6.2",
       "cards": [
         {
           "id": "fresh-look",
@@ -44,9 +44,23 @@
         {
           "id": "director-mode",
           "icon": "wand",
-          "title": "Director mode: finish a video in one go",
-          "body": "Give AutoMoto your clips and one instruction, in any language. It edits, mixes, adds captions and your own mark, and labels the result as AI-made. If a shot can't be made here, you get a copyable prompt and free options.",
-          "why": "No video editing skills needed, and nothing is uploaded. It asks before it saves any file."
+          "title": "Make a video, on your computer",
+          "body": "Type an idea and Mewlith drafts the lines and shots, then opens an editor with a preview, a timeline, voices in many languages, captions and music. Open it from Make a video.",
+          "why": "No editing skills needed. Voices, pictures and clips are made on this computer, and it asks before it downloads anything."
+        },
+        {
+          "id": "voices-in-sync",
+          "icon": "gauge",
+          "title": "Voices that stay in sync",
+          "body": "Each voice line starts and ends inside its own shot, so voices never overlap. Export checks the timing and tells you if a line does not fit. AI clips are checked for real movement.",
+          "why": "Fewer retakes: you see a problem before you share the video."
+        },
+        {
+          "id": "engine-check",
+          "icon": "shield",
+          "title": "Every engine is licence-checked",
+          "body": "Voices, captions, pictures and clips each come from a listed engine with its licence. Mewlith refuses engines you may not use commercially, and downloads are checked before they start.",
+          "why": "You can use what you make without worrying about a hidden licence."
         }
       ]
     },
