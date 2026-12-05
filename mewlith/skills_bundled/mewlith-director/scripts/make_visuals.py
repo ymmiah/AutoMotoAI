@@ -339,7 +339,7 @@ class Wan:
                                num_inference_steps=j["steps"], guidance_scale=self.cat["guidance_scale"],
                                generator=torch.Generator("cpu").manual_seed(seed + k), callback_on_step_end=cb).frames[0]
                     frames += list(out if not frames else out[1:])  # the next segment starts on this one's last frame
-                    image = out[-1] if hasattr(out[-1], "resize") else _to_pil(out[-1])
+                    image = _to_pil(out[-1])  # numpy frames have .resize() too, so test the type, not the attribute
                 raw = Path(j["raw"]).with_name(f"{j['shot_id']}.try{attempt}.mp4")
                 export_to_video(frames, str(raw), fps=self.cat["fps"])
                 try:
@@ -373,6 +373,8 @@ class Wan:
 
 
 def _to_pil(frame):
+    if not hasattr(frame, "dtype"):  # already a PIL image (numpy arrays have .resize() too, so test for dtype)
+        return frame
     from PIL import Image
     import numpy as np
     arr = np.asarray(frame)

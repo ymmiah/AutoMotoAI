@@ -373,3 +373,21 @@ def test_low_free_memory_streams_flux_and_size_makes_a_faster_draft(tmp_path):
     for bad in ("810x480", "100x100", "big"):
         r = _run(sl, models, cat, "--stage", "clips", "--size", bad, gpu_gb=8, log=log)
         assert r.returncode == 2 and "--size" in r.stderr
+
+
+def test_a_numpy_last_frame_becomes_a_pil_image_for_the_next_segment():
+    """numpy arrays also have .resize(), so the chain must test for dtype: the pipeline wants PIL (found on a real run)."""
+    np = pytest.importorskip("numpy")
+    pytest.importorskip("PIL")
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("make_visuals_under_test", SCRIPT)
+    mv = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(SCRIPT.parent))
+    try:
+        spec.loader.exec_module(mv)
+    finally:
+        sys.path.pop(0)
+    from PIL import Image
+    out = mv._to_pil(np.zeros((8, 8, 3), dtype="float32"))
+    assert isinstance(out, Image.Image) and out.size == (8, 8)
+    assert mv._to_pil(out) is out
