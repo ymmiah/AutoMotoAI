@@ -292,3 +292,24 @@ def test_make_visuals_tool_runs_in_the_background_and_regenerates_one_shot(monke
     assert "previous take is kept" in out and wait()["state"] == "done"
     assert (proj / "gen" / "video" / "versions" / "S01-01.v1.mp4").is_file()
     assert "Stopped" not in _tool("director_visuals_cancel")(CTX)
+
+
+@needs_ffmpeg
+def test_low_free_memory_streams_flux_and_size_makes_a_faster_draft(tmp_path):
+    proj = tmp_path / "Ad"
+    sl = _shotlist(proj, [{"shot_id": "S01-01", "duration_s": 2}])
+    cat, models, log = _small_catalogue(tmp_path), tmp_path / "models", tmp_path / "ev.jsonl"
+    _models(models, cat, {"flux": "Q4_K_S", "wan": "Q4_K_M"})
+    r = _run(sl, models, cat, "--stage", "all", "--size", "832x480", gpu_gb=8, log=log, FAKE_CUDA_FREE_GB="2")
+    assert r.returncode == 0, r.stdout + r.stderr
+    ev = _events(log)
+    assert {"event": "placement", "pipe": "FluxPipeline", "how": "group_offload"} in ev  # no room: stream blocks, no spill
+    assert [e for e in ev if e["event"] == "i2v"][0]["size"] == "832x480"
+    assert [e for e in ev if e["event"] == "still"][0]["size"] == "1280x704"  # stills keep full size
+    assert "PROGRESS S01-01 still-step 4/4" in r.stdout
+    side = json.loads((proj / "gen" / "images" / "S01-01.json").read_text(encoding="utf-8"))
+    assert side["placement"] == "group offload"
+    assert _frames(proj / "gen" / "video" / "S01-01.mp4") == 48
+    for bad in ("810x480", "100x100", "big"):
+        r = _run(sl, models, cat, "--stage", "clips", "--size", bad, gpu_gb=8, log=log)
+        assert r.returncode == 2 and "--size" in r.stderr

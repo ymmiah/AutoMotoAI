@@ -47,9 +47,9 @@ _JOBS: dict[str, dict[str, Any]] = {}
 _LOCK = threading.Lock()
 _PY_CACHE: dict[str, dict[str, Any]] = {}
 KOKORO_PIP = '"kokoro>=0.9.4,<1"'
-WHISPER_PIP = '"faster-whisper>=1.1,<2"'
+WHISPER_PIP = '"faster-whisper>=1.1,<2" "av<19"'  # faster-whisper 1.2 passes an argument PyAV 19 removed
 PIPER_PIP = '"piper-tts>=1.3,<2"'
-PARLER_PIP = '"parler-tts==0.2.3"'
+PARLER_PIP = '"parler-tts==0.2.3" "protobuf>=7.36"'  # parler-tts pins an old protobuf; the tokenizer files need 7.x
 
 
 class EngineError(Exception):

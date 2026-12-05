@@ -138,8 +138,8 @@ def director_visuals(ctx: ToolContext, shotlist: str = "") -> str:
 
 
 def director_make_visuals(ctx: ToolContext, shotlist: str, stage: str = "all", shots: list | None = None,
-                          method: str = "auto", max_frames: int = 0) -> str:
-    return _call(director.make_visuals, shotlist, stage, shots, method, max_frames)
+                          method: str = "auto", max_frames: int = 0, draft: bool = False) -> str:
+    return _call(director.make_visuals, shotlist, stage, shots, method, max_frames, draft)
 
 
 def director_regenerate_clip(ctx: ToolContext, shotlist: str, shot: str, part: str = "clip", seed: int | None = None,
@@ -396,9 +396,10 @@ STUDIO = StudioSpec(
              "image-to-video on the GPU, else Ken Burns/parallax from the picture; any computer), or all. Shots already "
              "done are skipped. method=kenburns forces the fast fallback. Each take gets a <shot>.json sidecar (model, "
              "seed, prompt, timing) for credits. Shots with no picture get copy-ready prompts (free and paid). "
-             "Progress: director_visuals. Creates files.",
+             "draft=true makes smaller, faster clips (832x480). Progress: director_visuals. Creates files.",
              obj({"shotlist": S, "stage": {"type": "string", "enum": ["stills", "clips", "all"]}, "shots": ARR,
-                  "method": {"type": "string", "enum": ["auto", "i2v", "kenburns"]}, "max_frames": INT}, ["shotlist"]),
+                  "method": {"type": "string", "enum": ["auto", "i2v", "kenburns"]}, "max_frames": INT,
+                  "draft": {"type": "boolean"}}, ["shotlist"]),
              "risky", director_make_visuals),
         Tool("director_regenerate_clip", "Regenerate ONE shot: a new take of its clip (part=clip), its picture (still) "
              "or both, with a new seed (or the seed you give) and optionally a new prompt or method; the previous take "

@@ -32,7 +32,14 @@ class _Single:
 
 
 class FluxTransformer2DModel(_Single):
-    pass
+    def enable_group_offload(self, onload_device=None, offload_device=None, offload_type="", num_blocks_per_group=0, **kw):
+        assert str(onload_device) == "cuda" and str(offload_device) == "cpu" and not kw.get("use_stream"), "no pinned memory"
+        _fakelog.event(event="placement", pipe="FluxPipeline", how="group_offload")
+
+
+class _Vae:
+    def to(self, dev):
+        return self
 
 
 class WanTransformer3DModel(_Single):
@@ -89,7 +96,7 @@ class FluxPipeline(_Pipe):
         _local(path, kw)
         o = cls()
         o.text_encoder = o.text_encoder_2 = object()
-        o.transformer = transformer
+        o.transformer, o.vae = transformer, _Vae()
         return o
 
     def encode_prompt(self, prompt, prompt_2=None, device="cpu", max_sequence_length=256):
@@ -98,8 +105,11 @@ class FluxPipeline(_Pipe):
         return torch.Tensor((1, 256, 4096)), torch.Tensor((1, 768)), None
 
     def __call__(self, prompt_embeds=None, pooled_prompt_embeds=None, width=0, height=0, num_inference_steps=0,
-                 guidance_scale=None, generator=None):
+                 guidance_scale=None, generator=None, callback_on_step_end=None):
         assert prompt_embeds.device == "cuda" and self.text_encoder is None and self.transformer is not None
+        for i in range(num_inference_steps):
+            if callback_on_step_end:
+                callback_on_step_end(self, i, 0, {})
         _fakelog.event(event="still", seed=generator.seed, size=f"{width}x{height}", steps=num_inference_steps)
         return _Out(images=[Image(width, height, generator.seed)])
 

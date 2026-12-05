@@ -165,7 +165,7 @@ def missing_software(engine: str) -> str:
     if engine == "piper" and not (has("piper_tts") or has("piper")):
         return "Piper (python -m pip install \"piper-tts>=1.3,<2\"; GPL-3.0, Mewlith runs it as its own program)"
     if engine == "parler" and not has("parler_tts"):
-        return "Indic Parler-TTS (python -m pip install \"parler-tts==0.2.3\")"
+        return "Indic Parler-TTS (python -m pip install \"parler-tts==0.2.3\" \"protobuf>=7.36\")"
     return ""
 
 

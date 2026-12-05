@@ -313,7 +313,7 @@ def load_model(models: Path, size: str, device: str, compute: str, verify: bool)
     try:
         from faster_whisper import WhisperModel
     except ImportError as exc:
-        die(f"faster-whisper is not installed in this Python ({exc}). Install it: python -m pip install \"faster-whisper>=1.1,<2\" "
+        die(f"faster-whisper is not installed in this Python ({exc}). Install it: python -m pip install \"faster-whisper>=1.1,<2\" \"av<19\" "
             "(Mewlith: director_engines shows the exact commands)", NO_ENGINE)
     dev = device
     if dev == "auto":

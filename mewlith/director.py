@@ -883,8 +883,15 @@ def visuals(shotlist: str = "") -> str:
     return dv.status_markdown(report)
 
 
+def _aspect_tall(sl: Path) -> bool:
+    try:
+        return json.loads(sl.read_text(encoding="utf-8")).get("aspect") in ("9:16", "4:5")
+    except (OSError, ValueError):
+        return False
+
+
 def make_visuals(shotlist: str, stage: str = "all", shots: list[str] | None = None, method: str = "auto",
-                 max_frames: int = 0) -> str:
+                 max_frames: int = 0, draft: bool = False) -> str:
     """Start making stills and/or clips for the shot list (or the listed shots), in the background."""
     from mewlith import director_visuals as dv
 
@@ -901,6 +908,8 @@ def make_visuals(shotlist: str, stage: str = "all", shots: list[str] | None = No
         if not 5 <= int(max_frames) <= 121:
             raise DirectorError("max_frames: 5 to 121")
         args += ["--max-frames", str(int(max_frames))]
+    if draft:
+        args += ["--size", "480x832" if _aspect_tall(sl) else "832x480"]  # about 3x faster per clip on an 8 GB GPU
     env = {**_env(), **_ENGINE_ENV}
     line = dv.start(args, what=f"make {stage}" + (f" for {', '.join(ids)}" if ids else ""),
                     log=sl.parent.parent / "gen" / "visuals.log", cwd=sl.parent.parent, env=env)

@@ -22,7 +22,8 @@ Exit codes: 0 done, 2 bad input, 5 some shots still need a picture (copy-ready p
 
 Usage: make_visuals.py script/shotlist.json --stage plan|stills|clips|all [--project DIR] [--models-dir DIR]
        [--shots S01-01,S01-02] [--tier auto|cpu|gpu8|gpu12|gpu24] [--method auto|i2v|kenburns]
-       [--regenerate] [--seed N] [--prompt TEXT] [--max-frames N] [--steps N] [--use-version N] [--json]
+       [--regenerate] [--seed N] [--prompt TEXT] [--max-frames N] [--steps N] [--size WxH] [--use-version N] [--json]
+--size makes smaller, faster draft clips (e.g. 832x480; multiples of 32), still fitted to the shot.
 """
 from __future__ import annotations
 
@@ -191,8 +192,8 @@ def plan(sl: dict, proj: Path, cat: dict, models: Path, tier: str, a: argparse.N
 class Flux:
     """FLUX.1-schnell: GGUF transformer on the GPU, both text encoders on the CPU once for all prompts."""
 
-    def __init__(self, cat: dict, models: Path, tier: dict) -> None:
-        self.cat, self.models, self.t = cat["flux"], models, tier["stills"]
+    def __init__(self, cat: dict, models: Path, tier: dict, free_gb: float = 0.0) -> None:
+        self.cat, self.models, self.t, self.free_gb = cat["flux"], models, tier["stills"], free_gb
 
     def make(self, jobs: list[dict]) -> None:
         import torch
@@ -212,20 +213,37 @@ class Flux:
         tr = FluxTransformer2DModel.from_single_file(str(gguf), quantization_config=GGUFQuantizationConfig(compute_dtype=torch.bfloat16),
                                                      config=str(base), subfolder="transformer", torch_dtype=torch.bfloat16)
         pipe.transformer = tr
+        # Model offload moves the whole transformer onto the GPU; when it plus working memory does not fit (an 8 GB
+        # card with the 6.8 GB Q4 file), Windows spills into shared memory and a still takes many minutes. Then
+        # stream the blocks instead (group offload): slower per step than "all on the GPU", far faster than a spill.
+        model_gb = int(q["files"][next(iter(q["files"]))]["size"]) / 2**30
         if self.t["offload"] == "none":
+            placement = "all on GPU"
             pipe.to("cuda")
-        else:
+        elif self.free_gb >= model_gb + 2.5:
+            placement = "model offload"
             pipe.enable_model_cpu_offload()
+        else:
+            # Block-by-block group offload (GGUF weights cannot use accelerate's sequential offload).
+            placement = "group offload"
+            pipe.transformer.enable_group_offload(onload_device=torch.device("cuda"), offload_device=torch.device("cpu"),
+                                                  offload_type="block_level", num_blocks_per_group=1)
+            pipe.vae.to("cuda")
         load_s = round(time.time() - t0, 1)
         for n, (j, (pe, pooled)) in enumerate(zip(jobs, embeds), 1):
             progress(j["shot_id"], "still", n, len(jobs))
             t1 = time.time()
+            def cb(_p, i, _t, kw, j=j):
+                progress(j["shot_id"], "still-step", i + 1, self.cat["steps"])
+                return kw
+
             img = pipe(prompt_embeds=pe.to("cuda", torch.bfloat16), pooled_prompt_embeds=pooled.to("cuda", torch.bfloat16),
                        width=j["width"], height=j["height"], num_inference_steps=self.cat["steps"],
-                       guidance_scale=self.cat["guidance_scale"], generator=torch.Generator("cpu").manual_seed(j["seed"])).images[0]
+                       guidance_scale=self.cat["guidance_scale"], generator=torch.Generator("cpu").manual_seed(j["seed"]),
+                       callback_on_step_end=cb).images[0]
             img.save(j["out"])
             j["result"] = {"method": "flux", "model": f"{self.cat['name']} {self.t['quant']} GGUF", "seed": j["seed"],
-                           "prompt": j["prompt"], "seconds": round(time.time() - t1, 1), "load_s": load_s,
+                           "prompt": j["prompt"], "seconds": round(time.time() - t1, 1), "load_s": load_s, "placement": placement,
                            "credit": self.cat["credit"], "licence": self.cat["licence"], "ai_generated": True}
 
 
@@ -342,6 +360,17 @@ def fit_clip(raw: Path, out: Path, fps: int, frames: int, src_fps: int, src_fram
     return round(factor, 3)
 
 
+def parse_size(text: str) -> tuple[int, int]:
+    """WxH for Wan: both sides multiples of 32, 256 to 1280."""
+    try:
+        w, h = (int(x) for x in text.lower().split("x"))
+    except ValueError:
+        die("--size: WxH, e.g. 832x480")
+    if not all(256 <= v <= 1280 and v % 32 == 0 for v in (w, h)):
+        die("--size: each side 256 to 1280 and a multiple of 32 (e.g. 832x480, 1280x704)")
+    return w, h
+
+
 def wan_frames(duration_s: float, cap: int) -> int:
     """Frames for the shot, rounded UP to Wan's 4n+1 and capped (a shorter clip is slowed/held to fill the shot)."""
     want = max(5, round(duration_s * 24))
@@ -376,6 +405,7 @@ def main() -> int:
     ap.add_argument("--prompt", default="")
     ap.add_argument("--max-frames", type=int, default=0)
     ap.add_argument("--steps", type=int, default=0)
+    ap.add_argument("--size", default="", help="clip size WxH for faster drafts, e.g. 832x480 (multiples of 32)")
     ap.add_argument("--use-version", type=int, default=0)
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
@@ -392,6 +422,7 @@ def main() -> int:
         die(f"unknown shot(s): {', '.join(unknown)}")
     if (a.prompt or a.seed is not None or a.use_version) and len(a.shots) != 1:
         die("--prompt, --seed and --use-version apply to one shot: give exactly one in --shots")
+    a.size_wh = parse_size(a.size) if a.size else None
     if a.use_version:
         return use_version(proj, a.shots[0], a.use_version)
     hw = detect()
@@ -454,9 +485,9 @@ def do_stills(rows, known, proj, cat, models, t, sl, slp, a) -> int:
         jobs.append({"shot_id": r["shot_id"], "out": str(out), "width": w, "height": h,
                      "prompt": a.prompt or still_prompt(sh, style), "seed": take_seed(sh, version, a.seed)})
     try:
-        Flux(cat, models, t).make(jobs)
+        Flux(cat, models, t, float(detect().get("free_gb") or 0)).make(jobs)
     except Exception as exc:  # noqa: BLE001 - reported, nothing half-written
-        log(f"ERROR: FLUX.1-schnell failed: {str(exc)[:300]}")
+        log(f"ERROR: FLUX.1-schnell failed: {type(exc).__name__}: {str(exc)[:300]}")
         copy_prompts(todo, slp)
         return ENGINE_FAILED
     for j in jobs:
@@ -490,7 +521,7 @@ def do_clips(rows, known, proj, cat, models, t, sl, hw, a) -> int:
         out = clip_path(proj, r["shot_id"])
         out.parent.mkdir(parents=True, exist_ok=True)
         version = archive(out) if out.is_file() else 0
-        sw, shh = cat["wan"]["sizes"].get(sl.get("aspect"), cat["wan"]["sizes"]["16:9" if W >= H else "9:16"])
+        sw, shh = a.size_wh or cat["wan"]["sizes"].get(sl.get("aspect"), cat["wan"]["sizes"]["16:9" if W >= H else "9:16"])
         cap = a.max_frames or t["i2v"]["max_frames"]
         raw = proj / "gen" / "work" / f"{r['shot_id']}.wan.mp4"
         raw.parent.mkdir(parents=True, exist_ok=True)
@@ -502,7 +533,7 @@ def do_clips(rows, known, proj, cat, models, t, sl, hw, a) -> int:
         try:
             Wan(cat, models, t, float(hw.get("free_gb") or 0)).make(jobs)
         except Exception as exc:  # noqa: BLE001 - fall back to Ken Burns for the shots not done
-            log(f"ERROR: image-to-video failed: {str(exc)[:300]}. Making Ken Burns motion for the remaining shots instead.")
+            log(f"ERROR: image-to-video failed: {type(exc).__name__}: {str(exc)[:300]}. Making Ken Burns motion for the remaining shots instead.")
             code = max(code, ENGINE_FAILED)
         for j in jobs:
             if "result" not in j:

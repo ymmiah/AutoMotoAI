@@ -79,3 +79,7 @@ class cuda:  # noqa: N801 - same shape as torch.cuda
     @staticmethod
     def empty_cache():
         return None
+
+
+def device(name):
+    return name
