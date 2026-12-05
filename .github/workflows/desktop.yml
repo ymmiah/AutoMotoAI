@@ -396,7 +396,9 @@ jobs:
           mnt="$(mktemp -d /tmp/mewlith-dmg.XXXXXX)"
           cleanup() { hdiutil detach "$mnt" -quiet -force || true; rmdir "$mnt" || true; }
           trap cleanup EXIT
-          hdiutil attach -nobrowse -readonly "$dmg" -mountpoint "$mnt"
+          # The .dmg includes the AGPL licence agreement. Without accepting it,
+          # hdiutil prints the licence and exits with "attach canceled".
+          yes | hdiutil attach -nobrowse -readonly "$dmg" -mountpoint "$mnt"
           app="$mnt/Mewlith.app"
           test -d "$app"
           test -f "$app/Contents/MacOS/Mewlith"
