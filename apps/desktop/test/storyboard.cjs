@@ -136,6 +136,21 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   await saved(page);
   const v2 = await api(`/project?project=${encodeURIComponent(proj)}`);
   assert.equal(shotOf(v2, 'S01-02').duration_s, 2.5); assert.equal(shotOf(v2, 'S01-02').vo.text, 'A new line for shot two.');
+  // a line that does not fit its shot: red block and a warning with a one-click fix; Lock length is saved
+  await page.locator('#edOut').fill('1'); await page.locator('#edOut').dispatchEvent('change');
+  await page.locator('#edFitWarn').waitFor();
+  assert.equal(await page.locator('.ed-blk.voice[data-shot="S01-02"]').getAttribute('data-fits'), 'false');
+  assert.ok(await page.locator('.ed-blk.voice.over[data-shot="S01-02"] .ed-vwarn').count() === 1, 'red warning on the voice block');
+  const vb = await page.$$eval('.ed-track.voice .ed-blk', bs => bs.map(b => { const r = b.getBoundingClientRect(); return [r.left, r.right]; }).sort((x, y) => x[0] - y[0]));
+  for (let i = 1; i < vb.length; i += 1) assert.ok(vb[i][0] >= vb[i - 1][1] - 0.5, 'voice blocks never overlap');
+  await page.locator('#edFitOne').click();
+  await page.locator('#edFitWarn').waitFor({ state: 'detached' });
+  await page.locator('#edLock').check();
+  await saved(page);
+  const vLock = await api(`/project?project=${encodeURIComponent(proj)}`);
+  assert.deepEqual(vLock.locks, ['S01-02']); assert.ok(shotOf(vLock, 'S01-02').duration_s > 1, 'lengthened to fit');
+  await page.locator('#edLock').uncheck(); await saved(page);
+  assert.ok(await page.locator('#edFitVo').isVisible(), 'Fit to voices in the timeline bar');
 
   // zoom and play
   const w0 = (await box('.ed-clip[data-shot="S01-02"]')).width;
@@ -370,6 +385,11 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
     out.across = model.moveAcross(s2, 'S01-02', 'S02-01', true, 'gen/video/S01-02.mp4', 0.5);
     out.acrossShots = s2.scenes.map(x => x.shots.map(y => y.shot_id));
     out.lanes = model.lanes([{ start: 0, dur: 2 }, { start: 1, dur: 2 }, { start: 2.5, dur: 1 }]).rows;
+    const vs = { scenes: [{ scene_id: 'S01', shots: [{ shot_id: 'A', duration_s: 3, transition_out: { type: 'dissolve', duration_s: 0.3 } },
+      { shot_id: 'B', duration_s: 3, transition_out: { type: 'cut', duration_s: 0 } }] }] };
+    const VL = model.layout(vs); const rules = { vo_lead: 0.15, vo_tail: 0.15 };
+    out.fitA = model.voiceFit(VL, 0, [0, 3.4], rules); out.fitB = model.voiceFit(VL, 1, [0.05, 2.0], rules);
+    out.fitEst = model.voiceFit(VL, 1, null, rules, 1).measured;
     return out;
   });
   assert.equal(m.cross, false, 'no drop across scenes');
@@ -389,6 +409,10 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   assert.equal(m.dup, 'S01-04');
   assert.equal(m.across, 'S02-02'); assert.deepEqual(m.acrossShots, [['S01-01', 'S01-03', 'S01-04'], ['S02-01', 'S02-02']]);
   assert.equal(m.lanes, 2, 'overlapping text goes on separate rows');
+  // voice lines: after the shot and the transition into it, ending before the transition out (same rule as the export)
+  assert.equal(m.fitA.lead, 0.15); assert.equal(m.fitA.need, 4); assert.equal(m.fitA.fits, false, '3.4 s of speech does not fit a 3 s shot');
+  assert.equal(m.fitB.lead, 0.35, 'starts after the 0.3 s dissolve in'); assert.equal(m.fitB.need, 2.5); assert.equal(m.fitB.fits, true);
+  assert.ok(Math.abs(m.fitB.at - 3.4) < 1e-9, 'B speech starts at 3 + 0.35 + 0.05'); assert.equal(m.fitEst, false);
 
   // phone: preview, timeline, tools and clip settings as bottom sheets; no sideways scroll
   await page.setViewportSize({ width: 390, height: 844 });

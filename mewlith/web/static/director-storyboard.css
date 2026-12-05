@@ -254,7 +254,20 @@ button.sb-chip { cursor: pointer; }
 .ed-blk.voice { background: color-mix(in srgb, var(--ok) 22%, var(--panel)); border-color: color-mix(in srgb, var(--ok) 50%, transparent); }
 .ed-blk.voice.missing { background: var(--panel2); border-style: dashed; border-color: var(--line2); }
 .ed-blk.voice.changed { background: color-mix(in srgb, var(--warn) 18%, var(--panel)); border-color: color-mix(in srgb, var(--warn) 55%, transparent); }
-.ed-blk.voice.over { box-shadow: inset -3px 0 0 var(--bad); }
+.ed-blk.voice.over { box-shadow: inset -3px 0 0 var(--bad); border-color: var(--bad); background: color-mix(in srgb, var(--bad) 20%, var(--panel)); }
+.ed-vwarn { position: relative; z-index: 2; flex: none; display: inline-grid; place-items: center; width: 15px; height: 15px; margin-right: 4px; border-radius: 50%; background: var(--bad); color: #fff; font-size: 10px; font-weight: 700; }
+.ed-mot { position: absolute; left: 6px; bottom: 4px; z-index: 1; padding: 0 5px; border-radius: 6px; font-size: 10px; line-height: 15px; color: #fff; background: color-mix(in srgb, var(--ok) 70%, #000); pointer-events: auto; white-space: nowrap; }
+.ed-mot.low { background: var(--bad); }
+.ed-clip.short .ed-mot { max-width: calc(100% - 12px); overflow: hidden; text-overflow: ellipsis; }
+.ed-clip.tiny .ed-mot, .ed-clip.tiny .ed-lockb { display: none; }
+.ed-lockb { position: absolute; right: 6px; bottom: 3px; z-index: 1; font-size: 10px; pointer-events: auto; }
+.ed-fitwarn { display: grid; gap: 6px; margin-top: 8px; padding: 8px 10px; border: 1px solid var(--bad); border-radius: 8px; background: color-mix(in srgb, var(--bad) 12%, var(--panel)); font-size: 12px; }
+.ed-fitwarn b { color: var(--bad); }
+.ed-fitwarn .btn { justify-self: start; }
+.ed-warnline { display: block; color: var(--warn); }
+.sb-note.good { border-color: var(--ok); }
+.ed-sync ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; }
+.ed-lastsync { display: grid; gap: 4px; }
 .ed-blk.music { background: color-mix(in srgb, var(--info) 20%, var(--panel)); border-color: color-mix(in srgb, var(--info) 45%, transparent); }
 .ed-blk.cap { background: var(--bg2); border-color: var(--line2); }
 .ed-blk.on { outline: 2px solid var(--accent); outline-offset: -1px; }
@@ -304,6 +317,7 @@ button.sb-chip { cursor: pointer; }
 .ed-narrow .ed-top::after { content: ""; order: 4; flex-basis: 100%; height: 0; } /* row 1: back, name, Export; row 2: status and tools */
 .ed-narrow .ed-hide-s, .ed-narrow .ed-toolt { display: none; }
 .ed-narrow .ed-tool { padding: 6px 8px; }
+.ed-narrow #edDup { display: none; } /* still in the clip sheet header; makes room for Fit to voices */
 .ed-narrow .ed-zoomr { display: none; }
 .ed-narrow .ed-screenwrap { padding: 8px; }
 .ed-narrow .ed-cap { font-size: 13px; }

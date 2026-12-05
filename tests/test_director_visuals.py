@@ -229,17 +229,21 @@ def test_8gb_gpu_makes_stills_then_image_to_video_per_clip(tmp_path):
     stills = [e for e in ev if e["event"] == "still"]
     assert [e["seed"] for e in stills] == [42, 42] and stills[0]["size"] == "1280x704" and stills[0]["steps"] == 4
     i2v = [e for e in ev if e["event"] == "i2v"]
-    assert len(i2v) == 1 and i2v[0]["frames"] == 49 and i2v[0]["size"] == "1280x704" and i2v[0]["vae"] == "bfloat16"
+    # the whole 3 s shot is made (73 frames, 4n+1) at the 8 GB draft size: never a 2 s clip slowed down to fit
+    assert len(i2v) == 1 and i2v[0]["frames"] == 73 and i2v[0]["size"] == "832x480" and i2v[0]["vae"] == "bfloat16"
     assert {"event": "gguf", "file": "Wan2.2-TI2V-5B-Q4_K_M.gguf"} in ev and {"event": "gguf", "file": "flux1-schnell-Q4_K_S.gguf"} in ev
     assert {"event": "placement", "pipe": "WanImageToVideoPipeline", "how": "to:cuda"} in ev  # 8 GB free: all on the GPU
     assert {"event": "placement", "pipe": "FluxPipeline", "how": "model_offload"} in ev
     clip = proj / "gen" / "video" / "S01-01.mp4"
-    assert _frames(clip) == 72  # 49 frames (2 s) slowed 1.469x to fill a 3 s shot
+    assert _frames(clip) == 72  # exactly the shot, at normal speed
     side = json.loads(clip.with_suffix(".json").read_text(encoding="utf-8"))
-    assert side["method"] == "i2v" and side["slowed"] == 1.469 and side["licence"] == "Apache-2.0" and "Wan2.2" in side["credit"]
+    assert side["method"] == "i2v" and side["slowed"] == 1.0 and side["held_s"] == 0 and side["licence"] == "Apache-2.0"
+    assert "Wan2.2" in side["credit"] and side["segments"] == 1
+    assert side["motion_score"] >= side["motion_min"] == 8.0 and side["low_motion"] is False and len(side["motion_tries"]) == 1
+    assert side["prompt"].startswith("A violet orb glows") and "moves clearly" in side["prompt"]
     assert json.loads((proj / "gen" / "video" / "S01-02.json").read_text(encoding="utf-8"))["method"] == "kenburns"
     assert json.loads((proj / "gen" / "images" / "S01-01.json").read_text(encoding="utf-8"))["method"] == "flux"
-    assert "PROGRESS S01-01 clip-step 20/20" in r.stdout
+    assert "PROGRESS S01-01 clip-step 20/20" in r.stdout and "MOTION S01-01 try 1" in r.stdout
     # regenerate one clip with a new prompt: new seed, previous take kept
     r = _run(sl, models, cat, "--stage", "clips", "--shots", "S01-01", "--regenerate", "--prompt", "orb spins faster",
              gpu_gb=8, log=log, FAKE_CUDA_FREE_GB="5")
@@ -247,7 +251,45 @@ def test_8gb_gpu_makes_stills_then_image_to_video_per_clip(tmp_path):
     last = [e for e in _events(log) if e["event"] == "i2v"][-1]
     assert last["seed"] == 1042 and (proj / "gen" / "video" / "versions" / "S01-01.v1.mp4").is_file()
     assert json.loads(clip.with_suffix(".json").read_text(encoding="utf-8"))["prompt"] == "orb spins faster"
+    assert not list((proj / "gen" / "video").glob("*.try*.mp4"))  # spare takes are cleaned up
     assert [e for e in _events(log) if e["event"] == "placement"][-1]["how"] == "model_offload"  # less free memory
+
+
+@needs_ffmpeg
+def test_a_frozen_clip_is_made_again_with_a_stronger_prompt_then_marked_low_motion(tmp_path):
+    proj = tmp_path / "Ad"
+    sl = _shotlist(proj, [{"shot_id": "S01-01", "duration_s": 2}])
+    cat, models, log = _small_catalogue(tmp_path), tmp_path / "models", tmp_path / "ev.jsonl"
+    _models(models, cat, {"flux": "Q4_K_S", "wan": "Q4_K_M"})
+    r = _run(sl, models, cat, "--stage", "all", gpu_gb=8, log=log, FAKE_I2V_STILL="1")
+    assert r.returncode == 0, r.stdout + r.stderr
+    i2v = [e for e in _events(log) if e["event"] == "i2v"]
+    assert [e["seed"] for e in i2v] == [42, 42 + 7919, 42 + 2 * 7919]  # first take + 2 retries, each a new seed
+    side = json.loads((proj / "gen" / "video" / "S01-01.json").read_text(encoding="utf-8"))
+    assert side["low_motion"] is True and side["motion_score"] < 8 and len(side["motion_tries"]) == 3
+    assert [t["boosted"] for t in side["motion_tries"]] == [False, True, True]
+    assert "LOW MOTION" in r.stdout and not list((proj / "gen" / "video").glob("*.try*.mp4"))
+    r = _run(sl, models, cat, "--stage", "clips", "--regenerate", "--motion-retries", "0", gpu_gb=8, log=log, FAKE_I2V_STILL="1")
+    assert r.returncode == 0 and len([e for e in _events(log) if e["event"] == "i2v"]) == 4  # no retries asked for
+
+
+@needs_ffmpeg
+def test_a_long_shot_is_made_in_segments_chained_from_the_last_frame(tmp_path):
+    proj = tmp_path / "Ad"
+    sl = _shotlist(proj, [{"shot_id": "S01-01", "duration_s": 6}])
+    cat, models, log = _small_catalogue(tmp_path), tmp_path / "models", tmp_path / "ev.jsonl"
+    _models(models, cat, {"flux": "Q4_K_S", "wan": "Q4_K_M"})
+    r = _run(sl, models, cat, "--stage", "all", gpu_gb=8, log=log)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert [e["frames"] for e in _events(log) if e["event"] == "i2v"] == [121, 25]  # 145 frames, 6 s
+    clip = proj / "gen" / "video" / "S01-01.mp4"
+    side = json.loads(clip.with_suffix(".json").read_text(encoding="utf-8"))
+    assert side["segments"] == 2 and side["frames"] == 145 and side["slowed"] == 1.0 and _frames(clip) == 144
+    sys.path.insert(0, str(SCRIPT.parent))
+    import make_visuals as mv
+    for total in (49, 121, 122, 145, 241, 300):
+        segs = mv.split_frames(total, 121)
+        assert all((n - 1) % 4 == 0 and n <= 121 for n in segs) and sum(segs) - len(segs) + 1 >= total
 
 
 @needs_ffmpeg

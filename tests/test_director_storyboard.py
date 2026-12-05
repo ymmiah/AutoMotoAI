@@ -499,3 +499,24 @@ def test_burn_text_puts_titles_on_the_video(client, tmp_path):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", "1", "-i", str(out), "-frames:v", "1", "-f", "rawvideo",
                           "-pix_fmt", "gray", "-"], capture_output=True, check=True).stdout  # noqa: S603,S607
     assert max(raw) > 200  # white text on a black frame
+
+
+@pytest.mark.skipif(not HAVE_FFMPEG, reason="ffmpeg not installed")
+def test_fit_lengthens_shots_to_their_lines_and_respects_locked_lengths(client):
+    proj = _create(client, "Fit_Video")
+    (proj / "audio").mkdir(exist_ok=True)
+    for sid in ("S01-01", "S01-02"):  # 6 s lines: longer than any starter shot
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=220:r=24000:d=6", "-c:a", "pcm_s16le",
+                        str(proj / "audio" / f"{sid}_vo.wav")], check=True)
+    view = client.get(API + "/project", params={"project": str(proj)}).json()
+    assert view["shots"][0]["assets"]["speech"] == [0.0, 6.0] and view["rules"]["vo_lead"] == sb.VO_LEAD
+    r = client.put(API + "/project", json={"project": str(proj), "shotlist": view["shotlist"], "sha": view["sha"],
+                                           "locks": ["S01-02", "S09-09", "bad id"]})
+    assert r.status_code == 200 and r.json()["locks"] == ["S01-02"]  # unknown shots are dropped
+    before = {s["shot_id"]: s["duration_s"] for s in r.json()["shotlist"]["scenes"][0]["shots"]}
+    r = client.post(API + "/fit", json={"project": str(proj), "voices": False})
+    assert r.status_code == 200, r.text
+    plan = {p["shot_id"]: p for p in r.json()["plan"]}
+    assert plan["S01-01"]["extended_to"] >= 6.3 and plan["S01-02"]["fits"] is False and plan["S01-02"]["locked"]
+    after = {s["shot_id"]: s["duration_s"] for s in r.json()["view"]["shotlist"]["scenes"][0]["shots"]}
+    assert after["S01-01"] == plan["S01-01"]["extended_to"] and after["S01-02"] == before["S01-02"]

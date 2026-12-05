@@ -107,6 +107,87 @@ def cues_from_words(words: list[dict], lang: str = "", max_s: float = 6.0, max_l
     return cues
 
 
+def _script_words(text: str, heard: list[dict], a: float, b: float, lang: str) -> list[dict]:
+    """The line's own script words, timed inside [a, b]: each word's place in the text (by characters) is mapped onto
+    the heard words' timing (so pauses in the speech move the breaks), or spread evenly when nothing was heard."""
+    _, nospace = layout(text, lang)
+    toks = [c for c in text if not c.isspace()] if nospace else text.split()
+    if not toks:
+        return []
+    if nospace:  # keep punctuation with the character before it
+        merged: list[str] = []
+        for c in toks:
+            if merged and unicodedata.category(c).startswith("P"):
+                merged[-1] += c
+            else:
+                merged.append(c)
+        toks = merged
+    pts: list[tuple[float, float]] = [(0.0, a)]  # (fraction of the text, time)
+    hw = [w for w in heard if str(w.get("word", "")).strip()]
+    if hw:
+        lens = [max(1, len(str(w["word"]).strip())) for w in hw]
+        tot, acc = float(sum(lens)), 0
+        for w, n in zip(hw, lens):
+            pts.append((acc / tot, min(max(float(w["start"]), a), b)))
+            acc += n
+    pts.append((1.0, b))
+    pts.sort()
+
+    def at(f: float) -> float:
+        for (f0, t0), (f1, t1) in zip(pts, pts[1:]):
+            if f <= f1:
+                return t0 if f1 <= f0 else t0 + (t1 - t0) * (f - f0) / (f1 - f0)
+        return b
+    lens = [max(1, len(t)) for t in toks]
+    tot, acc, out = float(sum(lens)), 0, []
+    for t, n in zip(toks, lens):
+        s0, s1 = at(acc / tot), at((acc + n) / tot)
+        out.append({"start": round(s0, 3), "end": round(max(s1, s0 + 0.02), 3), "word": t if nospace else " " + t})
+        acc += n
+    for x, y in zip(out, out[1:]):  # monotonic
+        y["start"] = max(y["start"], x["start"])
+    return out
+
+
+def cues_by_spans(words: list[dict], spans: list, lang: str = "", max_s: float = 6.0,
+                  max_lines: int = 2) -> list[dict]:
+    """Captions that follow known voice lines: each word goes to the line it is spoken in, cues never cross from one
+    line to the next, a line's first caption starts with its speech and its last one ends before the next line.
+    A span is [start, end] or {"start", "end", "text", "lang"}: with text, the caption shows the line's own script
+    words (exact spelling, in its own language) timed by the speech, instead of what the recogniser heard."""
+    norm = []
+    for sp in spans:
+        if isinstance(sp, dict):
+            a, b, text, ln = float(sp["start"]), float(sp["end"]), str(sp.get("text") or ""), str(sp.get("lang") or "")
+        else:
+            a, b, text, ln = float(sp[0]), float(sp[1]), "", ""
+        if b > a:
+            norm.append((a, b, text, ln))
+    norm.sort(key=lambda x: x[0])
+    if not norm:
+        return cues_from_words(words, lang, max_s, max_lines)
+    groups: list[list[dict]] = [[] for _ in norm]
+    for w in words:
+        mid = (float(w["start"]) + float(w["end"])) / 2
+        k = min(range(len(norm)), key=lambda i: 0.0 if norm[i][0] <= mid <= norm[i][1] else min(abs(mid - norm[i][0]), abs(mid - norm[i][1])))
+        groups[k].append(w)
+    cues: list[dict] = []
+    for k, (a, b, text, ln) in enumerate(norm):
+        nxt = norm[k + 1][0] if k + 1 < len(norm) else b + 1.0
+        line_lang = (ln.split("-")[0] if ln else lang)
+        timed = _script_words(text, groups[k], a, b, line_lang) if text.strip() else groups[k]
+        part = cues_from_words(timed, line_lang, max_s, max_lines)
+        if not part:
+            continue
+        part[0]["start"] = a  # the caption appears with the voice, not with Whisper's rounded first word
+        for c in part:
+            c["start"] = min(max(c["start"], a), b)
+            c["end"] = max(c["start"] + 0.04, min(c["end"], nxt - 0.06))
+        part[-1]["end"] = max(part[-1]["start"] + 0.04, min(max(part[-1]["end"], b), nxt - 0.06))
+        cues += part
+    return cues
+
+
 def words_from_segments(segments: list[dict]) -> list[dict]:
     words = []
     for s in segments:
@@ -362,6 +443,8 @@ def main() -> int:
     ap.add_argument("--align-script", help="caption text from this script, timed by the speech")
     ap.add_argument("--hand-cues", action="store_true", help="with --align-script: one caption per line, ' / ' = line break")
     ap.add_argument("--glossary", help="brand words, one per line ('heard => Right' for fix-ups)")
+    ap.add_argument("--speech-spans", help="JSON [[start, end], ...] or [{start, end, text, lang}, ...] of each voice line "
+                    "in the media: captions follow them (with text: the line's own script words)")
     a = ap.parse_args()
     media = Path(a.media)
     if not media.is_file():
@@ -414,6 +497,9 @@ def main() -> int:
         flat = script_txt.replace(" / ", " ") if a.hand_cues else script_txt
         timed, unmatched = align_to_script(words, flat, found)
         cues = hand_cues(timed, script_txt) if a.hand_cues else cues_from_words(timed, found, a.max_cue_s, max(1, min(3, a.max_lines)))
+    elif a.speech_spans:
+        cues = cues_by_spans(words, json.loads(Path(a.speech_spans).read_text(encoding="utf-8")), found, a.max_cue_s,
+                             max(1, min(3, a.max_lines)))
     else:
         cues = cues_from_words(words, found, a.max_cue_s, max(1, min(3, a.max_lines)))
     out = Path(a.out_dir); out.mkdir(parents=True, exist_ok=True)

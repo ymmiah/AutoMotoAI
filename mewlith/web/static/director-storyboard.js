@@ -96,6 +96,20 @@ export const model = {
     if (f) { const s = sc.shots.pop(); sc.shots.splice(f.i + 1, 0, s); }
     model.endCut(sl); return id;
   },
+  /** Transition length out of a shot (0 for a cut). */
+  trS(shot) { const t = shot?.transition_out || {}; return (t.type || "cut") === "cut" ? 0 : Number(t.duration_s) || 0; },
+  /** Where a voice line sits in its shot, with the same rule as the export (mix_audio.vo_lead and the storyboard's fit):
+   * it starts after the shot starts and after the transition into it, and needs lead + speech + tail + the transition
+   * out. speech = [first, last] spoken second inside the voice file (or null: an estimate from the words). */
+  voiceFit(L, i, speech, rules = {}, estimate = 0) {
+    const e = L[i]; const inc = i ? model.trS(L[i - 1].shot) : 0; const out = i + 1 < L.length ? model.trS(e.shot) : 0;
+    const vl = Number(rules.vo_lead ?? 0.15), tail = Number(rules.vo_tail ?? 0.15);
+    const lead = Math.round(Math.max(vl, inc > 0 ? inc + 0.05 : 0) * 1000) / 1000;
+    const a = speech ? Number(speech[0]) || 0 : 0; const b = speech ? Number(speech[1]) || 0 : Number(estimate) || 0;
+    const need = Math.ceil((lead + b + tail + out) * 20 - 1e-6) / 20;
+    const cleanEnd = e.start + e.dur - out;
+    return { lead, at: e.start + lead + a, end: e.start + lead + b, need: Math.round(need * 100) / 100, cleanEnd, fits: need <= e.dur + 1e-6, measured: !!speech };
+  },
   /** Where each shot sits on the timeline (seconds from the start). */
   layout(sl) {
     let t = 0;
@@ -186,7 +200,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   const host = page("Make a video", "Type an idea, or open one of your videos, then edit it like any video editor. It runs on this computer.",
     `<div id="sbRoot" class="ed"></div>`);
   const root = host.querySelector("#sbRoot");
-  const S = { proj: null, sl: null, sha: "", settings: null, trims: {}, fx: {}, overlays: [], selText: null, pane: "insp", inspTab: "clip", view: null, voices: null, status: null, words: null,
+  const S = { proj: null, sl: null, sha: "", settings: null, trims: {}, fx: {}, overlays: [], locks: [], selText: null, pane: "insp", inspTab: "clip", view: null, voices: null, status: null, words: null,
     sel: null, t: 0, playing: false, zoom: 48, snap: true, panel: "media", sheet: "", rev: 0, saved: 0, saving: false,
     saveErr: "", conflict: false, undo: [], redo: [], timer: 0, saveT: 0, last: {}, projects: [], qs: { aspect: "16:9", seconds: 30, lang: "en-GB", voice: "" } };
   const md = (text) => { const d = renderMarkdown(String(text || "")); d.classList.add("sb-md"); return d; };
@@ -215,7 +229,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   function adopt(v, keepSel) {
     S.proj = v.project; S.sl = clone(v.shotlist); S.sha = v.sha; S.settings = clone(v.settings); S.view = v;
     S.trims = Object.fromEntries((v.shots || []).filter((s) => s.in_s).map((s) => [s.id, s.in_s]));
-    S.fx = clone(v.fx || {}); S.overlays = clone(v.overlays || []);
+    S.fx = clone(v.fx || {}); S.overlays = clone(v.overlays || []); S.locks = [...(v.locks || [])];
     if (S.selText && !S.overlays.some((o) => o.id === S.selText)) S.selText = null;
     S.rev = S.saved = 0; S.saveErr = ""; S.conflict = false;
     if (!keepSel || !model.find(S.sl, S.sel)) S.sel = null;
@@ -241,9 +255,9 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     S.saving = true; drawSave();
     const rev = S.rev;
     try {
-      const v = await call("/project", { project: S.proj, shotlist: S.sl, sha: S.sha, settings: S.settings, trims: S.trims, fx: S.fx, overlays: S.overlays }, "PUT");
+      const v = await call("/project", { project: S.proj, shotlist: S.sl, sha: S.sha, settings: S.settings, trims: S.trims, fx: S.fx, overlays: S.overlays, locks: S.locks }, "PUT");
       S.sha = v.sha; S.view = v; S.saved = rev; S.saveErr = "";
-      if (rev === S.rev) { S.sl = clone(v.shotlist); S.settings = clone(v.settings); S.fx = clone(v.fx || {}); S.overlays = clone(v.overlays || []); }
+      if (rev === S.rev) { S.sl = clone(v.shotlist); S.settings = clone(v.settings); S.fx = clone(v.fx || {}); S.overlays = clone(v.overlays || []); S.locks = [...(v.locks || [])]; }
       return rev === S.rev ? true : (S.saving = false, save());
     } catch (e) {
       S.saveErr = String(e.message || e);
@@ -258,12 +272,12 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     clearTimeout(S.saveT); S.saveT = setTimeout(() => { save(); }, 1200);
   }
   // undo / redo: whole-project snapshots (small JSON)
-  const snap = () => JSON.stringify({ sl: S.sl, trims: S.trims, settings: S.settings, fx: S.fx, overlays: S.overlays });
+  const snap = () => JSON.stringify({ sl: S.sl, trims: S.trims, settings: S.settings, fx: S.fx, overlays: S.overlays, locks: S.locks });
   function mark() { S.undo.push(snap()); if (S.undo.length > 60) S.undo.shift(); S.redo = []; drawUndo(); }
   function restore(from, to) {
     if (!from.length) return;
     to.push(snap()); const s = JSON.parse(from.pop());
-    S.sl = s.sl; S.trims = s.trims; S.settings = s.settings; S.fx = s.fx || {}; S.overlays = s.overlays || [];
+    S.sl = s.sl; S.trims = s.trims; S.settings = s.settings; S.fx = s.fx || {}; S.overlays = s.overlays || []; S.locks = s.locks || [];
     if (!model.find(S.sl, S.sel)) S.sel = null;
     if (S.selText && !S.overlays.some((o) => o.id === S.selText)) S.selText = null;
     touch(); drawAll();
@@ -437,6 +451,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
           tool("edDup", "copy", "Duplicate", "Duplicate the selected clip (Ctrl+D)", () => duplicateSel()),
           tool("edDel", "trash", "Delete", "Delete the selected clip or text (Delete)", () => removeSel()),
           tool("edAddText", "edit", "Text", "Add text at the playhead (T)", () => addText()),
+          tool("edFitVo", "mic", "Fit to voices", "Lengthen every shot whose voice line does not fit inside it (locked lengths stay)", () => fitVoices()),
           h("span", { class: "ed-gap" }),
           h("span", { class: "muted small ed-total ed-hide-s", id: "edTotal" }),
           h("button", { type: "button", class: "icon-btn sm", id: "edSnap", "aria-pressed": String(S.snap), title: "Snap to the grid, the playhead and other clips", "aria-label": "Snapping", onclick: (e) => { S.snap = !S.snap; e.currentTarget.setAttribute("aria-pressed", String(S.snap)); } }, ico("target")),
@@ -881,12 +896,15 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       const tx = e.shot.transition_out?.type || "cut";
       const px = e.dur * z;
       const badges = [fx.speed !== 1 ? `${fx.speed}×` : "", fx.mute ? "muted" : "", fx.look !== "none" ? fx.look[0].toUpperCase() + fx.look.slice(1) : ""].filter(Boolean).join(" · ");
+      const ms = a.clip_meta?.motion_score; const low = !!a.clip_meta?.low_motion;
+      const mot = typeof ms === "number" ? h("span", { class: `ed-mot${low ? " low" : ""}`, title: low ? `Low motion (score ${ms}): the subject hardly moves. Make the clip again with a stronger action.` : `Motion score ${ms}: the subject moves`, "aria-label": `Motion score ${ms}${low ? ", low motion" : ""}`, text: low ? `Low motion ${ms}` : `Motion ${ms}` }) : null;
       const c = h("div", { class: `ed-clip${S.sel === e.id ? " on" : ""}${a.still ? "" : " empty"}${px < 64 ? " tiny" : ""}${px < 120 ? " short" : ""}${px < 30 ? " micro" : ""}`, role: "listitem", tabindex: "0", dataset: { shot: e.id },
         title: `${e.id} · ${e.dur.toFixed(2)} s${badges ? ` · ${badges}` : ""}${tx !== "cut" ? ` · ${TX_NAMES[tx]} into the next clip` : ""}`,
         "aria-label": `Shot ${e.id}, ${e.dur.toFixed(1)} seconds. Alt+arrows move it, comma and full stop shorten or lengthen it.` },
         h("span", { class: "ed-h l", title: canIn(e) ? "Drag to trim the start" : "Drag to change the length" }),
         h("span", { class: "ed-clab" }, h("b", { text: e.id }), h("small", { class: "ed-cdur", text: `${e.dur.toFixed(1)}s` })),
-        badges ? h("span", { class: "ed-cfx", text: badges }) : null,
+        badges ? h("span", { class: "ed-cfx", text: badges }) : null, mot,
+        S.locks.includes(e.id) ? h("span", { class: "ed-lockb", title: "Length locked: Fit to voices leaves it", "aria-label": "Length locked", text: "🔒" }) : null,
         h("span", { class: "ed-h r", title: "Drag to change the length" }));
       if (e.scene !== prevScene) { c.classList.add("scene"); c.dataset.scene = e.scene; prevScene = e.scene; }
       c.style.left = `${e.start * z}px`; c.style.width = `${Math.max(10, px - 2)}px`;
@@ -913,22 +931,26 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     if (!S.overlays.length) tt.append(h("button", { type: "button", class: "ed-add", id: "edAddTextT", onclick: () => addText() }, ico("plus"), "Add text"));
     // voice, with the recorded waveform
     const vo = h("div", { class: "ed-track voice", "aria-label": "Voice track" });
-    for (const e of L) {
-      const ls = linesOf(e.shot); if (!ls.length) continue;
+    L.forEach((e, i) => {
+      const ls = linesOf(e.shot); if (!ls.length) return;
       const info = assetsOf(e.id); const st = info.voice_state || "missing";
       const txt = ls.map((l) => l.text || "").join(" ");
       const est = words(txt) / 2.6 + 0.3;
-      const len = st === "ready" && info.assets?.voice_s ? info.assets.voice_s : est;
-      const over = len > e.dur + 0.05;
-      const b = h("button", { type: "button", class: `ed-blk voice ${st}${over ? " over" : ""}${S.sel === e.id ? " on" : ""}`, dataset: { shot: e.id },
-        title: `${txt}\n${{ ready: "Recorded", changed: "Line changed: recorded again at export", missing: "Not recorded yet: recorded at export" }[st] || ""}${over ? ". The line is longer than the shot: lengthen the shot or shorten the line." : ""}`,
-        onclick: () => select(e.id, true) });
-      const shown = Math.min(len, e.dur);
-      if (st !== "missing" && info.assets?.voice) { const w = wave(info.assets.voice); const sv = waveSvg(w, 0, shown); if (sv) b.append(sv); }
+      const sp = st !== "missing" && info.assets?.speech ? info.assets.speech : null;
+      const v = model.voiceFit(L, i, sp, S.view?.rules, est);
+      const over = !v.fits;
+      // drawn where it plays (after the shot starts and after the transition in), never past its own shot: lines never overlap
+      const at = Math.min(v.at, e.start + e.dur - 0.1); const shown = Math.max(0.1, Math.min(v.end, v.cleanEnd) - at);
+      const b = h("button", { type: "button", class: `ed-blk voice ${st}${over ? " over" : ""}${S.sel === e.id ? " on" : ""}`, dataset: { shot: e.id, fits: String(v.fits) },
+        title: `${txt}\n${{ ready: "Recorded", changed: "Line changed: recorded again at export", missing: "Not recorded yet: recorded at export" }[st] || ""}`
+          + `${v.measured ? "" : " (length estimated)"}${over ? `\nDoes not fit: the line needs ${v.need.toFixed(2)} s, the shot is ${e.dur.toFixed(2)} s. Use Fit to voices${S.locks.includes(e.id) ? " (unlock the length first)" : ""} or shorten the line.` : ""}`,
+        "aria-label": `Voice for ${e.id}${over ? `: does not fit, needs ${v.need.toFixed(1)} seconds` : ""}`, onclick: () => select(e.id, true) });
+      if (st !== "missing" && info.assets?.voice) { const w = wave(info.assets.voice); const sv = waveSvg(w, sp ? sp[0] : 0, sp ? sp[0] + shown : shown); if (sv) b.append(sv); }
+      if (over) b.append(h("span", { class: "ed-vwarn", "aria-hidden": "true", text: "!" }));
       b.append(h("span", { class: "ed-blkt", text: txt }));
-      b.style.left = `${e.start * z}px`; b.style.width = `${Math.max(8, shown * z - 2)}px`;
+      b.style.left = `${at * z}px`; b.style.width = `${Math.max(8, shown * z - 2)}px`;
       vo.append(b);
-    }
+    });
     // music, with its waveform
     const mu = h("div", { class: "ed-track music", "aria-label": "Music track" });
     if (S.settings.music) {
@@ -1224,10 +1246,22 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       const fitC = choice(`Fit for ${id}`, [["fit", "Fit"], ["fill", "Fill"], ["blur", "Blur"]], fx.fit, (v) => setFx(id, { fit: v }, true), "ed-choice-3");
       fitC.id = "edFitMode";
       const isVid = !!a.clip;
+      const Ls = model.layout(S.sl); const li = Ls.findIndex((x) => x.id === id);
+      const sp = info.voice_state !== "missing" && a.speech ? a.speech : null;
+      const vfit = linesOf(shot).length ? model.voiceFit(Ls, li, sp, S.view?.rules, words(linesOf(shot).map((l) => l.text || "").join(" ")) / 2.6 + 0.3) : null;
+      const locked = S.locks.includes(id);
+      const srcS = len ? len / (fx.speed || 1) : 0;
       body.append(
         h("section", { class: "ed-sec" }, h("h4", {}, ico("clock"), "Timing"),
           h("div", { class: "ed-grid2" }, h("label", { class: "ed-col" }, "In (s)", inI), h("label", { class: "ed-col" }, "Out (s)", outI)),
-          len ? h("small", { class: "muted", text: `The clip is ${len} s long.` }) : null),
+          len ? h("small", { class: "muted", text: `The clip is ${len} s long.` }) : null,
+          srcS && srcS < Number(shot.duration_s) - 0.1 ? h("small", { class: "ed-warnline", id: "edHoldWarn", text: `At ${fx.speed}× the clip lasts ${srcS.toFixed(1)} s: its last frame is held for ${(Number(shot.duration_s) - srcS).toFixed(1)} s.` }) : null,
+          vfit && !vfit.fits ? h("div", { class: "ed-fitwarn", id: "edFitWarn", role: "alert" },
+            h("b", { text: "The voice line does not fit this shot." }),
+            h("span", { text: ` It needs ${vfit.need.toFixed(2)} s (it starts ${vfit.lead.toFixed(2)} s in, after the transition in, and ends before the next line); the shot is ${Number(shot.duration_s).toFixed(2)} s.` }),
+            h("button", { type: "button", class: "btn sm", id: "edFitOne", disabled: locked, title: locked ? "Unlock the length first" : "Lengthen this shot to fit its line", onclick: () => edit(() => { shot.duration_s = vfit.need; model.fixTx(S.sl); }) }, `Lengthen to ${vfit.need.toFixed(2)} s`)) : null,
+          toggle("edLock", "Lock length", "Keep this shot's length when shots are fitted to their voices (a line that does not fit is flagged instead).", locked,
+            (on) => edit(() => { S.locks = on ? [...new Set([...S.locks, id])].sort() : S.locks.filter((x) => x !== id); }))),
         h("section", { class: "ed-sec" }, h("h4", {}, ico("gauge"), "Speed"),
           slider("edSpeed", "Speed", fx.speed, 0.5, 2, 0.05, (v) => `${Number(v).toFixed(2)}×`, (v) => setFx(id, { speed: r3(v) }, true), 1),
           isVid ? null : h("small", { class: "muted", text: "Pictures hold for the clip length; speed changes video clips." })),
@@ -1561,11 +1595,34 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
         h("div", { class: "ed-prog", id: "edProg", hidden: !running }, h("span", { id: "edProgTxt" }), h("progress", { id: "edExpBar", max: String(r.n || 8), value: String(r.i || 0), "aria-label": "Export progress" })),
         h("details", { class: "ed-more ed-steps", id: "edStepsBox", open: running }, h("summary", {}, h("span", { text: "What happens" }), ico("chev_down")), h("ol", { class: "sb-steps", id: "sbSteps" })),
         h("div", { id: "sbOut" }),
+        !running && S.view.sync && !(r.state === "done" && r.project === S.proj) ? h("div", { class: "ed-lastsync" }, h("small", { class: "muted", text: "Last export:" }), syncCard(S.view.sync)) : null,
         h("button", { type: "button", class: "ed-link ed-tosettings", onclick: () => openDrawer("sound") }, ico("settings"), "Change loudness, captions and more"),
         S.view.exports?.length ? h("details", { class: "ed-more" }, h("summary", {}, h("span", { text: `Earlier exports (${S.view.exports.length})` }), ico("chev_down")),
           h("ul", { class: "ed-exports" }, ...S.view.exports.map((f) => h("li", {}, h("a", { href: media(f, true), download: "", text: f }))))) : null));
     drawSteps();
     hydrateIcons(p);
+  }
+  /** The export's sync check: voice lines inside their shots, no overlaps, captions on time. */
+  function syncCard(sy) {
+    const ok = !!sy.ok; const drift = typeof sy.max_caption_drift_s === "number" ? `captions within ${Math.round(sy.max_caption_drift_s * 1000)} ms` : "no captions";
+    return h("div", { class: `sb-note ${ok ? "good" : "bad"} ed-sync`, id: "edSync", role: ok ? "status" : "alert" },
+      h("b", { text: ok ? "Sync check passed" : "Sync check found problems" }),
+      h("span", { text: ` · ${sy.overlaps || 0} overlapping line${sy.overlaps === 1 ? "" : "s"} · ${drift}` }),
+      ok ? null : h("ul", {}, ...(sy.problems || []).slice(0, 12).map((t) => h("li", { text: t }))));
+  }
+  /** Lengthen every shot whose line does not fit (the server measures the recorded lines; locked lengths stay). */
+  async function fitVoices() {
+    if (!S.proj) return;
+    await save();
+    try {
+      const r = await call("/fit", { project: S.proj, voices: false });
+      adopt(r.view, true); drawAll();
+      const grown = (r.plan || []).filter((x) => x.extended_to); const tight = (r.plan || []).filter((x) => x.fits === false);
+      toast?.(grown.length ? `Lengthened ${grown.map((x) => `${x.shot_id} to ${x.extended_to} s`).join(", ")}` : "Every recorded line already fits its shot", tight.length ? "warn" : "good");
+      if (tight.length) say(`These lines still do not fit: ${tight.map((x) => `${x.shot_id} needs ${x.need_s} s${x.locked ? " (length locked)" : ""}`).join(", ")}.`, "warn");
+      const un = model.shots(S.sl).filter(({ shot }) => linesOf(shot).length && assetsOf(shot.shot_id).voice_state === "missing").length;
+      if (un) say(`${un} line${un === 1 ? " is" : "s are"} not recorded yet: they are measured and fitted when you export.`, "warn");
+    } catch (e) { fail(e); }
   }
   async function startExport() {
     if (!(await save())) return;
@@ -1587,6 +1644,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     out.replaceChildren();
     if (!mine) return;
     for (const n of r.notes || []) out.append(h("div", { class: "sb-note warn" }, md(n)));
+    if (r.state === "done" && r.sync) out.append(syncCard(r.sync));
     if (r.state === "error") out.append(h("div", { class: "sb-note bad", role: "alert" }, md(r.error)));
     if (r.state === "cancelled") out.append(h("p", { class: "muted", text: "Stopped. Files already made are kept." }));
     if (r.state === "done" && r.output) {

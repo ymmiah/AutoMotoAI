@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -147,7 +148,9 @@ def _sidecar(proj: Path) -> dict[str, Any]:
         overlays = _clean_overlays(data.get("overlays") or [])
     except HTTPException:
         overlays = []
-    return {"settings": settings, "trims": trims, "voiced": voiced, "fx": fx, "overlays": overlays}
+    locks = sorted({str(k) for k in (data.get("locks") or []) if _SHOT.fullmatch(str(k))})[:2000] \
+        if isinstance(data.get("locks"), list) else []
+    return {"settings": settings, "trims": trims, "voiced": voiced, "fx": fx, "overlays": overlays, "locks": locks}
 
 
 def _num(raw: dict[str, Any], key: str, lo: float, hi: float, what: str) -> float:
@@ -278,11 +281,16 @@ def _assets(proj: Path, sid: str) -> dict[str, Any]:
     if clip and clip.with_suffix(".json").is_file():
         try:
             m = json.loads(clip.with_suffix(".json").read_text(encoding="utf-8"))
-            meta = {k: m.get(k) for k in ("method", "model", "seed", "size", "seconds", "made", "ai_generated", "licence")
+            meta = {k: m.get(k) for k in ("method", "model", "seed", "size", "seconds", "made", "ai_generated", "licence",
+                                          "motion_score", "motion_min", "low_motion", "motion_tries", "slowed", "segments", "held_s")
                     if k in m}
             meta["length_s"] = _clip_seconds(m)
         except (OSError, ValueError):
             meta = {}
+        if meta.get("method") == "i2v" and meta.get("motion_score") is None:
+            ms = _motion(clip)  # takes made before the motion check: score them once (cached)
+            if ms is not None:
+                meta.update(motion_score=ms, low_motion=ms < MOTION_MIN, motion_measured=True)
     vdir = proj / "gen" / "video" / "versions"
     takes = []
     if vdir.is_dir():
@@ -292,7 +300,141 @@ def _assets(proj: Path, sid: str) -> dict[str, Any]:
                 takes.append({"n": int(n), "file": _rel(proj, p)})
     vo = proj / "audio" / f"{sid}_vo.wav"
     return {"still": _rel(proj, still) if still else "", "clip": _rel(proj, clip) if clip else "", "clip_meta": meta,
-            "takes": takes, "voice": _rel(proj, vo) if vo.is_file() else "", "voice_s": _wav_seconds(vo)}
+            "takes": takes, "voice": _rel(proj, vo) if vo.is_file() else "", "voice_s": _wav_seconds(vo),
+            "speech": _speech(vo)}
+
+
+# -- voice / shot sync ----------------------------------------------------------------------------------
+VO_LEAD = 0.15   # a line starts this long after its shot (mix_audio.py --vo-offset) ...
+VO_TAIL = 0.15   # ... and must end this long before its shot's clean end, so lines are >= 0.3 s apart
+MAX_SHOT_S = 30.0
+_SPEECH_CACHE: dict[str, tuple[float, int, list[float]]] = {}
+
+
+def _vo_lead(incoming: float) -> float:
+    """Same rule as mix_audio.vo_lead: after the shot starts, and after the transition into it."""
+    return round(max(VO_LEAD, incoming + 0.05 if incoming > 0 else 0.0), 3)
+
+
+def _speech(wav: Path) -> list[float] | None:
+    """[first speech, last speech] inside a voice file (ffmpeg silencedetect), cached by file time and size."""
+    if not wav.is_file():
+        return None
+    st = wav.stat()
+    hit = _SPEECH_CACHE.get(str(wav))
+    if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
+        return hit[2]
+    dur = _wav_seconds(wav) or 0.0
+    ff = director.ffmpeg_path()
+    a, b = 0.0, dur
+    if ff and dur:
+        r = subprocess.run([ff, "-hide_banner", "-nostats", "-i", str(wav), "-af", "silencedetect=n=-40dB:d=0.2", "-f", "null", "-"],
+                           capture_output=True, text=True, timeout=120, env=director._env())  # fixed argv, no shell
+        starts = [float(x) for x in re.findall(r"silence_start: (-?[\d.]+)", r.stderr)]
+        ends = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", r.stderr)]
+        if starts and starts[0] <= 0.02 and ends:
+            a = ends[0]
+        if starts and starts[-1] > a and (len(ends) < len(starts) or ends[-1] >= dur - 0.02):
+            b = starts[-1]
+    out = [round(max(0.0, a), 3), round(max(a, min(b, dur)), 3)]
+    _SPEECH_CACHE[str(wav)] = (st.st_mtime, st.st_size, out)
+    return out
+
+
+MOTION_MIN = 8.0  # motion_check.THRESHOLD
+_MOTION_CACHE: dict[str, tuple[float, int, float]] = {}
+
+
+def _motion(clip: Path) -> float | None:
+    st = clip.stat()
+    hit = _MOTION_CACHE.get(str(clip))
+    if hit and hit[0] == st.st_mtime and hit[1] == st.st_size:
+        return hit[2]
+    try:
+        ms = float(director.motion_check(str(clip), timeout=120)["score"])
+    except (director.DirectorError, KeyError, TypeError, ValueError):
+        return None
+    _MOTION_CACHE[str(clip)] = (st.st_mtime, st.st_size, ms)
+    return ms
+
+
+def _last_sync(proj: Path) -> dict[str, Any] | None:
+    f = proj / "exports" / f"{proj.name}_Storyboard_Final.sync.json"
+    try:
+        d = json.loads(f.read_text(encoding="utf-8"))
+        return {k: d.get(k) for k in ("ok", "overlaps", "max_caption_drift_s", "problems", "shots")}
+    except (OSError, ValueError):
+        return None
+
+
+def _line_spans(proj: Path, sl: dict[str, Any], timeline: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Where each recorded line is spoken on the cut's timeline, with its script text and language: captions show
+    the words that were written (in the line's own language), timed inside the line."""
+    by = {str(sh["shot_id"]): sh for _, sh in _shots(sl)}
+    spans = []
+    for i, t in enumerate(timeline):
+        sh = by.get(str(t["shot_id"]))
+        sp = _speech(proj / "audio" / f"{t['shot_id']}_vo.wav") if sh and _lines(sh) else None
+        if not sp:
+            continue
+        inc = float((timeline[i - 1].get("transition_out") or {}).get("duration_s") or 0) if i else 0.0
+        at = float(t["start"]) + _vo_lead(inc)
+        ls = _lines(sh) if sh else []
+        spans.append({"start": round(at + sp[0], 3), "end": round(at + sp[1], 3), "text": " ".join(str(x["text"]).strip() for x in ls),
+                      "lang": str(ls[0].get("lang") or "") if ls else ""})
+    return spans
+
+
+def _tr_s(sh: dict[str, Any]) -> float:
+    tr = sh.get("transition_out") or {}
+    return 0.0 if tr.get("type", "cut") == "cut" else float(tr.get("duration_s") or 0)
+
+
+def _fit_plan(shots: list[dict[str, Any]], speech_end: dict[str, float], locks: set[str]) -> list[dict[str, Any]]:
+    """How long each shot must be for its line to sit inside it: lead (after the incoming transition) + speech +
+    tail + the outgoing transition. Unlocked shots grow to fit (never shrink); locked ones are reported."""
+    rows = []
+    for i, sh in enumerate(shots):
+        sid = str(sh["shot_id"])
+        inc = _tr_s(shots[i - 1]) if i else 0.0
+        out = _tr_s(sh) if i + 1 < len(shots) else 0.0
+        dur = float(sh["duration_s"])
+        row: dict[str, Any] = {"shot_id": sid, "duration_s": dur, "locked": sid in locks}
+        if sid in speech_end:
+            need = _vo_lead(inc) + float(speech_end[sid]) + VO_TAIL + out
+            need = math.ceil(need * 20 - 1e-6) / 20  # up to the next 0.05 s
+            row.update(need_s=round(need, 2), speech_s=float(speech_end[sid]))
+            if need > dur + 1e-6:
+                if sid in locks or need > MAX_SHOT_S:
+                    row["fits"] = False
+                else:
+                    row.update(fits=True, extended_to=round(need, 2))
+            else:
+                row["fits"] = True
+        rows.append(row)
+    return rows
+
+
+def _apply_fit(proj: Path, sl: dict[str, Any], side: dict[str, Any]) -> list[dict[str, Any]]:
+    """Measure every recorded line and lengthen the shots that are too short for theirs (saved to the shot list)."""
+    shots = [sh for _, sh in _shots(sl)]
+    ends = {}
+    for sh in shots:
+        sid = str(sh["shot_id"])
+        sp = _speech(proj / "audio" / f"{sid}_vo.wav") if _lines(sh) else None
+        if sp:
+            ends[sid] = sp[1]
+    plan = _fit_plan(shots, ends, set(side.get("locks") or []))
+    changed = False
+    for row, sh in zip(plan, shots):
+        if row.get("extended_to"):
+            sh["duration_s"] = row["extended_to"]
+            changed = True
+    if changed:
+        _validate(proj, sl)
+        (proj / "script" / "shotlist.backup.json").write_bytes((proj / SHOTLIST).read_bytes())
+        _write_json(proj / SHOTLIST, sl)
+    return plan
 
 
 def _footage_file(proj: Path, sh: dict[str, Any]) -> Path | None:
@@ -408,7 +550,8 @@ def project_view(proj: Path) -> dict[str, Any]:
         if (proj / "audio" / "music").is_dir() else []
     return {"project": str(proj), "name": proj.name, "shotlist": sl, "sha": _sha(raw), "shots": shots,
             "settings": side["settings"], "music": music, "exports": [_rel(proj, p) for p in exports[:10]],
-            "fx": side["fx"], "overlays": side["overlays"], "imported": _imported(proj),
+            "fx": side["fx"], "overlays": side["overlays"], "imported": _imported(proj), "locks": side["locks"],
+            "sync": _last_sync(proj), "rules": {"vo_lead": VO_LEAD, "vo_tail": VO_TAIL},
             "files": {"shotlist": str(proj / SHOTLIST), "glossary": str(proj / GLOSSARY),
                       "pronunciations": str(proj / "script" / "pronunciations.json")}}
 
@@ -433,6 +576,7 @@ class SaveIn(_In):
     trims: dict[str, float] | None = None
     fx: dict[str, dict[str, Any]] | None = None
     overlays: list[dict[str, Any]] | None = Field(None, max_length=MAX_OVERLAYS)
+    locks: list[str] | None = Field(None, max_length=2000)
 
 
 class PreviewIn(_In):
@@ -1045,6 +1189,9 @@ def save(request: Request, body: SaveIn) -> dict[str, Any]:
         side["fx"] = _clean_fx(body.fx, {str(sh.get("shot_id")) for _, sh in _shots(body.shotlist)})
     if body.overlays is not None:
         side["overlays"] = _clean_overlays(body.overlays)
+    if body.locks is not None:
+        ids = {str(sh.get("shot_id")) for _, sh in _shots(body.shotlist)}
+        side["locks"] = sorted({k for k in body.locks if k in ids and _SHOT.fullmatch(k)})
     for _, sh in _shots(body.shotlist):  # a shot that points at a file must point inside the project
         if sh.get("source") == "footage" and (sh.get("footage") or {}).get("file"):
             try:
@@ -1276,6 +1423,69 @@ def _overlay_spec(sl: dict[str, Any], overlays: list[dict[str, Any]], timeline: 
     return {"items": items}
 
 
+def _voice_lines(proj: Path, sl: dict[str, Any], side: dict[str, Any], notes: list[str]) -> None:
+    """Record the lines that are new or changed (the rest keep their files)."""
+    todo = [str(sh["shot_id"]) for _, sh in _shots(sl) if _lines(sh) and (
+        side["voiced"].get(str(sh["shot_id"])) != _line_hash(sh) or not (proj / "audio" / f"{sh['shot_id']}_vo.wav").is_file())]
+    if not todo:
+        return
+    pron = proj / "script" / "pronunciations.json"
+    msg = director.narrate(shotlist=str(proj / SHOTLIST), audio_dir=str(proj / "audio"), shots=todo,
+                           pronounce=str(pron) if pron.is_file() else "", timeout=3600)
+    if msg.startswith("NOT READY"):
+        raise director.DirectorError(msg)
+    if msg.startswith("PARTLY DONE"):
+        notes.append("Some lines have no local voice for their language or accent and were left silent:\n" + msg)
+    for _, sh in _shots(sl):
+        sid = str(sh["shot_id"])
+        if sid in todo and (proj / "audio" / f"{sid}_vo.wav").is_file():
+            side["voiced"][sid] = _line_hash(sh)
+    _write_json(proj / SIDECAR, side)
+
+
+class FitIn(_In):
+    project: str = Field(min_length=1, max_length=1000)
+    voices: bool = True
+
+
+@router.post("/fit")
+def fit(request: Request, body: FitIn) -> dict[str, Any]:
+    """Fit shots to their lines: record new or changed lines, then lengthen every shot whose line does not fit."""
+    _auth(request)
+    proj = _project(body.project)
+    with _RLOCK:
+        if _RENDER.get("state") == "running" and _RENDER.get("project") == str(proj):
+            raise HTTPException(409, "An export is running for this video. Wait for it first.")
+    sl, _ = _read(proj)
+    side = _sidecar(proj)
+    notes: list[str] = []
+    if body.voices:
+        try:
+            _voice_lines(proj, sl, side, notes)
+        except director.DirectorError as exc:
+            notes.append(str(exc)[:1500])
+    plan = _apply_fit(proj, sl, side)
+    return {"plan": plan, "notes": notes, "view": project_view(proj)}
+
+
+def _hold_notes(proj: Path, sl: dict[str, Any], side: dict[str, Any]) -> list[str]:
+    """Shots whose clip (at its speed) is shorter than the shot hold their last frame; low-motion AI clips."""
+    out: list[str] = []
+    for _, sh in _shots(sl):
+        sid = str(sh.get("shot_id"))
+        meta = (_assets(proj, sid).get("clip_meta") or {})
+        clip_s = meta.get("length_s")
+        speed = float(_fx(side, sid)["speed"] or 1.0)
+        dur = float(sh.get("duration_s") or 0)
+        if clip_s and float(clip_s) / speed < dur - 0.1:
+            out.append(f"{sid}: its clip lasts {float(clip_s) / speed:.1f} s at {speed:g}x, so the last frame is held for "
+                       f"{dur - float(clip_s) / speed:.1f} s. Make the clip again (it is made as long as the shot) or slow it less.")
+        if meta.get("low_motion"):
+            out.append(f"{sid}: low motion (score {meta.get('motion_score')}, needs {meta.get('motion_min') or MOTION_MIN:g}). "
+                       "Make the clip again with a stronger action in the prompt.")
+    return out
+
+
 def _run_render(proj: Path) -> None:
     sl_path = proj / SHOTLIST
     work = proj / "edit" / "storyboard"
@@ -1297,21 +1507,19 @@ def _run_render(proj: Path) -> None:
                 "These shots have no picture or clip yet: " + ", ".join(missing)
                 + ". Use Make pictures and clips (or import your own file) for them, then render again.")
         step("voices")
-        todo = [str(sh["shot_id"]) for _, sh in _shots(sl) if _lines(sh) and (
-            side["voiced"].get(str(sh["shot_id"])) != _line_hash(sh) or not (proj / "audio" / f"{sh['shot_id']}_vo.wav").is_file())]
-        if todo:
-            pron = proj / "script" / "pronunciations.json"
-            msg = director.narrate(shotlist=str(sl_path), audio_dir=str(proj / "audio"), shots=todo,
-                                   pronounce=str(pron) if pron.is_file() else "", timeout=3600)
-            if msg.startswith("NOT READY"):
-                raise director.DirectorError(msg)
-            if msg.startswith("PARTLY DONE"):
-                notes.append("Some lines have no local voice for their language or accent and were left silent:\n" + msg)
-            for _, sh in _shots(sl):
-                sid = str(sh["shot_id"])
-                if sid in todo and (proj / "audio" / f"{sid}_vo.wav").is_file():
-                    side["voiced"][sid] = _line_hash(sh)
-            _write_json(proj / SIDECAR, side)
+        _voice_lines(proj, sl, side, notes)
+        # every line must fit inside its own shot: lengthen the shots that are too short (unless locked)
+        plan = _apply_fit(proj, sl, side)
+        grown = [f"{r['shot_id']} {r['duration_s']:g} s -> {r['extended_to']:g} s" for r in plan if r.get("extended_to")]
+        if grown:
+            notes.append("Lengthened shots so each line fits inside its own shot: " + ", ".join(grown) + ".")
+            clips, missing, clip_sound = _prepare_clips(proj, sl, side)
+        notes += _hold_notes(proj, sl, side)
+        tight = [r for r in plan if r.get("fits") is False]
+        if tight:
+            notes.append("These lines do not fit their shot: " + ", ".join(
+                f"{r['shot_id']} needs {r['need_s']:g} s, is {r['duration_s']:g} s{' (length locked)' if r['locked'] else ''}"
+                for r in tight) + ". Unlock the length, shorten the line, or the voices will run into the next shot.")
         step("cut")
         rough = work / "rough.mp4"
         director.assemble(str(sl_path), str(clips), str(rough), timeout=3600)
@@ -1353,8 +1561,10 @@ def _run_render(proj: Path) -> None:
         step("captions")
         if s.get("captions") and any(_lines(sh) for _, sh in _shots(sl)):
             g = proj / GLOSSARY
+            spans_f = work / "speech_spans.json"
+            _write_json(spans_f, _line_spans(proj, sl, json.loads(Path(str(rough) + ".timeline.json").read_text(encoding="utf-8"))))
             cap = director.transcribe(str(ln), out_dir=str(proj / "captions"), name=proj.name,
-                                      glossary=str(g) if g.is_file() else "", timeout=3600)
+                                      glossary=str(g) if g.is_file() else "", timeout=3600, speech_spans=str(spans_f))
             srt = proj / "captions" / f"{proj.name}.srt"
             if cap.startswith("NOT READY") or not srt.is_file():
                 notes.append("Captions were skipped: the caption engine is not set up on this computer yet.\n" + cap)
@@ -1371,7 +1581,18 @@ def _run_render(proj: Path) -> None:
         credits = proj / "CREDITS.md"
         director.ai_label(str(current), str(out), visible=s.get("ai_label") or "start",
                           credits=str(credits) if credits.is_file() else "")
-        _set(state="done", step="done", output=_rel(proj, out), notes=notes, finished=time.time())
+        # the sync gate: voices inside their shots, no overlaps, captions within 120 ms of the voice
+        tl_file = Path(str(out) + ".timeline.json")
+        if not tl_file.is_file():
+            director._carry_timeline(rough, out)
+        srt = proj / "captions" / f"{proj.name}.srt"
+        report = director.sync_check(str(tl_file), str(sl_path), str(proj / "audio"),
+                                     srt=str(srt) if current != ln and srt.is_file() else "",
+                                     out=str(out.with_suffix(".sync.json")), timeout=600)
+        sync = {k: report.get(k) for k in ("ok", "overlaps", "max_caption_drift_s", "problems")}
+        if not report.get("ok"):
+            notes.append("Sync check: NOT in sync. " + "; ".join((report.get("problems") or [])[:8]))
+        _set(state="done", step="done", output=_rel(proj, out), notes=notes, sync=sync, finished=time.time())
     except _Cancelled:
         _set(state="cancelled", notes=notes, finished=time.time())
     except (director.DirectorError, HTTPException, OSError, ValueError, KeyError) as exc:

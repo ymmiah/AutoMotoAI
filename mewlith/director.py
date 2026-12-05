@@ -511,6 +511,44 @@ def burn_text(video: str, spec: str, out: str, timeout: int | None = None) -> st
     return text
 
 
+def sync_check(timeline: str, shotlist: str, audio_dir: str, srt: str = "", out: str = "",
+               timeout: int | None = None) -> dict[str, Any]:
+    """The sync gate: voice lines inside their own shots, no overlaps, captions within 120 ms of the voice."""
+    _need_ffmpeg()
+    tl = path(timeline, must_exist=True, outside=True, kind="timeline")
+    sl = path(shotlist, must_exist=True, outside=True, kind="shot list")
+    ad = path(audio_dir, must_exist=True, outside=True, kind="folder")
+    args = ["--timeline", str(tl), "--shotlist", str(sl), "--audio-dir", str(ad)]
+    if srt:
+        args += ["--srt", str(path(srt, must_exist=True, outside=True, kind="captions"))]
+    if out:
+        o = path(out, outside=True, kind="report")
+        if o.suffix.lower() != ".json":
+            raise DirectorError("the sync report must be a .json file")
+        args += ["--out", str(o)]
+    code, text = run("sync_check.py", args, timeout=timeout)
+    if code not in (0, 3):
+        raise DirectorError(f"the sync check failed to run (exit {code}):\n{text[-1500:]}")
+    try:
+        return json.loads(text[text.index("{"):])
+    except ValueError as exc:
+        raise DirectorError("the sync check gave no report:\n" + text[-800:]) from exc
+
+
+def motion_check(clip: str, threshold: float | None = None, timeout: int | None = 300) -> dict[str, Any]:
+    """Motion score of a clip with the camera move taken out (motion_check.py): low_motion when below threshold."""
+    _need_ffmpeg()
+    c = path(clip, must_exist=True, outside=True, kind="clip")
+    args = [str(c), "--json"] + (["--threshold", str(float(threshold))] if threshold is not None else [])
+    code, text = run("motion_check.py", args, timeout=timeout)
+    if code not in (0, 3):
+        raise DirectorError(f"the motion check failed (exit {code}):\n{text[-800:]}")
+    try:
+        return json.loads(text[text.index("{"):])
+    except ValueError as exc:
+        raise DirectorError("the motion check gave no score:\n" + text[-800:]) from exc
+
+
 def brand_mark(src: str, dst: str, text: str = "", corner: str = "", logo: str = "", config: str = "",
                opacity: float | None = None, scale: float | None = None, lang: str = "") -> str:
     """Add the person's own mark (text in any script and/or a PNG logo). Nothing is added unless one is configured."""
@@ -883,7 +921,7 @@ def pronounce(action: str, word: str = "", say: str = "", ipa: str = "", shotlis
 
 def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str = "auto", model: str = "",
                compare: str = "", shotlist: str = "", timeout: int | None = None, align_script: str = "",
-               hand_cues: bool = False, glossary: str = "") -> str:
+               hand_cues: bool = False, glossary: str = "", speech_spans: str = "") -> str:
     """Speech -> timed .srt/.vtt (+ words JSON) with faster-whisper; optional check against the script.
     align_script: captions in the script's own words (exact spelling), timed by the speech; hand_cues: one caption
     per script line, ' / ' = line break. glossary: brand words (one per line, 'heard => Right' fix-ups)."""
@@ -918,6 +956,11 @@ def transcribe(media: str, out_dir: str = "captions", name: str = "", lang: str 
         raise DirectorError("hand_cues needs align_script (the script with one caption per line)")
     if glossary:
         args += ["--glossary", str(path(glossary, must_exist=True, outside=True, kind="glossary"))]
+    if speech_spans:
+        sp = path(speech_spans, must_exist=True, outside=True, kind="speech spans")
+        if sp.suffix.lower() != ".json" or sp.stat().st_size > 256 * 1024:
+            raise DirectorError("speech_spans must be a .json file up to 256 KB")
+        args += ["--speech-spans", str(sp)]
     code, out = _engine_run("transcribe.py", args, timeout)
     if code in (0, SCRIPT_MISMATCH):
         return (out + (f"\nPicked Whisper {size} for this computer ({rec['why']})." if not model else "")

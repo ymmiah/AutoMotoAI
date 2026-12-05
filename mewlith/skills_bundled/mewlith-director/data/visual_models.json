@@ -231,7 +231,8 @@
   },
   "steps": 20,
   "guidance_scale": 5.0,
-  "negative_prompt": "static, blurry, low quality, jpeg artifacts, distorted, deformed, extra limbs, text, watermark, subtitles"
+  "negative_prompt": "static, still image, frozen, motionless, freeze frame, slideshow, no movement, camera only, blurry, low quality, jpeg artifacts, distorted, deformed, extra limbs, text, watermark, subtitles",
+  "segment_frames": 121
  },
  "tiers": {
   "cpu": {
@@ -249,12 +250,22 @@
    "motion": "i2v",
    "i2v": {
     "quant": "Q4_K_M",
-    "max_frames": 49,
+    "max_frames": 121,
     "steps": 20,
     "vae": "bfloat16",
-    "all_on_gpu_free_gb": 7.0
+    "all_on_gpu_free_gb": 7.0,
+    "size": {
+     "16:9": [
+      832,
+      480
+     ],
+     "9:16": [
+      480,
+      832
+     ]
+    }
    },
-   "why": "Q4 GGUF models, the text encoders run on the CPU once per shot, clips up to 49 frames (2 s) at 1280x704 and are slowed (up to 2x) or held to fill the shot."
+   "why": "Q4 GGUF models, the text encoders run on the CPU once per shot; clips are made at 832x480 draft size, up to 121 frames (5 s) per segment and chained from the last frame for longer shots, never slowed down."
   },
   "gpu12": {
    "label": "NVIDIA 12-19 GB",
