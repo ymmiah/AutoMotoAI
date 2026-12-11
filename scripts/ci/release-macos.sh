@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# On a version tag: attach the macOS .dmg installer(s) in $DIR to the GitHub Release.
-# Does not write latest.json (the in-app updater stays Windows-only; these builds are
-# unsigned and have no darwin updater entries).
+# On a version tag: attach the macOS .dmg installer(s), the .app.tar.gz updater payloads and their .sig
+# files in $DIR to the GitHub Release. Does not write latest.json: the updater-manifest job adds the
+# darwin entries once every platform is attached.
 # Does not attach a folder-local SHA256SUMS.txt. The Publish workflow downloads every
 # asset and writes the complete file.
 # Usage: scripts/ci/release-macos.sh --dir out --tag v5.6.3 --repo ymmiah/AutoMotoAI

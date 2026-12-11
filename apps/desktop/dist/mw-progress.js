@@ -1,0 +1,93 @@
+// Mewlith branded progress card: app updates (desktop updater window) and engine/model downloads (web UI).
+// One file, shipped twice: mewlith/web/static/mw-progress.js and apps/desktop/dist/mw-progress.js
+// (apps/desktop/test/mw-progress.cjs checks they are identical). No dependencies, no inline styles (CSP).
+// SPDX-License-Identifier: AGPL-3.0-only
+(function (root) {
+  'use strict';
+  var CAT = '<svg class="mwp-cat" viewBox="0 0 110 110" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg>';
+  var R = 54, C = 2 * Math.PI * R;
+  // state -> [title, line, ring mode, buttons]
+  var STATES = {
+    checking: ['Checking for updates', 'Looking for a newer Mewlith', 'spin', []],
+    available: ['Update available', 'Mewlith @V is ready to install', 'idle', ['install', 'later']],
+    downloading: ['Downloading update', '@P', 'value', ['cancel']],
+    installing: ['Installing', 'Checksum matched. Installing the new version.', 'spin', []],
+    restarting: ['Restarting Mewlith', 'Mewlith reopens in a moment.', 'spin', []],
+    waiting: ['Getting ready', 'Waiting for the engine to start', 'spin', []],
+    latest: ['You are up to date', 'Mewlith @C is the latest version.', 'full', ['close']],
+    store: ['Updates by the Microsoft Store', 'The Store installs new versions of this copy for you.', 'full', ['close']],
+    error: ['The update did not finish', '@E', 'error', ['retry', 'close']]
+  };
+  var LABELS = { install: 'Update now', later: 'Later', cancel: 'Cancel', retry: 'Retry', close: 'Close', restart: 'Restart now' };
+
+  function mb(n) { return (Number(n) / 1048576).toFixed(1) + ' MB'; }
+  function pct(p) { var n = Math.round(Number(p)); return isFinite(n) ? Math.max(0, Math.min(100, n)) : 0; }
+
+  /** Words for a payload, without touching the page (unit-tested). */
+  function describe(p) {
+    p = p || {};
+    var s = STATES[p.state] ? p.state : 'checking';
+    var d = STATES[s];
+    var line = d[1];
+    if (s === 'downloading') {
+      line = pct(p.percent) + '%';
+      if (p.received && p.total) line += ' \u00b7 ' + mb(p.received) + ' of ' + mb(p.total);
+    }
+    line = line.replace('@V', p.version || 'new').replace('@C', p.current || p.version || '').replace('@E', p.error || 'Something went wrong. Check your connection and try again.');
+    return {
+      state: s,
+      title: p.title || d[0],
+      line: p.line || line.replace(/\s+\./, '.'),
+      detail: p.detail || '',
+      ring: d[2],
+      percent: s === 'downloading' ? pct(p.percent) : (d[2] === 'full' ? 100 : 0),
+      buttons: (p.buttons || d[3]).slice()
+    };
+  }
+
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
+
+  /** Mount a card in host. opts: { onAction(name), compact } -> { set(payload), el } */
+  function mount(host, opts) {
+    opts = opts || {};
+    var card = el('section', 'mwp' + (opts.compact ? ' mwp-compact' : ''));
+    card.setAttribute('role', 'status');
+    card.setAttribute('aria-live', 'polite');
+    var art = el('div', 'mwp-art');
+    art.innerHTML = '<svg class="mwp-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="mwp-track" cx="60" cy="60" r="' + R + '"/>' +
+      '<circle class="mwp-bar" cx="60" cy="60" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="' + C.toFixed(2) + '"/></svg>' +
+      '<div class="mwp-logo">' + CAT + '<i class="mwp-sheen"></i></div>';
+    var title = el('h1', 'mwp-title'), line = el('p', 'mwp-line'), detail = el('p', 'mwp-detail');
+    var bar = el('div', 'mwp-actions');
+    var brand = el('p', 'mwp-brand', '<b>Mewlith</b>');
+    card.appendChild(art); card.appendChild(title); card.appendChild(line); card.appendChild(detail); card.appendChild(bar); card.appendChild(brand);
+    host.appendChild(card);
+    var ring = art.querySelector('.mwp-bar');
+    function set(p) {
+      var v = describe(p);
+      card.setAttribute('data-state', v.state);
+      card.setAttribute('data-ring', v.ring);
+      title.textContent = v.title;
+      line.textContent = v.line;
+      detail.textContent = v.detail;
+      detail.hidden = !v.detail;
+      ring.setAttribute('stroke-dashoffset', (C * (1 - v.percent / 100)).toFixed(2));
+      card.setAttribute('aria-busy', v.ring === 'spin' || v.ring === 'value' ? 'true' : 'false');
+      bar.textContent = '';
+      v.buttons.forEach(function (b, i) {
+        var btn = el('button', 'mwp-btn' + (i === 0 ? ' mwp-primary' : ''));
+        btn.type = 'button';
+        btn.textContent = LABELS[b] || b;
+        btn.setAttribute('data-action', b);
+        btn.addEventListener('click', function () { if (opts.onAction) opts.onAction(b); });
+        bar.appendChild(btn);
+      });
+      return v;
+    }
+    return { set: set, el: card };
+  }
+
+  var api = { mount: mount, describe: describe, STATES: Object.keys(STATES) };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.MewlithProgress = api;
+})(typeof window !== 'undefined' ? window : this);

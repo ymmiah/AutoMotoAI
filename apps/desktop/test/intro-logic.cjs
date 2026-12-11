@@ -79,11 +79,12 @@ test('skip keys: any key except focus movement and bare modifiers', () => {
   for (const k of ['Escape', 'Enter', ' ', 'a', 'ArrowRight']) assert.equal(L.isSkipKey(k), true, k);
   for (const k of ['Tab', 'Shift', 'Control', 'Alt', 'Meta']) assert.equal(L.isSkipKey(k), false, k);
 });
-test('timeline is 6-8 seconds and in order', () => {
+test('timeline is 6-9 seconds, in order, and holds Ready for about 2 s', () => {
   const T = L.TIMELINE;
-  const order = ['flyEnd', 'pullBack', 'split', 'captionA', 'captionM', 'merge', 'dissolve', 'end'].map((k) => T[k]);
+  const order = ['flyEnd', 'pullBack', 'split', 'captionA', 'captionM', 'merge', 'ready', 'dissolve', 'end'].map((k) => T[k]);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
-  assert.ok(T.end >= 6 && T.end <= 8);
+  assert.ok(T.end >= 6 && T.end <= 9);
+  assert.ok(T.dissolve - T.ready >= 1.8, 'the final Ready state is held, not dropped');
   assert.ok(L.REDUCED_END < T.end);
 });
 test('the shipped whats-new.json is valid', () => {

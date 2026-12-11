@@ -1409,6 +1409,32 @@ def settings_get(request: Request) -> dict[str, Any]:
     return {**settings_mod.load(), "effective_approval_mode": policy.mode()}
 
 
+@app.get("/api/disclaimer")
+def disclaimer_get(request: Request) -> dict[str, Any]:
+    """The first-launch disclaimer and whether this install agreed to the current version."""
+    _authorise(request)
+    from mewlith import disclaimer
+
+    if tenancy.multiuser():
+        return {**disclaimer.load(), "accepted": True, "hosted": True}
+    return disclaimer.status(settings_mod.load(), __version__)
+
+
+@app.post("/api/disclaimer/accept")
+def disclaimer_accept(body: dict[str, Any], request: Request) -> dict[str, Any]:
+    _authorise(request, local_only=True)
+    from mewlith import disclaimer
+
+    if body.get("agree") is not True:
+        raise HTTPException(400, "tick I agree first")
+    try:
+        rec = disclaimer.record(int(body.get("version") or -1), __version__)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(409, str(exc)) from None
+    settings_mod.record_disclaimer(rec)
+    return disclaimer.status(settings_mod.load(), __version__)
+
+
 @app.put("/api/settings")
 def settings_put(body: dict[str, Any], request: Request) -> dict[str, Any]:
     _authorise(request, local_only=True)

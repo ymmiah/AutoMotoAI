@@ -168,7 +168,32 @@ mirror_usable() {
   done
 }
 
+# amd64 and i386 live in /ubuntu; arm64, armhf, ppc64el, riscv64 and s390x only in /ubuntu-ports
+# (archive.ubuntu.com serves the arm64 InRelease but 404s every binary-arm64 index).
+apt_arch() {
+  printf '%s' "${MEWLITH_APT_ARCH:-$(dpkg --print-architecture 2>/dev/null || echo amd64)}"
+}
+
 collect_candidates() {
+  local arch
+  arch="$(apt_arch)"
+  case "$arch" in
+    amd64|i386) ;;
+    *)
+      collect_archive_candidates | grep -F '/ubuntu-ports' || true
+      cat <<'EOF'
+http://ports.ubuntu.com/ubuntu-ports
+http://mirror.csclub.uwaterloo.ca/ubuntu-ports
+https://ftp.tu-chemnitz.de/pub/linux/ubuntu-ports
+https://mirrors.ocf.berkeley.edu/ubuntu-ports
+EOF
+      return 0
+      ;;
+  esac
+  collect_archive_candidates
+}
+
+collect_archive_candidates() {
   local line uri
   if [[ -f "$APT_MIRRORS_FILE" ]]; then
     while IFS= read -r line || [[ -n "$line" ]]; do

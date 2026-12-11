@@ -34,6 +34,12 @@ def names(version: str) -> dict[str, str]:
     py = re.sub(r"-beta\.(\d+)$", r"b\1", version)
     return {"setup": f"{SLUG}-Setup-{version}-Windows-x64.exe", "msi": f"{SLUG}-{version}-Windows-x64.msi",
             "macos_arm64": f"{SLUG}-{version}-macOS-arm64.dmg", "macos_x64": f"{SLUG}-{version}-macOS-x64.dmg",
+            "macos_update_arm64": f"{SLUG}-{version}-macOS-arm64.app.tar.gz",
+            "macos_update_x64": f"{SLUG}-{version}-macOS-x64.app.tar.gz",
+            "linux_appimage_x64": f"{SLUG}-{version}-Linux-x86_64.AppImage",
+            "linux_appimage_arm64": f"{SLUG}-{version}-Linux-aarch64.AppImage",
+            "linux_deb_x64": f"{SLUG}-{version}-Linux-amd64.deb", "linux_deb_arm64": f"{SLUG}-{version}-Linux-arm64.deb",
+            "linux_rpm_x64": f"{SLUG}-{version}-Linux-x86_64.rpm", "linux_rpm_arm64": f"{SLUG}-{version}-Linux-aarch64.rpm",
             "vsix": f"{SLUG}-{version}-VSCode.vsix", "wheel": f"mewlith-{py}-py3-none-any.whl",
             "sdist": f"mewlith-{py}.tar.gz", "manifest": "latest.json", "sums": "SHA256SUMS.txt"}
 
@@ -50,8 +56,12 @@ def assets(repo: str, tag: str) -> list[dict]:
 
 def kind(name: str) -> str:
     n = name.lower()
-    if n.endswith(".sig") or n == "latest.json":
+    if n.endswith(".sig") or n == "latest.json" or n.endswith(".app.tar.gz"):
         return "updater"
+    arm = "aarch64" in n or "arm64" in n
+    for ext, k in ((".appimage", "linux_appimage"), (".deb", "linux_deb"), (".rpm", "linux_rpm")):
+        if n.endswith(ext):
+            return k + ("_arm64" if arm else "_x64")
     if n.startswith("sha256sums"):
         return "sums"
     if n.endswith(".exe"):
@@ -89,18 +99,30 @@ def table(repo: str, tag: str, files: list[dict]) -> str:
                      "`msiexec /i <file> /qn` for a silent install. May show a SmartScreen warning until signed."))
     if "macos_arm64" in by:
         rows.append(("**Mac** (Apple Silicon, M1–M4)", link("macos_arm64"),
-                     "Open the `.dmg` and drag Mewlith to Applications. The app is unsigned: first launch is right-click → Open, or System Settings → Privacy & Security → Open Anyway. It does not update itself."))
+                     "Open the `.dmg` and drag Mewlith to Applications. The app is unsigned: first launch is right-click → Open, or System Settings → Privacy & Security → Open Anyway. It updates itself from the signed update in this release."))
     if "macos_x64" in by:
         rows.append(("**Mac** (Intel)", link("macos_x64"),
-                     "Open the `.dmg` and drag Mewlith to Applications. The app is unsigned: first launch is right-click → Open, or System Settings → Privacy & Security → Open Anyway. It does not update itself."))
+                     "Open the `.dmg` and drag Mewlith to Applications. The app is unsigned: first launch is right-click → Open, or System Settings → Privacy & Security → Open Anyway. It updates itself from the signed update in this release."))
+    linux = [(k, lbl) for k, lbl in (("linux_appimage_x64", "AppImage, x64"), ("linux_appimage_arm64", "AppImage, Arm64"),
+                                       ("linux_deb_x64", ".deb, x64"), ("linux_deb_arm64", ".deb, Arm64"),
+                                       ("linux_rpm_x64", ".rpm, x64"), ("linux_rpm_arm64", ".rpm, Arm64")) if k in by]
+    for k, lbl in linux:
+        how = {"linux_appimage": "Any distro: `chmod +x <file>` then run it. Updates itself.",
+               "linux_deb": "Ubuntu / Debian / Mint: `sudo apt install ./<file>`. Update by installing the newer .deb.",
+               "linux_rpm": "Fedora / RHEL / openSUSE: `sudo dnf install ./<file>`. Update by installing the newer .rpm."}[k.rsplit("_", 1)[0]]
+        rows.append((f"**Linux** ({lbl})", link(k), how))
     if "vsix" in by:
         rows.append(("**VS Code**", link("vsix"), "Extensions panel → `…` → *Install from VSIX…*"))
     if "wheel" in by:
         rows.append(("**Python 3.10+** (command line, any OS)", link("wheel"),
                      f"`pip install {url(by['wheel'])}`"))
     mac_shipped = "macos_arm64" in by or "macos_x64" in by or "macos" in by
-    start_label = "**Linux, phone or tablet**" if mac_shipped else "**Mac, Linux, phone or tablet**"
-    start_how = ("Phones sign in from the browser. Linux has no desktop installer yet: use the Python engine."
+    linux_shipped = bool(linux)
+    start_label = ("**Phone or tablet** (Android and iOS apps: under development)" if mac_shipped and linux_shipped
+                   else "**Linux, phone or tablet**" if mac_shipped else "**Mac, Linux, phone or tablet**")
+    start_how = ("The Android and iOS apps are under development. Phones sign in from the browser for now."
+                 if mac_shipped and linux_shipped
+                 else "Phones sign in from the browser. Linux has no desktop installer yet: use the Python engine."
                  if mac_shipped else "No download needed for phones: sign in from the browser.")
     rows.append((start_label, f"[Start here: pick your device]({DOCS_SITE}/START.html)", start_how))
     out = ["## Which file do I need?", "", "| You have | Download | How |", "|---|---|---|"]

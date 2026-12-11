@@ -13,7 +13,8 @@ Every code box has a **copy button** in its top-right corner. Click it, then pas
 | A **Windows 10 or 11** PC or laptop | [A. Windows PC](#a-windows-pc) |
 | An **Android phone** or an **iPhone / iPad** | [B. Phone or tablet](#b-phone-or-tablet-android-and-iphone) |
 | A **Mac** | [C1. Mac desktop app](#c1-mac-desktop-app-unsigned) |
-| A **Linux** computer | [C2. Command-line engine](#c2-command-line-engine-mac-or-linux) |
+| A **Linux** computer | [C3. Linux desktop app](#c3-linux-desktop-app) or [C2. Command-line engine](#c2-command-line-engine-mac-or-linux) |
+| An **Android** phone or an **iPhone** | Apps under development: use the browser (see the phone section) |
 | **VS Code** (the code editor) | [D. VS Code](#d-vs-code) |
 | More than one of these | [E. One account on every device](#e-one-account-on-every-device) |
 | I run the server for other people (Yasin, teachers, admins) | [F. For admins](#f-for-admins-running-the-account-server) |
@@ -261,6 +262,37 @@ xattr -dr com.apple.quarantine /Applications/Mewlith.app
 
 The app does not update itself. For a new version, download the new `.dmg` and replace the app in Applications.
 The command-line engine in [C2](#c2-command-line-engine-mac-or-linux) still works if you prefer the browser.
+
+### C3. Linux desktop app
+
+From the next tagged release, [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest) has three
+Linux files for x64 PCs and for Arm64 (for example a Raspberry Pi 5). Pick one:
+
+* **AppImage**, any distro: `Mewlith-<version>-Linux-x86_64.AppImage` (Arm64: `-Linux-aarch64.AppImage`). Updates itself.
+* **Ubuntu, Debian, Mint**: `Mewlith-<version>-Linux-amd64.deb` (Arm64: `-Linux-arm64.deb`).
+* **Fedora, RHEL, openSUSE**: `Mewlith-<version>-Linux-x86_64.rpm` (Arm64: `-Linux-aarch64.rpm`).
+
+AppImage (run it from the folder you downloaded it to):
+
+```bash
+chmod +x Mewlith-*-Linux-*.AppImage
+./Mewlith-*-Linux-*.AppImage
+```
+
+.deb:
+
+```bash
+sudo apt install ./Mewlith-*-Linux-*.deb
+```
+
+.rpm:
+
+```bash
+sudo dnf install ./Mewlith-*-Linux-*.rpm
+```
+
+To update a `.deb` or `.rpm` copy, download the newer file and run the same command. If an AppImage will not
+start on an older distro, install FUSE 2 (Ubuntu: `sudo apt install libfuse2`).
 
 ### C2. Command-line engine (Mac or Linux)
 

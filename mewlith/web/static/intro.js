@@ -137,6 +137,7 @@ function overlayHtml(kind, shown = VER) {
       <img class="mi-word" src="/static/brand/mewlith-wordmark-white.svg?v=${q(VER)}" alt="" width="240" height="60">
       ${ver ? `<p class="mi-ver">${letters}</p>` : ""}
     </div>
+    <p class="mi-ready" aria-hidden="true"><span class="mi-ready-dot"></span>Ready</p>
     <div class="mi-agents" aria-hidden="true">
       <div class="mi-cap mi-cap-a"><b>${AGENT_LINES.a[0]}</b><span>${AGENT_LINES.a[1]}</span></div>
       <div class="mi-cap mi-cap-m"><b>${AGENT_LINES.m[0]}</b><span>${AGENT_LINES.m[1]}</span></div>
@@ -291,14 +292,15 @@ function playIntro(ctx, decision) {
 }
 
 function phaseAt(t, T, mode) {
-  if (mode === "reduced") return t < 1.6 ? "logo" : t < 3.6 ? "agents" : "out";
+  if (mode === "reduced") return t < 1.4 ? "logo" : t < 2.8 ? "agents" : t < 4.2 ? "ready" : "out";
   if (mode === "2d" && t < T.flyEnd) return t < 0.4 ? "fly" : "logo";
   if (t < T.flyEnd) return "fly";
   if (t < T.split) return "logo";
   if (t < T.captionA) return "split";
   if (t < T.merge) return "agents";
   if (t < T.merge + 0.6) return "merge";
-  if (t < T.dissolve) return "reform";
+  if (t < (T.ready ?? T.dissolve)) return "reform";
+  if (t < T.dissolve) return "ready";
   return "out";
 }
 

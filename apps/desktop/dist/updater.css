@@ -1,0 +1,5 @@
+html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+body { display: grid; place-items: stretch; }
+#host { height: 100%; display: grid; }
+#host .mwp { height: 100%; justify-content: center; border-radius: 0; user-select: none; -webkit-user-select: none; }
+#host .mwp-btn { -webkit-user-select: none; }

@@ -530,10 +530,79 @@ async fn latest_tag(channel: update::Channel) -> Result<String, String> {
     update::pick_release_tag(&rels, channel).ok_or_else(|| format!("no {} release found", channel.as_str()))
 }
 
-/// Report progress to the themed dialog (0-100).
+/// The last update state, so the update window can catch up when it opens after the first report.
+static LAST_UPDATE: Mutex<Option<Value>> = Mutex::new(None);
+
+/// Report progress (0-100) to the branded update window when it is open, else to the themed dialog in the page.
 #[cfg(desktop)]
 fn report(app: &AppHandle, state: &str, extra: Value) {
-    page_dialog(app, "mewlithUpdates", &update_payload(state, extra), "updates-native");
+    let payload = update_payload(state, extra);
+    if let Ok(mut last) = LAST_UPDATE.lock() {
+        *last = Some(payload.clone());
+    }
+    if let Some(w) = app.get_webview_window("updater") {
+        if w.eval(format!("window.mewlithUpdater&&window.mewlithUpdater({payload});")).is_ok() {
+            return;
+        }
+    }
+    page_dialog(app, "mewlithUpdates", &payload, "updates-native");
+}
+
+/// The small frameless window with the Mewlith logo and a progress ring (apps/desktop/dist/updater.html).
+/// It may only call update_action (capabilities/updater.json).
+#[cfg(desktop)]
+fn open_updater_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("updater") {
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    let built = WebviewWindowBuilder::new(app, "updater", WebviewUrl::App("updater.html".into()))
+        .title("Mewlith update")
+        .inner_size(380.0, 430.0)
+        .resizable(false)
+        .maximizable(false)
+        .decorations(false)
+        .shadow(true)
+        .center()
+        .focused(true)
+        .build();
+    if let Err(e) = built {
+        eprintln!("could not open the update window: {e}");
+    }
+}
+
+#[cfg(desktop)]
+fn close_updater_window(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("updater") {
+        let _ = w.close();
+    }
+}
+
+/// Buttons in the update window: ready (send the current state), install/retry, cancel, close/later.
+#[tauri::command]
+fn update_action(app: AppHandle, webview: tauri::Webview, action: String) -> Result<Value, String> {
+    if webview.label() != "updater" {
+        return Err("only the update window may do that".into());
+    }
+    match action.as_str() {
+        "ready" => Ok(LAST_UPDATE.lock().ok().and_then(|l| l.clone()).unwrap_or(Value::Null)),
+        "install" | "retry" => {
+            #[cfg(desktop)]
+            tauri::async_runtime::spawn(install_update(app.clone()));
+            Ok(Value::Null)
+        }
+        "cancel" => {
+            update::request_cancel();
+            Ok(Value::Null)
+        }
+        "close" | "later" => {
+            #[cfg(desktop)]
+            close_updater_window(&app);
+            Ok(Value::Null)
+        }
+        _ => Err("unknown update action".into()),
+    }
 }
 
 /// Check bytes against the release's SHA256SUMS.txt. A mismatch, or a sums file without this installer, stops
@@ -572,6 +641,8 @@ async fn install_update(app: AppHandle) {
         return;
     }
     update::reset_cancel();
+    open_updater_window(&app);
+    report(&app, "checking", json!({}));
     report(&app, "downloading", json!({"percent": 0}));
     let signed = check_signed_feed(&app).await.ok().flatten();
     let outcome = match signed {
@@ -582,6 +653,7 @@ async fn install_update(app: AppHandle) {
         Ok(()) => {}
         Err(_) if update::is_cancelled() => {
             report(&app, "latest", json!({"version": env!("CARGO_PKG_VERSION")}));
+            close_updater_window(&app);
         }
         Err(e) => report(&app, "error", json!({"error": e})),
     }
@@ -609,24 +681,29 @@ async fn install_signed(app: &AppHandle, found: tauri_plugin_updater::Update) ->
     }
     let client = reqwest::Client::builder().user_agent("Mewlith-Updater").build().map_err(|e| e.to_string())?;
     let kind = update::runtime_kind(false);
-    let name = update::installer_filename(&found.version, kind == update::Kind::Msi);
+    let name = update::updater_asset_name(&found.version, kind, std::env::consts::ARCH);
     verify_against_sums(&client, &format!("v{}", found.version), &name, &bytes).await?;
     if update::is_cancelled() {
         return Err("The update was cancelled.".into());
     }
     report(app, "installing", json!({"detail": "Checksum matched. Installing."}));
     found.install(&bytes).map_err(|e| format!("The install failed: {e}"))?;
+    report(app, "restarting", json!({"version": found.version}));
+    std::thread::sleep(std::time::Duration::from_millis(1200)); // let the window show the last state
     app.restart()
 }
 
 #[cfg(all(desktop, target_os = "macos"))]
 async fn install_from_github(_app: &AppHandle, _kind: update::Kind) -> Result<(), String> {
-    Err("The Mac app does not update itself. Download the new unsigned .dmg from the GitHub release and replace Mewlith in Applications (right-click → Open the first time).".into())
+    Err("No signed Mac update was found for this version. Download the new .dmg from the GitHub release and replace Mewlith in Applications (right-click, then Open, the first time).".into())
 }
 
 #[cfg(all(desktop, target_os = "linux"))]
-async fn install_from_github(_app: &AppHandle, _kind: update::Kind) -> Result<(), String> {
-    Err("GitHub Releases do not ship a Linux desktop installer. Use the engine command shown in the dialog.".into())
+async fn install_from_github(_app: &AppHandle, kind: update::Kind) -> Result<(), String> {
+    Err(match kind {
+        update::Kind::AppImage => "No signed AppImage update was found for this version. Download the new .AppImage from the GitHub release.".to_string(),
+        other => update::manual_update_hint(other).to_string(),
+    })
 }
 
 #[cfg(all(desktop, windows))]
@@ -791,7 +868,7 @@ fn main() {
             local_child: Mutex::new(None),
             launch_token: random_token(),
         })
-        .invoke_handler(tauri::generate_handler![app_info, sign_in, open_account, sign_out, start_local, install_engine, open_link, chrome_action])
+        .invoke_handler(tauri::generate_handler![app_info, sign_in, open_account, sign_out, start_local, install_engine, open_link, chrome_action, update_action])
         .setup(move |app| {
             // AutoMoto-era folders (com.ymmiah.automoto) -> com.ymmiah.mewlith, before any window/WebView exists
             migrate::migrate_app_dirs(app.handle());
