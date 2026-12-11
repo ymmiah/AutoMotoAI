@@ -387,7 +387,7 @@ jobs:
           }
           Path("engine-bundle.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
           PY
-          npx tauri build --target "${{ matrix.target }}" --bundles dmg --config engine-bundle.json
+          npx tauri build --target "${{ matrix.target }}" --bundles app,dmg --config engine-bundle.json
       - name: Collect the installer
         run: bash scripts/ci/collect-macos.sh --out out --target "${{ matrix.target }}" --asset "${{ matrix.asset }}"
       - name: Check the .dmg mounts and is named Mewlith
