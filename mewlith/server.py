@@ -310,7 +310,7 @@ app.include_router(director_storyboard.router)  # Director PR 3: storyboard scre
 
 # -- request guard: Host / Origin checks, rate limits, security headers ------------------
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
-EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/ai/models",
+EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog",
              "/api/visual/studio/preview", "/api/visual/studio/export",
              "/api/visual/studio/repair", "/api/visual/studio/ai-review",
              "/api/visual/studio/animation-preview",
@@ -845,6 +845,40 @@ def ai_catalog(body: RecommendIn, request: Request) -> dict[str, Any]:
     from mewlith import ai_tasks
 
     return ai_tasks.catalog(body.keys or None)
+
+
+class MediaIn(BaseModel):
+    project: str | None = Field(None, max_length=1000)  # a Make a video project: show its overrides too
+
+
+class MediaTestIn(BaseModel):
+    stage: str = Field(..., min_length=1, max_length=20)
+    option: str = Field(..., min_length=1, max_length=60)
+    keys: dict[str, str] | None = None  # tab-only BYOK keys (the plan stage), this request only
+
+
+@app.post("/api/media/catalog")
+def media_catalog(body: MediaIn, request: Request) -> dict[str, Any]:
+    """Settings > AI providers > Video & media: every pipeline stage, its options (licence-gated) and what is running."""
+    _authorise(request, local_only=True)
+    from mewlith import director_storyboard as dsb, media_stages
+
+    side = None
+    if body.project:
+        side = dsb._sidecar(dsb._project(body.project))["settings"]
+    return media_stages.catalog(side)
+
+
+@app.post("/api/media/test")
+def media_test(body: MediaTestIn, request: Request) -> dict[str, Any]:
+    """Read-only check that a choice can work on this computer. Never sends a key anywhere but the provider's own URL."""
+    _authorise(request, local_only=True)
+    from mewlith import ai_tasks, media_stages
+
+    try:
+        return media_stages.test(body.stage, body.option, body.keys or None)
+    except (media_stages.MediaError, ai_tasks.TaskError) as exc:
+        raise HTTPException(404, str(exc)) from None
 
 
 @app.post("/api/ai/models")

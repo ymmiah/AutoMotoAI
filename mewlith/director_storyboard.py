@@ -51,7 +51,7 @@ ASPECT_WH = {"9:16": (1080, 1920), "16:9": (1920, 1080), "1:1": (1080, 1080), "4
 VIDEO_EXT = (".mp4", ".mov", ".mkv", ".webm", ".m4v")
 IMAGE_EXT = (".png", ".jpg", ".jpeg", ".webp")
 DEFAULTS: dict[str, Any] = {"duck_db": 12.0, "crossfade_s": 0.3, "glossary": "", "captions": True, "music": "",
-                            "platform": "", "ai_label": "start",
+                            "platform": "", "ai_label": "default", "engines": None, "brand_text": "", "brand_corner": "br",
                             "caption_style": "classic", "caption_size": "medium"}
 CAPTION_SCALE = {"small": 0.8, "medium": 1.0, "large": 1.3}
 # Per-clip edits kept in the sidecar (the shot list schema stays untouched). Each one is applied by ffmpeg in
@@ -240,7 +240,19 @@ def _clean_settings(raw: dict[str, Any]) -> dict[str, Any]:
     s["platform"] = platform
     s["caption_style"] = raw.get("caption_style") if raw.get("caption_style") in ("classic", "box") else "classic"
     s["caption_size"] = raw.get("caption_size") if raw.get("caption_size") in CAPTION_SCALE else "medium"
-    s["ai_label"] = raw.get("ai_label") if raw.get("ai_label") in ("none", "start", "always") else "start"
+    # AI-generated label: optional. "default" follows Settings > Video & media; "off" adds nothing (no label, no metadata).
+    s["ai_label"] = raw.get("ai_label") if raw.get("ai_label") in ("default", "off", "none", "start", "always") else "default"
+    from mewlith import media_stages
+
+    try:
+        s["engines"] = media_stages.validate(raw.get("engines"))
+    except media_stages.MediaError as exc:
+        raise HTTPException(422, f"Models for this video: {exc}") from None
+    bt = str(raw.get("brand_text") or "").strip()
+    if len(bt) > 60 or any(ord(c) < 32 for c in bt):
+        raise HTTPException(422, "Brand mark: up to 60 characters on one line.")
+    s["brand_text"] = bt
+    s["brand_corner"] = raw.get("brand_corner") if raw.get("brand_corner") in director.CORNERS else "br"
     return s
 
 
@@ -1298,16 +1310,45 @@ def preview(request: Request, body: PreviewIn) -> dict[str, Any]:
     return {"ok": ok, "message": tidy(text), "file": _rel(proj, out) if out.is_file() else ""}
 
 
+class PackIn(_In):
+    project: str = Field(min_length=1, max_length=1000)
+    shot: str = Field(min_length=1, max_length=40)
+    kind: Literal["image", "video", "voice", "music", "sfx"] = "video"
+
+
+@router.post("/promptpack")
+def prompt_pack(request: Request, body: PackIn) -> dict[str, Any]:
+    """A copyable prompt pack for one shot, for making it outside Mewlith (ComfyUI, a free tier...). Read-only."""
+    _auth(request)
+    proj = _project(body.project)
+    try:
+        text = director.prompt_pack(str(proj / SHOTLIST), body.shot, kind=body.kind, project_dir=str(proj))
+    except director.DirectorError as exc:
+        raise _fail(exc) from None
+    return {"markdown": text}
+
+
 @router.post("/visuals")
 def visuals(request: Request, body: VisualsIn) -> dict[str, Any]:
     _auth(request)
     proj = _project(body.project)
     try:
         method = body.method
-        if method == "default":  # Settings > AI models > Pictures and clips
+        from mewlith import media_stages
+
+        side = _sidecar(proj)["settings"]
+        services = {o["id"]: o["name"] for st in ("image", "video") for o in media_stages.options(st) if o["type"] == "service"}
+        img, vid = media_stages.chosen("image", side), media_stages.chosen("video", side)
+        if body.stage in ("stills", "all") and img in services:
+            raise HTTPException(409, f"Pictures for this video come from {services[img]}: use Prompt pack for each shot, "
+                                     "make them there, then import them (Media > Import). Or pick FLUX in Models for this video.")
+        if body.stage in ("clips", "all") and method == "default" and vid in services:
+            raise HTTPException(409, f"Clips for this video come from {services[vid]}: use Prompt pack for each shot, "
+                                     "make them there, then import them. Or pick a built-in option in Models for this video.")
+        if method == "default":  # Models for this video, else Settings > AI providers > Video & media
             from mewlith import ai_tasks
 
-            method = ai_tasks.clip_method()
+            method = media_stages.clip_method(side) or ai_tasks.clip_method()
         msg = director.make_visuals(str(proj / SHOTLIST), stage=body.stage, shots=body.shots, method=method,
                                     draft=body.draft)
     except director.DirectorError as exc:
@@ -1655,8 +1696,19 @@ def _run_render(proj: Path) -> None:
         if out.exists():
             out.unlink()
         credits = proj / "CREDITS.md"
-        director.ai_label(str(current), str(out), visible=s.get("ai_label") or "start",
-                          credits=str(credits) if credits.is_file() else "")
+        if s.get("brand_text"):  # the person's own mark, only when they set one
+            branded = work / "branded.mp4"
+            director.brand_mark(str(current), str(branded), text=s["brand_text"], corner=s.get("brand_corner") or "br")
+            current = branded
+        from mewlith import media_stages
+
+        mode = media_stages.label_mode(s)
+        if mode == "off":  # switched off by the person: no on-screen label and no AI metadata
+            shutil.copyfile(current, out)
+            director._carry_timeline(current, out)
+            notes.append("AI-generated label is off for this video. " + media_stages.LABEL_HINT)
+        else:
+            director.ai_label(str(current), str(out), visible=mode, credits=str(credits) if credits.is_file() else "")
         # the sync gate: voices inside their shots, no overlaps, captions within 120 ms of the voice
         tl_file = Path(str(out) + ".timeline.json")
         if not tl_file.is_file():

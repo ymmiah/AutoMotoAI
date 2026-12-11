@@ -732,3 +732,21 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .ai-free li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
 @media (max-width: 860px) { .ai-job { grid-template-columns: 1fr 1fr; } .ai-job-name { grid-column: 1 / -1; } }
 @media (max-width: 520px) { .ai-job { grid-template-columns: 1fr; } }
+
+/* Settings > AI providers > Video & media */
+.media-group { margin-bottom: 18px; }
+.media-detect { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.media-hint { margin: 4px 0; }
+.media-hint pre { margin: 6px 0; }
+.media-rows { display: grid; gap: 10px; margin: 10px 0; }
+.media-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr) auto; grid-template-areas: "name sel test" "name det det"; gap: 6px 12px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 10px; }
+.media-row .media-name { grid-area: name; display: flex; flex-direction: column; gap: 2px; }
+.media-row > select, .media-row > .switch-row { grid-area: sel; min-width: 0; }
+.media-row > #mediaLabelMode { grid-area: det; }
+.media-row [data-test] { grid-area: test; }
+.media-row .media-detail { grid-area: det; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.media-row .media-labelhint { grid-column: 1 / -1; }
+.media-src { font-size: .75em; opacity: .65; overflow-wrap: anywhere; }
+.switch-row { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 720px) { .media-row { grid-template-columns: 1fr; grid-template-areas: "name" "sel" "det" "test"; } .media-row [data-test] { justify-self: start; } }

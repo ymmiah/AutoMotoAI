@@ -276,6 +276,62 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     } catch (e) { fail(e); }
     await loadAI();
   }
+  // ---------- Models for this video: each pipeline stage uses the Settings default unless this video overrides it
+  const MSTAGES = ["image", "video", "voice", "music", "sfx", "captions", "clone"];
+  async function loadMedia() {
+    try { S.media = await api("/api/media/catalog", { project: S.proj }); S.mediaFor = S.proj; } catch { S.media = null; }
+    fillModels();
+  }
+  const optName = (st, id) => (st?.options || []).find((o) => o.id === id)?.name || id || "";
+  const chosenFor = (id) => S.settings?.engines?.[id] || S.media?.stages.find((x) => x.id === id)?.global;
+  function fillModels() {
+    const box = q("#sbModels"); if (!box) return;
+    const M = S.media;
+    box.replaceChildren(h("div", { class: "ed-modelsh" }, h("b", { text: "Models for this video" }),
+      h("button", { type: "button", class: "btn sm ghost", id: "sbMediaSet", onclick: openMediaSettings }, ico("settings"), "Settings")));
+    if (!M) { box.append(h("small", { class: "muted", text: "The model list could not load." })); return; }
+    const eng = S.settings?.engines || {};
+    box.append(h("div", { class: "ed-mrow" }, h("span", { class: "ed-ml", text: "Script and plan" }),
+      h("small", { class: "muted", text: `${aiName(S.ai?.tasks?.video_script?.provider || "local")}, chosen when you start a video` })));
+    for (const id of MSTAGES) {
+      const st = M.stages.find((x) => x.id === id); if (!st) continue;
+      const sel = h("select", { class: "input", id: `sbEng-${id}`, "aria-label": `${st.label} for this video`, dataset: { stage: id } },
+        h("option", { value: "", text: `Default: ${optName(st, st.global)}` }),
+        ...st.options.map((o) => h("option", { value: o.id, text: o.choosable ? o.name : `${o.name} (not available)`, disabled: !o.choosable, title: o.why || o.note || "", selected: eng[id] === o.id })));
+      const tip = () => { sel.title = `${st.label}: ${sel.selectedOptions[0]?.text || ""}${sel.value ? " (this video only)" : " (Settings default)"}`; }; tip();
+      sel.addEventListener("change", () => {
+        tip();
+        edit(() => { const e = { ...(S.settings.engines || {}) }; if (sel.value) e[id] = sel.value; else delete e[id]; S.settings.engines = Object.keys(e).length ? e : null; }, false);
+        fillPack();
+      });
+      box.append(h("label", { class: "ed-mrow" }, h("span", { class: "ed-ml", text: st.label }), sel));
+    }
+    box.append(h("div", { class: "ed-pack", id: "sbPack" }));
+    fillPack(); hydrateIcons(box);
+  }
+  function fillPack() {
+    const box = q("#sbPack"); if (!box || !S.media) return;
+    box.replaceChildren();
+    for (const id of ["image", "video", "voice", "music", "sfx"]) {
+      const st = S.media.stages.find((x) => x.id === id); const o = st?.options.find((x) => x.id === chosenFor(id));
+      if (o?.type === "service") box.append(h("button", { type: "button", class: "btn sm", onclick: () => promptPack(id, o.name) }, ico("copy"), `Prompt pack: ${st.label.toLowerCase()} on ${o.name}`));
+    }
+    hydrateIcons(box);
+  }
+  async function promptPack(kind, where) {
+    if (!S.sel) { say("Select a shot first, then get its prompt pack.", "warn"); return; }
+    if (!(await save())) return;
+    try {
+      const r = await call("/promptpack", { project: S.proj, shot: S.sel, kind });
+      say(`**${where}**: copy this for shot ${S.sel}, make it there, then bring it in with **Media > Import**.
+
+${r.markdown}`);
+    } catch (e) { fail(e); }
+  }
+  function openMediaSettings() {
+    try { sessionStorage.setItem("mewlith_settings_panel", "providers"); sessionStorage.setItem("mewlith_settings_focus", "media"); } catch { /* opens on the first section */ }
+    location.hash = "#/settings";
+  }
   function openAISettings() {
     try { sessionStorage.setItem("mewlith_settings_panel", "models"); } catch { /* the Settings page opens on its first section */ }
     location.hash = "#/settings";
@@ -824,8 +880,9 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       h("label", { class: "ed-col" }, "Make", stage), h("label", { class: "ed-col" }, "For", which), h("label", { class: "ed-col" }, "Movement", method),
       h("label", { class: "ed-check" }, draft, " Quick draft (smaller, about 3× faster)"),
       h("button", { type: "button", class: "btn primary", id: "sbMake", disabled: st.job?.state === "running", onclick: makeVisuals }, ico("sparkle"), "Make")),
-      h("div", { class: "ed-chips", id: "sbChips" }), h("div", { class: "ed-aiwho muted", id: "sbAIWho" }));
+      h("div", { class: "ed-chips", id: "sbChips" }), h("div", { class: "ed-models", id: "sbModels" }), h("div", { class: "ed-aiwho muted", id: "sbAIWho" }));
     drawMake(); fillAI();
+    if (S.media && S.mediaFor === S.proj) fillModels(); else loadMedia();
   }
   function drawMake() {
     const box = q("#sbChips"); if (!box) return;
@@ -1454,7 +1511,8 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   const CAP_SIZES = [["small", "Small"], ["medium", "Medium"], ["large", "Large"]];
   const PLATFORM_NAMES = { "": "Standard: YouTube and social media", broadcast_eu: "TV (Europe)", broadcast_jp: "TV (Japan)", broadcast_us: "TV (USA)", whatsapp_status: "WhatsApp Status", x: "X", vk: "VK", youtube: "YouTube", tiktok: "TikTok", instagram: "Instagram", facebook: "Facebook", linkedin: "LinkedIn", bilibili: "Bilibili", douyin: "Douyin", kuaishou: "Kuaishou" };
   const nearest = (list, v, tol) => { let best = null; for (const [, n] of list) if (Math.abs(n - Number(v)) <= tol && (best === null || Math.abs(n - v) < Math.abs(best - v))) best = n; return best; };
-  const ENV_DEFAULTS = { duck_db: 12, crossfade_s: 0.3, captions: true, caption_style: "classic", caption_size: "medium", platform: "", ai_label: "start" };
+  const ENV_DEFAULTS = { duck_db: 12, crossfade_s: 0.3, captions: true, caption_style: "classic", caption_size: "medium", platform: "", ai_label: "default" };
+  const LABEL_HINT = "Some platforms and laws (e.g. YouTube, TikTok, EU AI Act) require disclosing realistic AI content; you're responsible for that.";
   function openDrawer(section) {
     const d = q("#edDrawer"); if (!d) return;
     drawDrawer(); showPane("settings");
@@ -1509,10 +1567,18 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       drawTimeline();
     }, "ed-choice-3");
     // AI label
-    const aiOn = s.ai_label !== "none"; if (aiOn) S.aiPrev = s.ai_label;
-    const aiT = toggle("sbAiToggle", "Show a “Made with AI” label", "A small label on the video. The file always records that it was made with AI.", aiOn, (on) => {
-      set("ai_label", on ? (S.aiPrev || "start") : "none"); const sel = q("#sbAiLabel"); if (sel) { sel.value = s.ai_label; sel.disabled = !on; }
+    // optional, on by default: off means no on-screen label and no AI metadata in the file
+    const effLabel = () => (s.ai_label === "default" ? (S.media?.label?.mode || "start") : s.ai_label);
+    const aiOn = effLabel() !== "off"; if (s.ai_label !== "off") S.aiPrev = s.ai_label;
+    const aiT = toggle("sbAiToggle", "Label it as AI-generated", "On: a small label on the video and an AI note in the file. Off: neither. Your choice.", aiOn, (on) => {
+      set("ai_label", on ? (S.aiPrev && S.aiPrev !== "off" ? S.aiPrev : "default") : "off");
+      const sel = q("#sbAiLabel"); if (sel) { sel.value = s.ai_label === "off" ? "default" : s.ai_label; sel.disabled = !on; }
     });
+    const bt = h("input", { class: "input", id: "sbBrandText", maxlength: "60", placeholder: "e.g. your name or channel", value: s.brand_text || "", "aria-label": "Brand mark text" });
+    bt.addEventListener("change", () => set("brand_text", bt.value.trim()));
+    const bc = h("select", { class: "input", id: "sbBrandCorner", "aria-label": "Brand mark corner" },
+      ...[["br", "Bottom right"], ["bl", "Bottom left"], ["tr", "Top right"], ["tl", "Top left"], ["bc", "Bottom centre"], ["tc", "Top centre"]].map(([v, t]) => h("option", { value: v, text: t, selected: (s.brand_corner || "br") === v })));
+    bc.addEventListener("change", () => set("brand_corner", bc.value));
     // More options (exact numbers and technical choices)
     const dk = h("input", { type: "range", min: "0", max: "30", step: "1", value: String(s.duck_db), id: "sbDuck", "aria-label": "Music dip under speech in decibels" });
     const dkv = h("output", { id: "sbDuckVal", text: `${s.duck_db} dB` });
@@ -1528,8 +1594,8 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     let gm = false; gl.addEventListener("focus", () => { gm = false; });
     gl.addEventListener("input", () => { if (!gm) { mark(); gm = true; } s.glossary = gl.value; touch(); renderWordList(); });
     const ai = h("select", { class: "input", id: "sbAiLabel", "aria-label": "When the AI label shows", disabled: !aiOn },
-      ...[["start", "For the first seconds"], ["always", "All the time"], ["none", "Not on screen (file only)"]].map(([v, t]) => h("option", { value: v, text: t, selected: s.ai_label === v })));
-    ai.addEventListener("change", () => { set("ai_label", ai.value); const on = ai.value !== "none"; const t = q("#sbAiToggle"); if (t) t.checked = on; if (on) S.aiPrev = ai.value; });
+      ...[["default", "As in Settings"], ["start", "For the first seconds"], ["always", "All the time"], ["none", "Not on screen (AI note in the file only)"]].map(([v, t]) => h("option", { value: v, text: t, selected: (s.ai_label === "off" ? "default" : s.ai_label) === v })));
+    ai.addEventListener("change", () => { set("ai_label", ai.value); S.aiPrev = ai.value; });
     const more = h("details", { class: "ed-more", id: "edMore" }, h("summary", {}, h("span", { text: "More options" }), ico("chev_down")),
       h("div", { class: "ed-moreb" },
         field("Music dip under voice", "Exact amount, 0 to 30 dB (Soft 6, Medium 12, Strong 18).", h("div", { class: "ed-row ed-nowrap" }, dk, dkv)),
@@ -1555,7 +1621,8 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
         card("captions", "list", "Captions", "Words on screen.", capT, capBody),
         card("transitions", "link", "Transitions", "How one shot flows into the next.", trans, h("small", { class: "ed-fine", text: "Applies to every join. Change a single join in the clip panel." })),
         card("words", "book", "Words and names", "Teach the voice a name, or fix a caption spelling.", h("div", { id: "sbWordsBox" })),
-        card("label", "badge", "AI label", "Be open that AI helped.", aiT),
+        card("label", "badge", "AI label", "Optional. On unless you switch it off.", aiT, h("small", { class: "ed-fine", id: "sbLabelHint", text: LABEL_HINT })),
+        card("brand", "edit", "Brand mark", "Your own text in a corner. Leave empty for none.", h("div", { class: "ed-row" }, bt, bc)),
         more,
         h("div", { class: "ed-resetrow" }, h("button", { type: "button", class: "btn ghost", id: "sbReset", onclick: resetSettings }, ico("refresh"), "Reset to defaults"),
           h("small", { text: "Puts sound, captions, transitions and the label back. Your words and music stay." }))));

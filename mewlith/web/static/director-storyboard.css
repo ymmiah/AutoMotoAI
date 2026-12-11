@@ -536,3 +536,12 @@ button.sb-chip { cursor: pointer; }
   .ed-opt-ai .ed-row { flex-wrap: wrap; }
   .ed-opt-ai select { min-width: 0; width: 100%; }
 }
+
+/* Models for this video (Make panel) */
+.ed-models { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ed-modelsh { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ed-mrow { display: grid; gap: 3px; font-size: .85em; }
+.ed-mrow select { width: 100%; min-width: 0; }
+.ed-ml { color: var(--dim); }
+.ed-pack { display: grid; gap: 6px; }
+.ed-pack .btn { justify-content: flex-start; white-space: normal; text-align: left; }

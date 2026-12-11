@@ -2042,8 +2042,7 @@ async function drawModels(tabKeys) {
   const free = P.filter((p) => p.tier === 1);
   box.innerHTML = `
     <div class="ai-jobs">${Object.entries(cat.tasks || {}).map(([t, m]) => job(t, m)).join("")}</div>
-    <label class="field"><span>Moving shots in Make a video</span><select class="input" id="clipMethod">
-      ${[["auto", "Best for this computer"], ["i2v", "AI motion (needs a graphics card)"], ["kenburns", "Slow zoom (any computer)"]].map(([v, l]) => `<option value="${v}" ${cat.clip_method === v ? "selected" : ""}>${l}</option>`).join("")}</select></label>
+    <p class="set-hint">Pictures, clips, voices, music, captions and the AI label for Make a video are in <a href="#" data-goto-set="providers">AI providers > Video & media</a>.</p>
     <div class="row"><button type="button" class="btn primary sm" id="jobsSave">${icon("check")} Save choices</button><button type="button" class="btn ghost sm" id="jobsAuto">Reset to defaults</button>
       <span class="muted small">Defaults: the video plan uses the built-in AI on this computer; everything else is Automatic.</span></div>
     ${HOSTED ? "" : `<h4>AI on this computer</h4>
@@ -2087,7 +2086,7 @@ async function drawModels(tabKeys) {
     catch (err) { toast(err.message, "bad"); } finally { b.disabled = false; }
   }; });
   $("#jobsSave", box).onclick = async () => {
-    const out = { clip_method: $("#clipMethod", box).value };
+    const out = { clip_method: cat.clip_method || "auto" };
     $$(".ai-job", box).forEach((row) => { out[row.dataset.job] = { provider: row.querySelector("[data-prov]").value, model: row.querySelector("[data-model]").value.trim() }; });
     if (await saveSetting({ ai_tasks: out })) { toast("AI choices saved"); drawModels(tabKeys); }
   };
@@ -2114,6 +2113,84 @@ async function drawModels(tabKeys) {
     } catch (err) { toast(err.message, "bad"); }
     drawModels(tabKeys);
   };
+}
+
+
+// ---------------------------------------------------------------- Settings > AI providers > Video & media
+// Every stage of Make a video (plan, pictures, clips, voices, clone, music, sound effects, captions, render, brand
+// mark, AI label): what can do it with its licence, where it runs, which key it needs, and a Test button.
+async function drawMedia(tabKeys) {
+  const box = $("#mediaBody"); if (!box) return;
+  let M, A;
+  try { [M, A] = await Promise.all([api("/api/media/catalog", {}), api("/api/ai/catalog", { keys: tabKeys })]); }
+  catch (e) { box.removeAttribute("aria-busy"); box.className = ""; box.innerHTML = `<p class="bad">Video & media could not load: ${esc(e.message)}</p>`; return; }
+  box.removeAttribute("aria-busy"); box.className = "";
+  const D = M.detect || {}, H = M.hints || {};
+  const NAMES = { ollama: "Ollama", lmstudio: "LM Studio / llama.cpp", comfyui: "ComfyUI", ffmpeg: "FFmpeg" };
+  const chips = Object.keys(NAMES).map((k) => `<span class="pill ${D[k]?.running ? "ok" : ""}">${icon(D[k]?.running ? "check" : "x")} ${NAMES[k]}${D[k]?.running ? (D[k].models ? `: ${D[k].models} models` : ": found") : ": not found"}</span>`).join(" ");
+  const hints = Object.keys(NAMES).filter((k) => !D[k]?.running && H[k]).map((k) => `<details class="media-hint"><summary>Set up ${NAMES[k]}</summary><p>${esc(H[k].what)} <a href="${esc(H[k].get)}" target="_blank" rel="noopener noreferrer">Get it</a></p><pre>${esc(H[k].cmd)}</pre></details>`).join("");
+  const badge = (o) => !o ? "" : `<span class="pill ${o.verdict === "INCLUDE" || o.verdict === "OK" ? "ok" : o.verdict === "EXCLUDE" || o.verdict === "NO-COMMERCIAL" ? "bad" : ""}" title="${esc(o.licence_source || "")}">${esc(o.licence || "No licence needed")}</span>`;
+  const detail = (st, id) => {
+    const o = (st.options || []).find((x) => x.id === id);
+    if (!o) return "";
+    const where = o.run === "outside" ? "Made on their site, then imported" : "On this computer";
+    return `${badge(o)} <span class="muted small">${esc(where)} · ${esc(o.key || "No key")}${o.endpoint ? ` · <a href="${esc(o.endpoint)}" target="_blank" rel="noopener noreferrer">site</a>` : ""}${o.note ? ` · ${esc(o.note)}` : ""}</span>`;
+  };
+  const planProv = A.tasks?.video_script?.provider || "local";
+  const planOpts = (A.providers || []).map((p) => `<option value="${esc(p.id)}" ${p.id === planProv ? "selected" : ""}>${esc(p.label)}${p.ready ? "" : " - not set up"}</option>`).join("");
+  const row = (st) => {
+    if (st.id === "plan") return `<div class="media-row" data-stage="plan"><div class="media-name"><b>${esc(st.label)}</b><span class="set-hint">${esc(st.hint)}</span><span class="media-src">${esc(st.source)}</span></div>
+      <select class="input" data-media aria-label="${esc(st.label)}"><option value="auto" ${planProv === "auto" ? "selected" : ""}>Automatic (with failover)</option>${planOpts}</select>
+      <div class="media-detail" data-detail><span class="pill ok">Apache-2.0</span> <span class="muted small">Built-in: ${esc(A.planner?.label || "Qwen3 4B")}, ${A.planner?.installed ? "downloaded" : "download it in AI models"} · keys for cloud AI go in the list below · model per job in <a href="#" data-goto-set="models">AI models</a></span></div>
+      <button type="button" class="btn sm ghost" data-test>${icon("activity")} Test</button></div>`;
+    if (st.id === "label") return "";
+    const opts = (st.options || []).map((o) => `<option value="${esc(o.id)}" ${o.id === st.global ? "selected" : ""} ${o.choosable ? "" : "disabled"} title="${esc(o.why || "")}">${esc(o.name)}${o.choosable ? "" : " (not available)"}</option>`).join("");
+    return `<div class="media-row" data-stage="${esc(st.id)}"><div class="media-name"><b>${esc(st.label)}</b><span class="set-hint">${esc(st.hint)}</span><span class="media-src">${esc(st.source)}</span></div>
+      <select class="input" data-media aria-label="${esc(st.label)}" ${st.choosable ? "" : "disabled"}>${opts}</select>
+      <div class="media-detail" data-detail>${detail(st, st.global)}</div>
+      <button type="button" class="btn sm ghost" data-test>${icon("activity")} Test</button></div>`;
+  };
+  const L = M.label || {};
+  box.innerHTML = `
+    <div class="media-detect">${chips}</div>${hints}
+    <div class="row"><button type="button" class="btn sm primary" id="mediaRec">${icon("star")} Use recommended free / local</button>
+      <span class="muted small">Built-in planner, FLUX.1-schnell, Wan 2.2 or slow zoom, open voices and Whisper captions: all on this computer, Apache-2.0 or MIT.</span></div>
+    <div class="media-rows">${(M.stages || []).map(row).join("")}
+      <div class="media-row" data-stage="label"><div class="media-name"><b>AI-generated label</b><span class="set-hint">Optional, on by default. A project can override it in Make a video.</span><span class="media-src">scripts/ai_label.py</span></div>
+        <label class="switch-row"><input type="checkbox" id="mediaLabelOn" ${L.mode !== "off" ? "checked" : ""}> <span>Label videos as AI-generated</span></label>
+        <select class="input" id="mediaLabelMode" aria-label="How the AI label shows" ${L.mode === "off" ? "disabled" : ""}>${[["start", "On screen for the first seconds"], ["always", "On screen all the time"], ["none", "AI note in the file only"]].map(([v, t]) => `<option value="${v}" ${(L.mode === "off" ? "start" : L.mode) === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <span class="set-hint media-labelhint">${esc(L.hint || "")}</span></div>
+    </div>
+    <div class="row"><button type="button" class="btn sm primary" id="mediaSave">${icon("check")} Save video & media</button><span class="muted small">Each video can still choose its own in Make a video.</span></div>`;
+  hydrateIcons(box);
+  const stageOf = (id) => (M.stages || []).find((s) => s.id === id);
+  $$(".media-row", box).forEach((r) => {
+    const sel = r.querySelector("[data-media]"); const st = stageOf(r.dataset.stage);
+    if (sel && st && st.id !== "plan") sel.onchange = () => { r.querySelector("[data-detail]").innerHTML = detail(st, sel.value); };
+    const t = r.querySelector("[data-test]");
+    if (t) t.onclick = async () => {
+      t.disabled = true;
+      try { const res = await api("/api/media/test", { stage: r.dataset.stage, option: sel.value, keys: tabKeys }); toast(res.message || (res.ok ? "Ready" : "Not ready"), res.ok ? "" : "bad"); }
+      catch (err) { toast(err.message, "bad"); } finally { t.disabled = false; }
+    };
+  });
+  $("#mediaLabelOn", box).onchange = (e) => { $("#mediaLabelMode", box).disabled = !e.target.checked; };
+  const collect = () => {
+    const eng = {};
+    $$(".media-row", box).forEach((r) => { const sel = r.querySelector("[data-media]"); const st = stageOf(r.dataset.stage); if (sel && st && st.choosable && st.id !== "plan" && sel.value !== st.default) eng[st.id] = sel.value; });
+    return eng;
+  };
+  const saveAll = async (eng, plan) => {
+    const tasks = { ...(state.settings?.ai_tasks || {}) };
+    const prev = tasks.video_script || {};
+    tasks.video_script = { provider: plan, model: prev.provider === plan ? (prev.model || "") : "" };
+    const label = $("#mediaLabelOn", box).checked ? $("#mediaLabelMode", box).value : "off";
+    if (await saveSetting({ media_engines: Object.keys(eng).length ? eng : null, media_label: label, ai_tasks: tasks })) { toast("Video & media saved"); drawMedia(tabKeys); }
+  };
+  $("#mediaSave", box).onclick = () => saveAll(collect(), $('.media-row[data-stage="plan"] [data-media]', box).value);
+  $("#mediaRec", box).onclick = () => { $("#mediaLabelOn", box).checked = true; saveAll(M.recommended || {}, "local"); };
+  let focus = null; try { focus = sessionStorage.getItem("mewlith_settings_focus"); sessionStorage.removeItem("mewlith_settings_focus"); } catch { /* */ }
+  if (focus === "media") $("#mediaGroup")?.scrollIntoView({ block: "start" });
 }
 
 PAGES.settings = async () => {
@@ -2199,6 +2276,9 @@ PAGES.settings = async () => {
         <section class="set-panel" data-set-panel="providers" tabindex="-1" hidden>
           <h3>AI providers</h3>
           <p class="set-lead">Auto tries this list from the top and moves on when a provider errors.${HOSTED ? "" : ` To pick the AI for each job, open <a href="#" data-goto-set="models">AI models</a>.`}</p>
+          ${HOSTED ? "" : `<div class="set-block media-group" id="mediaGroup"><h4>${icon("play")} Video & media</h4>
+            <p class="set-hint">Everything Make a video uses, stage by stage: provider, model, where it runs, the key it needs, its licence and a Test button. Each video can override these in Make a video.</p>
+            <div id="mediaBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel"></div><div class="skel short"></div></div></div>`}
           <div class="set-block">
             <div class="rec-card" id="recSetup"><h4>${icon("star")} Recommended setup</h4>
               <ol><li><b>Offline AI</b> first: free, private, works with no internet.</li><li><b>Gemini</b>: the best free cloud model. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a></li><li><b>Groq</b>: the fastest free cloud model. <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a free key</a></li></ol>
@@ -2250,12 +2330,14 @@ PAGES.settings = async () => {
   try { savedPanel = sessionStorage.getItem("mewlith_settings_panel") || "assistant"; } catch { /* keep the Assistant section */ }
   showSettingsPanel(savedPanel);
   if (savedPanel === "models") drawModels(k);
+  if (savedPanel === "providers" && !HOSTED) drawMedia(k);
   $(".set-main").addEventListener("click", (e) => {
     const a = e.target.closest("[data-goto-set]");
     if (!a) return;
     e.preventDefault();
     showSettingsPanel(a.dataset.gotoSet);
     if (a.dataset.gotoSet === "models") drawModels(keys());
+    if (a.dataset.gotoSet === "providers" && !HOSTED) drawMedia(keys());
   });
   $(".set-nav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-set]");
@@ -2263,6 +2345,7 @@ PAGES.settings = async () => {
     showSettingsPanel(b.dataset.set);
     if (b.dataset.set === "offline") drawOffline();
     if (b.dataset.set === "models") drawModels(keys());
+    if (b.dataset.set === "providers" && !HOSTED) drawMedia(keys());
     if (b.dataset.set === "more") drawConns();
     document.querySelector(`[data-set-panel="${CSS.escape(b.dataset.set)}"]`)?.focus();
   });
