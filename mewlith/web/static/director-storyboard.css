@@ -525,6 +525,26 @@ button.sb-chip { cursor: pointer; }
 .ed-ot.pos-br { grid-area: 3 / 1 / 4 / 4; justify-self: end; align-self: end; text-align: right; }
 .ed-emptyt { max-width: 90%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 
+/* Which AI plans the video (quick start) and who makes what (Make panel) */
+.ed-opt-ai { flex: 1 1 100%; }
+.ed-opt-ai .ed-row { flex-wrap: nowrap; align-items: center; }
+.ed-opt-ai select { width: auto; min-width: min(300px, 100%); max-width: 100%; flex: 0 1 420px; }
+.ed-ainote { display: block; margin-top: 6px; line-height: 1.45; }
+.ed-ainote .btn { margin: 0 4px; vertical-align: middle; }
+.ed-aiwho { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin-top: 10px; font-size: .85em; }
+@media (max-width: 700px) {
+  .ed-opt-ai .ed-row { flex-wrap: wrap; }
+  .ed-opt-ai select { min-width: 0; width: 100%; }
+}
+
+/* Models for this video (Make panel) */
+.ed-models { display: grid; gap: 6px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ed-modelsh { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.ed-mrow { display: grid; gap: 3px; font-size: .85em; }
+.ed-mrow select { width: 100%; min-width: 0; }
+.ed-ml { color: var(--dim); }
+.ed-pack { display: grid; gap: 6px; }
+.ed-pack .btn { justify-content: flex-start; white-space: normal; text-align: left; }
 /* Transition preview: the next shot over this one while they join (see joinAt in director-storyboard.js) */
 .ed-screen > .ed-txl { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; display: block; position: relative; z-index: 1; pointer-events: none; }
 .ed-screen > .ed-txl.fit-fill { object-fit: cover; }

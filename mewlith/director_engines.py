@@ -58,11 +58,12 @@ def registry() -> Any:
 
 def _active() -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Downloadable engines and the visual ones: from the engine registry (active entries), legacy order first;
-    MEWLITH_ENGINE_REGISTRY=legacy keeps the built-in lists. Both are the same seven engines today."""
+    MEWLITH_ENGINE_REGISTRY=legacy keeps the built-in lists. Both are the same seven engines today (the
+    built-in video planner, kind "planner", is gated here but downloaded by mewlith/gguf_runtime.py)."""
     r = registry()
     if r.mode() == "legacy":
         return LEGACY_ENGINES, LEGACY_VISUAL_ENGINES
-    act = r.engines()
+    act = tuple(e for e in r.engines() if r.entry(e)["kind"] != "planner")  # the planner downloads through gguf_runtime
     order = tuple(e for e in LEGACY_ENGINES if e in act) + tuple(e for e in act if e not in LEGACY_ENGINES)
     vis = tuple(e for e in order if r.entry(e)["kind"] in ("image", "video"))
     return order, tuple(e for e in LEGACY_VISUAL_ENGINES if e in vis) + tuple(e for e in vis if e not in LEGACY_VISUAL_ENGINES)

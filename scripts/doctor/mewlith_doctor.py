@@ -59,6 +59,10 @@ PROVIDERS: List[Tuple[str, str, Tuple[str, ...], str, bool, bool, bool]] = [
     ("claude", "Anthropic Claude", ("ANTHROPIC_API_KEY",), "api.anthropic.com", True, True, False),
     ("zai", "Z.ai GLM", ("ZAI_API_KEY",), "api.z.ai", True, False, False),
     ("kimi", "Moonshot Kimi", ("KIMI_API_KEY", "MOONSHOT_API_KEY"), "api.moonshot.ai", True, True, False),
+    ("cerebras", "Cerebras", ("CEREBRAS_API_KEY",), "api.cerebras.ai", True, False, False),
+    ("sambanova", "SambaNova", ("SAMBANOVA_API_KEY",), "api.sambanova.ai", True, False, False),
+    ("mistral", "Mistral", ("MISTRAL_API_KEY",), "api.mistral.ai", True, True, False),
+    ("custom", "Custom OpenAI-compatible endpoint", ("CUSTOM_LLM_API_KEY",), "", True, False, True),
     ("ollama", "Ollama", (), "", True, False, True),
     ("local", "Built-in / local server", (), "", True, False, True),
 ]

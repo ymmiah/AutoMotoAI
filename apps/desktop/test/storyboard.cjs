@@ -234,7 +234,7 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   const side = JSON.parse(readFileSync(path.join(proj, 'script', 'storyboard.json'), 'utf8'));
   assert.equal(side.settings.duck_db, 18); assert.equal(side.settings.crossfade_s, 0.5);
   assert.equal(side.settings.platform, 'tiktok'); assert.equal(side.settings.caption_style, 'box'); assert.equal(side.settings.caption_size, 'large');
-  assert.equal(side.settings.captions, true); assert.equal(side.settings.ai_label, 'none');
+  assert.equal(side.settings.captions, true); assert.equal(side.settings.ai_label, 'off');
   assert.equal(readFileSync(path.join(proj, 'script', 'glossary.txt'), 'utf8').trim(), 'Mewlith\nMulith => Mewlith');
   const after = await api(`/project?project=${encodeURIComponent(proj)}`);
   assert.deepEqual(after.shotlist.scenes[0].shots.map(s => s.transition_out.type), ['dissolve', 'dissolve', 'cut']);
@@ -243,7 +243,7 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   await page.locator('[data-a="yes"]', { hasText: 'Reset' }).click();
   await saved(page);
   const side2 = JSON.parse(readFileSync(path.join(proj, 'script', 'storyboard.json'), 'utf8'));
-  assert.deepEqual([side2.settings.duck_db, side2.settings.crossfade_s, side2.settings.platform, side2.settings.caption_style, side2.settings.caption_size, side2.settings.ai_label], [12, 0.3, '', 'classic', 'medium', 'start']);
+  assert.deepEqual([side2.settings.duck_db, side2.settings.crossfade_s, side2.settings.platform, side2.settings.caption_style, side2.settings.caption_size, side2.settings.ai_label], [12, 0.3, '', 'classic', 'medium', 'default']);
   assert.equal(side2.settings.glossary.trim(), 'Mewlith\nMulith => Mewlith');
   assert.equal(await page.locator('#sbDuckLive').innerText(), 'Medium');
   assert.equal(await page.locator('.ed-choice[aria-label="Transitions"] button[aria-checked="true"]').innerText(), 'Quick');

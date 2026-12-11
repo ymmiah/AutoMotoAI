@@ -14,6 +14,12 @@ Settings that change behaviour:
   * ``auto_memory`` - learn lasting facts and preferences from your messages (default on)
   * ``local_model`` - the Ollama model to use, e.g. ``qwen2.5:3b`` (turns Ollama on)
   * ``gguf_model`` - a built-in GGUF catalog id or an imported ``custom-...`` id
+  * ``ai_tasks`` - the provider and model for each job (chat, agent, video_script, vision) and the
+    default clip method for Make a video; see mewlith/ai_tasks.py. ``auto`` keeps normal failover.
+  * ``ollama_url`` / ``local_llm_url`` - where Ollama and an OpenAI-compatible server on this computer
+    or your network (LM Studio, llama.cpp ``llama-server``, vLLM) listen. Environment variables win.
+  * ``custom_llm`` - ``{url, model, label}`` for any OpenAI-compatible endpoint (its key stays in the
+    Keys panel or ``CUSTOM_LLM_API_KEY``, never here)
   * ``offline_processor`` - auto | gpu | cpu: where the built-in engine runs (default auto)
   * ``offline_backend`` - auto, or one llama.cpp build: cuda, vulkan, rocm, sycl, openvino, opencl-adreno, metal, cpu
 UI-only: ``theme`` (midnight | cloud | violet | system), ``accent`` (#rrggbb), ``default_mode`` (agent | chat),
@@ -38,7 +44,9 @@ DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": 
                             "approval_mode": None, "provider_order": [], "allowed_roots": [],
                             "offline": False, "local_model": None, "gguf_model": None, "auto_memory": True,
                             "intro_on_updates": True, "intro_sound": True, "intro_seen_version": None,
-                            "orb_enabled": True, "offline_processor": "auto", "offline_backend": "auto"}
+                            "orb_enabled": True, "ai_tasks": None, "custom_llm": None, "ollama_url": None, "media_engines": None, "media_label": "start",
+                            "local_llm_url": None, "auto_failover": True, "auto_failover_asked": False, "paid_allowed": [],
+                            "offline_processor": "auto", "offline_backend": "auto"}
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
 # Same shape the app accepts as a version: 5.6.1, 5.6.0-beta.3, 5.6.2b1, 5.6.1+2.
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:-beta\.\d+|b\d+)?(?:\+[0-9A-Za-z.]{1,16})?")
@@ -147,6 +155,35 @@ def validate(patch: dict[str, Any]) -> dict[str, Any]:
 
             if not local_llm.valid_model_name(v):
                 raise SettingsError("local_model must be an Ollama model name like qwen2.5:3b")
+        if k in ("ai_tasks", "custom_llm", "ollama_url", "local_llm_url"):
+            from mewlith import ai_tasks
+
+            try:
+                if k == "ai_tasks":
+                    v = ai_tasks.validate_tasks(v) or None
+                elif k == "custom_llm":
+                    v = ai_tasks.validate_custom(v)
+                else:
+                    v = ai_tasks.clean_url(v, local_only=True, field=k)
+            except ai_tasks.TaskError as exc:
+                raise SettingsError(str(exc)) from None
+        if k == "media_engines":
+            from mewlith import media_stages
+
+            try:
+                v = media_stages.validate(v)
+            except media_stages.MediaError as exc:
+                raise SettingsError(str(exc)) from None
+        if k == "media_label" and v not in ("off", "none", "start", "always"):
+            raise SettingsError("media_label must be off, none, start or always")
+        if k in ("auto_failover", "auto_failover_asked") and not isinstance(v, bool):
+            raise SettingsError(f"{k} must be true or false")
+        if k == "paid_allowed":
+            from mewlith.providers import REGISTRY
+
+            if not isinstance(v, list) or any(not isinstance(x, str) or x not in REGISTRY for x in v):
+                raise SettingsError("paid_allowed must be a list of provider ids")
+            v = sorted(set(v))
         if k == "offline_processor" and v not in ("auto", "gpu", "cpu"):
             raise SettingsError("offline_processor must be auto, gpu or cpu")
         if k == "offline_backend":

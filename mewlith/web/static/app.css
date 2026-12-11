@@ -719,6 +719,64 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 @media (max-width: 420px) {
   #quickTheme { display: inline-grid; width: 34px; height: 34px; }
 }
+
+/* Settings > AI models */
+.ai-jobs { display: grid; gap: 12px; margin: 8px 0 16px; }
+.ai-job { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(250px, 1.5fr) minmax(150px, 1fr) auto; gap: 10px 14px; align-items: end;
+  padding: 12px; border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 10px; }
+.ai-job .field { margin: 0; }
+.ai-job-name { display: flex; flex-direction: column; gap: 2px; align-self: center; }
+.ai-planner { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .9em; }
+.ai-custom { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; }
+.ai-free { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.ai-free li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+@media (max-width: 860px) { .ai-job { grid-template-columns: 1fr 1fr; } .ai-job-name { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .ai-job { grid-template-columns: 1fr; } }
+
+/* Settings > AI providers > Video & media */
+.media-group { margin-bottom: 18px; }
+.media-detect { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 8px; }
+.media-hint { margin: 4px 0; }
+.media-hint pre { margin: 6px 0; }
+.media-rows { display: grid; gap: 10px; margin: 10px 0; }
+.media-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(220px, 1.2fr) auto; grid-template-areas: "name sel test" "name det det"; gap: 6px 12px; align-items: center;
+  padding: 10px 12px; border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 10px; }
+.media-row .media-name { grid-area: name; display: flex; flex-direction: column; gap: 2px; }
+.media-row > select, .media-row > .switch-row { grid-area: sel; min-width: 0; }
+.media-row > #mediaLabelMode { grid-area: det; }
+.media-row [data-test] { grid-area: test; }
+.media-row .media-detail { grid-area: det; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.media-row .media-labelhint { grid-column: 1 / -1; }
+.media-src { font-size: .75em; opacity: .65; overflow-wrap: anywhere; }
+.switch-row { display: flex; gap: 8px; align-items: center; }
+@media (max-width: 720px) { .media-row { grid-template-columns: 1fr; grid-template-areas: "name" "sel" "det" "test"; } .media-row [data-test] { justify-self: start; } }
+
+/* Free AI (Mewlith router) */
+.free-row{border:1px solid var(--line,#333);border-radius:10px;padding:10px 12px;margin:8px 0}
+.free-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.free-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.free-key{flex:1 1 200px;min-width:0}
+.free-msg.ok{color:var(--ok,#3fb950)}.free-msg.bad{color:var(--bad,#f85149)}
+.free-use{margin:4px 0;font-size:12.5px;opacity:.85}
+.free-consent{border-left:3px solid var(--accent,#7C3AED);padding:6px 10px;margin:6px 0 10px}
+.free-consent .chk{display:block;margin:3px 0}
+.fo-ask{margin:14px auto 0;max-width:520px;text-align:left;background:var(--panel,#1b1b22);border:1px solid var(--line,#333);border-radius:12px;padding:12px 14px}
+.fo-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+/* Settings > AI providers: order with status, drag handle, test all */
+.prov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.prov-row .drag-h{cursor:grab;opacity:.6;padding:0 4px;touch-action:none;user-select:none;letter-spacing:-2px}
+.prov-row.dragging{opacity:.6;outline:2px dashed var(--accent)}
+.prov-row.drop-above{box-shadow:inset 0 3px 0 var(--accent)}.prov-row.drop-below{box-shadow:inset 0 -3px 0 var(--accent)}
+.prov-dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:currentColor;opacity:.45}
+.prov-dot.ready{background:var(--ok)}.prov-dot.error{background:var(--bad)}.prov-dot.nokey{background:transparent;border:2px solid currentColor;opacity:.6}
+.prov-state{font-size:12px;margin-left:4px;opacity:.85}.prov-state.error{color:var(--bad)}.prov-state.ready{color:var(--ok)}
+.prov-last{display:block;font-size:11.5px;opacity:.75}.prov-last.bad{color:var(--bad);opacity:1}
+.prov-more{margin:8px 0}.prov-more summary{cursor:pointer;font-weight:600}
+/* Settings > Offline AI */
+.offline-test{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.offline-test .ok{color:var(--ok)}.offline-test .bad{color:var(--bad)}
+.too-big{margin:10px 0}.too-big summary{cursor:pointer;font-weight:600}
 /* Offline AI > Processor: Automatic / GPU / CPU */
 .proc-card .seg { display: inline-flex; margin-bottom: 8px; }
 .seg-opt { position: relative; display: flex; }

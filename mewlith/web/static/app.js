@@ -699,6 +699,7 @@ async function renderRoute() {
     return;
   }
   developerLeaveApproved = false;
+  state.routeRendered = true;
   rememberDraft();
   clearInterval(state.pageTimer);
   const h = location.hash || "#/new";
@@ -1016,6 +1017,7 @@ function renderEvent(ctx, ev) {
     case "model":
       ctx.provider = ev.provider; ctx.model = ev.model; ctx.step = ev.step;
       if (ev.switched?.length) ctx.switched.push(...ev.switched);
+      if (ev.switch_note && ctx.live) toast(ev.switch_note);
       break;
     case "say": {
       const n = document.createElement("div"); n.className = "note"; n.appendChild(renderMarkdown(ev.text)); steps.appendChild(n); break;
@@ -1404,6 +1406,7 @@ async function send() {
       else {
         const r = await api("/api/conversations/chat", { conversation_id: conv.id, message, keys: keys(), prefer: prefer(), client: "web" });
         if (!ctrl.cancelled) { finishBot(el, r.text, { ...r, mode: "chat" }); if (r.actions?.length) renderActions(el, r.actions); }
+        const sw = (r.tried || []).find((t) => t.switch); if (sw && !ctrl.cancelled) toast(sw.switch);
       }
     } catch (e) {
       if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); activeCtx = null; setBusy(false); return; }
@@ -2006,13 +2009,284 @@ PAGES.files = async () => {
 };
 
 const ACCENTS = ["#7C3AED", "#A78BFA", "#4da3ff", "#ff7ab6", "#ffb020", "#ff5d5d", "#22d3ee"];
+
+// ---------------------------------------------------------------- Settings > AI models
+// Which AI does each job (chat, assistant, video plan, pictures), where the AI on this computer listens, and a
+// custom OpenAI-compatible endpoint. Keys never come here: they stay in AI providers (this tab only).
+const AI_GROUPS = [["Ready to use", (p) => p.ready], ["On this computer or your own server", (p) => !p.ready && p.tier === 0],
+  ["Free cloud tier (needs a free key)", (p) => !p.ready && p.tier === 1], ["Paid (needs a key)", (p) => !p.ready && p.tier === 2]];
+const AI_NEED = { agent: "tools", vision: "vision" };
+async function drawModels(tabKeys) {
+  const box = $("#modelsBody"); if (!box) return;
+  let cat;
+  try { cat = await api("/api/ai/catalog", { keys: tabKeys }); }
+  catch (e) { box.removeAttribute("aria-busy"); box.className = ""; box.innerHTML = `<p class="bad">The AI list could not load: ${esc(e.message)}</p>`; return; }
+  box.removeAttribute("aria-busy"); box.className = "";
+  const P = cat.providers || [];
+  const byId = Object.fromEntries(P.map((p) => [p.id, p]));
+  const opts = (task, cur) => {
+    const ok = P.filter((p) => !AI_NEED[task] || (p.capabilities || []).includes(AI_NEED[task]));
+    return `<option value="auto" ${cur === "auto" ? "selected" : ""}>Automatic (with failover)</option>` + AI_GROUPS.map(([g, f]) => {
+      const ps = ok.filter(f);
+      return ps.length ? `<optgroup label="${esc(g)}">${ps.map((p) => `<option value="${esc(p.id)}" ${p.id === cur ? "selected" : ""}>${esc(p.label)}${p.ready ? "" : " - not set up"}</option>`).join("")}</optgroup>` : "";
+    }).join("");
+  };
+  const pl = cat.planner || {};
+  const plannerRow = !HOSTED && pl.engine ? `<div class="ai-planner">${pl.ready || pl.installed
+    ? `${icon("check")} Built-in planner <b>${esc(pl.label)}</b> is on this computer.`
+    : `${icon("cpu")} Built-in planner: <b>${esc(pl.label)}</b> (${esc(pl.size_gb)} GB, ${esc(pl.licence)}). Runs on this computer with no key or account. <button type="button" class="btn sm" id="plannerGet">${icon("download")} Download</button>`}</div>` : "";
+  const job = (t, meta) => `<div class="ai-job" data-job="${esc(t)}">
+      <div class="ai-job-name"><b>${esc(meta.label)}</b><span class="set-hint">${esc(meta.hint || "")}${meta.local_first ? " Tries AI on this computer first, then free cloud." : ""}</span></div>
+      <label class="field"><span>AI</span><select class="input" data-prov aria-label="${esc(meta.label)}: AI">${opts(t, meta.provider)}</select></label>
+      <label class="field"><span>Model</span><input class="input" data-model list="dl-${esc(t)}" maxlength="160" spellcheck="false" placeholder="The provider's default" value="${esc(meta.model)}" aria-label="${esc(meta.label)}: model"><datalist id="dl-${esc(t)}"></datalist></label>
+      <button type="button" class="btn sm ghost" data-list>${icon("refresh")} List models</button>
+      ${t === "video_script" ? plannerRow : ""}
+    </div>`;
+  const free = P.filter((p) => p.tier === 1);
+  box.innerHTML = `
+    <div class="ai-jobs">${Object.entries(cat.tasks || {}).map(([t, m]) => job(t, m)).join("")}</div>
+    <p class="set-hint">Pictures, clips, voices, music, captions and the AI label for Make a video are in <a href="#" data-goto-set="providers">AI providers > Video & media</a>.</p>
+    <div class="row"><button type="button" class="btn primary sm" id="jobsSave">${icon("check")} Save choices</button><button type="button" class="btn ghost sm" id="jobsAuto">Reset to defaults</button>
+      <span class="muted small">Defaults: the video plan uses the built-in AI on this computer; everything else is Automatic.</span></div>
+    ${HOSTED ? "" : `<h4>AI on this computer</h4>
+    <p class="set-hint">Leave empty for the usual addresses. Only addresses on this computer or your home network are accepted.</p>
+    <div class="ai-custom">
+      <label class="field"><span>Ollama</span><input class="input" id="ollamaUrl" placeholder="http://127.0.0.1:11434" value="${esc(state.settings?.ollama_url || "")}" spellcheck="false"></label>
+      <label class="field"><span>LM Studio, llama.cpp or another OpenAI-compatible server</span><input class="input" id="localUrl" placeholder="http://127.0.0.1:1234/v1" value="${esc(state.settings?.local_llm_url || "")}" spellcheck="false"></label>
+    </div>
+    <div class="row"><button type="button" class="btn sm" id="localSave">${icon("check")} Save addresses</button><button type="button" class="btn sm ghost" data-check="ollama">Test Ollama</button><button type="button" class="btn sm ghost" data-check="local">Test local server</button></div>
+    <pre>ollama pull qwen3:8b</pre>
+    <pre>llama-server -m ./model.gguf --port 8080</pre>`}
+    <h4>Custom endpoint</h4>
+    <p class="set-hint">Any OpenAI-compatible API, on this computer or online (https). Self-hosted gateways that speak the OpenAI API work here too. Put its key, if it needs one, in AI providers under Custom.</p>
+    <div class="ai-custom">
+      <label class="field"><span>Base URL</span><input class="input" id="custUrl" placeholder="https://example.com/v1" value="${esc(cat.custom?.url || "")}" spellcheck="false"></label>
+      <label class="field"><span>Model</span><input class="input" id="custModel" placeholder="model-id" value="${esc(cat.custom?.model || "")}" spellcheck="false"></label>
+      <label class="field"><span>Name</span><input class="input" id="custLabel" maxlength="60" placeholder="My server" value="${esc(cat.custom?.label || "")}"></label>
+    </div>
+    <div class="row"><button type="button" class="btn sm" id="custSave">${icon("check")} Save endpoint</button><button type="button" class="btn sm ghost" id="custClear">Remove</button><button type="button" class="btn sm ghost" data-check="custom">Test</button></div>
+    <h4>Free cloud AI</h4>
+    <ul class="ai-free">${free.map((p) => `<li><b>${esc(p.label)}</b> ${p.ready ? `<span class="pill ok">ready</span>` : p.signup_url ? `<a href="${esc(p.signup_url)}" target="_blank" rel="noopener noreferrer">Get a free key</a>` : ""}<span class="set-hint">${esc(p.notes || "")}</span></li>`).join("")}</ul>`;
+  hydrateIcons(box);
+  const fillList = (row, models) => { row.querySelector("datalist").innerHTML = models.map((m) => `<option value="${esc(m)}">`).join(""); };
+  $$(".ai-job", box).forEach((row) => {
+    const sel = row.querySelector("[data-prov]");
+    const seed = () => fillList(row, byId[sel.value]?.models || []);
+    seed(); sel.onchange = seed;
+    row.querySelector("[data-list]").onclick = async (e) => {
+      if (sel.value === "auto") { toast("Pick an AI first"); return; }
+      e.currentTarget.disabled = true;
+      try {
+        const r = await api("/api/ai/models", { provider: sel.value, keys: tabKeys });
+        if (!r.ok) toast(r.error || "That AI did not answer", "bad");
+        else { fillList(row, r.models || []); toast(`${(r.models || []).length} models from ${byId[sel.value]?.label || sel.value}`); }
+      } catch (err) { toast(err.message, "bad"); } finally { e.currentTarget.disabled = false; }
+    };
+  });
+  $$("[data-check]", box).forEach((b) => { b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await api("/api/ai/models", { provider: b.dataset.check, keys: tabKeys }); toast(r.ok ? `Working: ${(r.models || []).length} models` : (r.error || "Not answering"), r.ok ? "" : "bad"); }
+    catch (err) { toast(err.message, "bad"); } finally { b.disabled = false; }
+  }; });
+  $("#jobsSave", box).onclick = async () => {
+    const out = { clip_method: cat.clip_method || "auto" };
+    $$(".ai-job", box).forEach((row) => { out[row.dataset.job] = { provider: row.querySelector("[data-prov]").value, model: row.querySelector("[data-model]").value.trim() }; });
+    if (await saveSetting({ ai_tasks: out })) { toast("AI choices saved"); drawModels(tabKeys); }
+  };
+  $("#jobsAuto", box).onclick = async () => { if (await saveSetting({ ai_tasks: null })) { toast("Back to the defaults"); drawModels(tabKeys); } };
+  const ls = $("#localSave", box);
+  if (ls) ls.onclick = async () => { if (await saveSetting({ ollama_url: $("#ollamaUrl", box).value.trim() || null, local_llm_url: $("#localUrl", box).value.trim() || null })) { toast("Addresses saved"); drawModels(tabKeys); } };
+  $("#custSave", box).onclick = async () => {
+    const url = $("#custUrl", box).value.trim();
+    if (await saveSetting({ custom_llm: url ? { url, model: $("#custModel", box).value.trim(), label: $("#custLabel", box).value.trim() } : null })) { toast("Endpoint saved"); drawModels(tabKeys); }
+  };
+  $("#custClear", box).onclick = async () => { if (await saveSetting({ custom_llm: null })) { toast("Endpoint removed"); drawModels(tabKeys); } };
+  const pg = $("#plannerGet", box);
+  if (pg) pg.onclick = async () => {
+    pg.disabled = true;
+    try {
+      const r = await api("/api/director/storyboard/planner/install", {}); toast(r.message);
+      for (let i = 0; i < 900 && pg.isConnected; i++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const st = await api("/api/director/storyboard/planner"); const j = st.job || {};
+        pg.lastChild.textContent = j.state === "downloading" ? `Downloading ${j.percent || 0}%` : "Download";
+        if (j.state === "error") throw new Error(j.error || "The download failed");
+        if (st.installed) { toast("The built-in planner is ready"); break; }
+      }
+    } catch (err) { toast(err.message, "bad"); }
+    drawModels(tabKeys);
+  };
+}
+
+
+// ---------------------------------------------------------------- Settings > AI providers > Video & media
+// Every stage of Make a video (plan, pictures, clips, voices, clone, music, sound effects, captions, render, brand
+// mark, AI label): what can do it with its licence, where it runs, which key it needs, and a Test button.
+// ---------------------------------------------------------------- Free AI (Mewlith router)
+const FREE_Q = "Automatically switch to your next AI provider when one runs out or fails?";
+async function answerFailover(yes) {
+  try { await api("/api/free/settings", { auto_failover: !!yes }); state.settings = { ...(state.settings || {}), auto_failover: !!yes, auto_failover_asked: true }; return true; }
+  catch (e) { toast(e.message, "bad"); return false; }
+}
+function askFailoverOnce() {
+  if (HOSTED || !state.settings || state.settings.auto_failover_asked !== false || $("#foAsk")) return;
+  if (document.querySelector(".mi-intro")) { setTimeout(askFailoverOnce, 1500); return; }
+  if (!state.providers) { setTimeout(askFailoverOnce, 1500); return; }
+  if (state.providers.filter((p) => p.configured).length < 2) return; // only matters once there is a next provider to switch to
+  const c = document.createElement("div"); c.id = "foAsk"; c.className = "fo-ask"; c.setAttribute("role", "region"); c.setAttribute("aria-label", "Automatic switching");
+  c.innerHTML = `<p><b>${esc(FREE_Q)}</b></p><p class="set-hint">Only providers and keys you added are used, and a free provider never switches into a paid one unless you allow it. You can change this any time in Settings > AI providers > Free AI.</p>
+    <div class="fo-btns"><button class="btn primary" data-fo="1">Yes, switch automatically</button><button class="btn" data-fo="0">No, ask me first</button></div>`;
+  c.addEventListener("click", async (e) => { const b = e.target.closest("[data-fo]"); if (!b) return; if (await answerFailover(b.dataset.fo === "1")) { c.remove(); toast(b.dataset.fo === "1" ? "Automatic switching is on" : "Mewlith will ask before switching"); } });
+  const hero = document.querySelector(".hero"); // inline on the home screen only: it never covers a workspace
+  if (!hero) return;
+  hero.appendChild(c);
+}
+async function drawFree() {
+  const box = $("#freeBody"); if (!box) return;
+  let F;
+  try { F = await api("/api/free/catalog", {}); }
+  catch (e) { box.removeAttribute("aria-busy"); box.className = ""; box.innerHTML = `<p class="bad">Free AI could not load: ${esc(e.message)}</p>`; return; }
+  box.removeAttribute("aria-busy"); box.className = "";
+  const n = (x) => Number(x).toLocaleString();
+  const lim = (l) => {
+    const bits = [["rpm", "a minute"], ["rpd", "a day"], ["tpm", "tokens a minute"], ["tpd", "tokens a day"]].filter(([k]) => l?.[k]).map(([k, w]) => `${n(l[k])} ${k.startsWith("r") ? "requests " : ""}${w}`);
+    return (bits.length ? bits.join(", ") + ". " : l?.verified ? "" : "Limits: unverified. ") + esc(l?.note || "");
+  };
+  const warn = (p) => p.commercial === "no" ? `<span class="pill bad" title="${esc(p.commercial_note)}">Not for commercial use</span>` : p.commercial === "restricted" ? `<span class="pill bad" title="${esc(p.commercial_note)}">Restricted: read the terms</span>` : `<span class="pill" title="${esc(p.commercial_note)}">Commercial use: check terms</span>`;
+  const use = (p) => { const u = p.usage || {}, l = p.limits || {}; return `${n(u.requests || 0)}${l.verified && l.rpd ? " / " + n(l.rpd) : ""} requests today${u.limited ? `, ${u.limited} limit hits` : ""}`; };
+  const rows = F.providers.filter((p) => p.routable).map((p) => `<div class="free-row" data-free="${esc(p.id)}">
+    <div class="free-head"><b>${esc(p.name)}</b> <span class="pill ${p.tier === "free" ? "ok" : ""}">${p.tier === "trial" ? "Trial" : "Free tier"}</span> ${warn(p)} ${p.added ? `<span class="pill ok">Key saved</span>` : ""}</div>
+    <p class="set-hint">${lim(p.limits)} ${esc(p.commercial_note || "")} <a href="${esc(p.tos_url)}" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></p>
+    ${p.added ? `<p class="free-use">Usage: ${use(p)}</p><div class="free-act"><button class="btn sm" data-free-test>Test</button><button class="btn sm danger" data-free-remove>Remove key</button><span class="free-msg" aria-live="polite"></span></div>`
+      : `<div class="free-act"><a class="btn sm" href="${esc(p.signup_url)}" target="_blank" rel="noopener noreferrer">1. Get a free key</a><input type="password" class="free-key" autocomplete="off" spellcheck="false" placeholder="2. Paste your key" aria-label="${esc(p.name)} key"><button class="btn sm" data-free-test>3. Test</button><button class="btn sm primary" data-free-add>Save</button><span class="free-msg" aria-live="polite"></span></div>`}
+  </div>`).join("");
+  const others = F.providers.filter((p) => !p.routable).map((p) => `<li><b>${esc(p.name)}</b> (${esc(p.tier)}): ${esc(p.wired_note || p.commercial_note || "")} <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("");
+  const paid = (F.paid_candidates || []).map((p) => `<label class="chk"><input type="checkbox" data-paid="${esc(p.id)}" ${F.paid_allowed.includes(p.id) ? "checked" : ""}> ${esc(p.label)}</label>`).join(" ");
+  const ev = (F.events || []).map((e) => `<li>${esc(new Date(e.at * 1000).toLocaleTimeString())}: ${esc(e.message)}</li>`).join("");
+  box.innerHTML = `
+    <div class="free-consent"><p><b>${esc(FREE_Q)}</b></p>
+      <label class="chk"><input type="radio" name="foAuto" value="1" ${F.auto_failover ? "checked" : ""}> Yes: switch and carry on with the same task (default)</label>
+      <label class="chk"><input type="radio" name="foAuto" value="0" ${F.auto_failover ? "" : "checked"}> No: stop and ask me first</label></div>
+    <p class="set-hint">Order: AI on this computer first, then the free providers below, then your other providers. Bring your own keys: Mewlith never shares, pools or rotates keys. Keys are kept in ${F.keychain ? esc(F.keychain) : "this session only (no password store was found)"} and never logged. Limits checked ${esc(F.checked)} on each provider's own page.</p>
+    ${rows}
+    <details class="media-hint"><summary>Allowed to use paid</summary><p class="set-hint">A job that starts on a free or local provider never switches into a paid one unless you tick it here.</p>${paid || "<p class='set-hint'>No paid providers known.</p>"}</details>
+    <details class="media-hint"><summary>Checked but not used (not free, trial-only or retired)</summary><ul>${others}</ul></details>
+    <details class="media-hint"><summary>Switch log (${(F.events || []).length})</summary>${ev ? `<ul>${ev}</ul>` : "<p class='set-hint'>No switches yet.</p>"}</details>
+    <details class="media-hint" id="freeEndpoint"><summary>Use the router from other apps on this computer</summary><p class="set-hint">An OpenAI-compatible endpoint that only answers this computer and needs the token below.</p><div id="freeEp"><button class="btn sm" id="freeShowEp">Show address and token</button></div></details>`;
+  box.querySelectorAll('input[name="foAuto"]').forEach((r) => r.addEventListener("change", async () => { if (await answerFailover(r.value === "1")) toast("Saved"); }));
+  box.querySelectorAll("[data-paid]").forEach((c) => c.addEventListener("change", async () => {
+    const ids = [...box.querySelectorAll("[data-paid]:checked")].map((x) => x.dataset.paid);
+    try { await api("/api/free/settings", { paid_allowed: ids }); toast("Saved"); } catch (e) { toast(e.message, "bad"); }
+  }));
+  $("#freeShowEp")?.addEventListener("click", async () => {
+    try {
+      const t = await api("/api/free/token", {});
+      $("#freeEp").innerHTML = `<p class="set-hint">Base URL</p><pre>${esc(t.base_url)}</pre><p class="set-hint">Token (keep it private)</p><pre>${esc(t.token)}</pre><p class="set-hint">Try it</p><pre>curl ${esc(t.base_url)}/chat/completions -H "Authorization: Bearer ${esc(t.token)}" -H "Content-Type: application/json" -d '{"model":"mewlith-free","messages":[{"role":"user","content":"Hello"}]}'</pre>`;
+      if (typeof installCopyButtons === "function") installCopyButtons($("#freeEp"));
+    } catch (e) { toast(e.message, "bad"); }
+  });
+  box.querySelectorAll(".free-row").forEach((row) => {
+    const id = row.dataset.free, msg = $(".free-msg", row), key = () => $(".free-key", row)?.value.trim() || "";
+    $("[data-free-test]", row)?.addEventListener("click", async () => {
+      msg.textContent = "Testing…";
+      try { const t = await api("/api/free/test", { provider: id, key: key() }); msg.textContent = t.message; msg.className = "free-msg " + (t.ok ? "ok" : "bad"); }
+      catch (e) { msg.textContent = e.message; msg.className = "free-msg bad"; }
+    });
+    $("[data-free-add]", row)?.addEventListener("click", async () => {
+      if (!key()) { msg.textContent = "Paste a key first"; return; }
+      try { await api("/api/free/key", { provider: id, key: key() }); toast("Key saved in your password store"); drawFree(); }
+      catch (e) {
+        if (/session only/.test(e.message) && await confirmDialog("No password store was found. Use this key for this session only?", { ok: "Use for this session", danger: false })) {
+          try { await api("/api/free/key", { provider: id, key: key(), session_only: true }); toast("Key kept until Mewlith closes"); drawFree(); } catch (e2) { toast(e2.message, "bad"); }
+        } else { msg.textContent = e.message; msg.className = "free-msg bad"; }
+      }
+    });
+    $("[data-free-remove]", row)?.addEventListener("click", async () => {
+      try { await api("/api/free/key/remove", { provider: id }); toast("Key removed"); drawFree(); } catch (e) { toast(e.message, "bad"); }
+    });
+  });
+}
+async function drawMedia(tabKeys) {
+  const box = $("#mediaBody"); if (!box) return;
+  let M, A;
+  try { [M, A] = await Promise.all([api("/api/media/catalog", {}), api("/api/ai/catalog", { keys: tabKeys })]); }
+  catch (e) { box.removeAttribute("aria-busy"); box.className = ""; box.innerHTML = `<p class="bad">Video & media could not load: ${esc(e.message)}</p>`; return; }
+  box.removeAttribute("aria-busy"); box.className = "";
+  const D = M.detect || {}, H = M.hints || {};
+  const NAMES = { ollama: "Ollama", lmstudio: "LM Studio / llama.cpp", comfyui: "ComfyUI", ffmpeg: "FFmpeg" };
+  const chips = Object.keys(NAMES).map((k) => `<span class="pill ${D[k]?.running ? "ok" : ""}">${icon(D[k]?.running ? "check" : "x")} ${NAMES[k]}${D[k]?.running ? (D[k].models ? `: ${D[k].models} models` : ": found") : ": not found"}</span>`).join(" ");
+  const hints = Object.keys(NAMES).filter((k) => !D[k]?.running && H[k]).map((k) => `<details class="media-hint"><summary>Set up ${NAMES[k]}</summary><p>${esc(H[k].what)} <a href="${esc(H[k].get)}" target="_blank" rel="noopener noreferrer">Get it</a></p><pre>${esc(H[k].cmd)}</pre></details>`).join("");
+  const badge = (o) => !o ? "" : `<span class="pill ${o.verdict === "INCLUDE" || o.verdict === "OK" ? "ok" : o.verdict === "EXCLUDE" || o.verdict === "NO-COMMERCIAL" ? "bad" : ""}" title="${esc(o.licence_source || "")}">${esc(o.licence || "No licence needed")}</span>`;
+  const detail = (st, id) => {
+    const o = (st.options || []).find((x) => x.id === id);
+    if (!o) return "";
+    const where = o.run === "outside" ? "Made on their site, then imported" : "On this computer";
+    return `${badge(o)} <span class="muted small">${esc(where)} · ${esc(o.key || "No key")}${o.endpoint ? ` · <a href="${esc(o.endpoint)}" target="_blank" rel="noopener noreferrer">site</a>` : ""}${o.note ? ` · ${esc(o.note)}` : ""}</span>`;
+  };
+  const planProv = A.tasks?.video_script?.provider || "local";
+  const planOpts = (A.providers || []).map((p) => `<option value="${esc(p.id)}" ${p.id === planProv ? "selected" : ""}>${esc(p.label)}${p.ready ? "" : " - not set up"}</option>`).join("");
+  const row = (st) => {
+    if (st.id === "plan") return `<div class="media-row" data-stage="plan"><div class="media-name"><b>${esc(st.label)}</b><span class="set-hint">${esc(st.hint)}</span><span class="media-src">${esc(st.source)}</span></div>
+      <select class="input" data-media aria-label="${esc(st.label)}"><option value="auto" ${planProv === "auto" ? "selected" : ""}>Automatic (with failover)</option>${planOpts}</select>
+      <div class="media-detail" data-detail><span class="pill ok">Apache-2.0</span> <span class="muted small">Built-in: ${esc(A.planner?.label || "Qwen3 4B")}, ${A.planner?.installed ? "downloaded" : "download it in AI models"} · keys for cloud AI go in the list below · model per job in <a href="#" data-goto-set="models">AI models</a></span></div>
+      <button type="button" class="btn sm ghost" data-test>${icon("activity")} Test</button></div>`;
+    if (st.id === "label") return "";
+    const opts = (st.options || []).map((o) => `<option value="${esc(o.id)}" ${o.id === st.global ? "selected" : ""} ${o.choosable ? "" : "disabled"} title="${esc(o.why || "")}">${esc(o.name)}${o.choosable ? "" : " (not available)"}</option>`).join("");
+    return `<div class="media-row" data-stage="${esc(st.id)}"><div class="media-name"><b>${esc(st.label)}</b><span class="set-hint">${esc(st.hint)}</span><span class="media-src">${esc(st.source)}</span></div>
+      <select class="input" data-media aria-label="${esc(st.label)}" ${st.choosable ? "" : "disabled"}>${opts}</select>
+      <div class="media-detail" data-detail>${detail(st, st.global)}</div>
+      <button type="button" class="btn sm ghost" data-test>${icon("activity")} Test</button></div>`;
+  };
+  const L = M.label || {};
+  box.innerHTML = `
+    <div class="media-detect">${chips}</div>${hints}
+    <div class="row"><button type="button" class="btn sm primary" id="mediaRec">${icon("star")} Use recommended free / local</button>
+      <span class="muted small">Built-in planner, FLUX.1-schnell, Wan 2.2 or slow zoom, open voices and Whisper captions: all on this computer, Apache-2.0 or MIT.</span></div>
+    <div class="media-rows">${(M.stages || []).map(row).join("")}
+      <div class="media-row" data-stage="label"><div class="media-name"><b>AI-generated label</b><span class="set-hint">Optional, on by default. A project can override it in Make a video.</span><span class="media-src">scripts/ai_label.py</span></div>
+        <label class="switch-row"><input type="checkbox" id="mediaLabelOn" ${L.mode !== "off" ? "checked" : ""}> <span>Label videos as AI-generated</span></label>
+        <select class="input" id="mediaLabelMode" aria-label="How the AI label shows" ${L.mode === "off" ? "disabled" : ""}>${[["start", "On screen for the first seconds"], ["always", "On screen all the time"], ["none", "AI note in the file only"]].map(([v, t]) => `<option value="${v}" ${(L.mode === "off" ? "start" : L.mode) === v ? "selected" : ""}>${t}</option>`).join("")}</select>
+        <span class="set-hint media-labelhint">${esc(L.hint || "")}</span></div>
+    </div>
+    <div class="row"><button type="button" class="btn sm primary" id="mediaSave">${icon("check")} Save video & media</button><span class="muted small">Each video can still choose its own in Make a video.</span></div>`;
+  hydrateIcons(box);
+  const stageOf = (id) => (M.stages || []).find((s) => s.id === id);
+  $$(".media-row", box).forEach((r) => {
+    const sel = r.querySelector("[data-media]"); const st = stageOf(r.dataset.stage);
+    if (sel && st && st.id !== "plan") sel.onchange = () => { r.querySelector("[data-detail]").innerHTML = detail(st, sel.value); };
+    const t = r.querySelector("[data-test]");
+    if (t) t.onclick = async () => {
+      t.disabled = true;
+      try { const res = await api("/api/media/test", { stage: r.dataset.stage, option: sel.value, keys: tabKeys }); toast(res.message || (res.ok ? "Ready" : "Not ready"), res.ok ? "" : "bad"); }
+      catch (err) { toast(err.message, "bad"); } finally { t.disabled = false; }
+    };
+  });
+  $("#mediaLabelOn", box).onchange = (e) => { $("#mediaLabelMode", box).disabled = !e.target.checked; };
+  const collect = () => {
+    const eng = {};
+    $$(".media-row", box).forEach((r) => { const sel = r.querySelector("[data-media]"); const st = stageOf(r.dataset.stage); if (sel && st && st.choosable && st.id !== "plan" && sel.value !== st.default) eng[st.id] = sel.value; });
+    return eng;
+  };
+  const saveAll = async (eng, plan) => {
+    const tasks = { ...(state.settings?.ai_tasks || {}) };
+    const prev = tasks.video_script || {};
+    tasks.video_script = { provider: plan, model: prev.provider === plan ? (prev.model || "") : "" };
+    const label = $("#mediaLabelOn", box).checked ? $("#mediaLabelMode", box).value : "off";
+    if (await saveSetting({ media_engines: Object.keys(eng).length ? eng : null, media_label: label, ai_tasks: tasks })) { toast("Video & media saved"); drawMedia(tabKeys); }
+  };
+  $("#mediaSave", box).onclick = () => saveAll(collect(), $('.media-row[data-stage="plan"] [data-media]', box).value);
+  $("#mediaRec", box).onclick = () => { $("#mediaLabelOn", box).checked = true; saveAll(M.recommended || {}, "local"); };
+  let focus = null; try { focus = sessionStorage.getItem("mewlith_settings_focus"); sessionStorage.removeItem("mewlith_settings_focus"); } catch { /* */ }
+  if (focus === "media") $("#mediaGroup")?.scrollIntoView({ block: "start" });
+}
+
 PAGES.settings = async () => {
   const shellAt = performance.now();
   const s = state.settings || {
     approval_mode: "", default_mode: state.mode || "agent", effective_approval_mode: "ask",
-    theme: s.theme || localStorage.getItem("mewlith_theme") || "midnight",
-    layout: s.layout || localStorage.getItem("mewlith_layout") || "centred",
-    accent: s.accent || localStorage.getItem("mewlith_accent") || "#7C3AED",
+    theme: localStorage.getItem("mewlith_theme") || "midnight",
+    layout: localStorage.getItem("mewlith_layout") || "centred",
+    accent: localStorage.getItem("mewlith_accent") || "#7C3AED",
     allowed_roots: [], provider_order: [], offline: false,
   };
   const st = { providers: state.providers || [] };
@@ -2023,14 +2297,15 @@ PAGES.settings = async () => {
   const accent = s.accent || localStorage.getItem("mewlith_accent");
   const k = keys();
   const mod = isMac ? "⌘" : "Ctrl";
-  page("Settings", "Saved on this computer. Keys you paste in Providers last for this tab only.", `
+  page("Settings", "Saved on this computer. Keys you paste in AI providers last for this tab only.", `
     <div class="settings">
       <nav class="set-nav" aria-label="Settings sections">
         <button type="button" data-set="assistant" aria-current="page">Assistant</button>
+        ${HOSTED ? "" : `<button type="button" data-set="models">AI models</button>`}
         ${HOSTED ? "" : `<button type="button" data-set="offline">Offline AI</button>`}
         <button type="button" data-set="look">Appearance</button>
         <button type="button" data-set="folders">Folders</button>
-        <button type="button" data-set="providers">Providers</button>
+        <button type="button" data-set="providers">AI providers</button>
         <button type="button" data-set="more">More</button>
       </nav>
       <div class="set-main">
@@ -2080,16 +2355,29 @@ PAGES.settings = async () => {
           <div id="rootList"></div>
           <form id="rootForm" class="row"><input class="input" name="p" placeholder="C:\\Users\\me\\code\\project" aria-label="Folder path"><button class="btn sm primary" type="submit">Add folder</button></form>
         </section>
+        ${HOSTED ? "" : `<section class="set-panel" data-set-panel="models" id="modelsCard" tabindex="-1" hidden>
+          <h3>AI models</h3>
+          <p class="set-lead">Choose which AI does each job. On this computer comes first (built-in, Ollama, LM Studio), then free cloud tiers; if one does not answer, the next is tried.</p>
+          <div id="modelsBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel"></div><div class="skel short"></div></div>
+        </section>`}
         <section class="set-panel" data-set-panel="providers" tabindex="-1" hidden>
-          <h3>Providers</h3>
-          <p class="set-lead">Auto tries this list from the top and moves on when a provider errors.</p>
+          <h3>AI providers</h3>
+          <p class="set-lead">Auto tries this list from the top and moves on when a provider errors.${HOSTED ? "" : ` To pick the AI for each job, open <a href="#" data-goto-set="models">AI models</a>.`}</p>
+          ${HOSTED ? "" : `<div class="set-block free-group" id="freeGroup"><h4>${icon("star")} Free AI (Mewlith router)</h4>
+            <p class="set-hint">Your main cloud option: add your own free keys and Mewlith moves between them when one runs out.</p>
+            <div id="freeBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel short"></div></div></div>`}
+          ${HOSTED ? "" : `<div class="set-block media-group" id="mediaGroup"><h4>${icon("play")} Video & media</h4>
+            <p class="set-hint">Everything Make a video uses, stage by stage: provider, model, where it runs, the key it needs, its licence and a Test button. Each video can override these in Make a video.</p>
+            <div id="mediaBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel"></div><div class="skel short"></div></div></div>`}
           <div class="set-block">
             <div class="rec-card" id="recSetup"><h4>${icon("star")} Recommended setup</h4>
-              <ol><li><b>Offline AI</b> first: free, private, works with no internet.</li><li><b>Gemini</b>: the best free cloud model. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a></li><li><b>Groq</b>: the fastest free cloud model. <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a free key</a></li></ol>
-              <div class="row"><button type="button" class="btn sm primary" id="orderRecommended">${icon("check")} Use recommended order</button><span class="muted small">Paste keys below; they stay on this computer.</span></div></div>
-            <h4 data-help="provider-order" title="Auto tries this list from the top and moves on when a provider errors.">Order</h4>
-            <div id="orderList"></div>
-            <div class="row"><button type="button" class="btn primary sm" id="orderSave">Save order</button><button type="button" class="btn sm" id="orderReset">Reset to default order</button></div>
+              <ol><li><b>Offline AI</b> first: free, private, works with no internet. <a href="#" data-goto-set="offline">Set it up</a></li><li><b>Free AI (Mewlith router)</b>: add your own free keys (Gemini, Groq, OpenRouter…) in the card above. Mewlith switches between them when one runs out.</li><li><b>Your other providers</b>. Paid ones are only used if you allow it.</li></ol>
+              <div class="row"><button type="button" class="btn sm primary" id="orderRecommended">${icon("check")} Use recommended order</button><span class="muted small">Applies and saves the order below. Keys stay on this computer.</span></div></div>
+            <div class="prov-head"><h4 data-help="provider-order" title="Auto tries this list from the top and moves on when a provider errors.">Your providers, in the order Auto tries them</h4><button type="button" class="btn sm primary" id="testAll">${icon("check")} Test all</button></div>
+            <p class="set-hint">Drag the handle or use the arrows to change the order. Test sends one tiny request.</p>
+            <div id="orderList" role="list" aria-label="Provider order"></div>
+            <details class="prov-more" id="provMore"><summary>Add more providers</summary><p class="set-hint">These have no key yet. Free ones can be added in Free AI (Mewlith router) above; others take a key below.</p><div id="moreList"></div></details>
+            <div class="row"><button type="button" class="btn primary sm" id="orderSave">Save order</button><button type="button" class="btn sm" id="orderReset">Reset to default order</button><span class="muted small" id="testAllOut" aria-live="polite"></span></div>
           </div>
           <div class="set-block">
             <h4 data-help="provider-keys" title="Used until you close this window. Not written to disk.">Keys for this tab</h4>
@@ -2133,11 +2421,23 @@ PAGES.settings = async () => {
   let savedPanel = "assistant";
   try { savedPanel = sessionStorage.getItem("mewlith_settings_panel") || "assistant"; } catch { /* keep the Assistant section */ }
   showSettingsPanel(savedPanel);
+  if (savedPanel === "models") drawModels(k);
+  if (savedPanel === "providers" && !HOSTED) { drawFree(); drawMedia(k); }
+  $(".set-main").addEventListener("click", (e) => {
+    const a = e.target.closest("[data-goto-set]");
+    if (!a) return;
+    e.preventDefault();
+    showSettingsPanel(a.dataset.gotoSet);
+    if (a.dataset.gotoSet === "models") drawModels(keys());
+    if (a.dataset.gotoSet === "providers" && !HOSTED) { drawFree(); drawMedia(keys()); }
+  });
   $(".set-nav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-set]");
     if (!b) return;
     showSettingsPanel(b.dataset.set);
     if (b.dataset.set === "offline") drawOffline();
+    if (b.dataset.set === "models") drawModels(keys());
+    if (b.dataset.set === "providers" && !HOSTED) { drawFree(); drawMedia(keys()); }
     if (b.dataset.set === "more") drawConns();
     document.querySelector(`[data-set-panel="${CSS.escape(b.dataset.set)}"]`)?.focus();
   });
@@ -2207,47 +2507,99 @@ PAGES.settings = async () => {
     if (await saveSetting({ approval_mode: v || null })) { toast("Approval mode saved"); PAGES.settings(); }
   };
   $("#modeSel").onchange = (e) => saveSetting({ default_mode: e.target.value }).then((ok) => ok && toast("Saved"));
-  let order = s.provider_order?.length ? [...s.provider_order] : [];
   const all = st.providers.map((p) => p.id);
+  const pOf = (id) => st.providers.find((x) => x.id === id);
+  const LOCALS = ["local", "ollama", "custom"];
+  const ready = (p) => p.configured || p.id === "local";
+  // Default order = the recommendation: AI on this computer, then free providers you added, then your others
+  const tier = (p) => (LOCALS.includes(p.id) ? 0 : p.configured && p.free_tier ? 1 : p.configured ? 2 : 3);
+  const PREF = ["gemini", "groq", "openrouter"];
+  const prefIx = (x) => (PREF.includes(x) ? PREF.indexOf(x) : 9);
+  const recommendedOrder = () => [...all].sort((x, y) => tier(pOf(x)) - tier(pOf(y)) || prefIx(x) - prefIx(y) || all.indexOf(x) - all.indexOf(y));
+  let order = s.provider_order?.length ? [...s.provider_order] : recommendedOrder();
   order = [...order.filter((x) => all.includes(x)), ...all.filter((x) => !order.includes(x))];
-  const drawOrder = () => {
-    $("#orderList").innerHTML = order.map((id, i) => { const p = st.providers.find((x) => x.id === id);
-      const testable = p.configured || p.id === "local";
-      return `<div class="order-item"><span class="n">${i + 1}</span><span class="nm">${esc(p.label)} ${recPill(p)} ${p.configured ? "" : '<span class="muted">(no key)</span>'}</span>
-        ${testable ? `<button class="btn sm" data-ptest="${esc(p.id)}" title="Send one tiny request to ${esc(p.label)}">Test</button>` : ""}
-        <button class="icon-btn sm" data-u="${i}" aria-label="Move ${esc(p.label)} up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-btn sm" data-d="${i}" aria-label="Move ${esc(p.label)} down" ${i === order.length - 1 ? "disabled" : ""}>${icon("down")}</button></div>`; }).join("");
-    $$("#orderList [data-u]").forEach((b) => b.onclick = () => { const i = +b.dataset.u; [order[i - 1], order[i]] = [order[i], order[i - 1]]; drawOrder(); });
-    $$("#orderList [data-d]").forEach((b) => b.onclick = () => { const i = +b.dataset.d; [order[i + 1], order[i]] = [order[i], order[i + 1]]; drawOrder(); });
-    $$("#orderList [data-ptest]").forEach((b) => b.onclick = () => testProvider(b));
+  const TESTS_KEY = "mewlith_provider_tests";
+  const tests = (() => { try { return JSON.parse(localStorage.getItem(TESTS_KEY) || "{}"); } catch { return {}; } })();
+  const saveTests = () => { try { localStorage.setItem(TESTS_KEY, JSON.stringify(tests)); } catch { /* private mode */ } };
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString(); };
+  const statusOf = (p) => {
+    const t = tests[p.id];
+    if (!ready(p)) return { k: "nokey", label: "No key" };
+    if (p.id === "local" && !p.configured) return { k: "nokey", label: "No model yet" };
+    if (t && !t.ok) return { k: "error", label: "Error" };
+    return { k: "ready", label: t?.ok ? "Ready" : "Ready (not tested)" };
   };
-  const testProvider = async (b) => {
-    const id = b.dataset.ptest; const label = b.textContent; b.disabled = true; b.textContent = "Testing…";
+  const rowHtml = (id, i, n) => {
+    const p = pOf(id); const stt = statusOf(p); const t = tests[id];
+    const last = t ? `<span class="prov-last ${t.ok ? "" : "bad"}" title="${esc(t.msg || "")}">${t.ok ? "Passed" : "Failed"} ${esc(ago(t.at))}${t.msg ? ": " + esc(String(t.msg).slice(0, 80)) : ""}</span>` : "";
+    const act = p.id === "local" && !p.configured ? `<button class="btn sm" data-goto-set="offline">Set up</button>` : `<button class="btn sm" data-ptest="${esc(id)}" title="Send one tiny request to ${esc(p.label)}">Test</button>`;
+    return `<div class="order-item prov-row" role="listitem" data-pid="${esc(id)}"><span class="drag-h" title="Drag to reorder" aria-hidden="true">⋮⋮</span><span class="n">${i + 1}</span>
+      <span class="prov-dot ${stt.k}" role="img" aria-label="${esc(stt.label)}" title="${esc(stt.label)}"></span>
+      <span class="nm">${esc(p.label)} ${recPill(p)} <span class="prov-state ${stt.k}">${esc(stt.label)}</span>${last}</span>
+      ${act}
+      <button class="icon-btn sm" data-u="${i}" aria-label="Move ${esc(p.label)} up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-btn sm" data-d="${i}" aria-label="Move ${esc(p.label)} down" ${i === n - 1 ? "disabled" : ""}>${icon("down")}</button></div>`;
+  };
+  const drawOrder = () => {
+    const main = order.filter((id) => ready(pOf(id))), more = order.filter((id) => !ready(pOf(id)));
+    $("#orderList").innerHTML = main.map((id, i) => rowHtml(id, i, main.length)).join("") || '<p class="muted small">No provider is ready yet. Set up Offline AI or add a free key above.</p>';
+    $("#moreList").innerHTML = more.map((id) => { const p = pOf(id); return `<div class="order-item prov-row"><span class="prov-dot nokey" aria-hidden="true"></span><span class="nm">${esc(p.label)} ${recPill(p)} <span class="prov-state nokey">No key</span></span><button class="btn sm" data-addkey="${esc(id)}">Add key</button></div>`; }).join("") || '<p class="muted small">Every provider has a key.</p>';
+    $("#provMore summary").textContent = `Add more providers (${more.length})`;
+    const move = (from, to) => { const ids = main.slice(); const [x] = ids.splice(from, 1); ids.splice(to, 0, x); order = [...ids, ...more]; drawOrder(); };
+    $$("#orderList [data-u]").forEach((b) => b.onclick = () => move(+b.dataset.u, +b.dataset.u - 1));
+    $$("#orderList [data-d]").forEach((b) => b.onclick = () => move(+b.dataset.d, +b.dataset.d + 1));
+    $$("#orderList [data-ptest]").forEach((b) => b.onclick = () => testProvider(b.dataset.ptest, b));
+    $$("#orderList [data-goto-set]").forEach((b) => b.onclick = (e) => { e.preventDefault(); $(`[data-set="${b.dataset.gotoSet}"]`)?.click(); });
+    $$("#moreList [data-addkey]").forEach((b) => b.onclick = () => { const f = $(`#freeBody [data-free="${b.dataset.addkey}"] .free-key`) || $(`#keyForm input[name="${b.dataset.addkey}"]`); f?.scrollIntoView({ block: "center" }); f?.focus(); });
+    // drag to reorder (pointer events: mouse, touch and pen, in every web view)
+    $$("#orderList .drag-h").forEach((hnd) => hnd.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return; ev.preventDefault();
+      const rowEl = hnd.closest(".prov-row"); const rows = $$("#orderList .prov-row"); const from = rows.indexOf(rowEl);
+      let to = from; rowEl.classList.add("dragging"); hnd.setPointerCapture?.(ev.pointerId);
+      const mv = (m) => {
+        const below = rows.filter((r) => r !== rowEl && m.clientY > r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2).length;
+        to = Math.max(0, Math.min(rows.length - 1, below));
+        rows.forEach((r, k) => { r.classList.toggle("drop-above", to < from && k === to); r.classList.toggle("drop-below", to > from && k === to); });
+      };
+      const up = () => { hnd.removeEventListener("pointermove", mv); hnd.removeEventListener("pointerup", up); hnd.removeEventListener("pointercancel", up); if (to !== from) move(from, to); else drawOrder(); };
+      hnd.addEventListener("pointermove", mv); hnd.addEventListener("pointerup", up); hnd.addEventListener("pointercancel", up);
+    }));
+  };
+  const testProvider = async (id, b) => {
+    const label = b?.textContent; if (b) { b.disabled = true; b.textContent = "Testing…"; }
+    let ok = false, msg = "";
     try {
       if (id === "local") {
-        const loc = await api("/api/local");
-        const model = loc.gguf?.selected;
+        const loc = await api("/api/local"); const model = loc.gguf?.selected;
         if (!model) throw new Error("No offline model is chosen yet. Pick one in Settings > Offline AI.");
         const t = await api("/api/local/test", { model, engine: "gguf" });
-        toast(t.ok ? `Offline AI answered in ${t.seconds ?? "?"} s${t.backend ? ` (${t.backend})` : ""}: "${t.reply}"` : "The offline model did not answer.", t.ok ? "" : "bad", { copy: true });
-        if (t.note) toast(t.note, "warn", { copy: true });
+        ok = !!t.ok; msg = ok ? `answered in ${t.seconds ?? "?"} s${t.tokens_per_s ? `, ${t.tokens_per_s} tokens/s` : ""}` : "the offline model did not answer";
       } else {
         const rep = await api("/api/doctor", { keys: keys(), only: id });
         const p = rep.providers?.[0];
-        if (!p) throw new Error("No key for this provider yet. Paste one below.");
-        const ok = p.working?.length;
-        toast(ok ? `${p.label} works: ${p.working.join(", ")}` : `${p.label}: ${p.key_ok === false ? "key rejected" : "no model answered"}. ${rep.hints?.[0] || ""}`, ok ? "" : "bad", { copy: true });
+        if (!p) throw new Error("No key for this provider yet.");
+        ok = !!p.working?.length; msg = ok ? `works: ${p.working.slice(0, 2).join(", ")}` : `${p.key_ok === false ? "key rejected" : "no model answered"}. ${rep.hints?.[0] || ""}`;
       }
-    } catch (err) { toast(err.message, "bad", { copy: true }); }
-    finally { b.disabled = false; b.textContent = label; }
+    } catch (err) { ok = false; msg = err.message; }
+    tests[id] = { ok, msg, at: Date.now() }; saveTests();
+    if (b) { b.disabled = false; b.textContent = label; }
+    drawOrder();
+    return ok;
   };
   drawOrder();
+  $("#testAll").onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; const out = $("#testAllOut");
+    const ids = order.filter((id) => ready(pOf(id)) && !(id === "local" && !pOf(id).configured));
+    let pass = 0;
+    for (const [k, id] of ids.entries()) { out.textContent = `Testing ${pOf(id).label} (${k + 1} of ${ids.length})…`; if (await testProvider(id)) pass += 1; }
+    out.textContent = ids.length ? `Test all: ${pass} passed, ${ids.length - pass} failed` : "Nothing to test yet.";
+    btn.disabled = false;
+  };
   $("#orderSave").onclick = async () => { if (await saveSetting({ provider_order: order })) toast("Provider order saved"); };
   $("#orderRecommended").onclick = async () => {
-    const pref = ["local", "gemini", "groq"].filter((x) => all.includes(x));
-    const next = [...pref, ...order.filter((x) => !pref.includes(x))];
-    if (await saveSetting({ provider_order: next })) { order.splice(0, order.length, ...next); drawOrder(); toast("Recommended order saved: Offline AI, then Gemini, then Groq"); }
+    const next = recommendedOrder();
+    if (await saveSetting({ provider_order: next })) { order = next; drawOrder(); toast("Recommended order applied and saved: Offline AI, then your free providers, then the others"); }
   };
-  $("#orderReset").onclick = async () => { if (await saveSetting({ provider_order: [] })) { toast("Back to the default order"); PAGES.settings(); } };
+  $("#orderReset").onclick = async () => { if (await saveSetting({ provider_order: [] })) { order = recommendedOrder(); drawOrder(); toast("Back to the default order (the recommended one)"); } };
   const STATE_LABEL = { ok: "answers", busy: "rate-limited (works)", missing: "404 not available", key: "key rejected", error: "error" };
   if ($("#doctorRun")) $("#doctorRun").onclick = async (e) => {
     const btn = e.currentTarget, out = $("#doctorOut"); btn.disabled = true; out.innerHTML = '<span class="muted">Testing… (one tiny request per model)</span>';
@@ -2316,7 +2668,21 @@ PAGES.settings = async () => {
     const fit = m.fit_note ? `<div class="fit${g.best === m.id ? " best" : ""}">${esc(forHost(m.fit_note))}</div>` : "";
     return `<div class="model-row${active ? " in-use" : ""}" ${active ? 'aria-current="true"' : ""}><div><b>${esc(m.label)}</b> ${inUse} ${recommended} ${blocked}${fit}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(forHost(m.reason || m.note || ""))}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
   };
-  const grouped = families.map((family) => `<h4 class="model-family">${esc(family)}</h4>` + (g.models || []).filter((m) => m.family === family).map(row).join("")).join("");
+  const models = g.models || [];
+  const fits = (m) => m.can_run && (m.downloadable || m.installed);
+  const recIds = [...models.filter((m) => m.id === g.best && fits(m)), ...models.filter((m) => m.id !== g.best && fits(m) && m.tools).sort((x, y) => (x.download_gb || 0) - (y.download_gb || 0))].slice(0, 3).map((m) => m.id);
+  const recRow = (m) => {
+    const job = jobs[m.id]; const pulling = job?.state === "downloading"; const active = g.selected === m.id;
+    const act = active ? `<span class="pill in-use">${icon("check")} In use</span>` : m.installed ? `<button type="button" class="btn sm primary" data-gguf-use="${esc(m.id)}">Use</button>`
+      : pulling ? `<span class="muted" aria-live="polite">Downloading ${job.percent || 0}%</span>` : `<button type="button" class="btn sm primary" data-gguf-pull="${esc(m.id)}">Download and use (${m.download_gb || "?"} GB)</button>`;
+    return `<div class="model-row rec-model${active ? " in-use" : ""}"><div><b>${esc(m.label)}</b> ${m.id === g.best ? `<span class="pill best">${icon("star")} Best for ${where}</span>` : ""} <span class="pill ok">Fast on ${where}</span><div class="muted small">${esc(m.download_gb || "?")} GB download · fits in about ${esc(m.min_ram_gb || "?")} GB of memory · works with no internet</div></div><div class="model-actions">${act}</div></div>`;
+  };
+  const recCard = recIds.length ? `<div class="rec-card offline-rec"><h4>${icon("star")} Recommended for ${where}</h4><p class="small" style="margin:0 0 6px">These fit ${where} and answer fast. One click downloads the model (and the engine the first time), then uses it.</p>${recIds.map((id) => recRow(models.find((m) => m.id === id))).join("")}</div>` : "";
+  const rest = models.filter((m) => !recIds.includes(m.id));
+  const SIZES = [["Small and fastest (under 3 GB)", (m) => (m.download_gb || 0) < 3], ["Medium (3 to 8 GB)", (m) => (m.download_gb || 0) >= 3 && (m.download_gb || 0) <= 8], ["Large and slower (over 8 GB)", (m) => (m.download_gb || 0) > 8]];
+  const fitting = rest.filter((m) => m.can_run || m.installed), tooBig = rest.filter((m) => !(m.can_run || m.installed));
+  const grouped = SIZES.map(([name, test]) => { const xs = fitting.filter(test).sort((a, b) => (a.download_gb || 0) - (b.download_gb || 0)); return xs.length ? `<h4 class="model-family">${name}</h4>` + xs.map(row).join("") : ""; }).join("")
+    + (tooBig.length ? `<details class="too-big" id="tooBig"><summary>Show models too big for this PC (${tooBig.length})</summary>${tooBig.map(row).join("")}</details>` : "");
   const custom = (g.custom || []).map(row).join("");
   const o = d.ollama || { models: [], running: false, installed: false };
   box.classList.remove("muted");
@@ -2334,8 +2700,10 @@ PAGES.settings = async () => {
         <label class="small">Build <select id="offBackend" class="input">${Object.entries(runtime.backends || { auto: "Automatic" }).map(([k, v]) => `<option value="${esc(k)}" ${(runtime.backend_choice || "auto") === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
         <p class="muted small">SYCL and OpenVINO (Intel) and ROCm (AMD) are optional. A build that is not published for this computer is skipped.</p>
       </details></div>
-    ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
-    <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet. Full Kimi K2 is listed only to show why it does not fit a normal PC.</p>
+    ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder. Each old copy is checked byte for byte (SHA-256) against Mewlith's copy before it is deleted; anything that differs is kept.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
+    <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet.</p>
+    ${recCard}
+    <div class="offline-test"><button type="button" class="btn sm primary" id="offlineTest" ${g.selected ? "" : "disabled"}>${icon("check")} Test offline AI</button><span class="muted small" id="offlineTestOut" aria-live="polite">${g.selected ? "Runs a short prompt on the model in use and reports its speed." : "Download a recommended model first."}</span></div>
     ${grouped || '<p class="muted small">No models to show.</p>'}
     ${custom ? `<h4 class="model-family">Imported</h4>${custom}` : ""}
     <form id="ggufImport" class="row"><input class="input" name="path" aria-label="Path to a GGUF file on this computer" placeholder="Path to a .gguf file already on this computer"><button class="btn sm" type="submit">Import</button></form>
@@ -2352,6 +2720,16 @@ PAGES.settings = async () => {
     if (!(await confirmDialog(`Delete the old AutoMoto copies (${g.legacy_duplicates.gb} GB)? Your models in the Mewlith folder stay.`, { ok: "Delete old copies" }))) return;
     try { const r = await api("/api/local/gguf/cleanup-legacy", { confirm: true }); toast(`Freed ${r.freed_gb} GB`); drawOffline(); }
     catch (err) { toast(err.message, "bad"); }
+  });
+  $("#offlineTest")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget, out = $("#offlineTestOut"); b.disabled = true; out.textContent = "Testing… (the first run loads the model)"; out.className = "muted small";
+    try {
+      const t = await api("/api/local/test", { model: g.selected, engine: "gguf" });
+      out.textContent = t.ok ? `Works: answered in ${t.seconds ?? "?"} s${t.tokens_per_s ? `, about ${t.tokens_per_s} tokens per second` : ""}${t.backend ? ` (${t.backend})` : ""}.` : "The offline model did not answer.";
+      out.className = t.ok ? "small ok" : "small bad";
+      if (t.note) toast(t.note, "warn", { copy: true });
+    } catch (err) { out.textContent = err.message; out.className = "small bad"; }
+    finally { b.disabled = false; }
   });
   $$('input[name="offProc"]', box).forEach((r) => r.onchange = async () => { if (await saveSetting({ offline_processor: r.value })) { toast("Processor saved. It applies the next time the model loads."); drawOffline(); } });
   const ob = $("#offBackend"); if (ob) ob.onchange = async () => { if (await saveSetting({ offline_backend: ob.value })) { toast("Engine build saved. It applies the next time the model loads."); drawOffline(); } };
@@ -2728,12 +3106,15 @@ async function boot() {
   } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
   configureOrb({ settings: () => state.settings, hosted: HOSTED });
   maybeStartIntro();
+  setTimeout(askFailoverOnce, 2500); // asked once: automatic switching between your AI providers
   setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);
   if (localStorage.getItem("mewlith_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");
   try { await refreshStatus(); } catch (e) { toast(`Couldn't reach the server: ${e.message}`, "bad"); }
   await loadConvs();
-  await renderRoute();
+  // A page the user already opened while Mewlith was starting is kept, not opened a second time
+  // (a second render would throw away what they did in it, such as a project they just opened).
+  if (!state.routeRendered) await renderRoute();
   refreshBadge();
   setInterval(refreshBadge, 4000);
 }
