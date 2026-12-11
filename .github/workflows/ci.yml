@@ -215,7 +215,7 @@ jobs:
         run: bandit -q -r mewlith -ll
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "22"
       - name: npm audit (VS Code extension)
         working-directory: apps/vscode
         run: |
@@ -236,7 +236,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "20"
+          node-version: "22"
       - name: Install
         working-directory: apps/vscode
         run: npm ci --no-fund
