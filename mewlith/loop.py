@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from mewlith import artifact_guard as guard
 from mewlith import config, policy, router
 from mewlith import toolcalls as tc
 from mewlith import skills as skills_mod
@@ -74,6 +75,13 @@ _ANNOUNCE = re.compile(
     r"|:\s*\Z)",  # ends with a colon (not "Results:" followed by a list)
     re.I | re.M)
 MAX_FORMAT_FIXES = 3  # corrective nudges for broken/promised tool calls per run
+MAX_VERIFY_RETRIES = 2  # times a final answer with unbacked claims is sent back to the model
+
+# Tools that create a NEW output file. A bare file name ("Deck.pptx") goes into this task's
+# artifacts/<date>-<task>/ folder - the same folder the system prompt tells the model to use - so a
+# later check/convert call with the folder path finds the file (the 11 Dec 2026 "Recreat" bug).
+CREATE_TOOLS = {"office_create_pptx", "office_create_docx", "office_create_xlsx", "visual_create"}
+_WROTE = re.compile(r"\b(?:wrote|saved|created|exported|rendered)\s+[`'\"]?([^\n`'\"]{1,200}?\.[A-Za-z0-9]{2,5})\b")
 
 
 def format_nudge(why: str, mode: str, tool: Any = None) -> str:
@@ -129,10 +137,11 @@ class AgentResult:
     events: list[dict[str, Any]] = field(default_factory=list)
     history: list[dict[str, Any]] = field(default_factory=list)
     artifacts: list[dict[str, Any]] = field(default_factory=list)  # files this run made or changed
+    verification: dict[str, Any] = field(default_factory=dict)  # artifact_guard verdict on the final answer
 
     def as_dict(self) -> dict[str, Any]:
         return {"text": self.text, "steps": self.steps, "provider": self.provider, "model": self.model,
-                "stopped": self.stopped, "artifacts": self.artifacts}
+                "stopped": self.stopped, "artifacts": self.artifacts, "verification": self.verification}
 
 
 class Agent:
@@ -162,6 +171,8 @@ class Agent:
         self.tainted = False
         self.meter = meter  # hosted mode: usage quota (accounts.Meter) - checked before every model call
         self.coding_budget = coding_budget  # V52: optional local Developer Studio session limits
+        self._ledger = guard.Ledger()  # what tools really did in the current run (artifact_guard)
+        self._artifact_dir = ""
 
     def _route(self, plan: Any, goal: str, emit: Callable[[dict[str, Any]], None]) -> Any:
         """Pick who leads this turn among the active agents (agents.route), who helps, and whether to
@@ -246,6 +257,8 @@ class Agent:
         self.tainted = False
         self._t0 = time.time() - 1
         self._touched: list[str] = []
+        self._ledger = guard.Ledger()
+        self._artifact_dir = ""
         self.ctx.keys = {k: v for k, v in (keys or {}).items() if isinstance(v, str)}
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
@@ -289,6 +302,7 @@ class Agent:
                 learnt = []
             if learnt:
                 emit({"type": "memory", "facts": learnt})
+        self._artifact_dir = self._task_folder(goal_text)
         known = set(self.tools)  # every tool can run if called (incl. merged names); only the plan's are offered
         plan = None
         if planner_enabled() and self.coding_budget is None:
@@ -323,6 +337,7 @@ class Agent:
         dead: set[str] = set()  # providers whose key was rejected during this run
         nudges = 0
         fixes = 0
+        verify_retries = 0
         specs = tc.specs_from_schemas([t.schema() for t in self.tools.values()])  # merged names still parse
         for step in range(1, max_steps + 1):
             if self.coding_budget is not None:
@@ -404,11 +419,22 @@ class Agent:
                     note = ("I couldn't finish this: the AI kept writing its tool call in a broken format, so the "
                             "tool never ran. Please try again (or pick another AI in the model menu).")
                     turn.text = f"{shown}\n\n{note}" if shown and not tc._PROMISE_RE.search(shown) else note
+                verdict = self._verify(turn.text)
+                if (not verdict.ok and verify_retries < MAX_VERIFY_RETRIES and step < max_steps
+                        and self.coding_budget is None):
+                    # The answer claims files or steps no successful tool result backs up: send it back
+                    # with the real results so the model can do the work (or say honestly that it failed).
+                    verify_retries += 1
+                    emit({"type": "verify_retry", "step": step, "problems": verdict.problems[:8]})
+                    history.append({"role": "assistant", "content": turn.text or "(claimed the task was done)"})
+                    history.append({"role": "user", "content": guard.retry_prompt(verdict, self._ledger)})
+                    continue
+                text = self._finish_text(turn.text, verdict, emit, step)
                 files = self._artifacts(emit, step)
-                emit({"type": "final", "step": step, "text": turn.text})
-                self._journal(goal_text, turn.text, step, files)
-                return AgentResult(turn.text, step, *last, events=events, history=history + [
-                    {"role": "assistant", "content": turn.text}], artifacts=files)
+                emit({"type": "final", "step": step, "text": text})
+                self._journal(goal_text, text, step, files)
+                return AgentResult(text, step, *last, events=events, history=history + [
+                    {"role": "assistant", "content": text}], artifacts=files, verification=verdict.as_dict())
             if turn.text:
                 emit({"type": "say", "step": step, "text": turn.text})
             history.append({"role": "assistant", "content": turn.text, "tool_calls": turn.tool_calls})
@@ -437,11 +463,13 @@ class Agent:
         t_sum = time.monotonic()
         summary = self._summarise(history, keys=keys, prefer=prefer)
         self._meter(time.monotonic() - t_sum, history, summary, "model", "summary")
+        verdict = self._verify(summary)
+        summary = self._finish_text(summary, verdict, emit, max_steps)
         files = self._artifacts(emit, max_steps)
         emit({"type": "final", "step": max_steps, "text": summary})
         self._journal(goal_text, summary, max_steps, files)
         return AgentResult(summary, max_steps, *last, stopped="max_steps", events=events, history=history,
-                           artifacts=files)
+                           artifacts=files, verification=verdict.as_dict())
 
     # ------------------------------------------------------------------------
     def _run_call(self, call: dict[str, Any], step: int, approver: Approver, emit: EventSink) -> dict[str, Any]:
@@ -457,6 +485,7 @@ class Agent:
             hint = f" Did you mean: {', '.join(close)}?" if close else ""
             return {**base, "content": f"ERROR: unknown tool '{name}'.{hint} Available: {', '.join(self.tools)}"}
         args = tools_mod.repair_args(tool, args)  # alias names, "/uploads/x" slips etc. - before the policy sees it
+        args = self._place_output(name, args)
         call["arguments"] = args
         decision = policy.decide(name, tool.level, args, tainted=self.tainted)
         if self.coding_budget is not None and isinstance(args, dict):
@@ -565,7 +594,10 @@ class Agent:
                    and name in ("read_file", "search_files", "list_dir")):
             self.tainted = True
         if ok:
-            self._note_files(args, out)
+            self._record_success(name, step, self._note_files(args, out))
+        else:
+            self._ledger.failure(name, step, out, self._arg_path(args))
+            out = out + self._missing_hint(name, args, out)
         content = out if ok else f"ERROR: {out}\n{tools_mod.usage(tool)} Fix the call and try again, or explain the problem."
         if is_untrusted(tool):
             content = fence_untrusted(name, content)
@@ -608,9 +640,10 @@ class Agent:
 
     _PATH_KEYS = ("path", "out", "output", "dest", "destination", "to_path", "target", "folder")
 
-    def _note_files(self, args: Any, out: str) -> None:
+    def _note_files(self, args: Any, out: str) -> list[str]:
         """Remember paths a successful tool call named, so the chat can link what was made."""
         cands = [str(args.get(k)) for k in self._PATH_KEYS if isinstance(args, dict) and isinstance(args.get(k), str)]
+        cands += [m.group(1).strip() for m in _WROTE.finditer(out[:4000])][:10]
         try:
             j = json.loads(out) if out[:1] in "{[" else None
             if isinstance(j, dict):
@@ -619,6 +652,86 @@ class Agent:
         except ValueError:
             pass
         self._touched += cands[:60]
+        return cands[:60]
+
+    # -- verification (artifact_guard) -----------------------------------------------------------
+    def _task_folder(self, goal: str) -> str:
+        """This task's artifacts/<date>-<task> folder (the one the system prompt names), or ""."""
+        try:
+            from mewlith import layout, sandbox
+
+            if sandbox.is_default_root() and sandbox.default_root().joinpath("artifacts").is_dir():
+                return layout.artifact_dir((goal or "")[:300])
+        except Exception:
+            pass
+        return ""
+
+    @staticmethod
+    def _arg_path(args: Any) -> str:
+        return str(args.get("path") or args.get("out") or "") if isinstance(args, dict) else ""
+
+    def _place_output(self, name: str, args: Any) -> Any:
+        """A bare output file name for a create tool goes into this task's artifacts folder."""
+        if name not in CREATE_TOOLS or not isinstance(args, dict) or not self._artifact_dir:
+            return args
+        path = args.get("path")
+        if not isinstance(path, str) or not path.strip() or "/" in path or "\\" in path or path.startswith("~"):
+            return args
+        return {**args, "path": f"{self._artifact_dir}/{path.strip()}"}
+
+    def _record_success(self, name: str, step: int, cands: list[str]) -> None:
+        """Put every real file a successful call produced in the ledger, with an open check."""
+        from mewlith import sandbox
+
+        self._ledger.success(name, step)
+        for c in cands:
+            try:
+                p = sandbox.resolve(c, allow_outside=True)
+                if not p.is_file() or p.stat().st_mtime < getattr(self, "_t0", 0):
+                    continue
+            except Exception:
+                continue
+            self._ledger.add_file(sandbox.rel(p), name, step, guard.verify_file(p))
+
+    def _missing_hint(self, name: str, args: Any, out: str) -> str:
+        """When a tool can't find a file, say where the real one is - or that nothing created it yet."""
+        if "no such file" not in out.lower() and "not found" not in out.lower():
+            return ""
+        want = self._arg_path(args)
+        if not want:
+            return ""
+        same = self._ledger.by_name(want)
+        if same:
+            return f" This task created '{same[0]['path']}' - use exactly that path."
+        maker = guard.CREATOR.get(Path(want).suffix.lower())
+        if maker and maker != name and maker in self.tools:
+            return (f" Nothing has created '{want}' yet. Create it first with {maker}, "
+                    "then use exactly the path that tool reports.")
+        return ""
+
+    def _resolve_claim(self, name: str) -> Path | None:
+        from mewlith import sandbox
+
+        try:
+            return sandbox.resolve(name, allow_outside=False)
+        except Exception:
+            return None
+
+    def _verify(self, text: str) -> guard.Verdict:
+        try:
+            return guard.check_answer(text or "", self._ledger, tool_names=set(self.tools),
+                                      resolve=self._resolve_claim, artifact_dir=self._artifact_dir)
+        except Exception:  # the guard must never break a run
+            return guard.Verdict()
+
+    def _finish_text(self, text: str, verdict: guard.Verdict, emit: EventSink, step: int) -> str:
+        """Mark unverified claims (out of retries) and tell the UI what was checked."""
+        emit({"type": "verification", "step": step, **verdict.as_dict(),
+              "files": [{"path": f["path"], "verified": f["verified"], "problem": f["problem"]}
+                        for f in self._ledger.files.values()][:30],
+              "errors": [{"tool": f["tool"], "step": f["step"], "error": f["error"]}
+                         for f in self._ledger.unresolved()][:10]})
+        return guard.annotate(text, verdict, self._ledger) if not verdict.ok else text
 
     def _artifacts(self, emit: EventSink, step: int) -> list[dict[str, Any]]:
         """Files created or changed during this run (named by tools, or new in artifacts/), newest first."""
@@ -630,8 +743,13 @@ class Agent:
             try:
                 if p.is_file() and p.stat().st_mtime >= self._t0 and not sandbox.is_outside(p) \
                         and not sandbox.in_scratch(p) and not sandbox.sensitive(p):
-                    found.setdefault(sandbox.rel(p), {"path": sandbox.rel(p), "name": p.name,
-                                                      "bytes": p.stat().st_size, "mtime": p.stat().st_mtime})
+                    rel = sandbox.rel(p)
+                    if rel not in found:
+                        chk = guard.verify_file(p)
+                        found[rel] = {"path": rel, "name": p.name, "bytes": p.stat().st_size,
+                                      "mtime": p.stat().st_mtime, "type": chk.kind,
+                                      "ext": p.suffix.lower().lstrip("."), "verified": chk.ok,
+                                      "problem": chk.problem}
             except (OSError, ValueError):
                 pass
 

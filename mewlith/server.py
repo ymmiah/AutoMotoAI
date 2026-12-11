@@ -1778,6 +1778,52 @@ def files_download(request: Request, path: str):
                         headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
+class FileActionIn(BaseModel):
+    path: str = Field(..., min_length=1, max_length=400)
+    action: Literal["open", "reveal", "save"]
+
+
+@app.get("/api/files/actions")
+def files_actions(request: Request) -> dict[str, Any]:
+    """Which file-card buttons work for this client: Open / Show in folder / Save as need this computer."""
+    _authorise(request)
+    from mewlith import file_actions as fa
+
+    local = _local(request)
+    can = fa.available() if local else {"open": False, "reveal": False, "save_dialog": False}
+    return {"local": local, "desktop": _desktop_shell(request), "platform": fa.platform() if local else "",
+            **can}
+
+
+@app.post("/api/files/action")
+def files_action(request: Request, body: FileActionIn) -> dict[str, Any]:
+    """Open a workspace file in its default app, show it in the file manager, or save a copy (OS dialog).
+
+    Security: session token (never a LAN/mobile bearer or a hosted account - this acts on this computer),
+    loopback only, a real file inside the default workspace (symlinks resolved, traversal and sensitive
+    names refused by _ws_path), and "open" never runs programs or scripts (file_actions.runnable)."""
+    _authorise(request, local_only=True)
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403, "files can only be opened on the computer running Mewlith")
+    from mewlith import file_actions as fa
+
+    p = _ws_path(body.path)
+    if not p.is_file():
+        raise HTTPException(404, "no such file")
+    try:
+        if body.action == "open":
+            fa.open_file(p)
+            return {"ok": True}
+        if body.action == "reveal":
+            fa.reveal(p)
+            return {"ok": True}
+        return fa.save_copy(p)
+    except fa.ActionError as exc:
+        raise HTTPException(409 if exc.blocked else 422, {"message": str(exc), "blocked": exc.blocked}) from None
+    except OSError as exc:
+        raise HTTPException(422, {"message": f"couldn't do that ({exc.__class__.__name__})", "blocked": False}) from None
+
+
 class FileDeleteIn(BaseModel):
     path: str = Field(..., min_length=1, max_length=400)
 
