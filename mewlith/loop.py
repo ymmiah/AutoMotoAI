@@ -374,7 +374,8 @@ class Agent:
             failed = [t for t in turn.tried if not t.get("ok")]
             dead |= {t["provider"] for t in failed if t.get("status") in (401, 403)}
             emit({"type": "model", "step": step, "provider": turn.provider, "model": turn.model, "mode": turn.mode,
-                  "switched": [f"{t['provider']}/{t['model']}: {t.get('error', '')[:80]}" for t in failed]})
+                  "switched": [f"{t['provider']}/{t['model']}: {t.get('error', '')[:80]}" for t in failed],
+                  "switch_note": next((t.get("switch") for t in reversed(turn.tried) if t.get("ok")), None)})
             if not turn.tool_calls:
                 clean, loose = tc.parse_loose_calls(turn.text, specs)
                 if loose:  # a malformed but unambiguous text tool call: run it

@@ -5,7 +5,7 @@
   position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
   background: radial-gradient(120% 90% at 50% 45%, #1d1240 0%, #120c26 45%, #0D1117 100%);
   color: #F3F4F6; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  opacity: 1; transition: opacity .7s ease;
+  opacity: 1; transition: opacity .9s cubic-bezier(.4, 0, .2, 1);
   user-select: none; -webkit-user-select: none; touch-action: none;
 }
 .mi-intro.mi-out { opacity: 0; }
@@ -32,11 +32,11 @@
 .mi-brand { position: absolute; left: 50%; top: 65%; transform: translateX(-50%); text-align: center; opacity: 0;
   transition: opacity .7s ease; pointer-events: none; }
 .mi-word { display: block; width: min(240px, 52vw); height: auto; margin: 0 auto; filter: drop-shadow(0 0 18px rgba(139, 92, 246, .55)); }
-[data-phase="logo"] .mi-brand, [data-phase="reform"] .mi-brand { opacity: 1; }
+[data-phase="logo"] .mi-brand, [data-phase="reform"] .mi-brand, [data-phase="ready"] .mi-brand, [data-phase="out"] .mi-brand { opacity: 1; }
 .mi-ver { margin: 14px 0 0; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: #C4B5FD; }
 .mi-ver span { display: inline-block; opacity: 0; transform: translateY(10px) scale(.6); filter: blur(6px);
   transition: opacity .45s ease, transform .55s cubic-bezier(.2,.9,.3,1.3), filter .45s ease; transition-delay: calc(var(--i) * 45ms); }
-[data-phase="logo"] .mi-ver span, [data-phase="reform"] .mi-ver span { opacity: 1; transform: none; filter: none; }
+[data-phase="logo"] .mi-ver span, [data-phase="reform"] .mi-ver span, [data-phase="ready"] .mi-ver span, [data-phase="out"] .mi-ver span { opacity: 1; transform: none; filter: none; }
 
 /* Agent captions. Wide: left/right of centre. Tall (phones): above/below. */
 .mi-agents { position: absolute; inset: 0; pointer-events: none; }
@@ -123,3 +123,18 @@
   .mi-cap { transform: translate(-50%, 0) !important; }
   .wn-card.in-r, .wn-card.in-l { animation: wn-fade .3s linear both !important; }
 }
+
+/* Final state: "Ready" with a soft shimmer across the wordmark, held about 2 s before the cross-fade. */
+.mi-ready { position: absolute; left: 50%; top: calc(65% + 118px); transform: translate(-50%, 6px); margin: 0; display: flex; align-items: center; gap: 8px;
+  font-size: 14px; letter-spacing: .18em; text-transform: uppercase; color: #E9D5FF; opacity: 0; transition: opacity .5s ease, transform .5s ease; }
+.mi-ready-dot { width: 8px; height: 8px; border-radius: 50%; background: #34D399; box-shadow: 0 0 10px rgba(52, 211, 153, .8); }
+[data-phase="ready"] .mi-ready, [data-phase="out"] .mi-ready { opacity: 1; transform: translate(-50%, 0); }
+.mi-brand::after { content: ""; position: absolute; inset: -6px -20px; pointer-events: none; opacity: 0;
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .35) 50%, transparent 65%); background-size: 250% 100%; background-position: 120% 0;
+  mix-blend-mode: overlay; border-radius: 40px;
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 72%); mask-image: radial-gradient(ellipse at center, #000 35%, transparent 72%); }
+[data-phase="ready"] .mi-brand::after { opacity: 1; animation: mi-shimmer 1.8s ease-in-out .2s 1 both; }
+@keyframes mi-shimmer { from { background-position: 120% 0; } to { background-position: -20% 0; } }
+.mi-reduced .mi-ready { transition: opacity .4s linear !important; transform: translate(-50%, 0) !important; }
+.mi-reduced .mi-brand::after { display: none; }
+@media (prefers-reduced-motion: reduce) { .mi-brand::after { display: none; } .mi-ready { transition: opacity .3s linear; } }

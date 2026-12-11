@@ -123,7 +123,12 @@ def test_offline_mode_uses_only_local_ai(monkeypatch):
     settings.update({"offline": False})  # existing install, online: cloud routing applies until the env var is set
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
+    # no saved order: the recommended one, AI on this computer first, the cloud provider next
+    online = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")]
+    assert online[0] == "ollama" and "gemini" in online
+    settings.update({"provider_order": ["gemini", "ollama"]})  # a saved order always wins
     assert [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")][0] == "gemini"
+    settings.update({"provider_order": []})
     monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     assert [p.id for p in router.plan_order(need_vision=False, prefer="gemini", task="general")] == ["ollama"]
     seen = []

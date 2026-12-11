@@ -140,7 +140,7 @@ const step = (s) => console.log(`intro: ${s}`);
   await page.waitForFunction(() => !document.querySelector('.wn-wrap') && ![...document.body.children].some((n) => n.inert));
   step('update intro, then What\'s new: Next, Back, arrows, swipe, Done');
 
-  // 5. The intro ends by itself in 6-8 s (real time; the upper bound is loose so a loaded CI runner does not flake), leaving the app as it was.
+  // 5. The intro ends by itself in about 8.6 s (Ready is held ~2 s) (real time; the upper bound is loose so a loaded CI runner does not flake), leaving the app as it was.
   await page.goto(`${base}/?intro=force`);
   await intro.waitFor();
   const shownAt = Date.now();

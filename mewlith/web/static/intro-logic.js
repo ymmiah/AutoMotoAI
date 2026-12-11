@@ -19,8 +19,9 @@
     captionA: 3.5,      // AutoMoto's one-line intro
     captionM: 3.8,      // Mew's one-line intro
     merge: 5.2,         // both merge back into the mark
-    dissolve: 6.3,      // the mark dissolves into the app
-    end: 7.2,           // overlay gone, the normal app is showing
+    ready: 5.8,         // the mark has re-formed: "Ready" + a soft shimmer, held so it never just vanishes
+    dissolve: 7.8,      // after about 2 s of "Ready", the mark dissolves into the app
+    end: 8.6,           // overlay cross-fades away, the normal app is showing
   });
   // Reduced motion: no movement at all, just a short cross-fade of the same words.
   const REDUCED_END = 4.6;
