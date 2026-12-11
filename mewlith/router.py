@@ -309,10 +309,10 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if rec_pool and rec_pool[0] not in order and not custom:  # a saved provider order wins over the heuristic
         order.append(rec_pool[0])
     order += [p for p in by_priority if p not in order]
-    return _free_router_shape(order, pinned=pinned)
+    return _free_router_shape(order, pinned=pinned, saved_order=custom)
 
 
-def _free_router_shape(order: list[ProviderSpec], *, pinned: int) -> list[ProviderSpec]:
+def _free_router_shape(order: list[ProviderSpec], *, pinned: int, saved_order: bool = False) -> list[ProviderSpec]:
     """Mewlith free router order and the paid guard.
 
     When free providers were added under Free AI (Mewlith router): AI on this computer first, then those free
@@ -322,7 +322,7 @@ def _free_router_shape(order: list[ProviderSpec], *, pinned: int) -> list[Provid
     from mewlith import free_router
 
     try:
-        if free_router.added():
+        if free_router.added() or not saved_order:  # no saved order: the recommended one (local first)
             head, rest = order[:pinned], order[pinned:]
             order = head + sorted(rest, key=free_router.tier_of)  # stable: keeps the order within each tier
         if order and (order[0].free_tier or order[0].local):

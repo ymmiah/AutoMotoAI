@@ -762,3 +762,18 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .free-consent .chk{display:block;margin:3px 0}
 .fo-ask{margin:14px auto 0;max-width:520px;text-align:left;background:var(--panel,#1b1b22);border:1px solid var(--line,#333);border-radius:12px;padding:12px 14px}
 .fo-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+
+/* Settings > AI providers: order with status, drag handle, test all */
+.prov-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.prov-row .drag-h{cursor:grab;opacity:.6;padding:0 4px;touch-action:none;user-select:none;letter-spacing:-2px}
+.prov-row.dragging{opacity:.6;outline:2px dashed var(--accent)}
+.prov-row.drop-above{box-shadow:inset 0 3px 0 var(--accent)}.prov-row.drop-below{box-shadow:inset 0 -3px 0 var(--accent)}
+.prov-dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px;background:currentColor;opacity:.45}
+.prov-dot.ready{background:var(--ok)}.prov-dot.error{background:var(--bad)}.prov-dot.nokey{background:transparent;border:2px solid currentColor;opacity:.6}
+.prov-state{font-size:12px;margin-left:4px;opacity:.85}.prov-state.error{color:var(--bad)}.prov-state.ready{color:var(--ok)}
+.prov-last{display:block;font-size:11.5px;opacity:.75}.prov-last.bad{color:var(--bad);opacity:1}
+.prov-more{margin:8px 0}.prov-more summary{cursor:pointer;font-weight:600}
+/* Settings > Offline AI */
+.offline-test{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
+.offline-test .ok{color:var(--ok)}.offline-test .bad{color:var(--bad)}
+.too-big{margin:10px 0}.too-big summary{cursor:pointer;font-weight:600}

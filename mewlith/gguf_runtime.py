@@ -832,14 +832,23 @@ def delete_legacy_duplicates(confirm: bool = False) -> dict[str, Any]:
 
     old = legacy.old_data_dir() / "models" / "gguf"
     freed, removed = 0, []
+    kept = []
     for item in legacy_duplicates():
         path = Path(item["path"])
         if not _inside(path, old):
             continue
+        twin = models_dir() / path.name
+        try:  # only a true duplicate: same bytes, checked by SHA-256 right before deleting
+            same = twin.is_file() and _sha256(path) == _sha256(twin)
+        except OSError:
+            same = False
+        if not same:
+            kept.append(item["name"])
+            continue
         freed += item["bytes"]
         path.unlink(missing_ok=True)
         removed.append(item["name"])
-    return {"ok": True, "removed": removed, "freed_gb": round(freed / 1024 ** 3, 1)}
+    return {"ok": True, "removed": removed, "kept": kept, "freed_gb": round(freed / 1024 ** 3, 1)}
 
 
 def jobs() -> dict[str, Any]:
@@ -1230,6 +1239,19 @@ def iter_chat(messages: list[dict[str, Any]], *, max_tokens: int = 1024, tempera
         touch()
 
 
+def tokens_per_second(data: dict[str, Any]) -> float | None:
+    """Generation speed from llama.cpp's answer (its own timings; None when it did not report them)."""
+    t = data.get("timings") if isinstance(data, dict) else None
+    if isinstance(t, dict):
+        v = t.get("predicted_per_second")
+        if isinstance(v, (int, float)) and v > 0:
+            return round(float(v), 1)
+        n, ms = t.get("predicted_n"), t.get("predicted_ms")
+        if isinstance(n, (int, float)) and isinstance(ms, (int, float)) and n > 0 and ms > 0:
+            return round(n * 1000.0 / ms, 1)
+    return None
+
+
 def test_model(model_id: str) -> dict[str, Any]:
     """Load one downloaded model and ask it for a short reply. No network after the files exist.
 
@@ -1245,8 +1267,8 @@ def test_model(model_id: str) -> dict[str, Any]:
             raise ValueError(_LOAD.get("note") or "That model would not load on this computer.")
         path = _installed_path(model_id)
         body = {"model": path.name if path else model_id,
-                "messages": [{"role": "user", "content": "Reply with the single word OK."}],
-                "max_tokens": 16, "temperature": 0}
+                "messages": [{"role": "user", "content": "In one short sentence, say hello to a new user."}],
+                "max_tokens": 48, "temperature": 0}
         chat = url.rstrip("/") + "/chat/completions"
         _loopback_http(chat)
         request = urllib.request.Request(chat,
@@ -1262,6 +1284,7 @@ def test_model(model_id: str) -> dict[str, Any]:
     message = (choices[0].get("message") or {}) if choices else {}
     reply = str(message.get("content") or "").strip()
     return {"ok": bool(reply), "model": model_id, "reply": reply[:150], "note": _LOAD.get("note") or "",
+            "tokens_per_s": tokens_per_second(data),
             "seconds": round(time.monotonic() - started, 1), "engine": "llama.cpp",
             "backend": runtime_status().get("backend")}
 
