@@ -42,7 +42,7 @@ DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": 
                             "approval_mode": None, "provider_order": [], "allowed_roots": [],
                             "offline": False, "local_model": None, "gguf_model": None, "auto_memory": True,
                             "intro_on_updates": True, "intro_sound": True, "intro_seen_version": None,
-                            "orb_enabled": True, "ai_tasks": None, "custom_llm": None, "ollama_url": None, "media_engines": None, "media_label": "start",
+                            "orb_enabled": True, "ai_tasks": None, "custom_llm": None, "ollama_url": None, "media_engines": None, "media_label": "start", "media_langs": None,
                             "local_llm_url": None, "auto_failover": True, "auto_failover_asked": False, "paid_allowed": []}
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
 # Same shape the app accepts as a version: 5.6.1, 5.6.0-beta.3, 5.6.2b1, 5.6.1+2.
@@ -171,6 +171,13 @@ def validate(patch: dict[str, Any]) -> dict[str, Any]:
                 v = media_stages.validate(v)
             except media_stages.MediaError as exc:
                 raise SettingsError(str(exc)) from None
+        if k == "media_langs":
+            if v in (None, [], ""):
+                v = None
+            elif isinstance(v, list) and len(v) <= 8 and all(isinstance(x, str) and re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,4})?", x) for x in v):
+                v = list(dict.fromkeys(v))
+            else:
+                raise SettingsError("media_langs must be a list of up to 8 language codes such as bn and en-GB")
         if k == "media_label" and v not in ("off", "none", "start", "always"):
             raise SettingsError("media_label must be off, none, start or always")
         if k in ("auto_failover", "auto_failover_asked") and not isinstance(v, bool):

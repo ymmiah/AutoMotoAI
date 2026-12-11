@@ -777,3 +777,24 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .offline-test{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:10px 0}
 .offline-test .ok{color:var(--ok)}.offline-test .bad{color:var(--bad)}
 .too-big{margin:10px 0}.too-big summary{cursor:pointer;font-weight:600}
+
+/* Language picker (Make a video and Settings > Video & media) */
+.lp{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0;width:100%}
+.lp-box{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line, rgba(127,127,127,.35));border-radius:10px;background:var(--panel2);cursor:text}
+.lp-box:focus-within{outline:2px solid var(--accent);outline-offset:1px}
+.lp-chips{display:contents}
+.lp-chip{display:inline-flex;align-items:baseline;gap:6px;padding:3px 4px 3px 10px;border-radius:999px;background:color-mix(in srgb,var(--accent) 18%,transparent);border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+.lp-chip-n{font-weight:600}
+.lp-chip small{opacity:.75;font-size:11.5px}
+.lp-x{border:0;background:transparent;color:inherit;cursor:pointer;font-size:16px;line-height:1;padding:0 6px;border-radius:50%}
+.lp-x:hover,.lp-x:focus-visible{background:color-mix(in srgb,var(--bad) 30%,transparent)}
+.lp-input{flex:1 1 180px;min-width:140px;border:0;outline:0;background:transparent;color:inherit;font:inherit;padding:4px}
+.lp-list{position:absolute;top:100%;left:0;right:0;z-index:30;max-height:300px;overflow:auto;margin-top:4px;border:1px solid var(--line, rgba(127,127,127,.35));border-radius:10px;background:var(--panel, #14141c);box-shadow:0 12px 32px rgba(0,0,0,.35)}
+.lp-opt{display:grid;grid-template-columns:20px minmax(110px,auto) 1fr auto;gap:8px;align-items:center;padding:7px 10px;cursor:pointer}
+.lp-opt.act,.lp-opt:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.lp-opt.on .lp-nat{font-weight:700}
+.lp-en{opacity:.75;font-size:12.5px}.lp-none{padding:10px;opacity:.7}
+.lp-cov{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12px;opacity:.9}
+.lp-cov-fallback{color:var(--warn)}.lp-cov-none{opacity:.8}
+.lp-detect{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
+.media-langs{grid-column:1 / -1}

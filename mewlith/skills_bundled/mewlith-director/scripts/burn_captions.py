@@ -104,6 +104,33 @@ def plan(alltext: str, lang: str = "") -> dict:
             "nospace": bool(_scripts.SCRIPTS[primary].get("nospace")), "fonts": fonts}
 
 
+def font_runs(line: str, fonts: dict[str, str | None], default: str) -> str:
+    """Tag each run of a caption line with the font that covers its writing system (libass {\\fn...}), so a Bangla line with
+    English words shows the Bangla in Noto Sans Bengali and the English in the Latin font. Neutral characters stay in the
+    current run. Nothing is added when every script uses the same font."""
+    if len({f for f in fonts.values() if f} | {default}) < 2:
+        return line
+    out, cur, buf = [], default, ""
+    for ch in line:
+        sc = _scripts._script_of(ord(ch))
+        want = (fonts.get(sc) or default) if sc else cur
+        if want != cur:
+            if buf:
+                out.append(buf)
+                buf = ""
+            out.append("{\\fn" + want + "}")
+            cur = want
+        buf += ch
+    out.append(buf)
+    return "".join(out)
+
+
+def font_line(line: str, fonts: dict[str, str | None], default: str) -> str:
+    """font_runs for one caption line, back to the default font at its end (the next line starts from it)."""
+    tagged = font_runs(line, fonts, default)
+    return tagged + "{\\fn" + default + "}" if tagged != line else line
+
+
 def _line_width(line: str, nospace: bool) -> int:
     return sum(_scripts._width(c) for c in line) if nospace else len(line)
 
@@ -177,9 +204,10 @@ def main() -> int:
         return f"{int(hh)}:{mm}:{ss}.{int(ms)//10:02d}"
     def esc(x: str) -> str:
         x = x.replace("\\", "\\\\").replace("{", "(").replace("}", ")")
+        rows = x.split("\n")
         if pl["rtl"]:  # right-to-left mark first on every line: base direction RTL even if a line starts with a digit/Latin
-            x = "\n".join("\u200f" + ln for ln in x.split("\n"))
-        return x.replace("\n", "\\N")
+            rows = ["\u200f" + ln for ln in rows]
+        return "\\N".join(font_line(ln, pl["fonts"], font) for ln in rows)
     nospace = pl["nospace"]
 
     def cue_text(tx: str) -> str:

@@ -28,6 +28,7 @@ SCRIPTS: dict[str, dict] = {
     "urdu":       dict(ranges=[], fonts=["Noto Nastaliq Urdu", "Noto Naskh Arabic", "Noto Sans Arabic"], cpl=26, rtl=True),  # Arabic-script text read as Urdu
     "devanagari": dict(ranges=[(0x0900, 0x097F), (0xA8E0, 0xA8FF)], fonts=["Noto Sans Devanagari", "Hind", "Noto Serif Devanagari"], cpl=28),
     "bengali":    dict(ranges=[(0x0980, 0x09FF)], fonts=["Noto Sans Bengali", "Hind Siliguri", "Noto Serif Bengali", "Atma", "Kalpurush"], cpl=28),
+    "sylheti":    dict(ranges=[(0xA800, 0xA82F)], fonts=["Noto Sans Syloti Nagri"], cpl=28),  # Syloti Nagri, the traditional Sylheti script
     "gurmukhi":   dict(ranges=[(0x0A00, 0x0A7F)], fonts=["Noto Sans Gurmukhi", "Noto Serif Gurmukhi"], cpl=28),
     "gujarati":   dict(ranges=[(0x0A80, 0x0AFF)], fonts=["Noto Sans Gujarati", "Noto Serif Gujarati"], cpl=28),
     "oriya":      dict(ranges=[(0x0B00, 0x0B7F)], fonts=["Noto Sans Oriya"], cpl=28),
@@ -55,7 +56,7 @@ HAN_BY_LANG = {
 }
 # Language codes (ISO 639-1/3 or BCP-47 prefixes) that force a script for ambiguous text.
 LANG_SCRIPT = {"ur": "urdu", "ps": "arabic", "fa": "arabic", "ar": "arabic", "ku": "arabic", "sd": "arabic", "ug": "arabic",
-               "bn": "bengali", "as": "bengali", "hi": "devanagari", "mr": "devanagari", "ne": "devanagari", "sa": "devanagari",
+               "bn": "bengali", "as": "bengali", "syl": "bengali", "hi": "devanagari", "mr": "devanagari", "ne": "devanagari", "sa": "devanagari",
                "he": "hebrew", "yi": "hebrew", "ru": "cyrillic", "uk": "cyrillic", "bg": "cyrillic", "sr": "cyrillic",
                "el": "greek", "ta": "tamil", "te": "telugu", "gu": "gujarati", "pa": "gurmukhi", "kn": "kannada", "ml": "malayalam",
                "si": "sinhala", "th": "thai", "lo": "lao", "km": "khmer", "my": "myanmar", "bo": "tibetan", "am": "ethiopic",

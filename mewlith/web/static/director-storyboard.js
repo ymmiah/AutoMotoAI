@@ -7,6 +7,7 @@
    page with textContent, or through the app's renderMarkdown (DOMPurify) for messages that carry
    copy-ready setup steps. Nothing typed here is ever run as a command. */
 import { icon, hydrateIcons } from "./icons.js";
+import { createLangPicker, coverageText, detectedText } from "./lang-picker.js";
 
 const API = "/api/director/storyboard";
 const STEP_LABEL = { clips: "Clips: trims, speed, fit and filters", voices: "Record changed lines", cut: "Cut with transitions",
@@ -202,7 +203,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   const root = host.querySelector("#sbRoot");
   const S = { proj: null, sl: null, sha: "", settings: null, trims: {}, fx: {}, overlays: [], locks: [], selText: null, pane: "insp", inspTab: "clip", view: null, voices: null, status: null, words: null,
     sel: null, t: 0, playing: false, zoom: 48, snap: true, panel: "media", sheet: "", rev: 0, saved: 0, saving: false,
-    saveErr: "", conflict: false, undo: [], redo: [], timer: 0, saveT: 0, last: {}, projects: [], qs: { aspect: "16:9", seconds: 30, lang: "en-GB", voice: "", ai: "" }, ai: null };
+    saveErr: "", conflict: false, undo: [], redo: [], timer: 0, saveT: 0, last: {}, projects: [], qs: { aspect: "16:9", seconds: 30, lang: "en-GB", langs: [], voice: "", ai: "" }, ai: null, langs: null, langNames: {} };
   const md = (text) => { const d = renderMarkdown(String(text || "")); d.classList.add("sb-md"); return d; };
   const q = (s) => root.querySelector(s);
   const media = (file, dl, proj) => `${API}/media?project=${encodeURIComponent(proj || S.proj)}&file=${encodeURIComponent(file)}${dl ? "&download=true" : ""}`;
@@ -221,6 +222,16 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       return Object.fromEntries(Object.entries(k).filter(([p, v]) => /^[a-z0-9_-]{1,40}$/.test(p) && typeof v === "string" && v).slice(0, 20));
     } catch { return {}; }
   };
+  /** The language list (native names, honest voice status) and the languages saved in Settings > Video & media. */
+  async function loadLangs() {
+    try {
+      const j = await call("/languages");
+      S.langs = j.languages || []; S.langNames = Object.fromEntries(S.langs.map((l) => [l.code, l.name]));
+      const st = await api("/api/settings").catch(() => null);
+      const saved = (st?.media_langs || []).filter((c) => S.langs.some((l) => l.code === c));
+      if (saved.length) { S.qs.langs = saved; S.qs.lang = saved[0]; }
+    } catch { S.langs = null; }
+  }
   async function loadAI() {
     try { S.ai = await api("/api/ai/catalog", { keys: tabKeys() }); } catch { S.ai = null; }
     fillAI();
@@ -419,19 +430,55 @@ ${r.markdown}`);
     const seg = (name, opts, cur, set) => h("div", { class: "ed-seg", role: "radiogroup", "aria-label": name },
       ...opts.map(([v, t]) => h("button", { type: "button", role: "radio", class: "ed-segb", title: t, "aria-checked": String(String(v) === String(cur)), dataset: { v: String(v) },
         onclick: (e) => { set(v); e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String(b === e.currentTarget))); } }, t)));
-    const langSel = h("select", { class: "input", id: "qsLang", "aria-label": "Language and accent" });
-    const voiceSel = h("select", { class: "input", id: "qsVoice", "aria-label": "Voice" });
+    const voiceSel = h("select", { class: "input", id: "qsVoice", "aria-label": "Voice for the first language" });
+    const voiceNote = h("small", { class: "muted", id: "qsVoiceNote" });
+    const detectChip = h("div", { class: "lp-detect", id: "qsDetect", "aria-live": "polite" });
+    const langs0 = (qs.langs && qs.langs.length ? qs.langs : [qs.lang]);
+    const picker = S.langs ? createLangPicker({ languages: S.langs, selected: langs0, id: "qsLangs", label: "Spoken languages",
+      onChange: (codes) => { qs.langs = codes; qs.lang = codes[0] || qs.lang; qs.voice = ""; fillVoice(); drawDetect(); } }) : null;
+    // Without the list (an old server) fall back to the single accent menu.
+    const langSel = picker ? null : h("select", { class: "input", id: "qsLang", "aria-label": "Language and accent" });
     const fillLang = () => {
+      if (!langSel) { fillVoice(); return; }
       langSel.replaceChildren(...Object.entries(S.voices?.locales || { "en-GB": { name: "English (UK)", status: "local" } }).map(([code, e]) =>
         h("option", { value: code, text: `${e.name}${e.status === "local" ? "" : " (no local voice)"}`, selected: code === qs.lang })));
       fillVoice();
     };
     const fillVoice = () => {
-      const L = model.voicesFor(S.voices, langSel.value || qs.lang);
+      const first = picker ? (picker.get()[0] || qs.lang) : (langSel.value || qs.lang);
+      const L = model.voicesFor(S.voices, first);
       voiceSel.replaceChildren(h("option", { value: "", text: "Default voice" }), ...(L?.voices || []).map((v) => h("option", { value: v, text: v, selected: v === qs.voice })));
+      const many = picker && picker.get().length > 1;
+      voiceNote.textContent = many ? `This voice is for ${picker.nameOf(first)}. Each other language uses its own default voice (a voice only speaks its own language).` : "";
     };
-    langSel.addEventListener("change", () => { qs.lang = langSel.value; qs.voice = ""; fillVoice(); });
+    langSel?.addEventListener("change", () => { qs.lang = langSel.value; qs.langs = [langSel.value]; qs.voice = ""; fillVoice(); });
     voiceSel.addEventListener("change", () => { qs.voice = voiceSel.value; });
+    // Detect the languages from the prompt (and from the script's own writing) and pre-select them until the person picks themselves.
+    let touched = false, detT = 0, lastDet = null, detSeq = 0;
+    if (picker) picker.onUser = () => { touched = true; };
+    const sameSet = (a, b) => a.length === b.length && a.every((c, i) => c === b[i]);
+    function drawDetect() {
+      detectChip.replaceChildren();
+      const d = lastDet; if (!d || !d.languages.length || !picker) return;
+      const mine = picker.get();
+      detectChip.append(h("span", { class: "pill info", text: detectedText(d, d.names) }),
+        h("button", { type: "button", class: "btn sm ghost", id: "qsDetChange", onclick: () => picker.focus() }, "Change"),
+        sameSet(d.languages.slice(0, 8), mine) ? null : h("button", { type: "button", class: "btn sm", id: "qsDetUse", onclick: () => { picker.set(d.languages.slice(0, 8)); qs.langs = picker.get(); qs.lang = qs.langs[0]; qs.voice = ""; touched = false; fillVoice(); drawDetect(); } }, "Use these"));
+      if (d.romanised) detectChip.append(h("small", { class: "muted", text: "Some of your text is Bangla in English letters. Voices need Bangla script: let the AI write the lines, or retype them in Bangla." }));
+      if (d.subtitles?.length) detectChip.append(h("small", { class: "muted", text: `Subtitles in ${d.subtitles.map((c) => d.names?.[c] || S.langNames[c] || c).join(", ")} were mentioned. Translated subtitles are not made yet: captions follow each line's own language.` }));
+    }
+    async function detect(text) {
+      const my = ++detSeq;
+      try {
+        const d = await call("/detect-languages", { text, selected: touched && picker ? picker.get() : [], default: qs.lang });
+        if (my !== detSeq || !picker) return;
+        d.names = { ...S.langNames, ...(d.names || {}) }; lastDet = d;
+        if (d.languages.length && !touched) { picker.set(d.languages.slice(0, 8)); qs.langs = picker.get(); qs.lang = qs.langs[0]; qs.voice = ""; fillVoice(); }
+        drawDetect();
+      } catch { /* detection is a help, never a blocker */ }
+    }
+    const onIdea = () => { clearTimeout(detT); const t = idea.value.trim(); if (t.length < 6) { lastDet = null; drawDetect(); return; } detT = setTimeout(() => detect(t), 350); };
+    idea.addEventListener("input", onIdea);
     const aiSel = h("select", { class: "input", id: "qsAI", "aria-label": "Which AI plans the video" });
     aiSel.addEventListener("change", () => { qs.ai = aiSel.value; fillAI(); });
     const go = h("button", { type: "button", class: "btn primary ed-go", id: "qsGo", onclick: () => quickStart(idea.value) }, ico("sparkle"), "Make my video");
@@ -447,7 +494,8 @@ ${r.markdown}`);
         h("div", { class: "ed-quick-opts" },
           h("div", { class: "ed-opt" }, h("span", { class: "ed-optl", text: "Shape" }), seg("Shape", ASPECTS.map(([a, t]) => [a, `${t} ${a}`]), qs.aspect, (v) => { qs.aspect = v; })),
           h("div", { class: "ed-opt" }, h("span", { class: "ed-optl", text: "Length" }), seg("Length", [[15, "15 s"], [30, "30 s"], [60, "1 min"]], qs.seconds, (v) => { qs.seconds = v; })),
-          h("div", { class: "ed-opt ed-opt-voice" }, h("span", { class: "ed-optl", text: "Voice" }), h("div", { class: "ed-row" }, langSel, voiceSel)),
+          h("div", { class: "ed-opt ed-opt-voice" }, h("span", { class: "ed-optl", text: picker ? "Spoken languages" : "Voice" }),
+            picker ? [picker.root, detectChip, h("div", { class: "ed-row" }, voiceSel), voiceNote] : h("div", { class: "ed-row" }, langSel, voiceSel)),
           h("div", { class: "ed-opt ed-opt-ai" }, h("span", { class: "ed-optl", text: "Plan written by" }),
             h("div", { class: "ed-row" }, aiSel, h("button", { type: "button", class: "btn sm ghost", id: "qsAISet", onclick: openAISettings }, ico("settings"), "AI models")),
             h("small", { class: "muted ed-ainote", id: "qsAINote", "aria-live": "polite" }))),
@@ -478,13 +526,15 @@ ${r.markdown}`);
     if (idea.length < 3) { say("Type a few words about the video first.", "warn"); q("#qsIdea")?.focus(); return; }
     const go = q("#qsGo"); go.disabled = true; go.lastChild.textContent = "Writing the lines and shots…";
     try {
-      const v = await call("/quickstart", { idea, aspect: S.qs.aspect, lang: S.qs.lang, voice: S.qs.voice, seconds: Number(S.qs.seconds),
+      const v = await call("/quickstart", { idea, aspect: S.qs.aspect, lang: S.qs.lang, langs: (S.qs.langs && S.qs.langs.length ? S.qs.langs : [S.qs.lang]), voice: S.qs.voice, seconds: Number(S.qs.seconds),
         prefer: S.qs.ai || null, keys: tabKeys() });
       adopt(v); S.undo = []; S.redo = []; S.t = 0; S.sel = model.shots(S.sl)[0]?.shot.shot_id || null;
       editor();
       const by = v.drafted_with?.provider ? `${aiName(v.drafted_with.provider)}${v.drafted_with.model ? `, ${v.drafted_with.model}` : ""}` : "your AI";
-      if (v.drafted_by === "ai") say(`Planned with **${by}**. Read the lines, change anything, then use **Make** to create the pictures and clips, and **Export**.`);
-      else say(`Drafted from your words. Each sentence is a line; change anything, then **Make** pictures and clips, and **Export**.${v.draft_note ? `\n\n${v.draft_note}` : "\n\nNo AI is set up, or none answered. Open **AI models** in Settings to pick one; the built-in one needs no key."}`, "warn");
+      const extra = [v.language_note, v.fallback_note].filter(Boolean).join("\n\n");
+      const sayX = (m) => say(m + (extra ? "\n\n" + extra : ""));
+      if (v.drafted_by === "ai") sayX(`Planned with **${by}**. Read the lines, change anything, then use **Make** to create the pictures and clips, and **Export**.`);
+      else sayX(`Drafted from your words. Each sentence is a line; change anything, then **Make** pictures and clips, and **Export**.${v.draft_note ? `\n\n${v.draft_note}` : "\n\nNo AI is set up, or none answered. Open **AI models** in Settings to pick one; the built-in one needs no key."}`, "warn");
     } catch (e) { fail(e); } finally { if (go.isConnected) { go.disabled = false; go.lastChild.textContent = "Make my video"; } }
   }
   async function blank() {
@@ -911,10 +961,20 @@ ${r.markdown}`);
   }
   function langPick(cur, label) {
     const loc = model.voicesFor(S.voices, cur);
+    const list = S.langs && S.langs.length ? S.langs : null;
+    const tag = (l) => (l.status === "local" ? "" : l.fallback ? " (Bangla fallback)" : " (no local voice)");
+    const want = (loc?.code || cur || "");
     const sel = h("select", { class: "input", "aria-label": label },
-      ...Object.entries(S.voices?.locales || {}).map(([code, e]) => h("option", { value: code, text: `${e.name}${e.status === "local" ? "" : " (no local voice)"}`, selected: loc?.code === code })));
-    if (!loc && cur) sel.prepend(h("option", { value: cur, text: cur, selected: true }));
+      ...(list ? list.map((l) => h("option", { value: l.code, text: `${l.script === "latin" ? "" : l.native.split(" / ")[0] + " · "}${l.name}${tag(l)}`, selected: l.code.toLowerCase() === String(want).toLowerCase() }))
+        : Object.entries(S.voices?.locales || {}).map(([code, e]) => h("option", { value: code, text: `${e.name}${e.status === "local" ? "" : " (no local voice)"}`, selected: loc?.code === code }))));
+    if (cur && ![...sel.options].some((o) => o.selected)) sel.prepend(h("option", { value: cur, text: cur, selected: true }));
     return sel;
+  }
+  /** What to tell the person about a language's voice (catalogue-backed; the Sylheti fallback is spelled out). */
+  function langHint(code, L) {
+    const info = (S.langs || []).find((l) => l.code.toLowerCase() === String(code || "").toLowerCase());
+    if (info && (info.fallback || info.status === "none")) return coverageText(info);
+    return L ? (L.accents || (L.status === "local" ? "" : "No licensed local voice for this accent: Director gives copy-ready lines and free options instead of faking it.")) : "";
   }
   function voicePick(sel, lang, cur, label, empty = "Default voice for this accent") {
     const L = model.voicesFor(S.voices, lang); sel.replaceChildren(h("option", { value: "", text: empty }));
@@ -923,12 +983,24 @@ ${r.markdown}`);
     sel.disabled = !(L?.voices || []).length; sel.setAttribute("aria-label", label);
     return L;
   }
+  async function detectLineLangs() {
+    const rows = [];
+    for (const { shot } of model.shots(S.sl)) for (const ln of linesOf(shot)) rows.push({ shot, key: ln.key });
+    if (!rows.length) { toast?.("No lines to read"); return; }
+    try {
+      const used = [...new Set(rows.map((r) => model.line(r.shot, r.key)?.lang).filter(Boolean))];
+      const r = await call("/tag-lines", { text: rows.map((x) => String(model.line(x.shot, x.key)?.text || "").replace(/\s+/g, " ")).join("\n"), selected: used, default: lang0() });
+      let n = 0;
+      edit(() => { rows.forEach((x, i) => { const t = r.lines[i]; const o = model.line(x.shot, x.key); if (!t || !o || t.confidence === "low" || o.lang === t.lang) return; o.lang = t.lang; delete o.voice; n += 1; }); return n > 0; });
+      toast?.(n ? `${n} line${n === 1 ? "" : "s"} tagged with the language they are written in` : "Every line already has the right language");
+    } catch (e) { fail(e); }
+  }
   function panelVoices(p) {
     const first = linesOf(model.shots(S.sl)[0]?.shot || {})[0] || {};
     const lang = langPick(first.lang || lang0(), "Language and accent for every line");
     const voice = h("select", { class: "input", id: "edAllVoice" });
     const hint = h("small", { class: "muted" });
-    const fill = () => { const L = voicePick(voice, lang.value, first.voice, "Voice for every line"); hint.textContent = L ? (L.accents || (L.status === "local" ? "" : "No licensed local voice for this accent: Director gives copy-ready lines and free options instead of faking it.")) : ""; };
+    const fill = () => { const L = voicePick(voice, lang.value, first.voice, "Voice for every line"); hint.textContent = langHint(lang.value, L); };
     lang.id = "edAllLang"; lang.addEventListener("change", fill); fill();
     p.append(h("p", { class: "muted small", text: "One voice for the whole video, or pick a voice per line in the panel on the right." }),
       h("div", { class: "ed-form" }, h("label", { class: "ed-col" }, "Language and accent", lang), h("label", { class: "ed-col" }, "Voice", voice), hint,
@@ -937,6 +1009,8 @@ ${r.markdown}`);
           edit(() => { for (const { shot } of model.shots(S.sl)) for (const ln of linesOf(shot)) { const o = model.line(shot, ln.key); o.lang = lang.value; if (voice.value) o.voice = voice.value; else delete o.voice; n += 1; } return n > 0; });
           toast?.(n ? `${n} line${n === 1 ? "" : "s"} now use this voice` : "No lines to change");
         } }, ico("check"), "Use for every line")),
+      h("div", { class: "ed-form" }, h("button", { type: "button", class: "btn", id: "edDetectLangs", onclick: detectLineLangs }, ico("search"), "Detect the language of every line"),
+        h("small", { class: "muted", text: "Reads each line's writing and words (on this computer, no internet) and tags it, so a Bangla line and an English line each get their own voice and caption font. You can change any line." })),
       h("h4", { text: "Lines" }),
       h("ul", { class: "ed-vlist" }, ...model.shots(S.sl).flatMap(({ shot }) => linesOf(shot).map((ln) => {
         const st = assetsOf(shot.shot_id).voice_state;
@@ -1484,7 +1558,7 @@ ${r.markdown}`);
     const langSel = langPick(obj?.lang, `Language and accent for ${shot.shot_id}`); langSel.classList.add("sb-lang");
     const voiceSel = h("select", { class: "input sb-voice" });
     const hint = h("small", { class: "muted ed-hint" });
-    const fill = () => { const L = voicePick(voiceSel, langSel.value, obj?.voice, `Voice for ${shot.shot_id}`); hint.textContent = L ? (L.accents || (L.status === "local" ? "" : "No licensed local voice for this accent: Director gives copy-ready lines and free options instead of faking it.")) : ""; };
+    const fill = () => { const L = voicePick(voiceSel, langSel.value, obj?.voice, `Voice for ${shot.shot_id}`); hint.textContent = langHint(langSel.value, L); };
     langSel.addEventListener("change", () => { if (obj) edit(() => { obj.lang = langSel.value; delete obj.voice; }, false); fill(); drawTimeline(); });
     voiceSel.addEventListener("change", () => { if (obj) edit(() => { if (voiceSel.value) obj.voice = voiceSel.value; else delete obj.voice; }, false); });
     fill();
@@ -1884,7 +1958,7 @@ ${r.markdown}`);
   // ---------- boot
   (async () => {
     root.replaceChildren(h("p", { class: "muted ed-loading", text: "Loading…" }));
-    await Promise.all([loadStatus(), loadProjects(), loadAI(), call("/voices").then((v) => { S.voices = v; }).catch(fail)]);
+    await Promise.all([loadStatus(), loadProjects(), loadAI(), call("/voices").then((v) => { S.voices = v; }).catch(fail), loadLangs()]);
     const want = startNew ? "" : sessionStorage.getItem(PROJECT_KEY);
     if (want) await openProject(want); else home();
   })();
