@@ -699,6 +699,7 @@ async function renderRoute() {
     return;
   }
   developerLeaveApproved = false;
+  state.routeRendered = true;
   rememberDraft();
   clearInterval(state.pageTimer);
   const h = location.hash || "#/new";
@@ -3022,7 +3023,9 @@ async function boot() {
   if (localStorage.getItem("mewlith_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");
   try { await refreshStatus(); } catch (e) { toast(`Couldn't reach the server: ${e.message}`, "bad"); }
   await loadConvs();
-  await renderRoute();
+  // A page the user already opened while Mewlith was starting is kept, not opened a second time
+  // (a second render would throw away what they did in it, such as a project they just opened).
+  if (!state.routeRendered) await renderRoute();
   refreshBadge();
   setInterval(refreshBadge, 4000);
 }
