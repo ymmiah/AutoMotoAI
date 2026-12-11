@@ -720,6 +720,35 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
   #quickTheme { display: inline-grid; width: 34px; height: 34px; }
 }
 
+/* Output file cards in the chat (files the agent made): icon, name, type, size, check, actions. */
+.out-files { margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+.out-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--dim); }
+.out-head svg { width: 15px; height: 15px; }
+.out-list { display: flex; flex-direction: column; gap: 8px; }
+.out-card { display: grid; grid-template-columns: 44px minmax(0, 1fr); grid-template-areas: "ico meta" "act act"; gap: 8px 12px;
+  padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.out-card.bad { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.out-ico { grid-area: ico; width: 44px; height: 44px; border-radius: 10px; display: grid; place-items: center;
+  background: color-mix(in srgb, var(--accent) 14%, transparent); color: var(--accent); }
+.out-ico svg { width: 22px; height: 22px; }
+.out-meta { grid-area: meta; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.out-name { font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.out-sub { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--dim); align-items: center; }
+.out-sub svg { width: 13px; height: 13px; vertical-align: -2px; }
+.out-ok { color: var(--ok, var(--accent)); display: inline-flex; gap: 3px; align-items: center; }
+.out-bad { color: var(--bad); display: inline-flex; gap: 3px; align-items: center; }
+.out-path { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.out-path code { font-family: var(--mono); font-size: 11.5px; color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.out-path .copy-btn { flex: none; }
+.out-actions { grid-area: act; display: flex; flex-wrap: wrap; gap: 6px; }
+.out-actions .btn[hidden] { display: none; }
+.out-actions .btn svg { width: 14px; height: 14px; }
+.out-path .copy-btn { width: 24px; height: 24px; padding: 0; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--faint); display: inline-grid; place-items: center; }
+.out-path .copy-btn:hover, .out-path .copy-btn:focus-visible { color: var(--text); border-color: var(--line); background: var(--hover); }
+.out-path .copy-btn svg { width: 13px; height: 13px; }
+.verify-note.ok { color: var(--ok, var(--accent)); }
+.verify-note span { min-width: 0; }
+
 /* Settings > AI models */
 .ai-jobs { display: grid; gap: 12px; margin: 8px 0 16px; }
 .ai-job { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(250px, 1.5fr) minmax(150px, 1fr) auto; gap: 10px 14px; align-items: end;

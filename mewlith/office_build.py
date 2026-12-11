@@ -827,6 +827,21 @@ def _rgb(c):
     return RGBColor.from_string(c)
 
 
+# Layout names models often use (PowerPoint's own names, plurals, synonyms) mapped to ours, so a
+# reasonable deck is never refused for a naming slip. Unknown names still fail with the list.
+LAYOUT_ALIASES = {
+    "title_slide": "title", "cover": "title", "intro": "title",
+    "title_and_content": "bullets", "title_content": "bullets", "content": "bullets", "bullet": "bullets",
+    "bulleted": "bullets", "list": "bullets", "text": "bullets", "agenda": "bullets",
+    "section_header": "section", "section_title": "section", "divider": "section",
+    "two_column": "two_content", "two_columns": "two_content", "columns": "two_content",
+    "compare": "comparison", "picture": "image", "photo": "image", "chart_slide": "chart",
+    "card": "cards", "metric": "metrics", "stats": "metrics", "step": "steps", "process": "steps",
+    "timeline": "steps", "image_and_text": "image_text", "picture_with_caption": "image_text",
+    "empty": "blank",
+}
+
+
 def create_pptx(spec: dict[str, Any], out: Path) -> str:
     import pptx
     from pptx.chart.data import CategoryChartData
@@ -945,7 +960,10 @@ def create_pptx(spec: dict[str, Any], out: Path) -> str:
     for i, s in enumerate(slides, 1):
         if not isinstance(s, dict):
             raise OfficeError("each slide must be an object")
-        kind = s.get("layout", "bullets")
+        kind = LAYOUT_ALIASES.get(str(s.get("layout", "bullets")).strip().lower().replace(" ", "_").replace("-", "_"),
+                                  s.get("layout", "bullets"))
+        if kind == "bullets" and "bullets" not in s and isinstance(s.get("content"), (str, list)):
+            s = {**s, "bullets": s["content"]}  # small models often write "content" for the bullet list
         base = {"image": "title_only", "table": "title_only", "chart": "title_only", "statement": "title_only",
                 "quote": "title_only"}.get(kind, kind)
         premium = {"cards", "metrics", "steps", "image_text", "hero", "canvas"}

@@ -1038,6 +1038,95 @@ function setStepStatus(card, cls, html) {
   $(".st", card).innerHTML = html;
 }
 // ctx: { el, tid, live, steps:[], provider, model, switched:[] }
+// ---------------------------------------------------------------- output file cards
+// Every file the agent made shows as a card under the answer: icon, name, type, size, a check mark when
+// Mewlith opened it successfully, and Preview / Open / Save as (Download in a browser) / Show in folder.
+// Open / Show in folder / Save as act on the computer running Mewlith, so they only show for a local client.
+const RUNNABLE_EXT = /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|pif|cpl|hta|jar|lnk|url|reg|inf|msc|sh|bash|zsh|command|app|pkg|dmg|scpt|applescript|desktop|run|bin|appimage|deb|rpm|py|pyw|rb|pl|php|iso|img|vhdx?|docm|dotm|xlsm|xltm|xlsb|pptm|potm|ppsm|dll|so|dylib)$/i;
+const PREVIEW_EXT = /\.(png|jpe?g|gif|webp|pdf|docx?|odt|rtf|xlsx?|ods|pptx?|odp|md|markdown|txt|log|csv|tsv|json)$/i;
+const FILE_TYPES = [[/\.(pptx?|odp|pptm)$/i, "PowerPoint", "slides"], [/\.(docx?|odt|rtf|docm)$/i, "Word document", "file"],
+  [/\.(xlsx?|ods|xlsm)$/i, "Excel workbook", "sheet"], [/\.(csv|tsv)$/i, "Table (CSV)", "sheet"], [/\.pdf$/i, "PDF", "file"],
+  [/\.(png|jpe?g|gif|webp|bmp|svg)$/i, "Image", "image"], [/\.(mp4|mov|webm|mkv)$/i, "Video", "play"], [/\.(mp3|wav|m4a|ogg|flac)$/i, "Audio", "volume"],
+  [/\.(md|markdown)$/i, "Markdown", "file"], [/\.(txt|log)$/i, "Text", "file"], [/\.(zip|7z|gz|tar|rar)$/i, "Archive", "archive"],
+  [/\.(html?|css|js|ts|py|json|xml|ya?ml)$/i, "Code", "code"]];
+function fileType(name) {
+  for (const [re, label, ico] of FILE_TYPES) if (re.test(name)) return { label, ico };
+  const ext = (name.match(/\.([a-z0-9]{1,8})$/i) || [])[1];
+  return { label: ext ? ext.toUpperCase() + " file" : "File", ico: "file" };
+}
+const fmtBytes = (b) => b == null || b === "" ? "" : b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+let fileActionsP = null;
+function fileActions() {
+  if (!fileActionsP) fileActionsP = api("/api/files/actions").catch(() => ({ local: false, desktop: false, open: false, reveal: false, save_dialog: false }));
+  return fileActionsP;
+}
+async function fileAction(path, action, btn) {
+  const name = path.split("/").pop();
+  if (action === "open" && RUNNABLE_EXT.test(name)) {
+    toast(`Not opened, for your safety: ${name} is a program or script (or can contain macros). Mewlith never runs files. Use Show in folder to look at it yourself.`, "warn");
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api("/api/files/action", { path, action });
+    if (action === "save") {
+      if (r.cancelled) return;
+      toast(r.fallback ? `No save dialog on this computer, so a copy went to ${r.saved}` : `Saved a copy to ${r.saved}`, r.fallback ? "info" : "", { copy: true });
+    } else if (action === "open") toast(`Opening ${name}…`, "info");
+  } catch (e) {
+    toast(e.data?.detail?.message || e.message || "That didn't work.", e.status === 409 ? "warn" : "bad");
+  } finally { if (btn) btn.disabled = false; }
+}
+function outputCard(f) {
+  const name = f.name || f.path.split("/").pop();
+  const t = fileType(name);
+  const bad = f.verified === false;
+  const card = document.createElement("div");
+  card.className = "out-card" + (bad ? " bad" : "");
+  card.setAttribute("role", "listitem");
+  card.dataset.path = f.path;
+  const status = f.verified === true && f.type && f.type !== "file" ? `<span class="out-ok" title="Mewlith opened this file and it is valid">${icon("check")} Checked</span>`
+    : bad ? `<span class="out-bad" title="${esc(f.problem || "")}">${icon("alert")} ${esc(f.problem || "Does not open")}</span>` : "";
+  const href = `/api/files/download?path=${encodeURIComponent(f.path)}`;
+  card.innerHTML = `<div class="out-ico" aria-hidden="true">${icon(t.ico)}</div>
+    <div class="out-meta"><div class="out-name" title="${esc(f.path)}">${esc(name)}</div>
+      <div class="out-sub"><span>${esc(t.label)}</span>${f.bytes != null ? `<span>${fmtBytes(f.bytes)}</span>` : ""}${status}</div>
+      <div class="out-path"><code>${esc(f.path)}</code></div></div>
+    <div class="out-actions">
+      ${PREVIEW_EXT.test(name) ? `<button type="button" class="btn sm" data-out="preview">${icon("eye")} Preview</button>` : ""}
+      <button type="button" class="btn sm" data-out="open" hidden>${icon(RUNNABLE_EXT.test(name) ? "shield" : "external")} Open</button>
+      <a class="btn sm" data-out="download" href="${href}" download="${esc(name)}">${icon("download")} Download</a>
+      <button type="button" class="btn sm" data-out="save" hidden>${icon("download")} Save as…</button>
+      <button type="button" class="btn sm" data-out="reveal" hidden>${icon("folder")} Show in folder</button>
+    </div>`;
+  $(".out-path", card).appendChild(copyButton({ getText: () => f.path, label: "file path", cls: "out-copy" }));
+  card.querySelector('[data-out="preview"]')?.addEventListener("click", () => shell.openPreview(f.path, { name, bytes: f.bytes ?? null }));
+  for (const a of ["open", "save", "reveal"]) card.querySelector(`[data-out="${a}"]`).addEventListener("click", (e) => fileAction(f.path, a, e.currentTarget));
+  fileActions().then((cap) => {
+    card.querySelector('[data-out="open"]').hidden = !cap.open;
+    card.querySelector('[data-out="reveal"]').hidden = !cap.reveal;
+    // Desktop app: the computer's own Save dialog (WebView downloads have no "Save as"). Browser: a normal download.
+    const desk = !!(cap.local && cap.desktop);
+    card.querySelector('[data-out="save"]').hidden = !desk;
+    card.querySelector('[data-out="download"]').hidden = desk;
+  });
+  return card;
+}
+function renderOutputFiles(el, files) {
+  const content = $(".content", el) || el;
+  let box = $(".out-files", content);
+  if (!box) {
+    box = document.createElement("section");
+    box.className = "out-files";
+    box.setAttribute("aria-label", "Files made");
+    const ans = $(".answer", content);
+    if (ans && ans.nextSibling) content.insertBefore(box, ans.nextSibling); else content.appendChild(box);
+  }
+  const list = files.slice(0, 30);
+  box.innerHTML = `<div class="out-head">${icon("folder")} <b>Files made</b> <span class="muted">${list.length}</span></div><div class="out-list" role="list"></div>`;
+  const host = $(".out-list", box);
+  for (const f of list) if (f?.path) host.appendChild(outputCard(f));
+}
 function renderEvent(ctx, ev) {
   const steps = $(".steps", ctx.el), st = $(".st-text", ctx.el);
   const card = () => ev.id && $$(".step", steps).find((c) => c.dataset.id === ev.id);
@@ -1116,12 +1205,24 @@ function renderEvent(ctx, ev) {
     }
     case "artifacts": {
       if (!ev.files?.length) break;
-      const n = document.createElement("div"); n.className = "note artifacts";
-      const kb = (b) => b == null ? "" : b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`;
-      n.innerHTML = `${icon("file")} <b>Files made</b><ul>${ev.files.slice(0, 30).map((f) => `<li><button type="button" class="linkish" data-open-file="${esc(f.path)}" data-bytes="${f.bytes ?? ""}">Open ${esc(f.name || f.path)}</button> · <a href="/api/files/download?path=${encodeURIComponent(f.path)}" download>Download</a><span class="muted"> · ${esc(f.path)} · ${kb(f.bytes)}</span></li>`).join("")}</ul>`;
-      steps.appendChild(n);
+      renderOutputFiles(ctx.el, ev.files);
       shell.noteFiles(ev.files);
-      n.querySelectorAll("[data-open-file]").forEach((b) => { b.onclick = () => shell.openPreview(b.dataset.openFile, { bytes: b.dataset.bytes ? Number(b.dataset.bytes) : null }); }); break;
+      break;
+    }
+    case "verify_retry": {
+      const n = document.createElement("div"); n.className = "note warn verify-note";
+      n.innerHTML = `${icon("shield")} The AI said work was done that no tool confirmed. Mewlith sent it back with the real results.`;
+      steps.appendChild(n); break;
+    }
+    case "verification": {
+      const files = ev.files || [];
+      if (ev.ok && !files.length) break;
+      const n = document.createElement("div"); n.className = "note verify-note" + (ev.ok ? " ok" : " warn");
+      n.dataset.verified = ev.ok ? "yes" : "no";
+      n.innerHTML = ev.ok
+        ? `${icon("check")} Checked: ${files.filter((f) => f.verified).length} of ${files.length} file${files.length === 1 ? "" : "s"} open correctly.`
+        : `${icon("alert")} <span><b>Not verified.</b> ${esc((ev.problems || []).slice(0, 3).join(" "))}</span>`;
+      steps.appendChild(n); break;
     }
     case "error": ctx.error = ev.error; break;
   }
