@@ -266,7 +266,7 @@ def test_desktop_workflow_builds_unsigned_macos_dmgs():
     assert "aarch64-apple-darwin" in text and "x86_64-apple-darwin" in text
     assert "macOS-arm64" in text and "macOS-x64" in text
     assert "collect-macos.sh" in text and "release-macos.sh" in text
-    assert "--bundles dmg" in text
+    assert "--bundles app,dmg" in text
     for secret in ("APPLE_CERTIFICATE", "APPLE_ID", "APPLE_API_KEY", "APPLE_TEAM_ID"):
         assert secret not in text, secret
     # The updater signing key is only in the steps that sign updater payloads.
