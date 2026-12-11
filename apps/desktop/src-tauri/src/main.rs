@@ -810,6 +810,10 @@ fn main() {
                 .inner_size(1200.0, 820.0)
                 .min_inner_size(720.0, 600.0)
                 .menu(menu)
+                // The page handles drag and drop itself (Make a video: Your media to the timeline, and files
+                // from the computer). With Tauri's own handler on, WebView2 on Windows never delivers HTML5
+                // dragover/drop events to the page, so every drop there silently did nothing.
+                .disable_drag_drop_handler()
                 .on_navigation(move |u| navigation_allowed(&nav, u))
                 .on_new_window(move |u, _features| {
                     // links with target=_blank (guide, chat links) open in the normal browser

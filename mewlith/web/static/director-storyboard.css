@@ -530,3 +530,23 @@ button.sb-chip { cursor: pointer; }
 .ed-screen > .ed-txl.fit-fill { object-fit: cover; }
 .ed-screen > .ed-txfade { grid-area: 1 / 1; align-self: stretch; justify-self: stretch; position: relative; z-index: 1; opacity: 0; pointer-events: none; }
 .ed-narrow .ed-mobilebar::-webkit-scrollbar { display: none; }
+
+/* drag and drop: ghost, drop marker, drop areas */
+.ed-mitem.imp .ed-mthumb { touch-action: none; }
+.ed-mitem.imp.on { border-color: var(--accent); }
+.ed-binhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.ed-binhelp { margin: 2px 0 6px; }
+.ed-dragging, .ed-dragging * { cursor: grabbing !important; user-select: none; }
+.ed-ghost { position: fixed; left: 0; top: 0; z-index: 2000; pointer-events: none; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px; max-width: 260px; padding: 6px 8px; border-radius: 10px; background: var(--bg2, #1b1f2a); border: 2px solid var(--accent, #7C3AED); box-shadow: 0 8px 24px rgba(0,0,0,.4); opacity: .95; font-size: 12px; color: var(--text, #fff); }
+.ed-ghost img { width: 48px; height: 27px; object-fit: cover; border-radius: 4px; }
+.ed-ghost .ed-gcount { background: var(--accent, #7C3AED); color: #fff; border-radius: 999px; padding: 0 7px; font-weight: 700; }
+.ed-ghost .ed-ghint { grid-column: 1 / -1; opacity: .85; }
+.ed-ghost .ed-ghint:empty { display: none; }
+.ed-ghost.bad { border-color: var(--bad, #f85149); }
+.ed-ghost.bad .ed-ghint { color: var(--bad, #f85149); opacity: 1; }
+.ed-dropmark { position: absolute; z-index: 30; width: 3px; margin-left: -1px; background: var(--accent, #7C3AED); box-shadow: 0 0 0 1px rgba(0,0,0,.4), 0 0 10px var(--accent, #7C3AED); pointer-events: none; border-radius: 2px; }
+.ed-dropmark.ow { background: color-mix(in srgb, var(--accent, #7C3AED) 30%, transparent); border: 2px solid var(--accent, #7C3AED); margin-left: 0; }
+.ed-dropmlab { position: absolute; bottom: 100%; left: 4px; white-space: nowrap; font-size: 11px; padding: 1px 6px; border-radius: 6px; background: var(--accent, #7C3AED); color: #fff; }
+.ed-track.ed-droptarget, .ed-stage.ed-droptarget { outline: 2px dashed var(--accent, #7C3AED); outline-offset: -2px; }
+.ed-track.ed-dropbad, .ed-stage.ed-dropbad { outline: 2px dashed var(--bad, #f85149); outline-offset: -2px; }
+.ed-txb[aria-disabled="true"] { opacity: .7; }
