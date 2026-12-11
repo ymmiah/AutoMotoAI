@@ -324,10 +324,16 @@ jobs:
           $e = $null; $t = $null
           [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/scripts/install.ps1", [ref]$t, [ref]$e)
           if ($e.Count) { $e | ForEach-Object { $_.Message }; exit 1 }
+          # Mewlith Doctor: the PowerShell script must parse everywhere
+          $e = $null; $t = $null
+          [void][System.Management.Automation.Language.Parser]::ParseFile("$PWD/scripts/doctor/mewlith-doctor.ps1", [ref]$t, [ref]$e)
+          if ($e.Count) { $e | ForEach-Object { $_.Message }; exit 1 }
           if ($IsLinux) {
-            shellcheck -S warning scripts/install.sh scripts/ci/apt-install.sh
+            shellcheck -S warning scripts/install.sh scripts/ci/apt-install.sh scripts/doctor/mewlith-doctor.sh "scripts/doctor/Mewlith Doctor.command" "scripts/doctor/Mewlith Doctor.sh"
             Install-Module PSScriptAnalyzer -Scope CurrentUser -Force
             $r = Invoke-ScriptAnalyzer -Path scripts/install.ps1 -Severity Warning,Error
+            if ($r) { $r | Format-Table -AutoSize | Out-String -Width 200; exit 1 }
+            $r = Invoke-ScriptAnalyzer -Path scripts/doctor/mewlith-doctor.ps1 -Severity Warning,Error
             if ($r) { $r | Format-Table -AutoSize | Out-String -Width 200; exit 1 }
           }
       - name: install.sh - release wheel, then this source

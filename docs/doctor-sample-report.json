@@ -1,0 +1,608 @@
+{
+  "tool": "mewlith-doctor",
+  "doctor_version": "1.0.0",
+  "generated": "2026-12-11T16:48:06Z",
+  "seconds": 2.5,
+  "platform": {
+    "os": "linux",
+    "release": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "machine": "x86_64",
+    "python": "3.13.5"
+  },
+  "mewlith_version": "5.6.2",
+  "installs": [
+    {
+      "type": "source checkout",
+      "version": "5.6.2",
+      "where": "/home/you/mewlith"
+    }
+  ],
+  "summary": {
+    "score": 81,
+    "grade": "Needs attention",
+    "pass": 27,
+    "warn": 10,
+    "fail": 1,
+    "info": 13,
+    "security_issues": {
+      "critical": 0,
+      "high": 1,
+      "medium": 2,
+      "low": 0
+    }
+  },
+  "checks": [
+    {
+      "id": "install.type",
+      "section": "Install",
+      "title": "Mewlith install found",
+      "status": "PASS",
+      "detail": "source checkout 5.6.2 at /home/you/mewlith",
+      "fix": ""
+    },
+    {
+      "id": "install.version",
+      "section": "Install",
+      "title": "Mewlith version",
+      "status": "PASS",
+      "detail": "Running/installed version: 5.6.2",
+      "fix": ""
+    },
+    {
+      "id": "data.dir",
+      "section": "Install",
+      "title": "Data folder",
+      "status": "PASS",
+      "detail": "~/.mewlith (default)",
+      "fix": ""
+    },
+    {
+      "id": "server.port",
+      "section": "Running app",
+      "title": "Local server port 8765",
+      "status": "WARN",
+      "detail": "Nothing is listening on 127.0.0.1:8765, so Mewlith is not running.",
+      "fix": "Open the Mewlith app (or run `mewlith serve`), wait 10 seconds, then run the Doctor again to check the live app.",
+      "command": "mewlith serve",
+      "fix_id": "start_server"
+    },
+    {
+      "id": "ai.llamacpp",
+      "section": "Local AI",
+      "title": "Built-in engine (llama.cpp)",
+      "status": "INFO",
+      "detail": "Not downloaded yet. It is fetched the first time you turn on Offline AI.",
+      "fix": ""
+    },
+    {
+      "id": "ai.ollama",
+      "section": "Local AI",
+      "title": "Ollama",
+      "status": "INFO",
+      "detail": "Not installed (optional). It is a free alternative local engine: https://ollama.com/download",
+      "fix": ""
+    },
+    {
+      "id": "media.ffmpeg",
+      "section": "Video tools",
+      "title": "ffmpeg",
+      "status": "PASS",
+      "detail": "ffmpeg 7.1.6-0+deb13u1 (/usr/bin/ffmpeg)",
+      "fix": ""
+    },
+    {
+      "id": "media.ffprobe",
+      "section": "Video tools",
+      "title": "ffprobe",
+      "status": "PASS",
+      "detail": "ffprobe 7.1.6-0+deb13u1 (/usr/bin/ffprobe)",
+      "fix": ""
+    },
+    {
+      "id": "media.features",
+      "section": "Video tools",
+      "title": "FFmpeg has what Director needs",
+      "status": "PASS",
+      "detail": "xfade, acrossfade, libx264 and aac are all present.",
+      "fix": ""
+    },
+    {
+      "id": "director.registry",
+      "section": "Director engines",
+      "title": "Engine registry (licence gate)",
+      "status": "PASS",
+      "detail": "23 engines known (schema 1, checked 2026-12-05): 4 COND, 9 EXCLUDE, 10 INCLUDE.",
+      "fix": ""
+    },
+    {
+      "id": "engine.kokoro",
+      "section": "Director engines",
+      "title": "Kokoro-82M v1.0",
+      "status": "WARN",
+      "detail": "Not downloaded (needed for narration). Kokoro-82M v1.0 licence Apache-2.0, verdict INCLUDE.",
+      "fix": "Make a video > Engines > Download Kokoro-82M v1.0.",
+      "fix_id": "download_engine:kokoro"
+    },
+    {
+      "id": "engine.canora",
+      "section": "Director engines",
+      "title": "Canora (Kokoro-82M architecture)",
+      "status": "INFO",
+      "detail": "Not downloaded (optional). Canora (Kokoro-82M architecture) licence Apache-2.0, verdict INCLUDE.",
+      "fix": ""
+    },
+    {
+      "id": "engine.piper",
+      "section": "Director engines",
+      "title": "Piper voices (rhasspy/piper-voices)",
+      "status": "INFO",
+      "detail": "Not downloaded (optional). Piper voices (rhasspy/piper-voices) licence GPL-3.0-or-later, verdict INCLUDE.",
+      "fix": ""
+    },
+    {
+      "id": "engine.parler",
+      "section": "Director engines",
+      "title": "Indic Parler-TTS (AI4Bharat)",
+      "status": "INFO",
+      "detail": "Not downloaded (optional). Indic Parler-TTS (AI4Bharat) licence Apache-2.0, verdict INCLUDE.",
+      "fix": ""
+    },
+    {
+      "id": "engine.whisper",
+      "section": "Director engines",
+      "title": "faster-whisper",
+      "status": "WARN",
+      "detail": "Not downloaded (needed for captions). faster-whisper licence MIT, verdict INCLUDE.",
+      "fix": "Make a video > Engines > Download faster-whisper.",
+      "fix_id": "download_engine:whisper"
+    },
+    {
+      "id": "engine.flux",
+      "section": "Director engines",
+      "title": "FLUX.1-schnell (GGUF)",
+      "status": "INFO",
+      "detail": "Not downloaded (optional). FLUX.1-schnell (GGUF) licence Apache-2.0, verdict INCLUDE.",
+      "fix": ""
+    },
+    {
+      "id": "engine.wan",
+      "section": "Director engines",
+      "title": "Wan2.2 TI2V-5B (GGUF)",
+      "status": "INFO",
+      "detail": "Not downloaded (optional). Wan2.2 TI2V-5B (GGUF) licence Apache-2.0, verdict INCLUDE.",
+      "fix": ""
+    },
+    {
+      "id": "director.visualenv",
+      "section": "Director engines",
+      "title": "Picture engine environment",
+      "status": "INFO",
+      "detail": "visual-env not created yet (only needed for AI stills and clips on an NVIDIA GPU).",
+      "fix": ""
+    },
+    {
+      "id": "director.assets",
+      "section": "Director engines",
+      "title": "Director scripts, templates and data",
+      "status": "PASS",
+      "detail": "All 11 scripts, data files, schema and the example shot list are present and valid.",
+      "fix": ""
+    },
+    {
+      "id": "director.transitions",
+      "section": "Director engines",
+      "title": "Transitions in the clip editor",
+      "status": "PASS",
+      "detail": "All 7 transitions (plus cut) are in the editor; exports render them with FFmpeg xfade (see the Video tools check).",
+      "fix": ""
+    },
+    {
+      "id": "cfg.settings",
+      "section": "Settings",
+      "title": "settings.json",
+      "status": "WARN",
+      "detail": "Readable, but: provider_order has unknown provider(s): bogus.",
+      "fix": "Open Settings > AI and pick the provider again; the file is rewritten for you.",
+      "fix_id": "check:cfg.settings"
+    },
+    {
+      "id": "cfg.task.chat",
+      "section": "Settings",
+      "title": "AI for: Chat and writing",
+      "status": "PASS",
+      "detail": "2 options ready: Google Gemini, Groq (automatic failover).",
+      "fix": ""
+    },
+    {
+      "id": "cfg.task.agent",
+      "section": "Settings",
+      "title": "AI for: Agent (tool use)",
+      "status": "PASS",
+      "detail": "2 options ready: Google Gemini, Groq (automatic failover).",
+      "fix": ""
+    },
+    {
+      "id": "cfg.task.vision",
+      "section": "Settings",
+      "title": "AI for: Reading pictures",
+      "status": "PASS",
+      "detail": "2 options ready: Google Gemini, Groq (automatic failover).",
+      "fix": ""
+    },
+    {
+      "id": "cfg.task.director",
+      "section": "Settings",
+      "title": "AI for: Video planning (shot lists, edits)",
+      "status": "PASS",
+      "detail": "2 options ready: Google Gemini, Groq (automatic failover).",
+      "fix": ""
+    },
+    {
+      "id": "cfg.env",
+      "section": "Settings",
+      "title": "Keys file (.env)",
+      "status": "INFO",
+      "detail": "~/.mewlith/.env holds 2 setting(s); 2 look like real keys (names only, values are never read out).",
+      "fix": ""
+    },
+    {
+      "id": "net.github",
+      "section": "Network",
+      "title": "GitHub (updates, downloads)",
+      "status": "PASS",
+      "detail": "https://github.com answered (HTTP 200, 693 ms). No key was sent.",
+      "fix": ""
+    },
+    {
+      "id": "net.huggingface",
+      "section": "Network",
+      "title": "Hugging Face (model downloads)",
+      "status": "PASS",
+      "detail": "https://huggingface.co answered (HTTP 200, 49 ms). No key was sent.",
+      "fix": ""
+    },
+    {
+      "id": "net.gemini",
+      "section": "Network",
+      "title": "Google Gemini (your provider)",
+      "status": "PASS",
+      "detail": "https://generativelanguage.googleapis.com answered (HTTP 404, 98 ms). No key was sent.",
+      "fix": ""
+    },
+    {
+      "id": "net.groq",
+      "section": "Network",
+      "title": "Groq (your provider)",
+      "status": "PASS",
+      "detail": "https://api.groq.com answered (HTTP 404, 161 ms). No key was sent.",
+      "fix": ""
+    },
+    {
+      "id": "logs.llama_server_log",
+      "section": "Recent errors",
+      "title": "Log: llama-server.log",
+      "status": "WARN",
+      "detail": "2 error-like line(s) in the last 300 lines (file changed 0.0 days ago). Latest: 2026-12-11 10:00:05 ERROR llama-server: CUDA error: out of memory; 2026-12-11 10:00:06 WARN request failed Authorization: [REDACTED] [REDACTED]",
+      "fix": "The GPU or RAM ran out: pick a smaller model or lower the video resolution, and close other GPU programs.",
+      "fix_id": "check:logs.llama_server_log"
+    },
+    {
+      "id": "hw.ram",
+      "section": "Hardware",
+      "title": "Memory (RAM)",
+      "status": "PASS",
+      "detail": "15.6 GB total, 11.2 GB free right now.",
+      "fix": ""
+    },
+    {
+      "id": "hw.cpu",
+      "section": "Hardware",
+      "title": "Processor",
+      "status": "INFO",
+      "detail": "x86_64, 8 logical cores, unknown model.",
+      "fix": ""
+    },
+    {
+      "id": "hw.disk",
+      "section": "Hardware",
+      "title": "Free disk space",
+      "status": "PASS",
+      "detail": "120.1 GB free of 127 GB on the drive that holds ~/.mewlith.",
+      "fix": ""
+    },
+    {
+      "id": "hw.gpu",
+      "section": "Hardware",
+      "title": "Graphics card (GPU)",
+      "status": "WARN",
+      "detail": "No GPU was detected (or its tools are not installed).",
+      "fix": "Mewlith still works on the CPU: small local models and Ken Burns zoom for video. An NVIDIA GPU with 6+ GB unlocks AI video clips.",
+      "fix_id": "check:hw.gpu"
+    },
+    {
+      "id": "sys.os",
+      "section": "System settings",
+      "title": "Operating system",
+      "status": "PASS",
+      "detail": "Debian GNU/Linux 13 (trixie), kernel 6.12.115+ (x86_64).",
+      "fix": ""
+    },
+    {
+      "id": "sys.updates",
+      "section": "System settings",
+      "title": "Pending system updates",
+      "status": "PASS",
+      "detail": "Nothing pending that the system reports without admin rights.",
+      "fix": ""
+    },
+    {
+      "id": "sys.power",
+      "section": "System settings",
+      "title": "Power profile",
+      "status": "INFO",
+      "detail": "No power-profiles daemon; nothing throttles the CPU that Mewlith can see.",
+      "fix": ""
+    },
+    {
+      "id": "sys.pagefile",
+      "section": "System settings",
+      "title": "Swap",
+      "status": "WARN",
+      "detail": "No swap with 16 GB of RAM: the kernel may kill Mewlith when a model does not fit.",
+      "fix": "Add a swap file (needs admin).",
+      "command": "sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile",
+      "fix_id": "check:sys.pagefile"
+    },
+    {
+      "id": "sys.browser",
+      "section": "System settings",
+      "title": "Default browser",
+      "status": "PASS",
+      "detail": "com.google.Chrome.desktop.",
+      "fix": ""
+    },
+    {
+      "id": "sys.locale",
+      "section": "System settings",
+      "title": "Language and region",
+      "status": "WARN",
+      "detail": "Locale is 'unset': non-English file names and captions may break.",
+      "fix": "Use a UTF-8 locale.",
+      "command": "export LANG=en_GB.UTF-8",
+      "fix_id": "check:sys.locale"
+    },
+    {
+      "id": "sys.time",
+      "section": "System settings",
+      "title": "Time zone and clock",
+      "status": "PASS",
+      "detail": "Time zone: GMT (UTC+0000). Clock is within 10 s of real time.",
+      "fix": ""
+    },
+    {
+      "id": "sec.exposure",
+      "section": "Security",
+      "title": "Mewlith server visible on the network",
+      "status": "INFO",
+      "detail": "Mewlith is not running, so exposure could not be tested. Run the Doctor again while it is open.",
+      "fix": ""
+    },
+    {
+      "id": "sec.keyperms",
+      "section": "Security",
+      "title": "Key files are private to your account",
+      "status": "FAIL",
+      "detail": ".env is readable by every user on this computer (mode 644) and API keys are stored in plain text.",
+      "fix": "Make the file readable only by you.",
+      "command": "chmod 600 \"$HOME/.mewlith/.env\"",
+      "severity": "high",
+      "fix_id": "keyperms"
+    },
+    {
+      "id": "sec.settingskeys",
+      "section": "Security",
+      "title": "No secrets inside settings.json",
+      "status": "PASS",
+      "detail": "settings.json holds only preferences.",
+      "fix": ""
+    },
+    {
+      "id": "sec.logkeys",
+      "section": "Security",
+      "title": "Logs do not contain keys",
+      "status": "WARN",
+      "detail": "1 recent log line(s) contain something that looks like a key or token. They are redacted here, but not in the file.",
+      "fix": "Do not share the raw log files. Rotate any key that may be in them, then delete the old logs.",
+      "severity": "medium",
+      "fix_id": "archive_logs"
+    },
+    {
+      "id": "sec.version",
+      "section": "Security",
+      "title": "Mewlith is up to date",
+      "status": "PASS",
+      "detail": "5.6.2 is the latest release (5.6.2).",
+      "fix": ""
+    },
+    {
+      "id": "sec.firewall",
+      "section": "Security",
+      "title": "Firewall is on",
+      "status": "INFO",
+      "detail": "No ufw, firewalld or nftables service reported active (a rootless check cannot see every setup).",
+      "fix": ""
+    },
+    {
+      "id": "sec.ffmpeg",
+      "section": "Security",
+      "title": "FFmpeg is recent",
+      "status": "PASS",
+      "detail": "FFmpeg 7.1.6-0+deb13u1 is recent.",
+      "fix": ""
+    },
+    {
+      "id": "sec.registry",
+      "section": "Security",
+      "title": "Engine files match the registry",
+      "status": "PASS",
+      "detail": "Licences in the model pins match the registry, and every downloaded engine file has the pinned size (small files also hash-checked; --deep hashes everything).",
+      "fix": ""
+    },
+    {
+      "id": "sec.settings",
+      "section": "Security",
+      "title": "Safe agent settings",
+      "status": "WARN",
+      "detail": "Risky setting(s): the agent runs tools without asking first (auto-approve).",
+      "fix": "Open Settings > Safety and put approvals back to Ask, narrow the allowed folders, and use a long random MEWLITH_API_TOKEN (40+ characters).",
+      "severity": "medium",
+      "fix_id": "check:sec.settings"
+    }
+  ],
+  "privacy": "Keys, tokens and passwords are redacted; home folders are shown as ~. Nothing was uploaded.",
+  "components": [
+    {
+      "id": "app",
+      "name": "Mewlith app",
+      "state": "installed",
+      "status_text": "Installed",
+      "version": "5.6.2",
+      "note": "source checkout",
+      "optional": false,
+      "fix_id": "",
+      "plain": "Mewlith is installed on this computer."
+    },
+    {
+      "id": "python",
+      "name": "Python (runs the AI engine)",
+      "state": "installed",
+      "status_text": "Installed",
+      "version": "3.13.5",
+      "note": "",
+      "optional": false,
+      "fix_id": "",
+      "plain": "Python is ready."
+    },
+    {
+      "id": "ffmpeg",
+      "name": "FFmpeg (cuts and joins video)",
+      "state": "installed",
+      "status_text": "Installed",
+      "version": "7.1.6-0+deb13u1",
+      "note": "",
+      "optional": false,
+      "fix_id": "",
+      "plain": "Video tools are ready."
+    },
+    {
+      "id": "ffprobe",
+      "name": "ffprobe (reads video details)",
+      "state": "installed",
+      "status_text": "Installed",
+      "version": "7.1.6-0+deb13u1",
+      "note": "",
+      "optional": false,
+      "fix_id": "",
+      "plain": "Video tools are ready."
+    },
+    {
+      "id": "llamacpp",
+      "name": "Built-in AI engine (llama.cpp)",
+      "state": "missing",
+      "status_text": "Missing",
+      "version": "",
+      "note": "",
+      "optional": true,
+      "fix_id": "guide:llamacpp",
+      "plain": "Needed only for offline AI. Mewlith downloads it when you turn on Offline AI."
+    },
+    {
+      "id": "model",
+      "name": "Offline AI model file",
+      "state": "missing",
+      "status_text": "Missing",
+      "version": "",
+      "note": "",
+      "optional": true,
+      "fix_id": "guide:model",
+      "plain": "Needed only for offline AI. Pick a model in Settings > Offline AI."
+    },
+    {
+      "id": "ollama",
+      "name": "Ollama (free local AI)",
+      "state": "missing",
+      "status_text": "Missing",
+      "version": "",
+      "note": "",
+      "optional": true,
+      "fix_id": "install_ollama",
+      "plain": "Optional. A free way to run AI on this computer."
+    },
+    {
+      "id": "lmstudio",
+      "name": "LM Studio (local AI app)",
+      "state": "missing",
+      "status_text": "Missing",
+      "version": "",
+      "note": "",
+      "optional": true,
+      "fix_id": "install_lmstudio",
+      "plain": "Optional. Another free way to run AI on this computer."
+    },
+    {
+      "id": "comfyui",
+      "name": "ComfyUI (advanced picture and video maker)",
+      "state": "missing",
+      "status_text": "Missing",
+      "version": "",
+      "note": "",
+      "optional": true,
+      "fix_id": "guide:comfyui",
+      "plain": "Optional. Only for advanced picture and video models."
+    },
+    {
+      "id": "gpu",
+      "name": "Graphics driver and CUDA",
+      "state": "not_needed",
+      "status_text": "Not needed",
+      "version": "",
+      "note": "No graphics card detected; Mewlith uses the CPU.",
+      "optional": true,
+      "fix_id": "",
+      "plain": ""
+    },
+    {
+      "id": "server",
+      "name": "Mewlith server (this computer only)",
+      "state": "not_running",
+      "status_text": "Not running",
+      "version": "",
+      "note": "",
+      "optional": false,
+      "fix_id": "start_server",
+      "plain": "Mewlith is not running right now."
+    },
+    {
+      "id": "disk",
+      "name": "Disk space for AI models",
+      "state": "installed",
+      "status_text": "Installed",
+      "version": "120 GB free",
+      "note": "",
+      "optional": false,
+      "fix_id": "",
+      "plain": "There is room for AI models."
+    },
+    {
+      "id": "internet",
+      "name": "Internet and AI providers",
+      "state": "working",
+      "status_text": "Working",
+      "version": "4 of 4 reachable",
+      "note": "",
+      "optional": false,
+      "fix_id": "",
+      "plain": "Your internet and AI providers answer."
+    }
+  ]
+}
