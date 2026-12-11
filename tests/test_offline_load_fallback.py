@@ -50,8 +50,9 @@ def test_tuned_failure_retries_with_safe_settings(monkeypatch, engine):
 
     monkeypatch.setattr(gguf_runtime, "_start_once", start)
     assert gguf_runtime.ensure_running() == "http://127.0.0.1:1/v1"
-    assert [c[0] for c in calls] == ["big.gguf", "big.gguf"]
-    assert calls[1][1]["gpu_layers"] == 0 and calls[1][1]["kv_type"] == "f16"
+    # an Apple Silicon runner also tries its Metal build first, so the count differs by platform
+    assert {c[0] for c in calls} == {"big.gguf"} and len(calls) >= 2
+    assert calls[-1][1]["gpu_layers"] == 0 and calls[-1][1]["kv_type"] == "f16" and not calls[-1][1]["flash_attn"]
     assert "safe settings" in gguf_runtime.load_state()["note"]
     assert settings.get("gguf_model") == big
 
