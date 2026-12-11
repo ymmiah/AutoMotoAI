@@ -2323,10 +2323,17 @@ PAGES.settings = async () => {
   box.innerHTML = `
     <div class="ai-status" data-state="${stateName}">
       <span class="ai-dot" aria-hidden="true"></span>
-      <div><b>Built-in engine: ${stateLabel}</b><div class="muted small">${esc(forHost(g.why || ""))}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for ${where}: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}, ${esc(runtime.backend || (g.tune.gpu_layers ? "GPU offload after the GPU engine downloads" : "CPU only"))}.</div>` : ""}${runtime.load?.state === "loading" ? `<div class="small">Loading ${esc(runtime.load.model || "model")}… ${esc(String(runtime.load.percent || 0))}% (${esc(runtime.load.attempt || "")})</div><div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(runtime.load.percent || 0))}"><span style="width:${Number(runtime.load.percent) || 0}%"></span></div>` : ""}${runtime.load?.note ? `<div class="small warn-text">${esc(runtime.load.note)}</div>` : ""}</div>
+      <div><b>${esc(runtime.engine_name || "Built-in engine")}: ${stateLabel}</b><div class="muted small">${esc(forHost(g.why || ""))}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for ${where}: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}, ${esc(runtime.backend || (g.tune.gpu_layers ? "GPU offload after the GPU engine downloads" : "CPU only"))}.</div>` : ""}${runtime.load?.state === "loading" ? `<div class="small">Starting ${esc(runtime.engine_name || "the engine")}: ${esc(runtime.load.attempt || "loading the model")} · ${esc(String(runtime.load.percent || 0))}%</div><div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(runtime.load.percent || 0))}"><span style="width:${Number(runtime.load.percent) || 0}%"></span></div>` : ""}${runtime.load?.note ? `<div class="small warn-text">${esc(runtime.load.note)}</div>` : ""}</div>
       <div class="ai-status-act"><button type="button" class="btn sm" id="offlineCheck">Refresh</button></div>
     </div>
     ${runtime.message ? `<p class="small">${esc(runtime.message)}</p>` : ""}
+    <div class="rec-card proc-card"><h4>${icon("cpu")} Processor</h4>
+      <p class="small muted" style="margin:0 0 8px">Automatic picks the fastest engine build for this computer's graphics card (NVIDIA, AMD, Intel, Apple or Qualcomm) and falls back to the CPU if a build will not start.${runtime.plan?.length ? ` Order here: ${esc(runtime.plan.join(" → "))}.` : ""}${runtime.last_good ? ` Worked last time: ${esc(runtime.last_good)}.` : ""}</p>
+      <div class="seg" role="radiogroup" aria-label="Processor">${["auto", "gpu", "cpu"].map((p) => `<label class="seg-opt"><input type="radio" name="offProc" value="${p}" ${(runtime.processor || "auto") === p ? "checked" : ""}><span>${{ auto: "Automatic", gpu: "GPU", cpu: "CPU" }[p]}</span></label>`).join("")}</div>
+      <details class="adv-backend"><summary>Advanced: engine build</summary>
+        <label class="small">Build <select id="offBackend" class="input">${Object.entries(runtime.backends || { auto: "Automatic" }).map(([k, v]) => `<option value="${esc(k)}" ${(runtime.backend_choice || "auto") === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <p class="muted small">SYCL and OpenVINO (Intel) and ROCm (AMD) are optional. A build that is not published for this computer is skipped.</p>
+      </details></div>
     ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
     <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet. Full Kimi K2 is listed only to show why it does not fit a normal PC.</p>
     ${grouped || '<p class="muted small">No models to show.</p>'}
@@ -2346,6 +2353,8 @@ PAGES.settings = async () => {
     try { const r = await api("/api/local/gguf/cleanup-legacy", { confirm: true }); toast(`Freed ${r.freed_gb} GB`); drawOffline(); }
     catch (err) { toast(err.message, "bad"); }
   });
+  $$('input[name="offProc"]', box).forEach((r) => r.onchange = async () => { if (await saveSetting({ offline_processor: r.value })) { toast("Processor saved. It applies the next time the model loads."); drawOffline(); } });
+  const ob = $("#offBackend"); if (ob) ob.onchange = async () => { if (await saveSetting({ offline_backend: ob.value })) { toast("Engine build saved. It applies the next time the model loads."); drawOffline(); } };
   $("#offlineCheck").onclick = async () => { try { await api("/api/local?fresh=1"); } catch { /* drawOffline shows the error */ } drawOffline(); };
   const setGguF = async (id) => {
     try {

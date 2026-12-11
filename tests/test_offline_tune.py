@@ -28,7 +28,7 @@ def test_threads_follow_physical_cores_and_a_16gb_cpu_stays_responsive():
 
 def test_gpu_build_is_chosen_when_one_is_published():
     cuda = tune({"ram_gb": 16, "cpus": 8, "physical_cores": 4,
-                 "gpu": {"name": "RTX", "vram_gb": 8, "kind": "nvidia"}, "isa": "avx2"})
+                 "gpu": {"name": "RTX", "vram_gb": 8, "kind": "nvidia", "driver": "581.57"}, "isa": "avx2"})
     assert cuda["backend"] == "cuda" and cuda["gpu_layers"] == 999
     apple = tune({"ram_gb": 16, "cpus": 8, "physical_cores": 8, "gpu": {"kind": "apple"}, "isa": "neon"})
     assert apple["backend"] == "metal"
@@ -53,7 +53,8 @@ def test_engine_command_keeps_loopback_and_adds_the_tuned_flags(tmp_path):
     assert cpu_cmd[cpu_cmd.index("-c") + 1] == "4096"
     assert "-lm" in cpu_cmd and "-fa" in cpu_cmd
     gpu_cmd = gguf_runtime.build_command(tmp_path / "cuda" / "llama-server", tmp_path / "m.gguf", 27123, 8192, spec=spec)
-    assert gpu_cmd[gpu_cmd.index("-ngl") + 1] == "999"
+    # GPU builds let llama.cpp fit the layers into free graphics memory (-ngl stays unset for --fit)
+    assert gpu_cmd[gpu_cmd.index("-fit") + 1] == "on" and "-ngl" not in gpu_cmd
 
 
 def test_sse_tokens_and_idle_unload(monkeypatch):
