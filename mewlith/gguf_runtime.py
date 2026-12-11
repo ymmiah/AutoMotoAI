@@ -1459,6 +1459,7 @@ def ensure_running(model_id: str | None = None) -> str:
     cpu_label = BACKENDS["cpu"]
     binary = Path(cpu_info.get("binary") or "")
     cpu_tuned = _spec_for(cpu_step, tuned, model, hw, mem)
+    _LOAD["fit"] = cpu_tuned.get("fit_plan")
     attempts: list[tuple[str, Path, dict[str, Any], str]] = [
         (str(wanted), model, cpu_tuned, "tuned settings"),
         (str(wanted), model, safe_spec(cpu_tuned), "safe settings (CPU only, no flash attention, f16 cache, 4k context)"),
