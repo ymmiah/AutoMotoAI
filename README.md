@@ -52,6 +52,7 @@ on this computer — no extra installs.
 - [Director: make a video](#director-make-a-video)
 - [Screenshots](#screenshots)
 - [Install](#install)
+- [Health check](#health-check)
 - [Quick start](#quick-start)
 - [Offline AI](#offline-ai)
 - [Platforms and roadmap](#platforms-and-roadmap)
@@ -278,6 +279,46 @@ Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md)
 
 </details>
 
+## Health check
+
+Something not working, or want to know your setup is safe? Run **Mewlith Doctor**. It shows what Mewlith needs (installed, missing or not running), checks the app, local AI, FFmpeg, Director engines, settings, your system and security, and offers a big **Fix it** button for each problem. It asks **Fix / Not now** first, backs up before it changes anything, can undo, and never touches your API keys. Opening it only looks: nothing changes until you press Fix. It works on a Mewlith you already installed, no update needed.
+
+**Easiest:** download the *Mewlith Doctor* launcher, double-click it, and a simple page opens in your browser ([step by step, with pictures](docs/DOCTOR.md)). Get it with one line:
+
+Windows (PowerShell):
+
+```powershell
+iwr "https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/Mewlith%20Doctor.cmd" -OutFile ([Environment]::GetFolderPath('Desktop') + "\Mewlith Doctor.cmd")
+```
+
+macOS:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/Mewlith%20Doctor.command" -o ~/Desktop/"Mewlith Doctor.command" && chmod +x ~/Desktop/"Mewlith Doctor.command"
+```
+
+Linux:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/Mewlith%20Doctor.sh" -o ~/Desktop/"Mewlith Doctor.sh" && chmod +x ~/Desktop/"Mewlith Doctor.sh"
+```
+
+Prefer a text table in the terminal (read-only)?
+
+**Windows** (PowerShell):
+
+```powershell
+iwr https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/mewlith-doctor.ps1 -OutFile "$env:TEMP\mewlith-doctor.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\mewlith-doctor.ps1" -Json "$HOME\mewlith-doctor-report.json"
+```
+
+**macOS / Linux:**
+
+```bash
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/mewlith-doctor.sh -o "$f" && sh "$f" --json ~/mewlith-doctor-report.json
+```
+
+The text report is saved to the path you give (`mewlith-doctor-report.json` in your home folder above) and is safe to share. What it checks, how to read it and its limits: [Mewlith Doctor](docs/DOCTOR.md).
+
 ## Quick start
 
 1. Install from the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
@@ -339,6 +380,7 @@ Each one is a new entry in the engine registry, checked by the licence gate, and
 | **[Start here](docs/START.md)** | Short steps for a Windows PC, phone, Mac, Linux or VS Code |
 | **[GUI guide](docs/GUI-GUIDE.md)** | The app, page by page, with screenshots |
 | **[Install](docs/INSTALL.md)** | Every OS, Docker, updates, uninstall, troubleshooting |
+| **[Mewlith Doctor](docs/DOCTOR.md)** | Read-only health, system and security check you can run today |
 | **[Offline AI](docs/OFFLINE.md)** | Built-in models, sizes, import, and what "won't fit" means |
 | **[What you can ask for](docs/CAPABILITIES.md)** | Tasks and tools the assistant can take on |
 | **[Director](mewlith/skills_bundled/mewlith-director/SKILL.md)** · **[Models and licences](mewlith/skills_bundled/mewlith-director/sections/models.md)** | Make a video: voices, captions, stills, clips, sync and motion checks, and the engine licence gate |
