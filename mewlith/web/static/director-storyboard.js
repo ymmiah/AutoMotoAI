@@ -368,13 +368,16 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   const TABS = [["media", "folder", "Media"], ["titles", "edit", "Text"], ["trans", "link", "Transitions"], ["looks", "sun", "Filters"],
     ["make", "sparkle", "Make"], ["voices", "mic", "Voices"], ["text", "list", "Script"]];
   const LAYOUT_KEY = "mewlith_editor_layout";
-  const LAYOUT = { lw: [300, 240, 440], rw: [320, 270, 480], th: [0, 170, 0] };
+  // [default, min, max] in px. The inspector now runs the full height (beside the timeline), so it gets more room.
+  const LAYOUT = { lw: [300, 220, 440], rw: [340, 280, 520], th: [0, 150, 0] };
+  /** The default width for a side panel: smaller panels on 1280-1400 px screens leave the preview room. */
+  const defaultW = (k) => { const w = window.innerWidth || 1440; return w < 1400 ? { lw: 280, rw: 320 }[k] : LAYOUT[k][0]; };
   function loadLayout() { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}") || {}; } catch { return {}; } }
   function applyLayout() {
     const L = loadLayout(); const H = root.clientHeight || window.innerHeight;
     const clampTo = (k, v) => { const [, lo, hi0] = LAYOUT[k]; const hi = k === "th" ? Math.max(lo, Math.round(H * 0.6)) : hi0; return Math.max(lo, Math.min(hi, v)); };
-    root.style.setProperty("--ed-lw", `${clampTo("lw", L.lw || LAYOUT.lw[0])}px`);
-    root.style.setProperty("--ed-rw", `${clampTo("rw", L.rw || LAYOUT.rw[0])}px`);
+    root.style.setProperty("--ed-lw", `${clampTo("lw", L.lw || defaultW("lw"))}px`);
+    root.style.setProperty("--ed-rw", `${clampTo("rw", L.rw || defaultW("rw"))}px`);
     if (L.th) root.style.setProperty("--ed-th", `${clampTo("th", L.th)}px`); else root.style.removeProperty("--ed-th");
   }
   function splitter(id, key, label, horiz) {
@@ -463,7 +466,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
           h("div", { class: "ed-tlabels", "aria-hidden": "true" }, h("div", { class: "ed-tlab ruler" }),
             ...[["play", "Video", "video"], ["edit", "Text", "text"], ["mic", "Voice", "voice"], ["volume", "Music", "music"], ["list", "Captions", "captions"]].map(([i, t, k]) => h("div", { class: `ed-tlab ${k}`, title: t }, ico(i), h("span", { text: t })))),
           h("div", { class: "ed-tlscroll", id: "edScroll" }, h("div", { class: "ed-tlin", id: "edTracks" })))),
-      h("nav", { class: "ed-mobilebar", "aria-label": "Tools" }, ...TABS.filter(([k]) => ["media", "titles", "looks", "make", "voices"].includes(k)).map(([k, i, t]) =>
+      h("nav", { class: "ed-mobilebar", "aria-label": "Tools" }, ...TABS.filter(([k]) => ["media", "titles", "trans", "looks", "make", "voices"].includes(k)).map(([k, i, t]) =>
         h("button", { type: "button", class: "ed-mtab", dataset: { tab: k }, onclick: () => { S.panel = k; drawLeft(); sheet("left"); } }, ico(i), h("span", { text: t }))),
         h("button", { type: "button", class: "ed-mtab", onclick: () => openDrawer() }, ico("settings"), h("span", { text: "Settings" }))),
       h("div", { class: "ed-scrim", id: "edScrim", hidden: true, onclick: () => { closeDrawer(); closeExport(); sheet(""); } }),
@@ -869,7 +872,9 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   }
   function fit(quiet) {
     const sc = q("#edScroll"); const w = (sc?.clientWidth || 900) - 40;
-    S.zoom = Math.max(8, Math.min(400, w / Math.max(4, model.total(S.sl) || 4)));
+    // On a phone, the first view keeps clips wide enough to read and grab (scroll for the rest); Fit shows it all.
+    const floor = quiet && root.classList.contains("ed-narrow") ? 28 : 8;
+    S.zoom = Math.max(floor, Math.min(400, w / Math.max(4, model.total(S.sl) || 4)));
     if (!quiet) { S.zoomSet = true; drawTimeline(); }
   }
   function keepHead() { const sc = q("#edScroll"); if (!sc) return; const x = S.t * S.zoom; if (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - 30) sc.scrollLeft = Math.max(0, x - sc.clientWidth / 3); }
@@ -1141,7 +1146,42 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       if (!S.playing || Math.abs(v.currentTime - want) > 0.35) { try { v.currentTime = want; } catch { /* not loaded yet */ } }
       if (S.playing && v.paused) v.play().catch(() => {});
     }
-    caption(e); overlaysAt(S.t);
+    joinAt(e, off); caption(e); overlaysAt(S.t);
+  }
+  /** Preview the join into the next shot (dissolve, fades, wipes, slides) like the export's xfade does. */
+  function joinAt(e, off) {
+    const scr = q("#edScreen"); if (!scr) return;
+    const d = e ? model.trS(e.shot) : 0;
+    const L = e ? model.layout(S.sl) : [];
+    const nx = e ? L[L.findIndex((x) => x.id === e.id) + 1] : null;
+    let layer = scr.querySelector(".ed-txl"), fade = scr.querySelector(".ed-txfade");
+    if (!e || !d || !nx || off < e.dur - d) { layer?.remove(); fade?.remove(); return; }
+    const p = Math.max(0, Math.min(1, (off - (e.dur - d)) / d));
+    const a = assetsOf(nx.id).assets || {}; const nfx = fxOf(nx.id);
+    if (!layer || layer.dataset.id !== nx.id) {
+      layer?.remove();
+      layer = a.clip ? h("video", { src: media(a.clip), poster: a.still ? media(a.still) : undefined, muted: true, playsinline: true, preload: "auto" })
+        : a.still ? h("img", { src: media(a.still), alt: "" }) : h("div", { class: "ed-empty" });
+      layer.classList.add("ed-txl", `fit-${nfx.fit}`); layer.dataset.id = nx.id; layer.setAttribute("aria-hidden", "true");
+      scr.append(layer);
+    }
+    if (!fade) { fade = h("div", { class: "ed-txfade", "aria-hidden": "true" }); scr.append(fade); }
+    if (layer.tagName === "VIDEO") {
+      const want = inOf(nx) + (off - (e.dur - d)) * nfx.speed;
+      if (!S.playing || Math.abs(layer.currentTime - want) > 0.35) { try { layer.currentTime = want; } catch { /* not loaded yet */ } }
+      if (S.playing && layer.paused) layer.play().catch(() => {});
+    }
+    const kind = e.shot.transition_out?.type || "dissolve";
+    let op = 1, clip = "none", tf = "none", fo = 0, fc = "#000";
+    if (kind === "fade_black" || kind === "fade_white") { fc = kind === "fade_white" ? "#fff" : "#000"; op = p < 0.5 ? 0 : 1; fo = 1 - Math.abs(p * 2 - 1); }
+    else if (kind === "wipe_left") clip = `inset(0 0 0 ${((1 - p) * 100).toFixed(2)}%)`;
+    else if (kind === "wipe_right") clip = `inset(0 ${((1 - p) * 100).toFixed(2)}% 0 0)`;
+    else if (kind === "slide_left") tf = `translateX(${((1 - p) * 100).toFixed(2)}%)`;
+    else if (kind === "slide_right") tf = `translateX(${(-(1 - p) * 100).toFixed(2)}%)`;
+    else op = p; // dissolve, and any other join the export knows, previews as a cross-fade
+    layer.style.opacity = String(op); layer.style.clipPath = clip; layer.style.transform = tf;
+    layer.style.filter = cssFilter(nfx) || "none";
+    fade.style.background = fc; fade.style.opacity = String(fo);
   }
   /** Text items showing at time t, placed like the export (position grid, size as a share of the height). */
   function overlaysAt(t) {

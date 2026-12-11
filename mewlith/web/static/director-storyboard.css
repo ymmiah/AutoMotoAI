@@ -76,10 +76,10 @@ button.sb-chip { cursor: pointer; }
 /* ---------- editor: a focused full-window workspace. The app's rail, sidebar, top bar and side panel fold
    away while a video is open (the editor's own top bar has the way back). */
 .app:has(#sbRoot.ed-editing) :is(.rail, .sidebar, .info, .main > .topbar) { display: none !important; }
-#sbRoot.ed-editing { --ed-lw: 280px; --ed-rw: 320px; --ed-th: 35%; flex: 1; min-height: 0; height: 100%; background: var(--bg); overflow: hidden;
+#sbRoot.ed-editing { --ed-lw: 280px; --ed-rw: 340px; --ed-th: 32%; flex: 1; min-height: 0; height: 100%; background: var(--bg); overflow: hidden;
   display: grid; grid-template-columns: var(--ed-lw) 5px minmax(320px, 1fr) 5px var(--ed-rw);
   grid-template-rows: auto auto auto minmax(0, 1fr) 5px minmax(150px, var(--ed-th));
-  grid-template-areas: "top top top top top" "job job job job job" "msg msg msg msg msg" "left sl stage sr right" "st st st st st" "tl tl tl tl tl"; }
+  grid-template-areas: "top top top top top" "job job job job job" "msg msg msg msg msg" "left sl stage sr right" "st st st sr right" "tl tl tl sr right"; }
 #sbRoot.ed-editing > .ed-top { grid-area: top; }
 #sbRoot.ed-editing > .ed-job { grid-area: job; }
 #sbRoot.ed-editing > .sb-msgs { grid-area: msg; }
@@ -335,8 +335,8 @@ button.sb-chip { cursor: pointer; }
 .ed-narrow .ed-right { display: contents; }
 .ed-narrow .ed-tabs { display: none; }
 .ed-narrow .ed-sheetx { display: inline-grid; }
-.ed-narrow .ed-mobilebar { display: flex; flex: none; z-index: 4; justify-content: space-around; gap: 2px; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
-.ed-mtab { display: grid; justify-items: center; gap: 2px; border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 11px; padding: 4px 6px; border-radius: 8px; cursor: pointer; min-width: 0; }
+.ed-narrow .ed-mobilebar { display: flex; flex: none; z-index: 4; justify-content: space-between; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); }
+.ed-mtab { flex: 1 0 auto; min-width: 46px; display: grid; justify-items: center; gap: 2px; border: 0; background: transparent; color: var(--dim); font: inherit; font-size: 10.5px; padding: 4px 3px; border-radius: 8px; cursor: pointer; min-width: 0; }
 .ed-mtab > span:not(.sb-ico) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ed-mtab[aria-selected="true"] { color: var(--accent); }
 .ed-mtab .sb-ico, .ed-mtab .sb-ico svg { width: 20px; height: 20px; }
@@ -524,3 +524,9 @@ button.sb-chip { cursor: pointer; }
 .ed-ot.pos-bc { grid-area: 3 / 1 / 4 / 4; justify-self: center; align-self: end; text-align: center; }
 .ed-ot.pos-br { grid-area: 3 / 1 / 4 / 4; justify-self: end; align-self: end; text-align: right; }
 .ed-emptyt { max-width: 90%; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
+
+/* Transition preview: the next shot over this one while they join (see joinAt in director-storyboard.js) */
+.ed-screen > .ed-txl { grid-area: 1 / 1; width: 100%; height: 100%; object-fit: contain; display: block; position: relative; z-index: 1; pointer-events: none; }
+.ed-screen > .ed-txl.fit-fill { object-fit: cover; }
+.ed-screen > .ed-txfade { grid-area: 1 / 1; align-self: stretch; justify-self: stretch; position: relative; z-index: 1; opacity: 0; pointer-events: none; }
+.ed-narrow .ed-mobilebar::-webkit-scrollbar { display: none; }
