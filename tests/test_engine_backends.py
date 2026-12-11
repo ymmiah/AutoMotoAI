@@ -198,12 +198,13 @@ def test_selection_matrix_covers_every_vendor():
     assert rows["Any PC, no GPU"] == "cpu"
 
 
-def test_draft_model_only_on_gpu_by_default(monkeypatch, tmp_path):
+def test_draft_model_is_opt_in(monkeypatch, tmp_path):
     from mewlith import gguf_runtime as gr
     m = tmp_path / "m.gguf"; m.write_bytes(b"x")
     tuned = {"draft_model": "/m/d.gguf"}
     monkeypatch.delenv("MEWLITH_LLAMA_DRAFT", raising=False)
     assert gr._spec_for({"backend": "cpu", "gpu": False}, tuned, m, {})["draft_model"] == ""
-    assert gr._spec_for({"backend": "vulkan", "gpu": True}, tuned, m, {})["draft_model"] == "/m/d.gguf"
+    assert gr._spec_for({"backend": "cuda", "gpu": True}, tuned, m, {})["draft_model"] == ""
     monkeypatch.setenv("MEWLITH_LLAMA_DRAFT", "1")
     assert gr._spec_for({"backend": "cpu", "gpu": False}, tuned, m, {})["draft_model"] == "/m/d.gguf"
+    assert gr._spec_for({"backend": "vulkan", "gpu": True}, tuned, m, {})["draft_model"] == "/m/d.gguf"

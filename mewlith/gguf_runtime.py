@@ -1275,9 +1275,10 @@ def _spec_for(step: dict[str, Any], tuned: dict[str, Any], model: Path, hw: dict
         spec["model_gb"] = model.stat().st_size / 1024 ** 3
     except OSError:
         spec["model_gb"] = 0
-    # Measured on an 8-core CPU box: a draft model gave +0-14% on a quiet CPU and could halve the speed when the
-    # CPU was busy, so it is used by default only on GPU builds. MEWLITH_LLAMA_DRAFT=1 turns it on for the CPU.
-    if not step["gpu"] and (os.environ.get("MEWLITH_LLAMA_DRAFT") or "").strip().lower() not in ("1", "on", "true", "yes"):
+    # Speculative decoding is opt-in (MEWLITH_LLAMA_DRAFT=1). Measured with Qwen2.5-3B + the 0.5B draft:
+    # RTX 5060 CUDA 148 -> 93 tok/s, Vulkan 150 -> 57-67 tok/s, and on an 8-core CPU between +14% and -45%
+    # depending on load. One fast model on the GPU beats a model plus a draft for these sizes.
+    if (os.environ.get("MEWLITH_LLAMA_DRAFT") or "").strip().lower() not in ("1", "on", "true", "yes"):
         spec["draft_model"] = ""
     return spec
 
