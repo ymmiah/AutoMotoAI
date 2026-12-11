@@ -2132,11 +2132,13 @@ function askFailoverOnce() {
   if (document.querySelector(".mi-intro")) { setTimeout(askFailoverOnce, 1500); return; }
   if (!state.providers) { setTimeout(askFailoverOnce, 1500); return; }
   if (state.providers.filter((p) => p.configured).length < 2) return; // only matters once there is a next provider to switch to
-  const c = document.createElement("div"); c.id = "foAsk"; c.className = "fo-ask"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "Automatic switching");
+  const c = document.createElement("div"); c.id = "foAsk"; c.className = "fo-ask"; c.setAttribute("role", "region"); c.setAttribute("aria-label", "Automatic switching");
   c.innerHTML = `<p><b>${esc(FREE_Q)}</b></p><p class="set-hint">Only providers and keys you added are used, and a free provider never switches into a paid one unless you allow it. You can change this any time in Settings > AI providers > Free AI.</p>
     <div class="fo-btns"><button class="btn primary" data-fo="1">Yes, switch automatically</button><button class="btn" data-fo="0">No, ask me first</button></div>`;
   c.addEventListener("click", async (e) => { const b = e.target.closest("[data-fo]"); if (!b) return; if (await answerFailover(b.dataset.fo === "1")) { c.remove(); toast(b.dataset.fo === "1" ? "Automatic switching is on" : "Mewlith will ask before switching"); } });
-  document.body.appendChild(c);
+  const hero = document.querySelector(".hero"); // inline on the home screen only: it never covers a workspace
+  if (!hero) return;
+  hero.appendChild(c);
 }
 async function drawFree() {
   const box = $("#freeBody"); if (!box) return;
