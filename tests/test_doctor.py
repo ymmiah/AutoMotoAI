@@ -497,6 +497,7 @@ def _facts(ctx, only=None):
     return facts
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions; Windows uses icacls")
 def test_keyperms_fix_changes_only_the_mode_and_can_be_undone(tmp_path):
     ctx, data = make_ctx(tmp_path)
     env = data / ".env"
@@ -519,6 +520,7 @@ def test_keyperms_fix_changes_only_the_mode_and_can_be_undone(tmp_path):
         doc.undo_entry(ctx, facts, log[-1]["id"])           # no double undo
 
 
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX permissions; Windows uses icacls")
 def test_keyperms_has_nothing_to_do_when_already_private(tmp_path):
     ctx, data = make_ctx(tmp_path)
     (data / ".env").write_text("A=1\n", encoding="utf-8")
