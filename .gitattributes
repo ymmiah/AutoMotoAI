@@ -10,3 +10,7 @@ third_party/ios-toolchain/** text=auto eol=lf
 # Visual-regression baselines are binary PNGs: never normalise line endings,
 # or the PNG signature and IDAT data lose 0x0D bytes and PIL cannot open them.
 tests/visual-baselines/** binary
+# Mewlith Doctor launchers: the Windows .cmd must stay CRLF byte-for-byte (raw GitHub serves the stored bytes), the shell ones LF.
+scripts/doctor/*.cmd -text
+scripts/doctor/*.sh text eol=lf
+scripts/doctor/*.command text eol=lf

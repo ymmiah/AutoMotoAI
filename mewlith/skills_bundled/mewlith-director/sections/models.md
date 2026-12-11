@@ -207,6 +207,7 @@ Adding an engine: (1) re-check its licence at the source; (2) add an entry with 
 | `parler` Indic Parler-TTS (AI4Bharat) | tts | Apache-2.0 | **INCLUDE** | active |
 | `whisper` faster-whisper | asr | MIT | **INCLUDE** | active |
 | `flux` FLUX.1-schnell (GGUF) | image | Apache-2.0 | **INCLUDE** | active |
+| `qwen3-4b` Qwen3 4B Instruct (GGUF, Q4_K_M) | planner | Apache-2.0 | **INCLUDE** | active |
 | `wan` Wan2.2 TI2V-5B (GGUF) | video | Apache-2.0 | **INCLUDE** | active |
 | `chatterbox` Chatterbox | clone | MIT | **INCLUDE** | retired |
 | `openvoice` OpenVoice V2 | clone | MIT | **INCLUDE** | not-wired |

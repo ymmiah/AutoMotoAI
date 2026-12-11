@@ -145,7 +145,7 @@ def routine_runner(prompt: str) -> dict[str, Any]:
 
 # Swagger UI loads scripts from a CDN, so it is off unless you opt in (MEWLITH_API_DOCS=1).
 _DOCS = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
-app = FastAPI(title=f"{brand.name()} {CODENAME}", version=__version__, docs_url="/api/docs" if _DOCS else None,
+app = FastAPI(title=brand.name(), version=__version__, docs_url="/api/docs" if _DOCS else None,
               redoc_url=None, openapi_url="/api/openapi.json" if _DOCS else None)
 app.include_router(hosted.router)  # hosted-mode auth/admin API (only reachable when MEWLITH_MODE=multiuser)
 from mewlith import visual_studio
@@ -310,7 +310,7 @@ app.include_router(director_storyboard.router)  # Director PR 3: storyboard scre
 
 # -- request guard: Host / Origin checks, rate limits, security headers ------------------
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
-EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor",
+EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/v1/chat/completions",
              "/api/visual/studio/preview", "/api/visual/studio/export",
              "/api/visual/studio/repair", "/api/visual/studio/ai-review",
              "/api/visual/studio/animation-preview",
@@ -491,7 +491,7 @@ async def guard(request: Request, call_next):
     # CSRF / cross-site requests: only this server's own pages (or configured origins) may call it.
     if origin is not None and not cors and not _origin_ok(origin, host) and not _bearer_ok(request):
         return JSONResponse({"detail": "cross-origin request refused"}, status_code=403)
-    if request.url.path.startswith("/api/") and _rate_limited(request.client.host if request.client else "?",
+    if request.url.path.startswith(("/api/", "/v1/")) and _rate_limited(request.client.host if request.client else "?",
                                                                request.url.path):
         return JSONResponse({"detail": "too many requests - slow down"}, status_code=429,
                             headers={"Retry-After": "10"})
@@ -804,7 +804,7 @@ app.mount("/static", VersionedStaticFiles(directory=WEB_DIR / "static", version=
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "app": brand.name(), "brand": brand.name(), "codename": CODENAME, "version": __version__, "os": OS_LABEL}
+    return {"ok": True, "app": brand.name(), "brand": brand.name(), "codename": CODENAME, "engine_name": brand.ENGINE_NAME, "version": __version__, "os": OS_LABEL}
 
 
 @app.get("/api/status")
@@ -831,6 +831,213 @@ def doctor_run(body: RecommendIn, request: Request) -> dict[str, Any]:
     from mewlith import doctor
 
     return doctor.run(body.keys or None, only=(body.only or None))
+
+
+class AIModelsIn(BaseModel):
+    provider: str = Field(..., min_length=1, max_length=40)
+    keys: dict[str, str] | None = None  # tab-only BYOK keys, this request only
+
+
+@app.post("/api/ai/catalog")
+def ai_catalog(body: RecommendIn, request: Request) -> dict[str, Any]:
+    """Settings > AI models: every provider, what it can do, whether it is ready, and the pick per job."""
+    _authorise(request, local_only=True)
+    from mewlith import ai_tasks
+
+    return ai_tasks.catalog(body.keys or None)
+
+
+class MediaIn(BaseModel):
+    project: str | None = Field(None, max_length=1000)  # a Make a video project: show its overrides too
+
+
+class FreeKeyIn(BaseModel):
+    provider: str = Field(..., min_length=1, max_length=30)
+    key: str = Field("", max_length=300)
+    session_only: bool = False
+
+
+class FreeSettingsIn(BaseModel):
+    auto_failover: bool | None = None
+    paid_allowed: list[str] | None = Field(None, max_length=30)
+
+
+@app.post("/api/free/catalog")
+def free_catalog(request: Request) -> dict[str, Any]:
+    """Settings > AI providers > Free AI (Mewlith router): the verified catalogue, which keys you added (never the keys), usage and switches."""
+    _authorise(request, local_only=True)
+    from mewlith import free_router
+
+    v = free_router.view()
+    v["auto_failover_asked"] = bool(settings_mod.get("auto_failover_asked"))
+    return v
+
+
+@app.post("/api/free/key")
+def free_key(body: FreeKeyIn, request: Request) -> dict[str, Any]:
+    """Save your own key for a free provider in the OS keychain. The key is never logged or returned."""
+    _authorise(request, local_only=True)
+    from mewlith import free_router
+
+    try:
+        where = free_router.set_key(body.provider, body.key, session_only=body.session_only)
+    except free_router.FreeError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return {"ok": True, "stored": where}
+
+
+@app.post("/api/free/key/remove")
+def free_key_remove(body: FreeKeyIn, request: Request) -> dict[str, Any]:
+    _authorise(request, local_only=True)
+    from mewlith import free_router
+
+    if free_router.entry(body.provider) is None:
+        raise HTTPException(404, "unknown provider")
+    free_router.remove_key(body.provider)
+    return {"ok": True}
+
+
+@app.post("/api/free/test")
+def free_test(body: FreeKeyIn, request: Request) -> dict[str, Any]:
+    """List the provider's models with your key (the pasted one, or the saved one). The key only goes to the provider's own address."""
+    _authorise(request, local_only=True)
+    from mewlith import free_router
+
+    try:
+        return free_router.test(body.provider, body.key or None)
+    except free_router.FreeError as exc:
+        raise HTTPException(422, str(exc)) from None
+
+
+@app.post("/api/free/settings")
+def free_settings(body: FreeSettingsIn, request: Request) -> dict[str, Any]:
+    """The once-asked consent ('Automatically switch to your next AI provider...?') and the paid allow-list."""
+    _authorise(request, local_only=True)
+    patch: dict[str, Any] = {}
+    if body.auto_failover is not None:
+        patch.update(auto_failover=body.auto_failover, auto_failover_asked=True)
+    if body.paid_allowed is not None:
+        patch["paid_allowed"] = body.paid_allowed
+    try:
+        settings_mod.update(patch)
+    except settings_mod.SettingsError as exc:
+        raise HTTPException(422, str(exc)) from None
+    return {"ok": True, "auto_failover": settings_mod.get("auto_failover"), "paid_allowed": settings_mod.get("paid_allowed")}
+
+
+@app.post("/api/free/token")
+def free_token(request: Request) -> dict[str, Any]:
+    """The token other apps on this computer use for the local OpenAI-compatible endpoint."""
+    _authorise(request, local_only=True)
+    from mewlith import free_router
+
+    base = str(request.base_url).rstrip("/")
+    return {"base_url": base + "/v1", "token": free_router.router_token(), "models": ["mewlith-free", "mewlith-free:code"]}
+
+
+def _v1_auth(request: Request) -> None:
+    from mewlith import free_router
+
+    if tenancy.multiuser() or not _is_loopback(request):
+        raise HTTPException(403, "the Mewlith free router only answers apps on this computer")
+    bearer = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+    if not (free_router.check_token(bearer) or _session_ok(request)):
+        raise HTTPException(401, "use Authorization: Bearer <token from Settings > AI providers > Free AI>")
+
+
+class V1ChatIn(BaseModel):
+    model: str = Field("mewlith-free", max_length=60)
+    messages: list[dict[str, Any]] = Field(..., min_length=1, max_length=400)
+    stream: bool = False
+    temperature: float | None = Field(None, ge=0, le=2)
+    max_tokens: int | None = Field(None, ge=1, le=32768)
+
+
+@app.get("/v1/models")
+def v1_models(request: Request) -> dict[str, Any]:
+    _v1_auth(request)
+    from mewlith import ai_tasks
+
+    ids = ["mewlith-free"] + [f"mewlith-free:{t}" for t in ai_tasks.TASKS]
+    return {"object": "list", "data": [{"id": i, "object": "model", "owned_by": "mewlith"} for i in ids]}
+
+
+@app.post("/v1/chat/completions")
+def v1_chat(body: V1ChatIn, request: Request) -> Any:
+    """OpenAI-compatible chat on 127.0.0.1: built-in offline AI, then your free providers, then your others, with failover."""
+    _v1_auth(request)
+    from mewlith import ai_tasks, router
+
+    name, _, job = body.model.partition(":")
+    if name != "mewlith-free" or (job and job not in ai_tasks.TASKS):
+        raise HTTPException(404, "model must be mewlith-free or mewlith-free:<job> (see /v1/models)")
+    msgs = [{"role": str(m.get("role", "user")), "content": m.get("content", "")} for m in body.messages
+            if m.get("role") in ("system", "user", "assistant")]
+    gen = {k: v for k, v in (("temperature", body.temperature), ("max_tokens", body.max_tokens)) if v is not None}
+    try:
+        ans = router.ask(msgs, ai_task=job or "chat", **gen)
+    except router.FailoverPaused as exc:
+        raise HTTPException(409, str(exc)) from None
+    except NoProviderError as exc:
+        raise HTTPException(503, str(exc)) from None
+    except AllProvidersFailed as exc:
+        raise HTTPException(502, "; ".join(exc.hints) or "all AI providers failed") from None
+    cid, now = "chatcmpl-" + secrets.token_hex(8), int(time.time())
+    meta = {"mewlith": {"provider": ans.provider, "switched": [t["switch"] for t in ans.tried if t.get("switch")]}}
+    if body.stream:
+        import json
+
+        from fastapi.responses import StreamingResponse
+
+        chunk = {"id": cid, "object": "chat.completion.chunk", "created": now, "model": ans.model,
+                 "choices": [{"index": 0, "delta": {"role": "assistant", "content": ans.text}, "finish_reason": "stop"}], **meta}
+        return StreamingResponse(iter([f"data: {json.dumps(chunk)}\n\n", "data: [DONE]\n\n"]), media_type="text/event-stream")
+    return {"id": cid, "object": "chat.completion", "created": now, "model": ans.model, **meta,
+            "choices": [{"index": 0, "message": {"role": "assistant", "content": ans.text}, "finish_reason": "stop"}],
+            "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}}
+
+
+class MediaTestIn(BaseModel):
+    stage: str = Field(..., min_length=1, max_length=20)
+    option: str = Field(..., min_length=1, max_length=60)
+    keys: dict[str, str] | None = None  # tab-only BYOK keys (the plan stage), this request only
+
+
+@app.post("/api/media/catalog")
+def media_catalog(body: MediaIn, request: Request) -> dict[str, Any]:
+    """Settings > AI providers > Video & media: every pipeline stage, its options (licence-gated) and what is running."""
+    _authorise(request, local_only=True)
+    from mewlith import director_storyboard as dsb, media_stages
+
+    side = None
+    if body.project:
+        side = dsb._sidecar(dsb._project(body.project))["settings"]
+    return media_stages.catalog(side)
+
+
+@app.post("/api/media/test")
+def media_test(body: MediaTestIn, request: Request) -> dict[str, Any]:
+    """Read-only check that a choice can work on this computer. Never sends a key anywhere but the provider's own URL."""
+    _authorise(request, local_only=True)
+    from mewlith import ai_tasks, media_stages
+
+    try:
+        return media_stages.test(body.stage, body.option, body.keys or None)
+    except (media_stages.MediaError, ai_tasks.TaskError) as exc:
+        raise HTTPException(404, str(exc)) from None
+
+
+@app.post("/api/ai/models")
+def ai_models(body: AIModelsIn, request: Request) -> dict[str, Any]:
+    """The models a provider says it serves (also a health check). The URL comes from the registry or a
+    checked setting, never from this request, so it cannot be pointed somewhere else."""
+    _authorise(request, local_only=True)
+    from mewlith import ai_tasks
+
+    try:
+        return ai_tasks.live_models(body.provider, body.keys or None)
+    except ai_tasks.TaskError as exc:
+        raise HTTPException(404, str(exc)) from None
 
 
 @app.post("/api/recommend")
@@ -2074,7 +2281,7 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}/"  # nosec B104 - display URL only
     launch = f"{url}?launch={new_launch_token(ttl=3600)}"
     write_session_file(url, port)
-    print(f"{brand.name()} v{__version__} \"{CODENAME}\" -> {url}", flush=True)
+    print(f"{brand.name()} {__version__} is ready: {url}", flush=True)
     print(f"Open (one-time link): {launch}", flush=True)
     tools, errors = mcp_mod.connect_all()
     MCP_TOOLS[:] = tools
@@ -2100,7 +2307,7 @@ def run_hosted(host: str, port: int) -> None:
 
     accounts.prune()
     hosts = sorted(_allowed_hosts() - LOCAL_HOSTS)
-    print(f"{brand.name()} v{__version__} \"{CODENAME}\" - HOSTED (multi-user) mode on {host}:{port}", flush=True)
+    print(f"{brand.name()} {__version__} is ready: hosted (multi-user) mode on {host}:{port}", flush=True)
     shown = "/setup"
     if host not in ("0.0.0.0", "::"):  # nosec B104 - choosing a log URL, not binding
         shown_host = "127.0.0.1" if host == "localhost" else host

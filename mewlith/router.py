@@ -202,6 +202,49 @@ class AllProvidersFailed(RuntimeError):
                          + (f"\n(details: {detail})" if detail else ""))
 
 
+class FailoverPaused(AllProvidersFailed):
+    """Automatic switching is off (Settings > AI providers > Free AI): stop and ask before the next provider."""
+
+    def __init__(self, tried: list[dict[str, Any]], frm: str, to: str, reason: str):
+        self.frm, self.to, self.reason = frm, to, reason
+        super().__init__(tried)
+        name = lambda x: REGISTRY[x].label if x in REGISTRY else x  # noqa: E731
+        self.args = (f"{name(frm)} {reason}. Automatic switching is off, so Mewlith stopped here. Press Retry to "
+                     f"continue with {name(to)}, or switch on 'Automatically switch to your next AI provider' in "
+                     f"Settings > AI providers > Free AI.",)
+
+
+def _switch_gate(tried: list[dict[str, Any]], spec: ProviderSpec) -> None:
+    """Before moving on to another provider: ask (stop) when the person said no to automatic switching."""
+    failed = [t for t in tried if not t.get("ok") and t["provider"] != spec.id
+              and "skipped" not in str(t.get("error", ""))]  # a provider skipped unasked is not a switch
+    if not failed:
+        return
+    from mewlith import free_router
+
+    if not free_router.auto_failover():
+        last = failed[-1]
+        raise FailoverPaused(tried, last["provider"], spec.id, free_router.reason_for(last.get("status")))
+
+
+def _switch_note(tried: list[dict[str, Any]], spec: ProviderSpec) -> dict[str, str]:
+    """'Switched to Groq (Gemini limit reached)' after a failover, logged in the Free AI usage panel."""
+    failed = [t for t in tried if not t.get("ok") and t["provider"] != spec.id]
+    if not failed:
+        return {}
+    from mewlith import free_router
+
+    return {"switch": free_router.note_switch(failed[-1]["provider"], spec.id, free_router.reason_for(failed[-1].get("status")))}
+
+
+def _count(spec: ProviderSpec, ok: bool, status: int | None = None) -> None:
+    from mewlith import free_router
+    from mewlith.providers import _FREE_ROUTER_IDS
+
+    if spec.id in _FREE_ROUTER_IDS:
+        free_router.record(spec.id, ok, status)
+
+
 @dataclass
 class Answer:
     text: str
@@ -239,7 +282,7 @@ def _no_provider_message() -> str:
 
 
 def plan_order(*, need_vision: bool, prefer: str | None, task: str,
-               keys: dict[str, str] | None = None) -> list[ProviderSpec]:
+               keys: dict[str, str] | None = None, local_first: bool = False) -> list[ProviderSpec]:
     configured = [p for p in REGISTRY.values() if p.key(keys)]
     from mewlith import local_llm
 
@@ -254,21 +297,77 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if pref != "auto" and pref in REGISTRY and REGISTRY[pref] in configured:
         order.append(REGISTRY[pref])
 
+    if local_first:  # built-in, Ollama, LM Studio / custom, then free cloud, then paid (ai_tasks.LOCAL_FIRST)
+        from mewlith import ai_tasks
+
+        return _free_router_shape(order + [p for p in sorted(configured, key=ai_tasks.picker_key) if p not in order],
+                                  pinned=len(order))
+
     custom = any(_order_index(p.id) < 100 for p in configured)
     rec_pool = sorted(configured, key=lambda p: _rank(p, task))
+    pinned = len(order)
     if rec_pool and rec_pool[0] not in order and not custom:  # a saved provider order wins over the heuristic
         order.append(rec_pool[0])
     order += [p for p in by_priority if p not in order]
+    return _free_router_shape(order, pinned=pinned, saved_order=custom)
+
+
+def _free_router_shape(order: list[ProviderSpec], *, pinned: int, saved_order: bool = False) -> list[ProviderSpec]:
+    """Mewlith free router order and the paid guard.
+
+    When free providers were added under Free AI (Mewlith router): AI on this computer first, then those free
+    providers that still have room in their limits, then your other providers (a provider you picked yourself
+    stays first). A job that starts on a free or local provider never fails over into a paid one unless that
+    provider is marked 'allowed to use paid'."""
+    from mewlith import free_router
+
+    try:
+        if free_router.added() or not saved_order:  # no saved order: the recommended one (local first)
+            head, rest = order[:pinned], order[pinned:]
+            order = head + sorted(rest, key=free_router.tier_of)  # stable: keeps the order within each tier
+        if order and (order[0].free_tier or order[0].local):
+            allowed = free_router.paid_allowed()
+            order = [p for p in order if p.free_tier or p.local or p.id in allowed]
+    except Exception:  # noqa: BLE001 - a broken keychain must never stop chat
+        log.warning("free router ordering skipped", exc_info=True)
     return order
+
+
+def _ai_tasks_local_first(ai_task: str | None) -> bool:
+    from mewlith import ai_tasks
+
+    return ai_tasks.local_first(ai_task)
+
+
+def task_choice(ai_task: str | None, need_vision: bool, prefer: str | None) -> tuple[str | None, str | None]:
+    """The provider to try first and the model to try first for a job (Settings > AI models).
+
+    An explicit ``prefer`` (the chat box's provider menu) wins. Otherwise the job's pick; a request
+    with a picture uses the ``vision`` pick when one is set. A model override only applies to its
+    own provider."""
+    from mewlith import ai_tasks
+
+    job_prov, job_model = ai_tasks.pick("vision" if need_vision and ai_tasks.pick("vision")[0] else ai_task)
+    if prefer and prefer.lower() != "auto":
+        return prefer, (job_model if job_prov == prefer else None)
+    return job_prov, job_model
+
+
+def _with_model(models: list[str], spec: ProviderSpec, first: str | None, pref: str | None) -> list[str]:
+    if first and pref == spec.id and not _prov.is_unavailable(spec.id, first):
+        return [first, *[m for m in models if m != first]]
+    return models
 
 
 def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, prefer: str | None = None,
         task_hint: str | None = None, keys: dict[str, str] | None = None, system: str | None = None,
-        transport: Callable[..., str] = complete, careful: bool = False, **gen: Any) -> Answer:
+        transport: Callable[..., str] = complete, careful: bool = False, ai_task: str | None = "chat",
+        **gen: Any) -> Answer:
     """Send ``messages`` to the best available AI, failing over until one answers.
 
     ``keys`` lets a client pass per-request BYOK keys ({provider_id: key}); they are
-    used for this call only and never logged.
+    used for this call only and never logged. ``ai_task`` names the job (see mewlith/ai_tasks.py)
+    whose provider and model from Settings are tried first.
     """
     if isinstance(messages, str):
         messages = [{"role": "user", "content": messages}]
@@ -283,8 +382,10 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer)
 
-    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys)
+    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
+                       local_first=_ai_tasks_local_first(ai_task))
     if not order:
         if need_vision and any(p.key(keys) for p in REGISTRY.values()):
             raise NoProviderError("This needs a vision-capable AI, but none of your configured providers support images.")
@@ -302,17 +403,19 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
             role = "vision"
         else:
             role = "strong" if task == "code" else "text"
-        models = spec.models(role)
+        models = _with_model(spec.models(role), spec, first_model, prefer)
         if not models:
             tried.append({"provider": spec.id, "model": ", ".join(spec.all_models(role)[:4]), "ok": False,
                           "status": 404, "missing": True, "ms": 0,
                           "error": "every model returned 404 in the last hour - skipped"})
             continue
+        _switch_gate(tried, spec)
         for model in models:
             t0 = time.monotonic()
             try:
                 text = _call(lambda: transport(spec, msgs, model, spec.key(keys), **gen), budget)
             except ProviderError as exc:
+                _count(spec, False, exc.status)
                 missing = _prov.model_missing(exc)
                 if missing:
                     _prov.mark_unavailable(spec.id, model)
@@ -329,8 +432,9 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
                               "error": f"{exc.__class__.__name__}: {str(exc)[:160]}",
                               "ms": int((time.monotonic() - t0) * 1000)})
                 continue
+            _count(spec, True)
             tried.append({"provider": spec.id, "model": model, "ok": True,
-                          "ms": int((time.monotonic() - t0) * 1000)})
+                          "ms": int((time.monotonic() - t0) * 1000), **_switch_note(tried, spec)})
             return Answer(text=text, provider=spec.id, model=model, task=task, tried=tried)
     raise AllProvidersFailed(tried)
 
@@ -360,7 +464,7 @@ def tool_mode() -> str:
 def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, known: set[str],
              need_vision: bool = False, prefer: str | None = None, keys: dict[str, str] | None = None,
              transport: Callable[..., tuple[str, list]] | None = None, task_hint: str | None = None,
-             exclude: set[str] | None = None, **gen: Any):
+             exclude: set[str] | None = None, ai_task: str | None = "agent", **gen: Any):
     """Ask the best available AI for the next agent step.
 
     Uses native tool calling when the provider supports it (``supports_tools``), else the
@@ -378,7 +482,9 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
+                       local_first=_ai_tasks_local_first(ai_task))
     if exclude and any(p.id not in exclude for p in order):
         order = [p for p in order if p.id not in exclude]
     if not order:
@@ -390,12 +496,13 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
     budget = _Budget()
     for spec in order:
         native_first = spec.supports_tools and mode_cfg != "text"
-        models = spec.agent_models(vision=need_vision)
+        models = _with_model(spec.agent_models(vision=need_vision), spec, first_model, prefer)
         if not models:
             tried.append({"provider": spec.id, "model": ", ".join(spec.all_models("agent")[:4]), "ok": False,
                           "status": 404, "missing": True, "ms": 0,
                           "error": "every model returned 404 in the last hour - skipped"})
             continue
+        _switch_gate(tried, spec)
         for model in models:
             if tried and tried[-1]["provider"] == spec.id and tried[-1].get("status") in (401, 403, 429):
                 break  # bad or rate-limited key: don't try this provider's other models
@@ -411,6 +518,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                     text, calls = _call(lambda: transport(spec, messages, model, spec.key(keys), tools=tools,
                                                           native=native, **gen), budget)
                 except ProviderError as exc:
+                    _count(spec, False, exc.status)
                     retry_text = native and exc.status in (400, 404, 422) and False in modes and exc.status != 410
                     # A native 404 may just mean "no tool calling here": retry as text first and
                     # only call the model missing when that fails too (or there is no text retry).
@@ -436,8 +544,9 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                     calls = [c for c in calls if c.get("name")]
                     if not calls and text:  # some models answer natively but in text form
                         text, calls = tc.parse_text_calls(text, known)
+                _count(spec, True)
                 tried.append({"provider": spec.id, "model": model, "ok": True, "mode": "native" if native else "text",
-                              "ms": int((time.monotonic() - t0) * 1000)})
+                              "ms": int((time.monotonic() - t0) * 1000), **_switch_note(tried, spec)})
                 return tc.Turn(text=text, tool_calls=calls, provider=spec.id, model=model,
                                mode="native" if native else "text", tried=tried)
     raise AllProvidersFailed(tried)
