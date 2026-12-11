@@ -270,6 +270,34 @@ function maybeStartIntro() {
   const uncover = () => { if (cover) { cover.style.opacity = "0"; setTimeout(() => cover.remove(), 260); } };
   introModule().then((m) => m.maybePlayIntro({ ...introCtx(), onReady: uncover })).catch(uncover);
 }
+// Engine and model downloads use the same branded card as the desktop update window (mw-progress.js).
+let progressCard = null, progressTimer = 0;
+function engineProgress(p, closeAfterMs = 0) {
+  if (!window.MewlithProgress) return;
+  clearTimeout(progressTimer);
+  if (!progressCard) {
+    const host = document.createElement("div");
+    host.className = "mwp-float";
+    document.body.appendChild(host);
+    progressCard = window.MewlithProgress.mount(host, { compact: true, onAction: (a) => {
+      if (a === "retry" && progressCard.retry) progressCard.retry();
+      else if (a === "cancel") api("/api/local/gguf/cancel", {}).catch(() => {});
+      else { host.remove(); progressCard = null; }
+    } });
+  }
+  progressCard.retry = p.onRetry || null;
+  progressCard.set(p);
+  if (closeAfterMs) progressTimer = setTimeout(() => { progressCard?.el.parentElement?.remove(); progressCard = null; }, closeAfterMs);
+}
+
+// First-launch disclaimer (disclaimer.js): after the intro, until this install agrees to the current text.
+function maybeShowDisclaimer() {
+  let param = "";
+  try { param = new URLSearchParams(location.search).get("disclaimer") || ""; } catch { /* no URL */ }
+  const force = param === "force";
+  if (!force && (param === "off" || navigator.webdriver || HOSTED)) return;
+  import("./disclaimer.js?v=" + encodeURIComponent(VERSION)).then((m) => m.maybeShowDisclaimer({ api, hosted: HOSTED, force })).catch(() => {});
+}
 const openWhatsNew = () => introModule().then((m) => m.openWhatsNew(introCtx())).catch((e) => toast(`What's new could not open: ${e.message}`, "bad"));
 const replayIntro = () => introModule().then((m) => m.replayIntro(introCtx())).catch((e) => toast(`The intro could not play: ${e.message}`, "bad"));
 
@@ -599,6 +627,7 @@ function openUpdates(st = { state: "checking" }) {
     store: ["ok", icon("ok_circle"), `This copy (${esc(cur)}) comes from the Microsoft Store, which installs updates automatically.`],
     downloading: ["", `<span class="spin" aria-hidden="true"></span>`, st.detail ? esc(st.detail) : `Downloading the update… ${st.percent != null ? esc(String(st.percent)) + "%" : ""}`],
     installing: ["", `<span class="spin" aria-hidden="true"></span>`, "Installing. The app will restart when this finishes."],
+    restarting: ["ok", `<span class="spin" aria-hidden="true"></span>`, "Restarting Mewlith…"],
     error: ["bad", icon("warn_circle"), `Couldn't update: ${esc(st.error || "unknown error")}`],
     browser: ["ok", icon("info"), "This page is served by your Mewlith engine. Use the desktop app for a one-click update, or the command below."],
   }[st.state] || ["", icon("info"), esc(st.state)];
@@ -615,8 +644,8 @@ function openUpdates(st = { state: "checking" }) {
     ${cmd.kind === "winget" ? "" : cmdBox("winget (if you installed with winget)", cmd.winget)}</div>`
     : `<div class="upd-cmds"><h4 class="muted" style="margin:12px 0 6px">Or update from a terminal</h4>
     <p class="muted small">${cmd.os === "macos"
-      ? "The Mac app does not update itself. Download the new unsigned .dmg from the GitHub release (Apple Silicon: macOS-arm64, Intel: macOS-x64), drag Mewlith to Applications, then right-click and choose Open the first time (or System Settings → Privacy & Security → Open Anyway). This command only updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it."
-      : "GitHub does not publish a Linux desktop installer, so there is nothing for the app to download and run. This command updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it. A .deb, .rpm or AppImage copy is updated with your package manager or by replacing the file from the release page."}</p>
+      ? "The Mac app updates itself with Update now (a signed .app update from the GitHub release). If that is not possible, download the new unsigned .dmg (Apple Silicon: macOS-arm64, Intel: macOS-x64), drag Mewlith to Applications, then right-click and choose Open the first time (or System Settings → Privacy & Security → Open Anyway). This command only updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it."
+      : "The AppImage updates itself with Update now (a signed update from the GitHub release). A .deb or .rpm copy belongs to your package manager: download the new package from the release and run sudo apt install ./Mewlith-*.deb or sudo dnf install ./Mewlith-*.rpm. This command updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it."}</p>
     ${cmdBox(osName + " (engine, SHA-256 checked)", cmd.bash)}</div>`;
   let actions = `<button type="button" class="btn" data-a="close">Close</button>`;
   if (st.state === "available" && cmd.canSelf) {
@@ -2371,8 +2400,10 @@ PAGES.settings = async () => {
     catch (err) { toast(err.message, "bad"); }
   });
   const beginPull = async (id) => {
+    const label = (g.models || []).find((m) => m.id === id)?.label || id;
     try { await api("/api/local/gguf/pull", { id }); toast("Downloading. The first time also fetches the engine."); }
-    catch (err) { toast(err.message, "bad"); return; }
+    catch (err) { toast(err.message, "bad"); engineProgress({ state: "error", title: "Download did not start", error: err.message, buttons: ["close"] }); return; }
+    engineProgress({ state: "downloading", title: "Downloading " + label, percent: 0 });
     for (let i = 0; i < 1800 && box.isConnected; i++) {
       await sleep(2000);
       if (!box.isConnected) return;
@@ -2381,8 +2412,9 @@ PAGES.settings = async () => {
       const job = next.gguf?.jobs?.[id];
       const progressItem = $$("[data-gguf-pull]", box).find((e) => e.dataset.ggufPull === id);
       if (progressItem) progressItem.textContent = `Downloading ${job?.percent || 0}%`;
-      if (job?.state === "done") { await setGguF(id); return; }
-      if (job?.state === "error") { toast(job.error || "Download failed", "bad"); await drawOffline(); return; }
+      if (job?.state === "downloading") engineProgress({ state: "downloading", title: "Downloading " + label, percent: job.percent || 0, detail: job.stage || "" });
+      if (job?.state === "done") { engineProgress({ state: "latest", title: label + " is ready", line: "Downloaded and checked. Starting it now.", buttons: ["close"] }, 2500); await setGguF(id); return; }
+      if (job?.state === "error") { toast(job.error || "Download failed", "bad"); engineProgress({ state: "error", title: "Download did not finish", error: job.error || "Download failed", onRetry: () => beginPull(id) }); await drawOffline(); return; }
     }
   };
   $$("[data-gguf-pull]", box).forEach((b) => b.onclick = () => { b.disabled = true; beginPull(b.dataset.ggufPull); });
@@ -2719,6 +2751,7 @@ async function boot() {
   } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
   configureOrb({ settings: () => state.settings, hosted: HOSTED });
   maybeStartIntro();
+  maybeShowDisclaimer();
   setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);
   if (localStorage.getItem("mewlith_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");

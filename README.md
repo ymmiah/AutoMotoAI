@@ -242,7 +242,9 @@ Mewlith-… (older releases used the pre-rename AutoMoto-AI names).
 | **Advanced — msi** | [`Mewlith-5.6.1-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-5.6.1-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
 | **VS Code** | [`Mewlith-5.6.1-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-5.6.1-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
 | **Python 3.11+** (any OS) | [`mewlith-5.6.1-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/mewlith-5.6.1-py3-none-any.whl) | Command-line engine and web UI |
-| **Mac, Linux, phone or tablet** | [Start here: pick your device](docs/START.md) | Phones sign in from the browser; no store app yet |
+| **Mac** (Apple Silicon / Intel) | `Mewlith-<version>-macOS-arm64.dmg` / `-macOS-x64.dmg` on the [latest release](https://github.com/ymmiah/AutoMotoAI/releases/latest) (from the next tagged release) | Unsigned: right-click → Open the first time. Updates itself |
+| **Linux** (x64 / Arm64) | `.AppImage`, `.deb` or `.rpm` on the [latest release](https://github.com/ymmiah/AutoMotoAI/releases/latest) (from the next tagged release) | AppImage: any distro, updates itself. `.deb`: Ubuntu/Debian. `.rpm`: Fedora/openSUSE. [Steps](docs/START.md#c3-linux-desktop-app) |
+| **Phone or tablet** | [Start here: pick your device](docs/START.md) | Android and iOS apps: **under development**. Phones sign in from the browser for now |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:
 **[Install guide](docs/INSTALL.md)** · **[GUI guide](docs/GUI-GUIDE.md)**.
@@ -317,9 +319,9 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 | **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.6.1** (`.exe` / `.msi`); 5.6.2 is in beta. |
 | **VS Code** | Extension on the [v5.6.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
-| **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
-| **macOS** (Apple Silicon and Intel) | Unsigned `.dmg` installers are built in CI and attached to each GitHub release, starting with the next tagged release. First launch: right-click → Open (no Apple signing). The in-app updater stays Windows-only. See [Start here](docs/START.md#c1-mac-desktop-app-unsigned). |
-| **Linux desktop app** | The same codebase can be built; those installers are not released or tested in CI yet. Use the Python engine and [Start here](docs/START.md) for now. |
+| **Android / iOS** | **Under development.** The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
+| **macOS** (Apple Silicon and Intel) | Unsigned `.dmg` installers are built in CI and attached to each GitHub release, starting with the next tagged release. First launch: right-click → Open (no Apple signing). The app updates itself from a signed update in the release (Tauri updater signature; no Apple notarisation). See [Start here](docs/START.md#c1-mac-desktop-app-unsigned). |
+| **Linux desktop app** (x64 and Arm64) | AppImage, `.deb` and `.rpm` are built and launch-tested in CI (Ubuntu 22.04) and attached to each GitHub release, starting with the next tagged release. The AppImage updates itself; `.deb`/`.rpm` copies update by installing the newer package. See [Start here](docs/START.md#c3-linux-desktop-app). |
 
 **What's next for Director** (planned, one release at a time; none of these ship yet):
 

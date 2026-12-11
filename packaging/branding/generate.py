@@ -247,7 +247,9 @@ def license_texts() -> tuple[str, str]:
             "Using it in a closed-source or commercial product or service without the AGPL obligations needs a "
             f"commercial licence: {brand.COMMERCIAL_URL}\n\n"
             "Versions up to and including 5.6.0-beta.3 were released under the MIT licence and stay MIT for those copies.")
-    txt = f"{head}\n\n{privacy}\n\n{lic}\n"
+    from mewlith import disclaimer  # the same text as the app's first-launch dialog (one file)
+
+    txt = f"{disclaimer.plain_text()}\n\n{head}\n\n{privacy}\n\n{lic}\n"
     if not txt.isascii():
         raise SystemExit("LICENSE-installer.txt must be plain ASCII (Tauri turns it into the MSI's RTF)")
     return txt.replace("\n", "\r\n"), privacy

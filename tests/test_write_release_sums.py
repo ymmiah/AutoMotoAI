@@ -58,13 +58,20 @@ def test_missing_kinds_detects_python_and_vsix():
         "Mewlith-5.6.2-beta.1-Windows-x64.msi",
         "SHA256SUMS.txt",
     ]
-    assert ws.missing_kinds(only_windows) == ["macos_arm64", "macos_x64", "vsix", "wheel", "sdist"]
+    assert ws.missing_kinds(only_windows) == ["macos_arm64", "macos_x64", "linux_appimage_x64", "linux_deb_x64", "linux_rpm_x64",
+                                              "linux_appimage_arm64", "linux_deb_arm64", "linux_rpm_arm64", "vsix", "wheel", "sdist"]
     complete = only_windows + [
         "Mewlith-5.6.2-beta.1-macOS-arm64.dmg",
         "Mewlith-5.6.2-beta.1-macOS-x64.dmg",
         "Mewlith-5.6.2-beta.1-VSCode.vsix",
         "mewlith-5.6.2b1-py3-none-any.whl",
         "mewlith-5.6.2b1.tar.gz",
+        "Mewlith-5.6.2-beta.1-Linux-x86_64.AppImage",
+        "Mewlith-5.6.2-beta.1-Linux-aarch64.AppImage",
+        "Mewlith-5.6.2-beta.1-Linux-amd64.deb",
+        "Mewlith-5.6.2-beta.1-Linux-arm64.deb",
+        "Mewlith-5.6.2-beta.1-Linux-x86_64.rpm",
+        "Mewlith-5.6.2-beta.1-Linux-aarch64.rpm",
     ]
     assert ws.missing_kinds(complete) == []
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Copy the Tauri .dmg to one folder with a clear, URL-friendly release name:
+# Copy the Tauri .dmg (and the .app.tar.gz updater payload) to one folder with a clear, URL-friendly release name:
 #   Mewlith-<version>-macOS-arm64.dmg
 #   Mewlith-<version>-macOS-x64.dmg
 # The names come from scripts/ci/release_notes.py. Usage:
@@ -53,6 +53,17 @@ fi
 
 mkdir -p "$out"
 cp -f "${dmgs[0]}" "$out/$dest_name"
+# The signed-updater payload: Mewlith.app at the root of a .tar.gz (scripts/ci/updater-sign.sh signs it).
+app_dir="$(dirname "$bundle")/macos"
+upd_key="macos_update_arm64"
+[[ "$asset" == "macOS-x64" ]] && upd_key="macos_update_x64"
+upd_name="$(python3 -c "import json,sys; print(json.loads(sys.argv[1])[sys.argv[2]])" "$names_json" "$upd_key")"
+if [[ -d "$app_dir/Mewlith.app" ]]; then
+  tar -C "$app_dir" -czf "$out/$upd_name" Mewlith.app
+else
+  echo "no Mewlith.app in $app_dir" >&2
+  exit 1
+fi
 
 sums="$out/SHA256SUMS.txt"
 : > "$sums"

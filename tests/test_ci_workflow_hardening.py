@@ -269,10 +269,14 @@ def test_desktop_workflow_builds_unsigned_macos_dmgs():
     assert "--bundles dmg" in text
     for secret in ("APPLE_CERTIFICATE", "APPLE_ID", "APPLE_API_KEY", "APPLE_TEAM_ID"):
         assert secret not in text, secret
-    # The updater signing key stays on the Windows job only.
-    macos = text.split("  macos:", 1)[1].split("  store-upload:", 1)[0]
-    assert "TAURI_SIGNING_PRIVATE_KEY" not in macos
-    assert "latest.json" not in macos or "never writes latest.json" in macos or "no darwin" in macos.lower()
+    # The updater signing key is only in the steps that sign updater payloads.
+    jobs = {"macos": text.split("\n  macos:", 1)[1].split("\n  linux:", 1)[0],
+            "linux": text.split("\n  linux:", 1)[1].split("\n  updater-manifest:", 1)[0]}
+    for job, body in jobs.items():
+        with_key = [st for st in body.split("\n      - ") if "TAURI_SIGNING_PRIVATE_KEY" in st]
+        assert with_key and all(st.startswith("name: Sign updater payload") for st in with_key), job
+    assert "never writes latest.json" in jobs["macos"]
+    assert "updater_manifest.py" in text and "needs: [windows, macos, linux]" in text
     assert 'signingIdentity": "-"' in text or "signingIdentity: '-'" in text or 'signingIdentity": "-"' in macos
 
 

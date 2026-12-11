@@ -37,6 +37,9 @@ DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": 
                             "offline": False, "local_model": None, "gguf_model": None, "auto_memory": True,
                             "intro_on_updates": True, "intro_sound": True, "intro_seen_version": None,
                             "orb_enabled": True}
+# The first-launch disclaimer the user agreed to: {"version": N, "app_version": "...", "at": "..."}. Only
+# record_disclaimer() sets it (POST /api/disclaimer/accept); see mewlith/disclaimer.py.
+DEFAULTS.update({"disclaimer_accepted": None})
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
 # Same shape the app accepts as a version: 5.6.1, 5.6.0-beta.3, 5.6.2b1, 5.6.1+2.
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:-beta\.\d+|b\d+)?(?:\+[0-9A-Za-z.]{1,16})?")
@@ -112,6 +115,8 @@ def validate(patch: dict[str, Any]) -> dict[str, Any]:
             raise SettingsError("API keys are never stored on the server - use the Keys panel (tab only)")
         if k not in DEFAULTS:
             raise SettingsError(f"unknown setting '{k}'")
+        if k == "disclaimer_accepted":
+            continue  # only record_disclaimer() sets it (POST /api/disclaimer/accept); a PUT cannot fake it
         if k == "theme" and v not in ("midnight", "cloud", "violet", "system"):
             raise SettingsError("theme must be midnight, cloud, violet or system")
         if k == "layout" and v not in ("centred", "workbench"):
@@ -180,6 +185,18 @@ def update(patch: dict[str, Any]) -> dict[str, Any]:
     with _LOCK:
         cur = load()
         cur.update(clean)
+        p = path()
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+        tmp.replace(p)
+    return cur
+
+
+def record_disclaimer(record: dict[str, Any]) -> dict[str, Any]:
+    """Store the accepted disclaimer version (validated by mewlith.disclaimer.record)."""
+    with _LOCK:
+        cur = load()
+        cur["disclaimer_accepted"] = dict(record)
         p = path()
         tmp = p.with_suffix(".tmp")
         tmp.write_text(json.dumps(cur, indent=2), encoding="utf-8")

@@ -24,7 +24,8 @@ import release_notes as rn  # noqa: E402
 # Kinds that must be on the release before the complete sums file is written.
 # Updater .sig files are included when present, but are not required to start writing
 # (a signing secret may be missing). SHA256SUMS.txt is never included in itself.
-REQUIRED_KINDS = ("setup", "msi", "macos_arm64", "macos_x64", "vsix", "wheel", "sdist", "manifest")
+REQUIRED_KINDS = ("setup", "msi", "macos_arm64", "macos_x64", "linux_appimage_x64", "linux_deb_x64", "linux_rpm_x64",
+                  "linux_appimage_arm64", "linux_deb_arm64", "linux_rpm_arm64", "vsix", "wheel", "sdist", "manifest")
 CHUNK = 1024 * 1024
 
 
