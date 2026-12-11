@@ -103,6 +103,10 @@ def test_router_follows_the_job_pick_and_fails_over_on_429():
 def test_video_plan_tries_ai_on_this_computer_first_then_free_cloud(monkeypatch):
     order = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general",
                                              keys={**KEYS, "openai": "test-oa"}, local_first=True)]
+    assert "openai" not in order  # a free / local job never falls over into a paid provider by itself
+    settings.update({"paid_allowed": ["openai"]})
+    order = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general",
+                                             keys={**KEYS, "openai": "test-oa"}, local_first=True)]
     assert order.index("gemini") < order.index("openai") and order.index("groq") < order.index("openai")
     settings.update({"custom_llm": {"url": "http://127.0.0.1:3001/v1", "model": "m"}})
     order = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general", keys=KEYS, local_first=True)]

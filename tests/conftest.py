@@ -60,3 +60,15 @@ def fast_retries(monkeypatch):
     monkeypatch.delenv("MEWLITH_RETRY_BUDGET_S", raising=False)
     yield sleeps
     providers.clear_unavailable()
+
+
+@pytest.fixture(autouse=True)
+def no_real_ai_keychain(monkeypatch):
+    """Free AI keys: never read the real OS keychain from tests (a test can install a fake one)."""
+    from mewlith import free_router
+
+    monkeypatch.setattr(free_router, "_backend", lambda: None)
+    monkeypatch.setattr(free_router, "_session_keys", {})
+    monkeypatch.setattr(free_router, "_cache", {})
+    monkeypatch.setattr(free_router, "_minute", {})
+    free_router._EVENTS.clear()

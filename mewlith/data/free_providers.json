@@ -1,0 +1,256 @@
+{
+ "schema": 1,
+ "checked": "2026-12-11",
+ "note": "Free tiers change often. Every number here was read on the provider's own page on the checked date (see 'source'). An empty limit means it was not stated clearly there: it is marked unverified, never guessed. Bring your own key: each person signs up with their own free account. Mewlith never ships, shares, pools or rotates keys, and uses one key per provider.",
+ "providers": [
+  {
+   "id": "groq",
+   "name": "Groq",
+   "base_url": "https://api.groq.com/openai/v1",
+   "openai_compatible": true,
+   "tier": "free",
+   "signup_url": "https://console.groq.com/keys",
+   "tos_url": "https://console.groq.com/docs/legal/services-agreement",
+   "source": "https://console.groq.com/docs/rate-limits",
+   "commercial": "unverified",
+   "commercial_note": "Read Groq's services agreement for your use.",
+   "limits": {
+    "rpm": 30,
+    "rpd": 1000,
+    "tpm": 8000,
+    "tpd": 200000,
+    "verified": true,
+    "note": "Free plan, per model, for openai/gpt-oss-120b, openai/gpt-oss-20b and qwen/qwen3.8-27b (other models differ)."
+   },
+   "models": [
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "qwen/qwen3.8-27b"
+   ]
+  },
+  {
+   "id": "gemini",
+   "name": "Google AI Studio (Gemini API)",
+   "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+   "openai_compatible": true,
+   "tier": "free",
+   "signup_url": "https://aistudio.google.com/apikey",
+   "tos_url": "https://ai.google.dev/gemini-api/terms",
+   "source": "https://ai.google.dev/gemini-api/docs/rate-limits",
+   "commercial": "restricted",
+   "commercial_note": "The terms say only Paid Services may be used when making apps available to users in the EEA, Switzerland or the UK. Outside those regions, content sent on the unpaid quota may be used to improve Google's products and read by human reviewers.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": false,
+    "note": "Free-tier limits vary by model and are shown in AI Studio; daily quotas reset at midnight Pacific time."
+   },
+   "models": []
+  },
+  {
+   "id": "openrouter",
+   "name": "OpenRouter (:free models)",
+   "base_url": "https://openrouter.ai/api/v1",
+   "openai_compatible": true,
+   "tier": "free",
+   "signup_url": "https://openrouter.ai/keys",
+   "tos_url": "https://openrouter.ai/terms",
+   "source": "https://openrouter.ai/docs/api-reference/limits",
+   "commercial": "unverified",
+   "commercial_note": "Each model has its own terms; you are responsible for following them (OpenRouter terms).",
+   "limits": {
+    "rpm": 20,
+    "rpd": 50,
+    "tpm": null,
+    "tpd": null,
+    "verified": true,
+    "note": "Model ids ending in :free. 50 requests a day with under 10 credits ever bought; 1000 a day with at least 10."
+   },
+   "models": []
+  },
+  {
+   "id": "sambanova",
+   "name": "SambaNova Cloud",
+   "base_url": "https://api.sambanova.ai/v1",
+   "openai_compatible": true,
+   "tier": "free",
+   "signup_url": "https://cloud.sambanova.ai/apis",
+   "tos_url": "https://sambanova.ai/terms-and-conditions",
+   "source": "https://docs.sambanova.ai/docs/en/models/rate-limits",
+   "commercial": "no",
+   "commercial_note": "All SambaCloud models are Preview models for evaluation and developer experimentation, not for production.",
+   "limits": {
+    "rpm": 20,
+    "rpd": 20,
+    "tpm": null,
+    "tpd": 200000,
+    "verified": true,
+    "note": "Free tier (no payment method), per model, for gpt-oss-120b and gemma-4-31B-it."
+   },
+   "models": [
+    "gpt-oss-120b",
+    "gemma-4-31B-it"
+   ]
+  },
+  {
+   "id": "nim",
+   "name": "NVIDIA NIM (build.nvidia.com)",
+   "base_url": "https://integrate.api.nvidia.com/v1",
+   "openai_compatible": true,
+   "tier": "free",
+   "signup_url": "https://build.nvidia.com",
+   "tos_url": "https://www.nvidia.com/en-us/agreements/cloud-services/service-specific-terms-for-nvidia-api-trial/",
+   "source": "https://build.nvidia.com/explore/discover",
+   "commercial": "no",
+   "commercial_note": "Offered as free serverless APIs for development.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": false,
+    "note": "Limits are not published on the catalogue page."
+   },
+   "models": []
+  },
+  {
+   "id": "cloudflare",
+   "name": "Cloudflare Workers AI",
+   "base_url": "",
+   "openai_compatible": true,
+   "tier": "free",
+   "signup_url": "https://dash.cloudflare.com/sign-up",
+   "tos_url": "https://www.cloudflare.com/terms/",
+   "source": "https://developers.cloudflare.com/workers-ai/platform/pricing/",
+   "commercial": "unverified",
+   "commercial_note": "Read Cloudflare's terms for your use.",
+   "wired": false,
+   "wired_note": "Needs your account id in the address; not wired into the router yet.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": true,
+    "note": "10,000 Neurons per day free on Workers Free and Workers Paid."
+   },
+   "models": []
+  },
+  {
+   "id": "cerebras",
+   "name": "Cerebras",
+   "base_url": "https://api.cerebras.ai/v1",
+   "openai_compatible": true,
+   "tier": "trial",
+   "signup_url": "https://cloud.cerebras.ai",
+   "tos_url": "https://www.cerebras.ai/terms-of-service",
+   "source": "https://inference-docs.cerebras.ai/support/rate-limits",
+   "commercial": "unverified",
+   "commercial_note": "No permanently free tier: $5 of trial credits after adding a verified payment method, expiring after 30 days.",
+   "limits": {
+    "rpm": 5,
+    "rpd": null,
+    "tpm": 30000,
+    "tpd": 1000000,
+    "verified": true,
+    "note": "Free Trial limits for gpt-oss-120b."
+   },
+   "models": [
+    "gpt-oss-120b",
+    "qwen-3.8-27b"
+   ]
+  },
+  {
+   "id": "mistral",
+   "name": "Mistral (La Plateforme)",
+   "base_url": "https://api.mistral.ai/v1",
+   "openai_compatible": true,
+   "tier": "paid",
+   "signup_url": "https://console.mistral.ai",
+   "tos_url": "https://mistral.ai/terms",
+   "source": "https://docs.mistral.ai/deployment/laplateforme/tier/",
+   "commercial": "unverified",
+   "commercial_note": "Free mode includes no API usage: API requests need a paid plan.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": true,
+    "note": "No free API usage."
+   },
+   "models": []
+  },
+  {
+   "id": "huggingface",
+   "name": "Hugging Face Inference Providers",
+   "base_url": "https://router.huggingface.co/v1",
+   "openai_compatible": true,
+   "tier": "paid",
+   "signup_url": "https://huggingface.co/settings/tokens",
+   "tos_url": "https://huggingface.co/terms-of-service",
+   "source": "https://huggingface.co/docs/inference-providers/pricing",
+   "commercial": "unverified",
+   "commercial_note": "Free users get no monthly credits (buy credits or PRO, which includes $2 a month).",
+   "wired": false,
+   "wired_note": "Paid only; not wired into the router.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": true,
+    "note": "No free monthly credits for free accounts."
+   },
+   "models": []
+  },
+  {
+   "id": "together",
+   "name": "Together AI",
+   "base_url": "https://api.together.xyz/v1",
+   "openai_compatible": true,
+   "tier": "paid",
+   "signup_url": "https://api.together.ai",
+   "tos_url": "https://www.together.ai/terms-of-service",
+   "source": "https://docs.together.ai/docs/rate-limits",
+   "commercial": "unverified",
+   "commercial_note": "No free tier is described on the rate-limits page.",
+   "wired": false,
+   "wired_note": "Not wired into the router.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": false,
+    "note": "Best-effort serverless; no free tier stated."
+   },
+   "models": []
+  },
+  {
+   "id": "github",
+   "name": "GitHub Models",
+   "base_url": "",
+   "openai_compatible": true,
+   "tier": "retired",
+   "signup_url": "",
+   "tos_url": "",
+   "source": "https://docs.github.com/en/github-models/use-github-models/prototyping-with-ai-models",
+   "commercial": "no",
+   "commercial_note": "Fully retired on 30 July 2026.",
+   "wired": false,
+   "wired_note": "Retired.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": true,
+    "note": "Retired."
+   },
+   "models": []
+  }
+ ]
+}

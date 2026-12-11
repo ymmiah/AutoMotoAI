@@ -1016,6 +1016,7 @@ function renderEvent(ctx, ev) {
     case "model":
       ctx.provider = ev.provider; ctx.model = ev.model; ctx.step = ev.step;
       if (ev.switched?.length) ctx.switched.push(...ev.switched);
+      if (ev.switch_note && ctx.live) toast(ev.switch_note);
       break;
     case "say": {
       const n = document.createElement("div"); n.className = "note"; n.appendChild(renderMarkdown(ev.text)); steps.appendChild(n); break;
@@ -1404,6 +1405,7 @@ async function send() {
       else {
         const r = await api("/api/conversations/chat", { conversation_id: conv.id, message, keys: keys(), prefer: prefer(), client: "web" });
         if (!ctrl.cancelled) { finishBot(el, r.text, { ...r, mode: "chat" }); if (r.actions?.length) renderActions(el, r.actions); }
+        const sw = (r.tried || []).find((t) => t.switch); if (sw && !ctrl.cancelled) toast(sw.switch);
       }
     } catch (e) {
       if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); activeCtx = null; setBusy(false); return; }
@@ -2119,6 +2121,88 @@ async function drawModels(tabKeys) {
 // ---------------------------------------------------------------- Settings > AI providers > Video & media
 // Every stage of Make a video (plan, pictures, clips, voices, clone, music, sound effects, captions, render, brand
 // mark, AI label): what can do it with its licence, where it runs, which key it needs, and a Test button.
+// ---------------------------------------------------------------- Free AI (Mewlith router)
+const FREE_Q = "Automatically switch to your next AI provider when one runs out or fails?";
+async function answerFailover(yes) {
+  try { await api("/api/free/settings", { auto_failover: !!yes }); state.settings = { ...(state.settings || {}), auto_failover: !!yes, auto_failover_asked: true }; return true; }
+  catch (e) { toast(e.message, "bad"); return false; }
+}
+function askFailoverOnce() {
+  if (HOSTED || !state.settings || state.settings.auto_failover_asked !== false || $("#foAsk")) return;
+  if (document.querySelector(".mi-intro")) { setTimeout(askFailoverOnce, 1500); return; }
+  if (!state.providers) { setTimeout(askFailoverOnce, 1500); return; }
+  if (state.providers.filter((p) => p.configured).length < 2) return; // only matters once there is a next provider to switch to
+  const c = document.createElement("div"); c.id = "foAsk"; c.className = "fo-ask"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "Automatic switching");
+  c.innerHTML = `<p><b>${esc(FREE_Q)}</b></p><p class="set-hint">Only providers and keys you added are used, and a free provider never switches into a paid one unless you allow it. You can change this any time in Settings > AI providers > Free AI.</p>
+    <div class="fo-btns"><button class="btn primary" data-fo="1">Yes, switch automatically</button><button class="btn" data-fo="0">No, ask me first</button></div>`;
+  c.addEventListener("click", async (e) => { const b = e.target.closest("[data-fo]"); if (!b) return; if (await answerFailover(b.dataset.fo === "1")) { c.remove(); toast(b.dataset.fo === "1" ? "Automatic switching is on" : "Mewlith will ask before switching"); } });
+  document.body.appendChild(c);
+}
+async function drawFree() {
+  const box = $("#freeBody"); if (!box) return;
+  let F;
+  try { F = await api("/api/free/catalog", {}); }
+  catch (e) { box.removeAttribute("aria-busy"); box.className = ""; box.innerHTML = `<p class="bad">Free AI could not load: ${esc(e.message)}</p>`; return; }
+  box.removeAttribute("aria-busy"); box.className = "";
+  const n = (x) => Number(x).toLocaleString();
+  const lim = (l) => {
+    const bits = [["rpm", "a minute"], ["rpd", "a day"], ["tpm", "tokens a minute"], ["tpd", "tokens a day"]].filter(([k]) => l?.[k]).map(([k, w]) => `${n(l[k])} ${k.startsWith("r") ? "requests " : ""}${w}`);
+    return (bits.length ? bits.join(", ") + ". " : l?.verified ? "" : "Limits: unverified. ") + esc(l?.note || "");
+  };
+  const warn = (p) => p.commercial === "no" ? `<span class="pill bad" title="${esc(p.commercial_note)}">Not for commercial use</span>` : p.commercial === "restricted" ? `<span class="pill bad" title="${esc(p.commercial_note)}">Restricted: read the terms</span>` : `<span class="pill" title="${esc(p.commercial_note)}">Commercial use: check terms</span>`;
+  const use = (p) => { const u = p.usage || {}, l = p.limits || {}; return `${n(u.requests || 0)}${l.verified && l.rpd ? " / " + n(l.rpd) : ""} requests today${u.limited ? `, ${u.limited} limit hits` : ""}`; };
+  const rows = F.providers.filter((p) => p.routable).map((p) => `<div class="free-row" data-free="${esc(p.id)}">
+    <div class="free-head"><b>${esc(p.name)}</b> <span class="pill ${p.tier === "free" ? "ok" : ""}">${p.tier === "trial" ? "Trial" : "Free tier"}</span> ${warn(p)} ${p.added ? `<span class="pill ok">Key saved</span>` : ""}</div>
+    <p class="set-hint">${lim(p.limits)} ${esc(p.commercial_note || "")} <a href="${esc(p.tos_url)}" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></p>
+    ${p.added ? `<p class="free-use">Usage: ${use(p)}</p><div class="free-act"><button class="btn sm" data-free-test>Test</button><button class="btn sm danger" data-free-remove>Remove key</button><span class="free-msg" aria-live="polite"></span></div>`
+      : `<div class="free-act"><a class="btn sm" href="${esc(p.signup_url)}" target="_blank" rel="noopener noreferrer">1. Get a free key</a><input type="password" class="free-key" autocomplete="off" spellcheck="false" placeholder="2. Paste your key" aria-label="${esc(p.name)} key"><button class="btn sm" data-free-test>3. Test</button><button class="btn sm primary" data-free-add>Save</button><span class="free-msg" aria-live="polite"></span></div>`}
+  </div>`).join("");
+  const others = F.providers.filter((p) => !p.routable).map((p) => `<li><b>${esc(p.name)}</b> (${esc(p.tier)}): ${esc(p.wired_note || p.commercial_note || "")} <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("");
+  const paid = (F.paid_candidates || []).map((p) => `<label class="chk"><input type="checkbox" data-paid="${esc(p.id)}" ${F.paid_allowed.includes(p.id) ? "checked" : ""}> ${esc(p.label)}</label>`).join(" ");
+  const ev = (F.events || []).map((e) => `<li>${esc(new Date(e.at * 1000).toLocaleTimeString())}: ${esc(e.message)}</li>`).join("");
+  box.innerHTML = `
+    <div class="free-consent"><p><b>${esc(FREE_Q)}</b></p>
+      <label class="chk"><input type="radio" name="foAuto" value="1" ${F.auto_failover ? "checked" : ""}> Yes: switch and carry on with the same task (default)</label>
+      <label class="chk"><input type="radio" name="foAuto" value="0" ${F.auto_failover ? "" : "checked"}> No: stop and ask me first</label></div>
+    <p class="set-hint">Order: AI on this computer first, then the free providers below, then your other providers. Bring your own keys: Mewlith never shares, pools or rotates keys. Keys are kept in ${F.keychain ? esc(F.keychain) : "this session only (no password store was found)"} and never logged. Limits checked ${esc(F.checked)} on each provider's own page.</p>
+    ${rows}
+    <details class="media-hint"><summary>Allowed to use paid</summary><p class="set-hint">A job that starts on a free or local provider never switches into a paid one unless you tick it here.</p>${paid || "<p class='set-hint'>No paid providers known.</p>"}</details>
+    <details class="media-hint"><summary>Checked but not used (not free, trial-only or retired)</summary><ul>${others}</ul></details>
+    <details class="media-hint"><summary>Switch log (${(F.events || []).length})</summary>${ev ? `<ul>${ev}</ul>` : "<p class='set-hint'>No switches yet.</p>"}</details>
+    <details class="media-hint" id="freeEndpoint"><summary>Use the router from other apps on this computer</summary><p class="set-hint">An OpenAI-compatible endpoint that only answers this computer and needs the token below.</p><div id="freeEp"><button class="btn sm" id="freeShowEp">Show address and token</button></div></details>`;
+  box.querySelectorAll('input[name="foAuto"]').forEach((r) => r.addEventListener("change", async () => { if (await answerFailover(r.value === "1")) toast("Saved"); }));
+  box.querySelectorAll("[data-paid]").forEach((c) => c.addEventListener("change", async () => {
+    const ids = [...box.querySelectorAll("[data-paid]:checked")].map((x) => x.dataset.paid);
+    try { await api("/api/free/settings", { paid_allowed: ids }); toast("Saved"); } catch (e) { toast(e.message, "bad"); }
+  }));
+  $("#freeShowEp")?.addEventListener("click", async () => {
+    try {
+      const t = await api("/api/free/token", {});
+      $("#freeEp").innerHTML = `<p class="set-hint">Base URL</p><pre>${esc(t.base_url)}</pre><p class="set-hint">Token (keep it private)</p><pre>${esc(t.token)}</pre><p class="set-hint">Try it</p><pre>curl ${esc(t.base_url)}/chat/completions -H "Authorization: Bearer ${esc(t.token)}" -H "Content-Type: application/json" -d '{"model":"mewlith-free","messages":[{"role":"user","content":"Hello"}]}'</pre>`;
+      if (typeof installCopyButtons === "function") installCopyButtons($("#freeEp"));
+    } catch (e) { toast(e.message, "bad"); }
+  });
+  box.querySelectorAll(".free-row").forEach((row) => {
+    const id = row.dataset.free, msg = $(".free-msg", row), key = () => $(".free-key", row)?.value.trim() || "";
+    $("[data-free-test]", row)?.addEventListener("click", async () => {
+      msg.textContent = "Testing…";
+      try { const t = await api("/api/free/test", { provider: id, key: key() }); msg.textContent = t.message; msg.className = "free-msg " + (t.ok ? "ok" : "bad"); }
+      catch (e) { msg.textContent = e.message; msg.className = "free-msg bad"; }
+    });
+    $("[data-free-add]", row)?.addEventListener("click", async () => {
+      if (!key()) { msg.textContent = "Paste a key first"; return; }
+      try { await api("/api/free/key", { provider: id, key: key() }); toast("Key saved in your password store"); drawFree(); }
+      catch (e) {
+        if (/session only/.test(e.message) && await confirmDialog("No password store was found. Use this key for this session only?", { ok: "Use for this session", danger: false })) {
+          try { await api("/api/free/key", { provider: id, key: key(), session_only: true }); toast("Key kept until Mewlith closes"); drawFree(); } catch (e2) { toast(e2.message, "bad"); }
+        } else { msg.textContent = e.message; msg.className = "free-msg bad"; }
+      }
+    });
+    $("[data-free-remove]", row)?.addEventListener("click", async () => {
+      try { await api("/api/free/key/remove", { provider: id }); toast("Key removed"); drawFree(); } catch (e) { toast(e.message, "bad"); }
+    });
+  });
+}
 async function drawMedia(tabKeys) {
   const box = $("#mediaBody"); if (!box) return;
   let M, A;
@@ -2276,6 +2360,9 @@ PAGES.settings = async () => {
         <section class="set-panel" data-set-panel="providers" tabindex="-1" hidden>
           <h3>AI providers</h3>
           <p class="set-lead">Auto tries this list from the top and moves on when a provider errors.${HOSTED ? "" : ` To pick the AI for each job, open <a href="#" data-goto-set="models">AI models</a>.`}</p>
+          ${HOSTED ? "" : `<div class="set-block free-group" id="freeGroup"><h4>${icon("star")} Free AI (Mewlith router)</h4>
+            <p class="set-hint">Your main cloud option: add your own free keys and Mewlith moves between them when one runs out.</p>
+            <div id="freeBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel short"></div></div></div>`}
           ${HOSTED ? "" : `<div class="set-block media-group" id="mediaGroup"><h4>${icon("play")} Video & media</h4>
             <p class="set-hint">Everything Make a video uses, stage by stage: provider, model, where it runs, the key it needs, its licence and a Test button. Each video can override these in Make a video.</p>
             <div id="mediaBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel"></div><div class="skel short"></div></div></div>`}
@@ -2330,14 +2417,14 @@ PAGES.settings = async () => {
   try { savedPanel = sessionStorage.getItem("mewlith_settings_panel") || "assistant"; } catch { /* keep the Assistant section */ }
   showSettingsPanel(savedPanel);
   if (savedPanel === "models") drawModels(k);
-  if (savedPanel === "providers" && !HOSTED) drawMedia(k);
+  if (savedPanel === "providers" && !HOSTED) { drawFree(); drawMedia(k); }
   $(".set-main").addEventListener("click", (e) => {
     const a = e.target.closest("[data-goto-set]");
     if (!a) return;
     e.preventDefault();
     showSettingsPanel(a.dataset.gotoSet);
     if (a.dataset.gotoSet === "models") drawModels(keys());
-    if (a.dataset.gotoSet === "providers" && !HOSTED) drawMedia(keys());
+    if (a.dataset.gotoSet === "providers" && !HOSTED) { drawFree(); drawMedia(keys()); }
   });
   $(".set-nav").addEventListener("click", (e) => {
     const b = e.target.closest("button[data-set]");
@@ -2345,7 +2432,7 @@ PAGES.settings = async () => {
     showSettingsPanel(b.dataset.set);
     if (b.dataset.set === "offline") drawOffline();
     if (b.dataset.set === "models") drawModels(keys());
-    if (b.dataset.set === "providers" && !HOSTED) drawMedia(keys());
+    if (b.dataset.set === "providers" && !HOSTED) { drawFree(); drawMedia(keys()); }
     if (b.dataset.set === "more") drawConns();
     document.querySelector(`[data-set-panel="${CSS.escape(b.dataset.set)}"]`)?.focus();
   });
@@ -2927,6 +3014,7 @@ async function boot() {
   } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
   configureOrb({ settings: () => state.settings, hosted: HOSTED });
   maybeStartIntro();
+  setTimeout(askFailoverOnce, 2500); // asked once: automatic switching between your AI providers
   setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);
   if (localStorage.getItem("mewlith_side_collapsed") === "1" && !mobile()) app.classList.add("side-collapsed");

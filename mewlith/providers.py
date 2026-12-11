@@ -21,6 +21,9 @@ from typing import Any, Callable
 from mewlith import brand, config
 
 
+_FREE_ROUTER_IDS = frozenset({"groq", "gemini", "openrouter", "sambanova", "nim", "cerebras"})
+
+
 @dataclass(frozen=True)
 class ProviderSpec:
     id: str
@@ -77,6 +80,10 @@ class ProviderSpec:
             k = config.real_key(config.env(name))
             if k:
                 return k
+        if self.id in _FREE_ROUTER_IDS:  # a key added under Free AI (Mewlith router), kept in the OS keychain
+            from mewlith import free_router
+
+            return free_router.get_key(self.id)
         return None
 
     def url(self) -> str | None:
@@ -475,9 +482,32 @@ REGISTRY.update({
             strong_env="CEREBRAS_STRONG_MODEL",
             agent_env="CEREBRAS_AGENT_MODEL",
             signup_url="https://cloud.cerebras.ai",
-            notes="Free trial tier with daily limits; very fast open models (OpenAI-compatible).",
+            notes="Trial, not a permanent free tier: $5 of credits after adding a payment method, expiring after 30 days "
+                  "(https://inference-docs.cerebras.ai/support/rate-limits). Very fast open models.",
             # Shared Inference catalogue (https://inference-docs.cerebras.ai/models/overview, Dec 2026).
             fallbacks={"text": ("qwen-3.8-27b",), "agent": ("qwen-3.8-27b",)},
+        ),
+        ProviderSpec(
+            id="sambanova",
+            label="SambaNova",
+            env_keys=("SAMBANOVA_API_KEY",),
+            kind="openai_compat",
+            base_url="https://api.sambanova.ai/v1",
+            text_model="gpt-oss-120b",
+            vision_model=None,
+            strong_model="gpt-oss-120b",
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=38,
+            speed=5,
+            strength=3,
+            model_env="SAMBANOVA_MODEL",
+            signup_url="https://cloud.sambanova.ai/apis",
+            notes="Free tier when no payment method is linked (20 requests a day per model). Preview models for "
+                  "evaluation only, not production (https://docs.sambanova.ai/docs/en/models/rate-limits).",
+            fallbacks={"text": ("gemma-4-31B-it",), "agent": ("gemma-4-31B-it",)},
         ),
         ProviderSpec(
             id="mistral",
@@ -491,7 +521,7 @@ REGISTRY.update({
             supports_vision=True,
             supports_tools=True,
             supports_streaming=True,
-            free_tier=True,
+            free_tier=False,
             priority=45,
             speed=3,
             strength=3,
@@ -500,8 +530,8 @@ REGISTRY.update({
             strong_env="MISTRAL_STRONG_MODEL",
             agent_env="MISTRAL_AGENT_MODEL",
             signup_url="https://console.mistral.ai/api-keys",
-            notes="Free Experiment plan for trying things out (rate-limited; read Mistral's terms on how "
-                  "free-plan requests may be used).",
+            notes="Paid API: Mistral's free mode includes no API usage "
+                  "(https://docs.mistral.ai/deployment/laplateforme/tier/, checked Dec 2026).",
             fallbacks={"text": ("open-mistral-nemo", "ministral-8b-latest"), "agent": ("mistral-medium-latest",)},
         ),
         ProviderSpec(

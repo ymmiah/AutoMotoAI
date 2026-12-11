@@ -750,3 +750,15 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .media-src { font-size: .75em; opacity: .65; overflow-wrap: anywhere; }
 .switch-row { display: flex; gap: 8px; align-items: center; }
 @media (max-width: 720px) { .media-row { grid-template-columns: 1fr; grid-template-areas: "name" "sel" "det" "test"; } .media-row [data-test] { justify-self: start; } }
+
+/* Free AI (Mewlith router) */
+.free-row{border:1px solid var(--line,#333);border-radius:10px;padding:10px 12px;margin:8px 0}
+.free-head{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.free-act{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px}
+.free-key{flex:1 1 200px;min-width:0}
+.free-msg.ok{color:var(--ok,#3fb950)}.free-msg.bad{color:var(--bad,#f85149)}
+.free-use{margin:4px 0;font-size:12.5px;opacity:.85}
+.free-consent{border-left:3px solid var(--accent,#7C3AED);padding:6px 10px;margin:6px 0 10px}
+.free-consent .chk{display:block;margin:3px 0}
+.fo-ask{position:fixed;right:18px;bottom:18px;z-index:900;max-width:min(420px,calc(100vw - 36px));background:var(--panel,#1b1b22);border:1px solid var(--line,#333);border-radius:12px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.fo-btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
