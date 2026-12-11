@@ -273,6 +273,8 @@ def layers_for_vram(spec: dict[str, Any]) -> int:
     size = float(spec.get("model_gb") or 0)
     if not layers or not vram or not size or spec.get("backend") == "metal":
         return layers
+    if layers < 999:
+        return layers  # already fitted (engine_fit.plan_fit chose a partial offload)
     room = vram - 1.5
     if size <= room:
         return layers

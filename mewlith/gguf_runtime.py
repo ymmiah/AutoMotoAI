@@ -113,6 +113,8 @@ _WATCH_STARTED = False
 _GEN_CANCEL = threading.Event()
 _ACTIVE_RESP: Any = None
 _LOAD: dict[str, Any] = {"state": "idle", "model": None, "percent": 0, "attempt": "", "note": ""}
+_LAST_FAIL: dict[str, str] = {}
+_SHAPES: dict[tuple[str, int], Any] = {}
 _HELP_CACHE: dict[tuple[str, int], frozenset[str]] = {}
 
 
@@ -1166,6 +1168,20 @@ def _log_tail(path: Path, lines: int = 6) -> str:
     return " | ".join((errors or keep)[-lines:])[:400]
 
 
+def _read_log(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")[-20000:]
+    except OSError:
+        return ""
+
+
+def _cause_of(why: str) -> str:
+    """The cause _start_once recorded for its last failure (or one read from the reason text)."""
+    from mewlith.engine_fit import explain_failure
+
+    return str(_LAST_FAIL.pop("cause", "") or explain_failure(None, why)[0])
+
+
 def load_state() -> dict[str, Any]:
     return dict(_LOAD)
 
@@ -1187,8 +1203,11 @@ def _label(model_id: str) -> str:
 
 
 def _start_once(binary: Path, model: Path, spec: dict[str, Any], attempt: str) -> tuple[str | None, str]:
-    """Start llama-server once and wait for /health. Returns (url, "") or (None, why it failed)."""
+    """Start llama-server once and wait for /health. Returns (url, "") or (None, why it failed, in plain words)."""
     global _PROC, _PROC_PORT, _PROC_MODEL
+    from mewlith.engine_fit import explain_failure
+
+    _LAST_FAIL.clear()
     port = _free_port()
     command = build_command(binary, model, port, int(spec["context"]), spec=spec,
                             supported=supported_flags(binary))
@@ -1224,7 +1243,10 @@ def _start_once(binary: Path, model: Path, spec: dict[str, Any], attempt: str) -
                 _PROC_PORT = None
                 _PROC_MODEL = None
                 log.flush()
-                return None, f"the engine exited with code {code}" + (f": {_log_tail(log_path)}" if _log_tail(log_path) else "")
+                cause, why = explain_failure(code, _read_log(log_path), backend=str(spec.get("backend") or ""),
+                                             plan=spec.get("fit_plan"))
+                _LAST_FAIL["cause"] = cause
+                return None, why
             # rough progress: a CPU reads about 0.5 GB/s from an SSD, plus warm-up
             elapsed = time.monotonic() - started
             _LOAD["percent"] = min(95, int(100 * elapsed / max(4.0, size / 5e8 + 4)))
@@ -1240,7 +1262,9 @@ def _start_once(binary: Path, model: Path, spec: dict[str, Any], attempt: str) -
             except (urllib.error.URLError, OSError, TimeoutError):
                 time.sleep(0.5)
         stop()
-        return None, f"it was still loading after {int(_load_timeout())} s"
+        cause, why = explain_failure(None, "", timeout_s=_load_timeout())
+        _LAST_FAIL["cause"] = cause
+        return None, why
     finally:
         log.close()
 
@@ -1265,7 +1289,53 @@ def _draft_for(model_id: str, hw: dict[str, Any]) -> str:
     return str(path) if path else ""
 
 
-def _spec_for(step: dict[str, Any], tuned: dict[str, Any], model: Path, hw: dict[str, Any]) -> dict[str, Any]:
+def _shape(model: Path) -> Any:
+    from mewlith.engine_fit import gguf_shape
+
+    try:
+        key = (str(model), int(model.stat().st_mtime))
+    except OSError:
+        return None
+    if key not in _SHAPES:
+        _SHAPES[key] = gguf_shape(model)
+    return _SHAPES[key]
+
+
+def _free_memory(hw: dict[str, Any]) -> dict[str, float]:
+    """Free RAM and graphics memory right now (GiB). Apple and Adreno share RAM with the GPU."""
+    from mewlith.engine_fit import free_ram_gb, free_vram_gb
+
+    gpu = hw.get("gpu") if isinstance(hw.get("gpu"), dict) else {}
+    try:
+        total = float(hw.get("ram_gb") or 0)
+    except (TypeError, ValueError):
+        total = 0.0
+    ram = free_ram_gb() or total * 0.6
+    if (gpu or {}).get("kind") in {"apple", "adreno"}:
+        vram = ram * 0.75
+    else:
+        vram = free_vram_gb(gpu) if gpu else 0.0
+    return {"ram_free_gb": ram, "vram_free_gb": vram, "ram_total_gb": total}
+
+
+def fit_plan(step: dict[str, Any], tuned: dict[str, Any], model: Path, hw: dict[str, Any],
+             mem: dict[str, float] | None = None) -> dict[str, Any]:
+    """engine_fit.plan_fit for this model, build and the memory free right now."""
+    from mewlith.engine_fit import plan_fit
+
+    mem = mem or _free_memory(hw)
+    try:
+        model_gb = model.stat().st_size / 1024 ** 3
+    except OSError:
+        model_gb = 0.0
+    return plan_fit(model_gb=model_gb, shape=_shape(model), context=int(tuned.get("context") or 4096),
+                    kv_type=str(tuned.get("kv_type") or "f16"), gpu=bool(step["gpu"]),
+                    vram_free_gb=float(mem.get("vram_free_gb") or 0), ram_free_gb=float(mem.get("ram_free_gb") or 0),
+                    ram_total_gb=float(mem.get("ram_total_gb") or 0))
+
+
+def _spec_for(step: dict[str, Any], tuned: dict[str, Any], model: Path, hw: dict[str, Any],
+              mem: dict[str, float] | None = None) -> dict[str, Any]:
     spec = dict(tuned)
     gpu = hw.get("gpu") if isinstance(hw.get("gpu"), dict) else {}
     spec["backend"] = step["backend"]
@@ -1275,6 +1345,13 @@ def _spec_for(step: dict[str, Any], tuned: dict[str, Any], model: Path, hw: dict
         spec["model_gb"] = model.stat().st_size / 1024 ** 3
     except OSError:
         spec["model_gb"] = 0
+    # Auto-fit: a context window and GPU layers that fit the memory free right now (partial offload when the
+    # whole model does not fit on the card). On a build with --fit, llama.cpp then places the layers exactly.
+    plan = fit_plan(step, tuned, model, hw, mem)
+    spec["fit_plan"] = plan
+    spec["context"] = int(plan["context"])
+    if step["gpu"]:
+        spec["gpu_layers"] = int(plan["gpu_layers"]) if plan["offload"] != "cpu" else 0
     # Speculative decoding is opt-in (MEWLITH_LLAMA_DRAFT=1). Measured with Qwen2.5-3B + the 0.5B draft:
     # RTX 5060 CUDA 148 -> 93 tok/s, Vulkan 150 -> 57-67 tok/s, and on an 8-core CPU between +14% and -45%
     # depending on load. One fast model on the GPU beats a model plus a draft for these sizes.
@@ -1293,6 +1370,7 @@ def ensure_running(model_id: str | None = None) -> str:
     are tried for this session only. The choice in Settings is not changed, and ``load_state()["note"]`` says what
     happened so the chat can tell the user.
     """
+    from mewlith.engine_fit import action_for
     from mewlith.offline_tune import BACKENDS, safe_spec, tune
 
     wanted = model_id or _selected()
@@ -1308,11 +1386,22 @@ def ensure_running(model_id: str | None = None) -> str:
     tuned["context"] = _context(hw)
     tuned["cache_reuse"] = 256
     tuned["draft_model"] = _draft_for(str(wanted), hw)
+    mem = _free_memory(hw)
     steps = plan_backends(hw)
+    first_gpu = next((s for s in steps if s.get("gpu")), None) if steps else None
+    preflight = fit_plan(first_gpu or {"backend": "cpu", "gpu": False}, tuned, model, hw, mem)
+    if not preflight["fits"]:
+        _LOAD.update({"state": "error", "percent": 0, "fit": preflight})
+        raise ValueError(
+            f"{_label(str(wanted))} is too large for this computer right now: it needs about {preflight['need_gb']:.1f} GB "
+            f"and there are {preflight['ram_free_gb']:.1f} GB of RAM and {preflight['vram_free_gb']:.1f} GB of graphics "
+            "memory free. What to do: close other apps and try again, or choose a smaller model in Settings > Offline AI."
+        )
     if not steps:
         info = ensure_runtime()
         steps = [{"backend": "cpu", "key": None, "gpu": False, "why": "only build"}]
     failures: list[str] = []
+    causes: list[str] = []
     tried: list[str] = []
     gpu_failed: list[str] = []
     _LOAD.update({"state": "loading", "model": wanted, "percent": 0, "note": "", "fallback_for": None,
@@ -1337,24 +1426,39 @@ def ensure_running(model_id: str | None = None) -> str:
         if not step["gpu"]:
             cpu_info = info
             break
-        url, why = _start_once(binary, model, _spec_for(step, tuned, model, hw), f"{label}, tuned settings")
+        spec = _spec_for(step, tuned, model, hw, mem)
+        _LOAD["fit"] = spec.get("fit_plan")
+        url, why = _start_once(binary, model, spec, f"{label}, tuned settings")
         if url:
             return _started(url, wanted, wanted, step, label, hw, gpu_failed, note="")
+        cause = _cause_of(why)
+        causes.append(cause)
+        if cause == "memory" and int(spec.get("gpu_layers") or 0):
+            # the estimate was too hopeful (another app grabbed graphics memory): half the layers on the card
+            layers = int((spec.get("fit_plan") or {}).get("layers") or 32)
+            half = dict(spec, fit=False, gpu_layers=max(1, min(int(spec["gpu_layers"]), layers) // 2),
+                        context=min(int(spec["context"]), 4096))
+            url, why2 = _start_once(binary, model, half, f"{label}, {half['gpu_layers']} layers on the GPU")
+            if url:
+                return _started(url, wanted, wanted, step, label, hw, gpu_failed,
+                                note=f"Part of the model runs on the CPU because graphics memory was short ({why}).")
+            causes.append(_cause_of(why2))
         failures.append(f"{label}: {why}")
         tried.append(label)
         gpu_failed.append(step["backend"])
     if cpu_info is None:
         _remember_backend(hw, None, gpu_failed)
         _LOAD.update({"state": "error", "percent": 0})
+        todo = action_for(causes) if causes else "check your internet connection for the first download"
         raise ValueError(
             f"The built-in engine could not start on this computer. Tried {'; '.join(failures) or 'nothing'}. "
-            f"Engine log: {engine_log_path()}. What to do: check your internet connection for the first download, "
-            "or add a free Gemini or Groq key in Settings > Providers as a backup."
+            f"What to do: {todo}, or add a free Gemini or Groq key in Settings > Providers as a backup. "
+            f"Engine log: {engine_log_path()}."
         )
     cpu_step = {"backend": "cpu", "key": None, "gpu": False}
     cpu_label = BACKENDS["cpu"]
     binary = Path(cpu_info.get("binary") or "")
-    cpu_tuned = _spec_for(cpu_step, tuned, model, hw)
+    cpu_tuned = _spec_for(cpu_step, tuned, model, hw, mem)
     attempts: list[tuple[str, Path, dict[str, Any], str]] = [
         (str(wanted), model, cpu_tuned, "tuned settings"),
         (str(wanted), model, safe_spec(cpu_tuned), "safe settings (CPU only, no flash attention, f16 cache, 4k context)"),
@@ -1383,13 +1487,15 @@ def ensure_running(model_id: str | None = None) -> str:
             elif tried:
                 note = f"Running on the CPU because {', '.join(tried)} did not start here. Mewlith will use the CPU next time."
             return _started(url, wanted, which, cpu_step, cpu_label, hw, gpu_failed, note=note)
+        causes.append(_cause_of(why))
         failures.append(f"{attempt}: {why}")
     _remember_backend(hw, None, gpu_failed)
     _LOAD.update({"state": "error", "percent": 0})
+    main = next((f for f in failures if f.startswith(("tuned", "safe"))), failures[-1] if failures else "")
     raise ValueError(
-        f"The built-in engine could not load {_label(str(wanted))}. Tried {'; '.join(failures)}. "
-        f"Engine log: {engine_log_path()}. What to do: pick a smaller model in Settings > Offline AI, "
-        "close other apps to free memory, or add a free Gemini or Groq key in Settings > Providers as a backup."
+        f"The built-in engine could not load {_label(str(wanted))}: {main.split(': ', 1)[-1]}. "
+        f"What to do: {action_for(causes)}, or add a free Gemini or Groq key in Settings > Providers as a backup. "
+        f"Tried {'; '.join(failures)}. Engine log: {engine_log_path()}."
     )
 
 
@@ -1510,3 +1616,5 @@ def reset_for_tests() -> None:
     _LAST_USED = 0.0
     _ACTIVE_RESP = None
     _GEN_CANCEL.clear()
+    _LAST_FAIL.clear()
+    _SHAPES.clear()
