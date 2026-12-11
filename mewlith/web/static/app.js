@@ -2371,11 +2371,13 @@ PAGES.settings = async () => {
             <div id="mediaBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel"></div><div class="skel short"></div></div></div>`}
           <div class="set-block">
             <div class="rec-card" id="recSetup"><h4>${icon("star")} Recommended setup</h4>
-              <ol><li><b>Offline AI</b> first: free, private, works with no internet.</li><li><b>Gemini</b>: the best free cloud model. <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free key</a></li><li><b>Groq</b>: the fastest free cloud model. <a href="https://console.groq.com/keys" target="_blank" rel="noopener">Get a free key</a></li></ol>
-              <div class="row"><button type="button" class="btn sm primary" id="orderRecommended">${icon("check")} Use recommended order</button><span class="muted small">Paste keys below; they stay on this computer.</span></div></div>
-            <h4 data-help="provider-order" title="Auto tries this list from the top and moves on when a provider errors.">Order</h4>
-            <div id="orderList"></div>
-            <div class="row"><button type="button" class="btn primary sm" id="orderSave">Save order</button><button type="button" class="btn sm" id="orderReset">Reset to default order</button></div>
+              <ol><li><b>Offline AI</b> first: free, private, works with no internet. <a href="#" data-goto-set="offline">Set it up</a></li><li><b>Free AI (Mewlith router)</b>: add your own free keys (Gemini, Groq, OpenRouter…) in the card above. Mewlith switches between them when one runs out.</li><li><b>Your other providers</b>. Paid ones are only used if you allow it.</li></ol>
+              <div class="row"><button type="button" class="btn sm primary" id="orderRecommended">${icon("check")} Use recommended order</button><span class="muted small">Applies and saves the order below. Keys stay on this computer.</span></div></div>
+            <div class="prov-head"><h4 data-help="provider-order" title="Auto tries this list from the top and moves on when a provider errors.">Your providers, in the order Auto tries them</h4><button type="button" class="btn sm primary" id="testAll">${icon("check")} Test all</button></div>
+            <p class="set-hint">Drag the handle or use the arrows to change the order. Test sends one tiny request.</p>
+            <div id="orderList" role="list" aria-label="Provider order"></div>
+            <details class="prov-more" id="provMore"><summary>Add more providers</summary><p class="set-hint">These have no key yet. Free ones can be added in Free AI (Mewlith router) above; others take a key below.</p><div id="moreList"></div></details>
+            <div class="row"><button type="button" class="btn primary sm" id="orderSave">Save order</button><button type="button" class="btn sm" id="orderReset">Reset to default order</button><span class="muted small" id="testAllOut" aria-live="polite"></span></div>
           </div>
           <div class="set-block">
             <h4 data-help="provider-keys" title="Used until you close this window. Not written to disk.">Keys for this tab</h4>
@@ -2505,47 +2507,99 @@ PAGES.settings = async () => {
     if (await saveSetting({ approval_mode: v || null })) { toast("Approval mode saved"); PAGES.settings(); }
   };
   $("#modeSel").onchange = (e) => saveSetting({ default_mode: e.target.value }).then((ok) => ok && toast("Saved"));
-  let order = s.provider_order?.length ? [...s.provider_order] : [];
   const all = st.providers.map((p) => p.id);
+  const pOf = (id) => st.providers.find((x) => x.id === id);
+  const LOCALS = ["local", "ollama", "custom"];
+  const ready = (p) => p.configured || p.id === "local";
+  // Default order = the recommendation: AI on this computer, then free providers you added, then your others
+  const tier = (p) => (LOCALS.includes(p.id) ? 0 : p.configured && p.free_tier ? 1 : p.configured ? 2 : 3);
+  const PREF = ["gemini", "groq", "openrouter"];
+  const prefIx = (x) => (PREF.includes(x) ? PREF.indexOf(x) : 9);
+  const recommendedOrder = () => [...all].sort((x, y) => tier(pOf(x)) - tier(pOf(y)) || prefIx(x) - prefIx(y) || all.indexOf(x) - all.indexOf(y));
+  let order = s.provider_order?.length ? [...s.provider_order] : recommendedOrder();
   order = [...order.filter((x) => all.includes(x)), ...all.filter((x) => !order.includes(x))];
-  const drawOrder = () => {
-    $("#orderList").innerHTML = order.map((id, i) => { const p = st.providers.find((x) => x.id === id);
-      const testable = p.configured || p.id === "local";
-      return `<div class="order-item"><span class="n">${i + 1}</span><span class="nm">${esc(p.label)} ${recPill(p)} ${p.configured ? "" : '<span class="muted">(no key)</span>'}</span>
-        ${testable ? `<button class="btn sm" data-ptest="${esc(p.id)}" title="Send one tiny request to ${esc(p.label)}">Test</button>` : ""}
-        <button class="icon-btn sm" data-u="${i}" aria-label="Move ${esc(p.label)} up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-btn sm" data-d="${i}" aria-label="Move ${esc(p.label)} down" ${i === order.length - 1 ? "disabled" : ""}>${icon("down")}</button></div>`; }).join("");
-    $$("#orderList [data-u]").forEach((b) => b.onclick = () => { const i = +b.dataset.u; [order[i - 1], order[i]] = [order[i], order[i - 1]]; drawOrder(); });
-    $$("#orderList [data-d]").forEach((b) => b.onclick = () => { const i = +b.dataset.d; [order[i + 1], order[i]] = [order[i], order[i + 1]]; drawOrder(); });
-    $$("#orderList [data-ptest]").forEach((b) => b.onclick = () => testProvider(b));
+  const TESTS_KEY = "mewlith_provider_tests";
+  const tests = (() => { try { return JSON.parse(localStorage.getItem(TESTS_KEY) || "{}"); } catch { return {}; } })();
+  const saveTests = () => { try { localStorage.setItem(TESTS_KEY, JSON.stringify(tests)); } catch { /* private mode */ } };
+  const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString(); };
+  const statusOf = (p) => {
+    const t = tests[p.id];
+    if (!ready(p)) return { k: "nokey", label: "No key" };
+    if (p.id === "local" && !p.configured) return { k: "nokey", label: "No model yet" };
+    if (t && !t.ok) return { k: "error", label: "Error" };
+    return { k: "ready", label: t?.ok ? "Ready" : "Ready (not tested)" };
   };
-  const testProvider = async (b) => {
-    const id = b.dataset.ptest; const label = b.textContent; b.disabled = true; b.textContent = "Testing…";
+  const rowHtml = (id, i, n) => {
+    const p = pOf(id); const stt = statusOf(p); const t = tests[id];
+    const last = t ? `<span class="prov-last ${t.ok ? "" : "bad"}" title="${esc(t.msg || "")}">${t.ok ? "Passed" : "Failed"} ${esc(ago(t.at))}${t.msg ? ": " + esc(String(t.msg).slice(0, 80)) : ""}</span>` : "";
+    const act = p.id === "local" && !p.configured ? `<button class="btn sm" data-goto-set="offline">Set up</button>` : `<button class="btn sm" data-ptest="${esc(id)}" title="Send one tiny request to ${esc(p.label)}">Test</button>`;
+    return `<div class="order-item prov-row" role="listitem" data-pid="${esc(id)}"><span class="drag-h" title="Drag to reorder" aria-hidden="true">⋮⋮</span><span class="n">${i + 1}</span>
+      <span class="prov-dot ${stt.k}" role="img" aria-label="${esc(stt.label)}" title="${esc(stt.label)}"></span>
+      <span class="nm">${esc(p.label)} ${recPill(p)} <span class="prov-state ${stt.k}">${esc(stt.label)}</span>${last}</span>
+      ${act}
+      <button class="icon-btn sm" data-u="${i}" aria-label="Move ${esc(p.label)} up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-btn sm" data-d="${i}" aria-label="Move ${esc(p.label)} down" ${i === n - 1 ? "disabled" : ""}>${icon("down")}</button></div>`;
+  };
+  const drawOrder = () => {
+    const main = order.filter((id) => ready(pOf(id))), more = order.filter((id) => !ready(pOf(id)));
+    $("#orderList").innerHTML = main.map((id, i) => rowHtml(id, i, main.length)).join("") || '<p class="muted small">No provider is ready yet. Set up Offline AI or add a free key above.</p>';
+    $("#moreList").innerHTML = more.map((id) => { const p = pOf(id); return `<div class="order-item prov-row"><span class="prov-dot nokey" aria-hidden="true"></span><span class="nm">${esc(p.label)} ${recPill(p)} <span class="prov-state nokey">No key</span></span><button class="btn sm" data-addkey="${esc(id)}">Add key</button></div>`; }).join("") || '<p class="muted small">Every provider has a key.</p>';
+    $("#provMore summary").textContent = `Add more providers (${more.length})`;
+    const move = (from, to) => { const ids = main.slice(); const [x] = ids.splice(from, 1); ids.splice(to, 0, x); order = [...ids, ...more]; drawOrder(); };
+    $$("#orderList [data-u]").forEach((b) => b.onclick = () => move(+b.dataset.u, +b.dataset.u - 1));
+    $$("#orderList [data-d]").forEach((b) => b.onclick = () => move(+b.dataset.d, +b.dataset.d + 1));
+    $$("#orderList [data-ptest]").forEach((b) => b.onclick = () => testProvider(b.dataset.ptest, b));
+    $$("#orderList [data-goto-set]").forEach((b) => b.onclick = (e) => { e.preventDefault(); $(`[data-set="${b.dataset.gotoSet}"]`)?.click(); });
+    $$("#moreList [data-addkey]").forEach((b) => b.onclick = () => { const f = $(`#freeBody [data-free="${b.dataset.addkey}"] .free-key`) || $(`#keyForm input[name="${b.dataset.addkey}"]`); f?.scrollIntoView({ block: "center" }); f?.focus(); });
+    // drag to reorder (pointer events: mouse, touch and pen, in every web view)
+    $$("#orderList .drag-h").forEach((hnd) => hnd.addEventListener("pointerdown", (ev) => {
+      if (ev.button !== 0) return; ev.preventDefault();
+      const rowEl = hnd.closest(".prov-row"); const rows = $$("#orderList .prov-row"); const from = rows.indexOf(rowEl);
+      let to = from; rowEl.classList.add("dragging"); hnd.setPointerCapture?.(ev.pointerId);
+      const mv = (m) => {
+        const below = rows.filter((r) => r !== rowEl && m.clientY > r.getBoundingClientRect().top + r.getBoundingClientRect().height / 2).length;
+        to = Math.max(0, Math.min(rows.length - 1, below));
+        rows.forEach((r, k) => { r.classList.toggle("drop-above", to < from && k === to); r.classList.toggle("drop-below", to > from && k === to); });
+      };
+      const up = () => { hnd.removeEventListener("pointermove", mv); hnd.removeEventListener("pointerup", up); hnd.removeEventListener("pointercancel", up); if (to !== from) move(from, to); else drawOrder(); };
+      hnd.addEventListener("pointermove", mv); hnd.addEventListener("pointerup", up); hnd.addEventListener("pointercancel", up);
+    }));
+  };
+  const testProvider = async (id, b) => {
+    const label = b?.textContent; if (b) { b.disabled = true; b.textContent = "Testing…"; }
+    let ok = false, msg = "";
     try {
       if (id === "local") {
-        const loc = await api("/api/local");
-        const model = loc.gguf?.selected;
+        const loc = await api("/api/local"); const model = loc.gguf?.selected;
         if (!model) throw new Error("No offline model is chosen yet. Pick one in Settings > Offline AI.");
         const t = await api("/api/local/test", { model, engine: "gguf" });
-        toast(t.ok ? `Offline AI answered in ${t.seconds ?? "?"} s${t.backend ? ` (${t.backend})` : ""}: "${t.reply}"` : "The offline model did not answer.", t.ok ? "" : "bad", { copy: true });
-        if (t.note) toast(t.note, "warn", { copy: true });
+        ok = !!t.ok; msg = ok ? `answered in ${t.seconds ?? "?"} s${t.tokens_per_s ? `, ${t.tokens_per_s} tokens/s` : ""}` : "the offline model did not answer";
       } else {
         const rep = await api("/api/doctor", { keys: keys(), only: id });
         const p = rep.providers?.[0];
-        if (!p) throw new Error("No key for this provider yet. Paste one below.");
-        const ok = p.working?.length;
-        toast(ok ? `${p.label} works: ${p.working.join(", ")}` : `${p.label}: ${p.key_ok === false ? "key rejected" : "no model answered"}. ${rep.hints?.[0] || ""}`, ok ? "" : "bad", { copy: true });
+        if (!p) throw new Error("No key for this provider yet.");
+        ok = !!p.working?.length; msg = ok ? `works: ${p.working.slice(0, 2).join(", ")}` : `${p.key_ok === false ? "key rejected" : "no model answered"}. ${rep.hints?.[0] || ""}`;
       }
-    } catch (err) { toast(err.message, "bad", { copy: true }); }
-    finally { b.disabled = false; b.textContent = label; }
+    } catch (err) { ok = false; msg = err.message; }
+    tests[id] = { ok, msg, at: Date.now() }; saveTests();
+    if (b) { b.disabled = false; b.textContent = label; }
+    drawOrder();
+    return ok;
   };
   drawOrder();
+  $("#testAll").onclick = async (e) => {
+    const btn = e.currentTarget; btn.disabled = true; const out = $("#testAllOut");
+    const ids = order.filter((id) => ready(pOf(id)) && !(id === "local" && !pOf(id).configured));
+    let pass = 0;
+    for (const [k, id] of ids.entries()) { out.textContent = `Testing ${pOf(id).label} (${k + 1} of ${ids.length})…`; if (await testProvider(id)) pass += 1; }
+    out.textContent = ids.length ? `Test all: ${pass} passed, ${ids.length - pass} failed` : "Nothing to test yet.";
+    btn.disabled = false;
+  };
   $("#orderSave").onclick = async () => { if (await saveSetting({ provider_order: order })) toast("Provider order saved"); };
   $("#orderRecommended").onclick = async () => {
-    const pref = ["local", "gemini", "groq"].filter((x) => all.includes(x));
-    const next = [...pref, ...order.filter((x) => !pref.includes(x))];
-    if (await saveSetting({ provider_order: next })) { order.splice(0, order.length, ...next); drawOrder(); toast("Recommended order saved: Offline AI, then Gemini, then Groq"); }
+    const next = recommendedOrder();
+    if (await saveSetting({ provider_order: next })) { order = next; drawOrder(); toast("Recommended order applied and saved: Offline AI, then your free providers, then the others"); }
   };
-  $("#orderReset").onclick = async () => { if (await saveSetting({ provider_order: [] })) { toast("Back to the default order"); PAGES.settings(); } };
+  $("#orderReset").onclick = async () => { if (await saveSetting({ provider_order: [] })) { order = recommendedOrder(); drawOrder(); toast("Back to the default order (the recommended one)"); } };
   const STATE_LABEL = { ok: "answers", busy: "rate-limited (works)", missing: "404 not available", key: "key rejected", error: "error" };
   if ($("#doctorRun")) $("#doctorRun").onclick = async (e) => {
     const btn = e.currentTarget, out = $("#doctorOut"); btn.disabled = true; out.innerHTML = '<span class="muted">Testing… (one tiny request per model)</span>';
@@ -2614,7 +2668,21 @@ PAGES.settings = async () => {
     const fit = m.fit_note ? `<div class="fit${g.best === m.id ? " best" : ""}">${esc(forHost(m.fit_note))}</div>` : "";
     return `<div class="model-row${active ? " in-use" : ""}" ${active ? 'aria-current="true"' : ""}><div><b>${esc(m.label)}</b> ${inUse} ${recommended} ${blocked}${fit}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(forHost(m.reason || m.note || ""))}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
   };
-  const grouped = families.map((family) => `<h4 class="model-family">${esc(family)}</h4>` + (g.models || []).filter((m) => m.family === family).map(row).join("")).join("");
+  const models = g.models || [];
+  const fits = (m) => m.can_run && (m.downloadable || m.installed);
+  const recIds = [...models.filter((m) => m.id === g.best && fits(m)), ...models.filter((m) => m.id !== g.best && fits(m) && m.tools).sort((x, y) => (x.download_gb || 0) - (y.download_gb || 0))].slice(0, 3).map((m) => m.id);
+  const recRow = (m) => {
+    const job = jobs[m.id]; const pulling = job?.state === "downloading"; const active = g.selected === m.id;
+    const act = active ? `<span class="pill in-use">${icon("check")} In use</span>` : m.installed ? `<button type="button" class="btn sm primary" data-gguf-use="${esc(m.id)}">Use</button>`
+      : pulling ? `<span class="muted" aria-live="polite">Downloading ${job.percent || 0}%</span>` : `<button type="button" class="btn sm primary" data-gguf-pull="${esc(m.id)}">Download and use (${m.download_gb || "?"} GB)</button>`;
+    return `<div class="model-row rec-model${active ? " in-use" : ""}"><div><b>${esc(m.label)}</b> ${m.id === g.best ? `<span class="pill best">${icon("star")} Best for ${where}</span>` : ""} <span class="pill ok">Fast on ${where}</span><div class="muted small">${esc(m.download_gb || "?")} GB download · fits in about ${esc(m.min_ram_gb || "?")} GB of memory · works with no internet</div></div><div class="model-actions">${act}</div></div>`;
+  };
+  const recCard = recIds.length ? `<div class="rec-card offline-rec"><h4>${icon("star")} Recommended for ${where}</h4><p class="small" style="margin:0 0 6px">These fit ${where} and answer fast. One click downloads the model (and the engine the first time), then uses it.</p>${recIds.map((id) => recRow(models.find((m) => m.id === id))).join("")}</div>` : "";
+  const rest = models.filter((m) => !recIds.includes(m.id));
+  const SIZES = [["Small and fastest (under 3 GB)", (m) => (m.download_gb || 0) < 3], ["Medium (3 to 8 GB)", (m) => (m.download_gb || 0) >= 3 && (m.download_gb || 0) <= 8], ["Large and slower (over 8 GB)", (m) => (m.download_gb || 0) > 8]];
+  const fitting = rest.filter((m) => m.can_run || m.installed), tooBig = rest.filter((m) => !(m.can_run || m.installed));
+  const grouped = SIZES.map(([name, test]) => { const xs = fitting.filter(test).sort((a, b) => (a.download_gb || 0) - (b.download_gb || 0)); return xs.length ? `<h4 class="model-family">${name}</h4>` + xs.map(row).join("") : ""; }).join("")
+    + (tooBig.length ? `<details class="too-big" id="tooBig"><summary>Show models too big for this PC (${tooBig.length})</summary>${tooBig.map(row).join("")}</details>` : "");
   const custom = (g.custom || []).map(row).join("");
   const o = d.ollama || { models: [], running: false, installed: false };
   box.classList.remove("muted");
@@ -2625,8 +2693,10 @@ PAGES.settings = async () => {
       <div class="ai-status-act"><button type="button" class="btn sm" id="offlineCheck">Refresh</button></div>
     </div>
     ${runtime.message ? `<p class="small">${esc(runtime.message)}</p>` : ""}
-    ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
-    <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet. Full Kimi K2 is listed only to show why it does not fit a normal PC.</p>
+    ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder. Each old copy is checked byte for byte (SHA-256) against Mewlith's copy before it is deleted; anything that differs is kept.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
+    <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet.</p>
+    ${recCard}
+    <div class="offline-test"><button type="button" class="btn sm primary" id="offlineTest" ${g.selected ? "" : "disabled"}>${icon("check")} Test offline AI</button><span class="muted small" id="offlineTestOut" aria-live="polite">${g.selected ? "Runs a short prompt on the model in use and reports its speed." : "Download a recommended model first."}</span></div>
     ${grouped || '<p class="muted small">No models to show.</p>'}
     ${custom ? `<h4 class="model-family">Imported</h4>${custom}` : ""}
     <form id="ggufImport" class="row"><input class="input" name="path" aria-label="Path to a GGUF file on this computer" placeholder="Path to a .gguf file already on this computer"><button class="btn sm" type="submit">Import</button></form>
@@ -2643,6 +2713,16 @@ PAGES.settings = async () => {
     if (!(await confirmDialog(`Delete the old AutoMoto copies (${g.legacy_duplicates.gb} GB)? Your models in the Mewlith folder stay.`, { ok: "Delete old copies" }))) return;
     try { const r = await api("/api/local/gguf/cleanup-legacy", { confirm: true }); toast(`Freed ${r.freed_gb} GB`); drawOffline(); }
     catch (err) { toast(err.message, "bad"); }
+  });
+  $("#offlineTest")?.addEventListener("click", async (e) => {
+    const b = e.currentTarget, out = $("#offlineTestOut"); b.disabled = true; out.textContent = "Testing… (the first run loads the model)"; out.className = "muted small";
+    try {
+      const t = await api("/api/local/test", { model: g.selected, engine: "gguf" });
+      out.textContent = t.ok ? `Works: answered in ${t.seconds ?? "?"} s${t.tokens_per_s ? `, about ${t.tokens_per_s} tokens per second` : ""}${t.backend ? ` (${t.backend})` : ""}.` : "The offline model did not answer.";
+      out.className = t.ok ? "small ok" : "small bad";
+      if (t.note) toast(t.note, "warn", { copy: true });
+    } catch (err) { out.textContent = err.message; out.className = "small bad"; }
+    finally { b.disabled = false; }
   });
   $("#offlineCheck").onclick = async () => { try { await api("/api/local?fresh=1"); } catch { /* drawOffline shows the error */ } drawOffline(); };
   const setGguF = async (id) => {
