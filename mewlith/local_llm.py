@@ -145,20 +145,112 @@ def _ram_gb() -> float | None:
         return None
 
 
-def _gpu() -> dict[str, Any] | None:
+_VENDORS = {"0x10de": "nvidia", "0x1002": "amd", "0x1022": "amd", "0x8086": "intel", "0x5143": "adreno"}
+
+
+def _nvidia() -> dict[str, Any] | None:
     smi = shutil.which("nvidia-smi")
-    if smi:
+    if not smi:
+        return None
+    try:
+        out = subprocess.run([smi, "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader,nounits"],
+                             capture_output=True, text=True, timeout=2.5)
+        rows = [[x.strip() for x in line.split(",")] for line in out.stdout.strip().splitlines() if line.strip()]
+        best = max(rows, key=lambda r: int(r[1]) if len(r) > 1 and r[1].isdigit() else 0)
+        name, mem = best[0], best[1]
+        driver = best[2] if len(best) > 2 else ""
+        return {"name": name, "vram_gb": round(int(mem) / 1024, 1), "kind": "nvidia", "driver": driver}
+    except Exception:
+        return None
+
+
+def _linux_gpus() -> list[dict[str, Any]]:
+    """Graphics cards from /sys (AMD, Intel, NVIDIA without nvidia-smi). Dedicated memory when the driver says."""
+    found: list[dict[str, Any]] = []
+    root = "/sys/class/drm"
+    try:
+        names = sorted(n for n in os.listdir(root) if n.startswith("card") and n[4:].isdigit())
+    except OSError:
+        return found
+    for name in names:
+        dev = os.path.join(root, name, "device")
         try:
-            out = subprocess.run([smi, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"],
-                                 capture_output=True, text=True, timeout=1.5)
-            line = out.stdout.strip().splitlines()[0]
-            name, mem = [x.strip() for x in line.split(",")[:2]]
-            return {"name": name, "vram_gb": round(int(mem) / 1024, 1), "kind": "nvidia"}
-        except Exception:
+            with open(os.path.join(dev, "vendor"), encoding="utf-8") as handle:
+                vendor = handle.read().strip().lower()
+        except OSError:
+            continue
+        kind = _VENDORS.get(vendor)
+        if not kind:
+            continue
+        vram = 0.0
+        try:
+            with open(os.path.join(dev, "mem_info_vram_total"), encoding="utf-8") as handle:
+                vram = int(handle.read().strip()) / 1024 ** 3
+        except (OSError, ValueError):
             pass
-    if sys.platform == "darwin" and platform.machine() == "arm64":
-        return {"name": "Apple Silicon (shared memory)", "vram_gb": None, "kind": "apple"}
-    return None
+        found.append({"name": {"amd": "AMD Radeon", "intel": "Intel graphics", "nvidia": "NVIDIA GPU"}.get(kind, kind),
+                      "vram_gb": round(vram, 1) if vram else None, "kind": kind,
+                      "integrated": kind == "intel" and vram < 1})
+    return found
+
+
+def _windows_gpus() -> list[dict[str, Any]]:
+    """Graphics adapters from Windows (AMD, Intel, Qualcomm Adreno). AdapterRAM tops out at 4 GB there."""
+    try:
+        out = subprocess.run(
+            ["powershell", "-NoProfile", "-NonInteractive", "-Command",
+             "Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name + '|' + $_.AdapterRAM + '|' + $_.PNPDeviceID }"],
+            capture_output=True, text=True, timeout=6,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))  # nosec B603 B607 - fixed command
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return []
+    found: list[dict[str, Any]] = []
+    for line in out.stdout.splitlines():
+        parts = line.strip().split("|")
+        if len(parts) < 3:
+            continue
+        name, ram, pnp = parts[0], parts[1], parts[2].upper()
+        kind = ("nvidia" if "VEN_10DE" in pnp else "amd" if "VEN_1002" in pnp else "intel" if "VEN_8086" in pnp
+                else "adreno" if ("QCOM" in pnp or "ADRENO" in name.upper()) else "")
+        if not kind:
+            continue
+        try:
+            vram = int(ram or 0) / 1024 ** 3
+        except ValueError:
+            vram = 0.0
+        integrated = kind == "intel" and "ARC" not in name.upper()
+        found.append({"name": name, "vram_gb": round(vram, 1) if vram >= 0.5 else None, "kind": kind,
+                      "integrated": integrated})
+    return found
+
+
+def _rocm_present() -> bool:
+    return bool(shutil.which("rocminfo") or os.path.isdir("/opt/rocm"))
+
+
+def _pick(gpus: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The card the engine should use: a dedicated GPU before an integrated one, then the most memory."""
+    if not gpus:
+        return None
+    return max(gpus, key=lambda g: (not g.get("integrated"), float(g.get("vram_gb") or 0)))
+
+
+def _gpu() -> dict[str, Any] | None:
+    found = _nvidia()
+    if found:
+        return found
+    if sys.platform == "darwin":
+        if platform.machine() == "arm64":
+            return {"name": "Apple Silicon (shared memory)", "vram_gb": None, "kind": "apple"}
+        return None
+    try:
+        gpus = _linux_gpus() if sys.platform.startswith("linux") else _windows_gpus() if sys.platform == "win32" else []
+    except Exception:  # noqa: BLE001 - detection must never break the app
+        gpus = []
+    gpu = _pick(gpus)
+    if gpu and gpu["kind"] == "amd" and sys.platform.startswith("linux"):
+        gpu["rocm"] = _rocm_present()
+    return gpu
 
 
 def _physical_cores() -> int | None:

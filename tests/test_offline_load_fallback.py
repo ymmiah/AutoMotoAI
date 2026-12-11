@@ -31,7 +31,7 @@ def _model(name: str, size: int) -> str:
 def engine(monkeypatch, tmp_path):
     binary = tmp_path / ("llama-server.exe" if sys.platform == "win32" else "llama-server")
     binary.write_text("x")
-    monkeypatch.setattr(gguf_runtime, "ensure_runtime", lambda: {"binary": str(binary), "cpu_binary": str(binary)})
+    monkeypatch.setattr(gguf_runtime, "ensure_runtime", lambda key=None: {"binary": str(binary), "cpu_binary": str(binary)})
     monkeypatch.setattr(gguf_runtime, "_hw", lambda: {"ram_gb": 16, "cpus": 8, "physical_cores": 4, "gpu": None})
     calls: list[tuple[str, dict]] = []
     return binary, calls
@@ -50,8 +50,9 @@ def test_tuned_failure_retries_with_safe_settings(monkeypatch, engine):
 
     monkeypatch.setattr(gguf_runtime, "_start_once", start)
     assert gguf_runtime.ensure_running() == "http://127.0.0.1:1/v1"
-    assert [c[0] for c in calls] == ["big.gguf", "big.gguf"]
-    assert calls[1][1]["gpu_layers"] == 0 and calls[1][1]["kv_type"] == "f16"
+    # an Apple Silicon runner also tries its Metal build first, so the count differs by platform
+    assert {c[0] for c in calls} == {"big.gguf"} and len(calls) >= 2
+    assert calls[-1][1]["gpu_layers"] == 0 and calls[-1][1]["kv_type"] == "f16" and not calls[-1][1]["flash_attn"]
     assert "safe settings" in gguf_runtime.load_state()["note"]
     assert settings.get("gguf_model") == big
 
@@ -113,7 +114,7 @@ def test_a_real_engine_loads_with_the_built_command(monkeypatch):
     exe = Path(os.environ["MEWLITH_TEST_LLAMA_SERVER"])
     model_id = gguf_runtime.import_file(Path(os.environ["MEWLITH_TEST_GGUF"]))["id"]
     settings.update({"gguf_model": model_id})
-    monkeypatch.setattr(gguf_runtime, "ensure_runtime", lambda: {"binary": str(exe), "cpu_binary": str(exe)})
+    monkeypatch.setattr(gguf_runtime, "ensure_runtime", lambda key=None: {"binary": str(exe), "cpu_binary": str(exe)})
     url = gguf_runtime.ensure_running()
     assert url.startswith("http://127.0.0.1:")
     assert gguf_runtime.load_state()["note"] == ""

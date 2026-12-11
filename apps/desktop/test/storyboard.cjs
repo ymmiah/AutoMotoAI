@@ -312,6 +312,15 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   await page.locator('#edPanel [data-tx="wipe_left"]').click(); await saved(page);
   assert.equal(shotOf(await P2(), 'S01-01').transition_out.type, 'wipe_left');
   assert.ok(await page.locator('.ed-join').count() >= 1, 'joins show on the timeline');
+  // the preview plays the join: half way through the wipe the next shot covers part of the frame
+  { const v = await P2(); const all = v.shotlist.scenes.flatMap(sc => sc.shots); const i = all.findIndex(x => x.shot_id === 'S01-01');
+    const sh = all[i]; const start = all.slice(0, i).reduce((t, x) => t + Number(x.duration_s), 0);
+    const mid = start + sh.duration_s - sh.transition_out.duration_s / 2;
+    const scrub = async (t) => page.locator('#edScrub').evaluate((r, t) => { r.value = String(t); r.dispatchEvent(new Event('input', { bubbles: true })); }, t);
+    await scrub(mid);
+    assert.match(await page.locator('#edScreen .ed-txl').evaluate(el => el.style.clipPath), /inset/, 'the wipe is previewed');
+    await scrub(0.05);
+    assert.equal(await page.locator('#edScreen .ed-txl').count(), 0, 'no join layer outside the transition'); }
   // text and titles: add at the playhead (T), type, place, colour; shows on the preview
   await page.locator('#edTc').click();
   await page.keyboard.press('t');

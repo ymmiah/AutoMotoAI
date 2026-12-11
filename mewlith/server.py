@@ -145,7 +145,7 @@ def routine_runner(prompt: str) -> dict[str, Any]:
 
 # Swagger UI loads scripts from a CDN, so it is off unless you opt in (MEWLITH_API_DOCS=1).
 _DOCS = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
-app = FastAPI(title=f"{brand.name()} {CODENAME}", version=__version__, docs_url="/api/docs" if _DOCS else None,
+app = FastAPI(title=brand.name(), version=__version__, docs_url="/api/docs" if _DOCS else None,
               redoc_url=None, openapi_url="/api/openapi.json" if _DOCS else None)
 app.include_router(hosted.router)  # hosted-mode auth/admin API (only reachable when MEWLITH_MODE=multiuser)
 from mewlith import visual_studio
@@ -804,7 +804,7 @@ app.mount("/static", VersionedStaticFiles(directory=WEB_DIR / "static", version=
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "app": brand.name(), "brand": brand.name(), "codename": CODENAME, "version": __version__, "os": OS_LABEL}
+    return {"ok": True, "app": brand.name(), "brand": brand.name(), "codename": CODENAME, "engine_name": brand.ENGINE_NAME, "version": __version__, "os": OS_LABEL}
 
 
 @app.get("/api/status")
@@ -2255,7 +2255,7 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}/"  # nosec B104 - display URL only
     launch = f"{url}?launch={new_launch_token(ttl=3600)}"
     write_session_file(url, port)
-    print(f"{brand.name()} v{__version__} \"{CODENAME}\" -> {url}", flush=True)
+    print(f"{brand.name()} {__version__} is ready: {url}", flush=True)
     print(f"Open (one-time link): {launch}", flush=True)
     tools, errors = mcp_mod.connect_all()
     MCP_TOOLS[:] = tools
@@ -2281,7 +2281,7 @@ def run_hosted(host: str, port: int) -> None:
 
     accounts.prune()
     hosts = sorted(_allowed_hosts() - LOCAL_HOSTS)
-    print(f"{brand.name()} v{__version__} \"{CODENAME}\" - HOSTED (multi-user) mode on {host}:{port}", flush=True)
+    print(f"{brand.name()} {__version__} is ready: hosted (multi-user) mode on {host}:{port}", flush=True)
     shown = "/setup"
     if host not in ("0.0.0.0", "::"):  # nosec B104 - choosing a log URL, not binding
         shown_host = "127.0.0.1" if host == "localhost" else host

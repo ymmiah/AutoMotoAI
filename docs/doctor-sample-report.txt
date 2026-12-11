@@ -1,0 +1,181 @@
+Mewlith Doctor 1.0.0  -  read-only health, system and security check
+Linux 6.12.115+, x86_64  |  Mewlith 5.6.2  |  2026-12-11 16:48
+
+== What Mewlith needs ============================================================
+Installed    Mewlith app 5.6.2
+Installed    Python (runs the AI engine) 3.13.5
+Installed    FFmpeg (cuts and joins video) 7.1.6-0+deb13u1
+Installed    ffprobe (reads video details) 7.1.6-0+deb13u1
+Missing      Built-in AI engine (llama.cpp) (optional)
+Missing      Offline AI model file (optional)
+Missing      Ollama (free local AI) (optional)
+Missing      LM Studio (local AI app) (optional)
+Missing      ComfyUI (advanced picture and video maker) (optional)
+Not needed   Graphics driver and CUDA
+Not running  Mewlith server (this computer only)
+Installed    Disk space for AI models 120 GB free
+Working      Internet and AI providers 4 of 4 reachable
+
+== Install =========================================================================================
+PASS Mewlith install found
+       source checkout 5.6.2 at /home/you/mewlith
+PASS Mewlith version
+       Running/installed version: 5.6.2
+PASS Data folder
+       ~/.mewlith (default)
+
+== Running app =====================================================================================
+WARN Local server port 8765
+       Nothing is listening on 127.0.0.1:8765, so Mewlith is not running.
+       Fix: Open the Mewlith app (or run `mewlith serve`), wait 10 seconds, then run the
+       Doctor again to check the live app.
+       $ mewlith serve
+
+== Local AI ========================================================================================
+INFO Built-in engine (llama.cpp)
+       Not downloaded yet. It is fetched the first time you turn on Offline AI.
+INFO Ollama
+       Not installed (optional). It is a free alternative local engine:
+       https://ollama.com/download
+
+== Video tools =====================================================================================
+PASS ffmpeg
+       ffmpeg 7.1.6-0+deb13u1 (/usr/bin/ffmpeg)
+PASS ffprobe
+       ffprobe 7.1.6-0+deb13u1 (/usr/bin/ffprobe)
+PASS FFmpeg has what Director needs
+       xfade, acrossfade, libx264 and aac are all present.
+
+== Director engines ================================================================================
+PASS Engine registry (licence gate)
+       23 engines known (schema 1, checked 2026-12-05): 4 COND, 9 EXCLUDE, 10 INCLUDE.
+WARN Kokoro-82M v1.0
+       Not downloaded (needed for narration). Kokoro-82M v1.0 licence Apache-2.0, verdict
+       INCLUDE.
+       Fix: Make a video > Engines > Download Kokoro-82M v1.0.
+INFO Canora (Kokoro-82M architecture)
+       Not downloaded (optional). Canora (Kokoro-82M architecture) licence Apache-2.0,
+       verdict INCLUDE.
+INFO Piper voices (rhasspy/piper-voices)
+       Not downloaded (optional). Piper voices (rhasspy/piper-voices) licence GPL-3.0-or-
+       later, verdict INCLUDE.
+INFO Indic Parler-TTS (AI4Bharat)
+       Not downloaded (optional). Indic Parler-TTS (AI4Bharat) licence Apache-2.0, verdict
+       INCLUDE.
+WARN faster-whisper
+       Not downloaded (needed for captions). faster-whisper licence MIT, verdict INCLUDE.
+       Fix: Make a video > Engines > Download faster-whisper.
+INFO FLUX.1-schnell (GGUF)
+       Not downloaded (optional). FLUX.1-schnell (GGUF) licence Apache-2.0, verdict INCLUDE.
+INFO Wan2.2 TI2V-5B (GGUF)
+       Not downloaded (optional). Wan2.2 TI2V-5B (GGUF) licence Apache-2.0, verdict INCLUDE.
+INFO Picture engine environment
+       visual-env not created yet (only needed for AI stills and clips on an NVIDIA GPU).
+PASS Director scripts, templates and data
+       All 11 scripts, data files, schema and the example shot list are present and valid.
+PASS Transitions in the clip editor
+       All 7 transitions (plus cut) are in the editor; exports render them with FFmpeg xfade
+       (see the Video tools check).
+
+== Settings ========================================================================================
+WARN settings.json
+       Readable, but: provider_order has unknown provider(s): bogus.
+       Fix: Open Settings > AI and pick the provider again; the file is rewritten for you.
+PASS AI for: Chat and writing
+       2 options ready: Google Gemini, Groq (automatic failover).
+PASS AI for: Agent (tool use)
+       2 options ready: Google Gemini, Groq (automatic failover).
+PASS AI for: Reading pictures
+       2 options ready: Google Gemini, Groq (automatic failover).
+PASS AI for: Video planning (shot lists, edits)
+       2 options ready: Google Gemini, Groq (automatic failover).
+INFO Keys file (.env)
+       ~/.mewlith/.env holds 2 setting(s); 2 look like real keys (names only, values are
+       never read out).
+
+== Network =========================================================================================
+PASS GitHub (updates, downloads)
+       https://github.com answered (HTTP 200, 693 ms). No key was sent.
+PASS Hugging Face (model downloads)
+       https://huggingface.co answered (HTTP 200, 49 ms). No key was sent.
+PASS Google Gemini (your provider)
+       https://generativelanguage.googleapis.com answered (HTTP 404, 98 ms). No key was sent.
+PASS Groq (your provider)
+       https://api.groq.com answered (HTTP 404, 161 ms). No key was sent.
+
+== Recent errors ===================================================================================
+WARN Log: llama-server.log
+       2 error-like line(s) in the last 300 lines (file changed 0.0 days ago). Latest:
+       2026-12-11 10:00:05 ERROR llama-server: CUDA error: out of memory; 2026-12-11 10:00:06
+       WARN request failed Authorization: [REDACTED] [REDACTED]
+       Fix: The GPU or RAM ran out: pick a smaller model or lower the video resolution, and
+       close other GPU programs.
+
+== Hardware ========================================================================================
+PASS Memory (RAM)
+       15.6 GB total, 11.2 GB free right now.
+INFO Processor
+       x86_64, 8 logical cores, unknown model.
+PASS Free disk space
+       120.1 GB free of 127 GB on the drive that holds ~/.mewlith.
+WARN Graphics card (GPU)
+       No GPU was detected (or its tools are not installed).
+       Fix: Mewlith still works on the CPU: small local models and Ken Burns zoom for video.
+       An NVIDIA GPU with 6+ GB unlocks AI video clips.
+
+== System settings =================================================================================
+PASS Operating system
+       Debian GNU/Linux 13 (trixie), kernel 6.12.115+ (x86_64).
+PASS Pending system updates
+       Nothing pending that the system reports without admin rights.
+INFO Power profile
+       No power-profiles daemon; nothing throttles the CPU that Mewlith can see.
+WARN Swap
+       No swap with 16 GB of RAM: the kernel may kill Mewlith when a model does not fit.
+       Fix: Add a swap file (needs admin).
+       $ sudo fallocate -l 8G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+PASS Default browser
+       com.google.Chrome.desktop.
+WARN Language and region
+       Locale is 'unset': non-English file names and captions may break.
+       Fix: Use a UTF-8 locale.
+       $ export LANG=en_GB.UTF-8
+PASS Time zone and clock
+       Time zone: GMT (UTC+0000). Clock is within 10 s of real time.
+
+== Security ========================================================================================
+INFO Mewlith server visible on the network
+       Mewlith is not running, so exposure could not be tested. Run the Doctor again while it
+       is open.
+FAIL [HIGH] Key files are private to your account
+       .env is readable by every user on this computer (mode 644) and API keys are stored in
+       plain text.
+       Fix: Make the file readable only by you.
+       $ chmod 600 "$HOME/.mewlith/.env"
+PASS No secrets inside settings.json
+       settings.json holds only preferences.
+WARN [MEDIUM] Logs do not contain keys
+       1 recent log line(s) contain something that looks like a key or token. They are
+       redacted here, but not in the file.
+       Fix: Do not share the raw log files. Rotate any key that may be in them, then delete
+       the old logs.
+PASS Mewlith is up to date
+       5.6.2 is the latest release (5.6.2).
+INFO Firewall is on
+       No ufw, firewalld or nftables service reported active (a rootless check cannot see
+       every setup).
+PASS FFmpeg is recent
+       FFmpeg 7.1.6-0+deb13u1 is recent.
+PASS Engine files match the registry
+       Licences in the model pins match the registry, and every downloaded engine file has
+       the pinned size (small files also hash-checked; --deep hashes everything).
+WARN [MEDIUM] Safe agent settings
+       Risky setting(s): the agent runs tools without asking first (auto-approve).
+       Fix: Open Settings > Safety and put approvals back to Ask, narrow the allowed folders,
+       and use a long random MEWLITH_API_TOKEN (40+ characters).
+
+====================================================================================================
+Health score: 81/100 (Needs attention)   PASS 27   WARN 10   FAIL 1   INFO 13
+Security: 3 issue(s) - 0 critical, 1 high, 2 medium, 0 low
+Nothing was changed, nothing was uploaded, and keys were never printed. Share a report with --json FILE.
+Report saved to ~/mewlith-doctor-report.json

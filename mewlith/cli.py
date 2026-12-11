@@ -25,7 +25,7 @@ import sys
 import time
 from pathlib import Path
 
-from mewlith import CODENAME, __version__, brand, config
+from mewlith import __version__, brand, config
 
 
 def _console():
@@ -182,7 +182,7 @@ def cmd_chat(args) -> int:
     from mewlith.router import AllProvidersFailed, NoProviderError, ask
 
     console = _console()
-    _print(console, f"🤖 {brand.name()} v{__version__} \"{CODENAME}\" — mode {args.prefer or config.ai_provider()}. "
+    _print(console, f"{brand.name()} {__version__} · chat · AI: {args.prefer or config.ai_provider()}. "
                     "Type /image <path> to attach, /status, /exit.", "bold green")
     history: list[dict] = []
     pending_images: list[dict] = []
@@ -316,7 +316,7 @@ def cmd_agent_chat(args) -> int:
 
     console = _console()
     agent = _agent(args, desktop=config.desktop_enabled())
-    _print(console, f"🤖 {brand.name()} v{__version__} \"{CODENAME}\" — {brand.agent()}, your AI agent. Tools: {len(agent.tools)} · "
+    _print(console, f"{brand.name()} {__version__} · {brand.agent()} agent ready. Tools: {len(agent.tools)} · "
                     f"sandbox: {sandbox.mode()} ({sandbox.root()}) · approvals: {policy.mode()}", "bold green")
     _print(console, "Ask me to do things. /image <path> attaches, /memory, /tools, /plain, /exit.", "dim")
     history: list[dict] = []
@@ -776,7 +776,7 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(errors="replace")  # type: ignore[union-attr]
         except (AttributeError, ValueError):
             pass
-    ap = argparse.ArgumentParser(prog="mewlith", description=f"{brand.name()} v{__version__} \"{CODENAME}\"")
+    ap = argparse.ArgumentParser(prog="mewlith", description=f"{brand.name()} {__version__}")
     ap.add_argument("--version", action="version", version=__version__)
     ap.add_argument("--prefer", help="provider id to try first (nim, gemini, groq, openrouter, openai, claude)")
     ap.add_argument("--plain", action="store_true", help="plain chat without tools (v4 behaviour)")
