@@ -227,3 +227,17 @@ def test_v1_needs_the_router_token_and_answers_openai_style(kc, monkeypatch):
     f = free_router._usage_file().with_name("free_router_token")
     if os.name == "posix":
         assert stat.S_IMODE(f.stat().st_mode) == 0o600
+
+
+def test_offline_mode_uses_only_ai_on_this_computer(kc, monkeypatch):
+    """Offline: free keys are ignored and nothing leaves the computer; online: the free providers come back."""
+    from mewlith import local_llm
+
+    free_router.set_key("groq", "gsk_test_1234567890")
+    monkeypatch.setattr(local_llm, "enabled", lambda pid=None, *a, **k: pid == "local")
+    settings.update({"offline": True})
+    order = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")]
+    assert order and all(providers.REGISTRY[p].local for p in order)
+    settings.update({"offline": False})
+    order = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general", local_first=True)]
+    assert order[0] == "local" and "groq" in order
