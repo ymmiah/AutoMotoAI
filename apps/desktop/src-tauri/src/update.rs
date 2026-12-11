@@ -185,6 +185,8 @@ pub fn updater_asset_name(version: &str, kind: Kind, arch: &str) -> String {
 }
 
 /// What a copy that cannot update itself should do, in plain words (shown in the update window).
+/// Used by the macOS and Linux installers; Windows has its own winget/MSI/Store paths.
+#[cfg_attr(target_os = "windows", allow(dead_code))]
 pub fn manual_update_hint(kind: Kind) -> &'static str {
     match kind {
         Kind::Deb => "This copy was installed from a .deb package. Download the new .deb from the release and open it, or run: sudo apt install ./Mewlith-*.deb",
