@@ -719,3 +719,16 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 @media (max-width: 420px) {
   #quickTheme { display: inline-grid; width: 34px; height: 34px; }
 }
+
+/* Settings > AI models */
+.ai-jobs { display: grid; gap: 12px; margin: 8px 0 16px; }
+.ai-job { display: grid; grid-template-columns: minmax(170px, 1fr) minmax(250px, 1.5fr) minmax(150px, 1fr) auto; gap: 10px 14px; align-items: end;
+  padding: 12px; border: 1px solid var(--border, rgba(127,127,127,.25)); border-radius: 10px; }
+.ai-job .field { margin: 0; }
+.ai-job-name { display: flex; flex-direction: column; gap: 2px; align-self: center; }
+.ai-planner { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; font-size: .9em; }
+.ai-custom { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px 14px; }
+.ai-free { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.ai-free li { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+@media (max-width: 860px) { .ai-job { grid-template-columns: 1fr 1fr; } .ai-job-name { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .ai-job { grid-template-columns: 1fr; } }

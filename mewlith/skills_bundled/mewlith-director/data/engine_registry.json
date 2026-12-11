@@ -14,7 +14,8 @@
   "video",
   "music",
   "sfx",
-  "clone"
+  "clone",
+  "planner"
  ],
  "statuses": {
   "active": "wired into Director and runnable",
@@ -112,6 +113,18 @@
    "run": "in-process",
    "pins": "visual_models.json#flux",
    "adapter": "make_visuals:do_stills"
+  },
+  "qwen3-4b": {
+    "kind": "planner",
+    "name": "Qwen3 4B Instruct (GGUF, Q4_K_M)",
+    "licence": "Apache-2.0",
+    "licence_source": "https://huggingface.co/Qwen/Qwen3-4B-GGUF",
+    "verdict": "INCLUDE",
+    "status": "active",
+    "run": "subprocess",
+    "pins": "gguf_runtime.CATALOG#qwen3-4b",
+    "adapter": "gguf_runtime:pull",
+    "note": "The built-in video planner: writes the edit plan (shots, lines, timing, transitions) as JSON on this computer through the built-in llama-server. 2.5 GB; fits an 8 GB graphics card or runs on the CPU."
   },
   "wan": {
    "kind": "video",

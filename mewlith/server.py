@@ -310,7 +310,7 @@ app.include_router(director_storyboard.router)  # Director PR 3: storyboard scre
 
 # -- request guard: Host / Origin checks, rate limits, security headers ------------------
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
-EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor",
+EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/ai/models",
              "/api/visual/studio/preview", "/api/visual/studio/export",
              "/api/visual/studio/repair", "/api/visual/studio/ai-review",
              "/api/visual/studio/animation-preview",
@@ -831,6 +831,33 @@ def doctor_run(body: RecommendIn, request: Request) -> dict[str, Any]:
     from mewlith import doctor
 
     return doctor.run(body.keys or None, only=(body.only or None))
+
+
+class AIModelsIn(BaseModel):
+    provider: str = Field(..., min_length=1, max_length=40)
+    keys: dict[str, str] | None = None  # tab-only BYOK keys, this request only
+
+
+@app.post("/api/ai/catalog")
+def ai_catalog(body: RecommendIn, request: Request) -> dict[str, Any]:
+    """Settings > AI models: every provider, what it can do, whether it is ready, and the pick per job."""
+    _authorise(request, local_only=True)
+    from mewlith import ai_tasks
+
+    return ai_tasks.catalog(body.keys or None)
+
+
+@app.post("/api/ai/models")
+def ai_models(body: AIModelsIn, request: Request) -> dict[str, Any]:
+    """The models a provider says it serves (also a health check). The URL comes from the registry or a
+    checked setting, never from this request, so it cannot be pointed somewhere else."""
+    _authorise(request, local_only=True)
+    from mewlith import ai_tasks
+
+    try:
+        return ai_tasks.live_models(body.provider, body.keys or None)
+    except ai_tasks.TaskError as exc:
+        raise HTTPException(404, str(exc)) from None
 
 
 @app.post("/api/recommend")

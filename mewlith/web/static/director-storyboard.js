@@ -202,7 +202,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   const root = host.querySelector("#sbRoot");
   const S = { proj: null, sl: null, sha: "", settings: null, trims: {}, fx: {}, overlays: [], locks: [], selText: null, pane: "insp", inspTab: "clip", view: null, voices: null, status: null, words: null,
     sel: null, t: 0, playing: false, zoom: 48, snap: true, panel: "media", sheet: "", rev: 0, saved: 0, saving: false,
-    saveErr: "", conflict: false, undo: [], redo: [], timer: 0, saveT: 0, last: {}, projects: [], qs: { aspect: "16:9", seconds: 30, lang: "en-GB", voice: "" } };
+    saveErr: "", conflict: false, undo: [], redo: [], timer: 0, saveT: 0, last: {}, projects: [], qs: { aspect: "16:9", seconds: 30, lang: "en-GB", voice: "", ai: "" }, ai: null };
   const md = (text) => { const d = renderMarkdown(String(text || "")); d.classList.add("sb-md"); return d; };
   const q = (s) => root.querySelector(s);
   const media = (file, dl, proj) => `${API}/media?project=${encodeURIComponent(proj || S.proj)}&file=${encodeURIComponent(file)}${dl ? "&download=true" : ""}`;
@@ -214,6 +214,72 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   };
   const fail = (e) => { toast?.(String(e.message || e).split("\n")[0].slice(0, 140), "bad"); say(e.message || String(e), "bad"); };
   async function call(path, body, method) { return api(API + path, body, method); }
+  // ---------- which AI writes the edit plan (Settings > AI models); keys pasted in this tab only travel with a request
+  const tabKeys = () => {
+    try {
+      const k = JSON.parse(sessionStorage.getItem("mewlith_keys") || "{}") || {};
+      return Object.fromEntries(Object.entries(k).filter(([p, v]) => /^[a-z0-9_-]{1,40}$/.test(p) && typeof v === "string" && v).slice(0, 20));
+    } catch { return {}; }
+  };
+  async function loadAI() {
+    try { S.ai = await api("/api/ai/catalog", { keys: tabKeys() }); } catch { S.ai = null; }
+    fillAI();
+  }
+  const aiName = (id) => (id === "auto" ? "Automatic" : (S.ai?.providers || []).find((p) => p.id === id)?.label || id);
+  function scriptPick() {
+    const t = S.ai?.tasks?.video_script || {};
+    const prov = S.qs.ai || t.provider || "auto";
+    const p = (S.ai?.providers || []).find((x) => x.id === prov);
+    return { prov, model: !S.qs.ai || S.qs.ai === t.provider ? t.model || "" : "", ready: prov === "auto" || !!p?.ready, p };
+  }
+  function aiOptions(sel, cur) {
+    const P = S.ai?.providers || [];
+    const groups = [["On this computer (private, no key)", (p) => p.tier === 0], ["Free cloud tier", (p) => p.tier === 1], ["Paid", (p) => p.tier === 2]];
+    sel.replaceChildren(h("option", { value: "", text: `As in Settings: ${aiName(S.ai?.tasks?.video_script?.provider || "auto")}`, selected: !cur }),
+      h("option", { value: "auto", text: "Automatic: built-in first, then whatever answers", selected: cur === "auto" }),
+      ...groups.map(([g, f]) => { const ps = P.filter(f); return ps.length ? h("optgroup", { label: g }, ...ps.map((p) => h("option", { value: p.id, text: p.ready ? p.label : `${p.label} (not set up)`, selected: p.id === cur }))) : null; }).filter(Boolean));
+  }
+  function fillAI() {
+    const sel = q("#qsAI");
+    if (sel) aiOptions(sel, S.qs.ai);
+    const note = q("#qsAINote");
+    if (note) {
+      const { prov, model, ready } = scriptPick(); const pl = S.ai?.planner;
+      note.replaceChildren();
+      if (!S.ai) note.append("The AI list could not load; the draft uses your own words.");
+      else if (prov === "local" && pl && !pl.ready) {
+        note.append(`The built-in planner (${pl.label}, ${pl.size_gb} GB, ${pl.licence}) runs on this computer with no key. `,
+          h("button", { type: "button", class: "btn sm", id: "qsPlanner", onclick: getPlanner }, ico("download"), "Download it"),
+          " Until then, the next AI that answers writes the plan.");
+      } else note.append(ready ? `Plans shots, timing and transitions with ${aiName(prov)}${model ? `, ${model}` : ""}.` : `${aiName(prov)} is not set up yet; the next AI that answers is used.`);
+      hydrateIcons(note);
+    }
+    const who = q("#sbAIWho");
+    if (who) {
+      const { prov, model } = scriptPick();
+      const clip = { auto: "best for this computer", i2v: "AI motion", kenburns: "slow zoom" }[S.ai?.clip_method || "auto"];
+      who.replaceChildren(h("span", { text: `Script: ${aiName(prov)}${model ? `, ${model}` : ""} · Movement: ${clip} · Voices: on this computer` }),
+        h("button", { type: "button", class: "btn sm ghost", onclick: openAISettings }, "Change in Settings"));
+    }
+  }
+  async function getPlanner() {
+    const b = q("#qsPlanner"); if (b) b.disabled = true;
+    try {
+      const r = await call("/planner/install", {}); say(r.message);
+      for (let i = 0; i < 900; i++) {
+        await new Promise((ok) => setTimeout(ok, 2000));
+        const st = await call("/planner"); const j = st.job || {};
+        const n = q("#qsPlanner"); if (n) n.lastChild.textContent = j.state === "downloading" ? `Downloading ${j.percent || 0}%` : "Download it";
+        if (j.state === "error") throw new Error(j.error || "The download failed.");
+        if (st.installed) { say("The built-in planner is ready. Video scripts are now planned on this computer."); break; }
+      }
+    } catch (e) { fail(e); }
+    await loadAI();
+  }
+  function openAISettings() {
+    try { sessionStorage.setItem("mewlith_settings_panel", "models"); } catch { /* the Settings page opens on its first section */ }
+    location.hash = "#/settings";
+  }
   const dirty = () => S.rev !== S.saved;
   const assetsOf = (id) => (S.view?.shots || []).find((s) => s.id === id) || { assets: {}, lines: [] };
   const lang0 = () => (S.sl?.languages || ["en-GB"])[0];
@@ -310,6 +376,8 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     };
     langSel.addEventListener("change", () => { qs.lang = langSel.value; qs.voice = ""; fillVoice(); });
     voiceSel.addEventListener("change", () => { qs.voice = voiceSel.value; });
+    const aiSel = h("select", { class: "input", id: "qsAI", "aria-label": "Which AI plans the video" });
+    aiSel.addEventListener("change", () => { qs.ai = aiSel.value; fillAI(); });
     const go = h("button", { type: "button", class: "btn primary ed-go", id: "qsGo", onclick: () => quickStart(idea.value) }, ico("sparkle"), "Make my video");
     idea.addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) go.click(); });
     const grid = h("div", { class: "ed-videos", id: "sbVideos" });
@@ -323,12 +391,16 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
         h("div", { class: "ed-quick-opts" },
           h("div", { class: "ed-opt" }, h("span", { class: "ed-optl", text: "Shape" }), seg("Shape", ASPECTS.map(([a, t]) => [a, `${t} ${a}`]), qs.aspect, (v) => { qs.aspect = v; })),
           h("div", { class: "ed-opt" }, h("span", { class: "ed-optl", text: "Length" }), seg("Length", [[15, "15 s"], [30, "30 s"], [60, "1 min"]], qs.seconds, (v) => { qs.seconds = v; })),
-          h("div", { class: "ed-opt ed-opt-voice" }, h("span", { class: "ed-optl", text: "Voice" }), h("div", { class: "ed-row" }, langSel, voiceSel))),
+          h("div", { class: "ed-opt ed-opt-voice" }, h("span", { class: "ed-optl", text: "Voice" }), h("div", { class: "ed-row" }, langSel, voiceSel)),
+          h("div", { class: "ed-opt ed-opt-ai" }, h("span", { class: "ed-optl", text: "Plan written by" }),
+            h("div", { class: "ed-row" }, aiSel, h("button", { type: "button", class: "btn sm ghost", id: "qsAISet", onclick: openAISettings }, ico("settings"), "AI models")),
+            h("small", { class: "muted ed-ainote", id: "qsAINote", "aria-live": "polite" }))),
         h("div", { class: "ed-quick-go" }, go,
           h("button", { type: "button", class: "btn ghost", id: "qsBlank", onclick: blank }, ico("plus"), "Start with a blank video"),
-          h("small", { class: "muted", id: "qsHint", text: "Uses the AI you set up in Mewlith; with none, each sentence you type becomes a line." }))),
+          h("small", { class: "muted", id: "qsHint", text: "The plan is checked before it is used; with no AI, each sentence you type becomes a line." }))),
       h("section", { class: "ed-yours" }, h("div", { class: "ed-yours-head" }, h("h3", { text: "Your videos" })), grid));
     fillLang();
+    fillAI();
     drawVideos();
     hydrateIcons(root);
     if (startNew) setTimeout(() => idea.focus(), 50);
@@ -350,11 +422,13 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     if (idea.length < 3) { say("Type a few words about the video first.", "warn"); q("#qsIdea")?.focus(); return; }
     const go = q("#qsGo"); go.disabled = true; go.lastChild.textContent = "Writing the lines and shots…";
     try {
-      const v = await call("/quickstart", { idea, aspect: S.qs.aspect, lang: S.qs.lang, voice: S.qs.voice, seconds: Number(S.qs.seconds) });
+      const v = await call("/quickstart", { idea, aspect: S.qs.aspect, lang: S.qs.lang, voice: S.qs.voice, seconds: Number(S.qs.seconds),
+        prefer: S.qs.ai || null, keys: tabKeys() });
       adopt(v); S.undo = []; S.redo = []; S.t = 0; S.sel = model.shots(S.sl)[0]?.shot.shot_id || null;
       editor();
-      say(v.drafted_by === "ai" ? "Drafted with your AI. Read the lines, change anything, then use **Make** to create the pictures and clips, and **Export**."
-        : "Drafted from your words (no AI is set up, or it did not answer). Each sentence is a line; change anything, then **Make** pictures and clips, and **Export**.");
+      const by = v.drafted_with?.provider ? `${aiName(v.drafted_with.provider)}${v.drafted_with.model ? `, ${v.drafted_with.model}` : ""}` : "your AI";
+      if (v.drafted_by === "ai") say(`Planned with **${by}**. Read the lines, change anything, then use **Make** to create the pictures and clips, and **Export**.`);
+      else say(`Drafted from your words. Each sentence is a line; change anything, then **Make** pictures and clips, and **Export**.${v.draft_note ? `\n\n${v.draft_note}` : "\n\nNo AI is set up, or none answered. Open **AI models** in Settings to pick one; the built-in one needs no key."}`, "warn");
     } catch (e) { fail(e); } finally { if (go.isConnected) { go.disabled = false; go.lastChild.textContent = "Make my video"; } }
   }
   async function blank() {
@@ -742,7 +816,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
     const stage = h("select", { class: "input", id: "sbStage", "aria-label": "What to make" },
       h("option", { value: "all", text: "Pictures, then clips" }), h("option", { value: "stills", text: "Pictures only" }), h("option", { value: "clips", text: "Clips only (from the pictures)" }));
     const method = h("select", { class: "input", id: "sbMethod", "aria-label": "How shots move" },
-      h("option", { value: "auto", text: "Best for this computer" }), h("option", { value: "i2v", text: "AI motion (graphics card)" }), h("option", { value: "kenburns", text: "Slow zoom (any computer)" }));
+      h("option", { value: "default", text: "As in Settings" }), h("option", { value: "auto", text: "Best for this computer" }), h("option", { value: "i2v", text: "AI motion (graphics card)" }), h("option", { value: "kenburns", text: "Slow zoom (any computer)" }));
     const which = h("select", { class: "input", id: "sbWhich", "aria-label": "Which shots" },
       h("option", { value: "all", text: "Every shot" }), h("option", { value: "sel", text: S.sel ? `Only ${S.sel}` : "Only the selected shot", disabled: !S.sel }));
     const draft = h("input", { type: "checkbox", id: "sbDraft", checked: true });
@@ -750,8 +824,8 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
       h("label", { class: "ed-col" }, "Make", stage), h("label", { class: "ed-col" }, "For", which), h("label", { class: "ed-col" }, "Movement", method),
       h("label", { class: "ed-check" }, draft, " Quick draft (smaller, about 3× faster)"),
       h("button", { type: "button", class: "btn primary", id: "sbMake", disabled: st.job?.state === "running", onclick: makeVisuals }, ico("sparkle"), "Make")),
-      h("div", { class: "ed-chips", id: "sbChips" }));
-    drawMake();
+      h("div", { class: "ed-chips", id: "sbChips" }), h("div", { class: "ed-aiwho muted", id: "sbAIWho" }));
+    drawMake(); fillAI();
   }
   function drawMake() {
     const box = q("#sbChips"); if (!box) return;
@@ -1743,7 +1817,7 @@ export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialo
   // ---------- boot
   (async () => {
     root.replaceChildren(h("p", { class: "muted ed-loading", text: "Loading…" }));
-    await Promise.all([loadStatus(), loadProjects(), call("/voices").then((v) => { S.voices = v; }).catch(fail)]);
+    await Promise.all([loadStatus(), loadProjects(), loadAI(), call("/voices").then((v) => { S.voices = v; }).catch(fail)]);
     const want = startNew ? "" : sessionStorage.getItem(PROJECT_KEY);
     if (want) await openProject(want); else home();
   })();

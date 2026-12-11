@@ -239,7 +239,7 @@ def _no_provider_message() -> str:
 
 
 def plan_order(*, need_vision: bool, prefer: str | None, task: str,
-               keys: dict[str, str] | None = None) -> list[ProviderSpec]:
+               keys: dict[str, str] | None = None, local_first: bool = False) -> list[ProviderSpec]:
     configured = [p for p in REGISTRY.values() if p.key(keys)]
     from mewlith import local_llm
 
@@ -254,6 +254,11 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if pref != "auto" and pref in REGISTRY and REGISTRY[pref] in configured:
         order.append(REGISTRY[pref])
 
+    if local_first:  # built-in, Ollama, LM Studio / custom, then free cloud, then paid (ai_tasks.LOCAL_FIRST)
+        from mewlith import ai_tasks
+
+        return order + [p for p in sorted(configured, key=ai_tasks.picker_key) if p not in order]
+
     custom = any(_order_index(p.id) < 100 for p in configured)
     rec_pool = sorted(configured, key=lambda p: _rank(p, task))
     if rec_pool and rec_pool[0] not in order and not custom:  # a saved provider order wins over the heuristic
@@ -262,13 +267,41 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     return order
 
 
+def _ai_tasks_local_first(ai_task: str | None) -> bool:
+    from mewlith import ai_tasks
+
+    return ai_tasks.local_first(ai_task)
+
+
+def task_choice(ai_task: str | None, need_vision: bool, prefer: str | None) -> tuple[str | None, str | None]:
+    """The provider to try first and the model to try first for a job (Settings > AI models).
+
+    An explicit ``prefer`` (the chat box's provider menu) wins. Otherwise the job's pick; a request
+    with a picture uses the ``vision`` pick when one is set. A model override only applies to its
+    own provider."""
+    from mewlith import ai_tasks
+
+    job_prov, job_model = ai_tasks.pick("vision" if need_vision and ai_tasks.pick("vision")[0] else ai_task)
+    if prefer and prefer.lower() != "auto":
+        return prefer, (job_model if job_prov == prefer else None)
+    return job_prov, job_model
+
+
+def _with_model(models: list[str], spec: ProviderSpec, first: str | None, pref: str | None) -> list[str]:
+    if first and pref == spec.id and not _prov.is_unavailable(spec.id, first):
+        return [first, *[m for m in models if m != first]]
+    return models
+
+
 def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, prefer: str | None = None,
         task_hint: str | None = None, keys: dict[str, str] | None = None, system: str | None = None,
-        transport: Callable[..., str] = complete, careful: bool = False, **gen: Any) -> Answer:
+        transport: Callable[..., str] = complete, careful: bool = False, ai_task: str | None = "chat",
+        **gen: Any) -> Answer:
     """Send ``messages`` to the best available AI, failing over until one answers.
 
     ``keys`` lets a client pass per-request BYOK keys ({provider_id: key}); they are
-    used for this call only and never logged.
+    used for this call only and never logged. ``ai_task`` names the job (see mewlith/ai_tasks.py)
+    whose provider and model from Settings are tried first.
     """
     if isinstance(messages, str):
         messages = [{"role": "user", "content": messages}]
@@ -283,8 +316,10 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer)
 
-    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys)
+    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
+                       local_first=_ai_tasks_local_first(ai_task))
     if not order:
         if need_vision and any(p.key(keys) for p in REGISTRY.values()):
             raise NoProviderError("This needs a vision-capable AI, but none of your configured providers support images.")
@@ -302,7 +337,7 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
             role = "vision"
         else:
             role = "strong" if task == "code" else "text"
-        models = spec.models(role)
+        models = _with_model(spec.models(role), spec, first_model, prefer)
         if not models:
             tried.append({"provider": spec.id, "model": ", ".join(spec.all_models(role)[:4]), "ok": False,
                           "status": 404, "missing": True, "ms": 0,
@@ -360,7 +395,7 @@ def tool_mode() -> str:
 def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, known: set[str],
              need_vision: bool = False, prefer: str | None = None, keys: dict[str, str] | None = None,
              transport: Callable[..., tuple[str, list]] | None = None, task_hint: str | None = None,
-             exclude: set[str] | None = None, **gen: Any):
+             exclude: set[str] | None = None, ai_task: str | None = "agent", **gen: Any):
     """Ask the best available AI for the next agent step.
 
     Uses native tool calling when the provider supports it (``supports_tools``), else the
@@ -378,7 +413,9 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
+                       local_first=_ai_tasks_local_first(ai_task))
     if exclude and any(p.id not in exclude for p in order):
         order = [p for p in order if p.id not in exclude]
     if not order:
@@ -390,7 +427,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
     budget = _Budget()
     for spec in order:
         native_first = spec.supports_tools and mode_cfg != "text"
-        models = spec.agent_models(vision=need_vision)
+        models = _with_model(spec.agent_models(vision=need_vision), spec, first_model, prefer)
         if not models:
             tried.append({"provider": spec.id, "model": ", ".join(spec.all_models("agent")[:4]), "ok": False,
                           "status": 404, "missing": True, "ms": 0,

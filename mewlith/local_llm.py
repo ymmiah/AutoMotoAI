@@ -78,7 +78,7 @@ def _is_local_url(url: str) -> bool:
 
 
 def ollama_url() -> str:
-    raw = (config.env("OLLAMA_HOST") or DEFAULT_OLLAMA).rstrip("/")
+    raw = (config.env("OLLAMA_HOST") or _setting("ollama_url") or DEFAULT_OLLAMA).rstrip("/")
     if "://" not in raw:
         raw = "http://" + raw
     if raw.startswith("http://0.0.0.0"):  # a bind-all address means "this computer"
@@ -90,7 +90,7 @@ def local_server_url() -> str | None:
     """OpenAI-compatible local server (llama.cpp ``llama-server``, LM Studio, vLLM…), e.g.
     ``LOCAL_LLM_URL=http://127.0.0.1:8080/v1``. A selected built-in GGUF model uses its own
     loopback server once that server is running."""
-    raw = (config.env("LOCAL_LLM_URL") or "").rstrip("/")
+    raw = (config.env("LOCAL_LLM_URL") or _setting("local_llm_url") or "").rstrip("/")
     if raw:
         if not _is_local_url(raw):
             return None
@@ -107,10 +107,10 @@ def ollama_model() -> str:
 def enabled(provider_id: str) -> bool:
     """A local provider is used only when the user turned it on (no surprise localhost probing)."""
     if provider_id == "ollama":
-        return bool(config.env("OLLAMA_MODEL") or _setting("local_model") or offline()
+        return bool(config.env("OLLAMA_MODEL") or _setting("local_model") or _setting("ollama_url") or offline()
                     or (config.env("MEWLITH_OLLAMA") or "").lower() in ("1", "true", "yes", "on"))
     if provider_id == "local":
-        if (config.env("LOCAL_LLM_URL") or "").strip():
+        if (config.env("LOCAL_LLM_URL") or _setting("local_llm_url") or "").strip():
             return local_server_url() is not None
         from mewlith import gguf_runtime
 

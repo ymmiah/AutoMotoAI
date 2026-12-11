@@ -48,7 +48,7 @@ def test_every_pinned_engine_has_an_active_entry_whose_licence_matches_its_catal
     pinned = {"kokoro": _load("engines.json")["kokoro"], "whisper": _load("engines.json")["whisper"],
               **{k: v for k, v in _load("voices.json")["engines"].items()},
               **{k: _load("visual_models.json")[k] for k in ("flux", "wan")}}
-    assert set(pinned) == ACTIVE == set(R.engines(status="active"))
+    assert set(pinned) == ACTIVE == set(R.engines(status="active")) - set(R.engines(kind="planner"))
     for eid, cat in pinned.items():
         e = R.entry(eid)
         assert e["verdict"] == "INCLUDE" and e["status"] == "active", eid
@@ -245,3 +245,16 @@ def test_narration_runs_the_same_in_both_modes_with_stand_in_engines(tmp_path, m
     assert out.returncode == 0, out.stdout + out.stderr
     said = [json.loads(x) for x in log.read_text(encoding="utf-8").splitlines() if '"say"' in x]
     assert said and said[0]["voice"] == "bf_emma.pt" and (tmp_path / "a.wav").is_file()
+
+
+def test_the_built_in_video_planner_is_licence_gated_and_matches_the_offline_catalogue():
+    from mewlith import gguf_runtime
+
+    assert R.engines(kind="planner") == ("qwen3-4b",)
+    e = R.entry("qwen3-4b")
+    assert e["verdict"] == "INCLUDE" and e["status"] == "active" and R.licence_class(e["licence"]) == "permissive"
+    model = gguf_runtime.by_id("qwen3-4b")
+    assert model is not None and model.license == e["licence"] and model.repo in e["licence_source"]
+    assert model.download_gb < 4  # fits an 8 GB graphics card with room for the context
+    assert R.check("qwen3-4b")["verdict"] == "INCLUDE"
+    assert "qwen3-4b" not in eng.ENGINES  # not a media engine: downloaded by the offline runtime

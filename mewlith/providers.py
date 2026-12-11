@@ -58,6 +58,13 @@ class ProviderSpec:
 
     # -- resolved (env-overridable) values ---------------------------------
     def key(self, overrides: dict[str, str] | None = None) -> str | None:
+        if self.id == "custom":
+            from mewlith import ai_tasks
+
+            if not ai_tasks.custom()["url"]:
+                return None
+            k = config.real_key((overrides or {}).get("custom")) or config.real_key(config.env("CUSTOM_LLM_API_KEY"))
+            return k or "none"  # many local / self-hosted servers need no key
         if self.local:
             from mewlith import local_llm
 
@@ -78,15 +85,24 @@ class ProviderSpec:
             from mewlith import local_llm
 
             return local_llm.ollama_url() + "/v1"
+        if self.id == "custom":
+            from mewlith import ai_tasks
+
+            u = ai_tasks.custom()["url"]
+            return u or None
         if self.id == "local":
             from mewlith import gguf_runtime, local_llm
 
-            if not (config.env("LOCAL_LLM_URL") or "").strip() and gguf_runtime.ready():
+            if not (config.env("LOCAL_LLM_URL") or local_llm._setting("local_llm_url") or "").strip() and gguf_runtime.ready():
                 return gguf_runtime.ensure_running()
             return local_llm.local_server_url()
         return self.base_url
 
     def model_for(self, *, vision: bool = False, strong: bool = False) -> str:
+        if self.id == "custom":
+            from mewlith import ai_tasks
+
+            return ai_tasks.custom()["model"] or self.text_model
         if self.id == "ollama":
             from mewlith import local_llm
 
@@ -434,6 +450,82 @@ REGISTRY: dict[str, ProviderSpec] = {
         ),
     ]
 }
+
+
+REGISTRY.update({
+    p.id: p
+    for p in [
+        ProviderSpec(
+            id="cerebras",
+            label="Cerebras",
+            env_keys=("CEREBRAS_API_KEY",),
+            kind="openai_compat",
+            base_url="https://api.cerebras.ai/v1",
+            text_model="gpt-oss-120b",
+            vision_model=None,
+            strong_model="gpt-oss-120b",
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=35,
+            speed=5,
+            strength=3,
+            model_env="CEREBRAS_MODEL",
+            strong_env="CEREBRAS_STRONG_MODEL",
+            agent_env="CEREBRAS_AGENT_MODEL",
+            signup_url="https://cloud.cerebras.ai",
+            notes="Free trial tier with daily limits; very fast open models (OpenAI-compatible).",
+            # Shared Inference catalogue (https://inference-docs.cerebras.ai/models/overview, Dec 2026).
+            fallbacks={"text": ("qwen-3.8-27b",), "agent": ("qwen-3.8-27b",)},
+        ),
+        ProviderSpec(
+            id="mistral",
+            label="Mistral",
+            env_keys=("MISTRAL_API_KEY",),
+            kind="openai_compat",
+            base_url="https://api.mistral.ai/v1",
+            text_model="mistral-small-latest",
+            vision_model="mistral-small-latest",
+            strong_model="mistral-medium-latest",
+            supports_vision=True,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=45,
+            speed=3,
+            strength=3,
+            model_env="MISTRAL_MODEL",
+            vision_env="MISTRAL_VISION_MODEL",
+            strong_env="MISTRAL_STRONG_MODEL",
+            agent_env="MISTRAL_AGENT_MODEL",
+            signup_url="https://console.mistral.ai/api-keys",
+            notes="Free Experiment plan for trying things out (rate-limited; read Mistral's terms on how "
+                  "free-plan requests may be used).",
+            fallbacks={"text": ("open-mistral-nemo", "ministral-8b-latest"), "agent": ("mistral-medium-latest",)},
+        ),
+        ProviderSpec(
+            id="custom",
+            label="Custom OpenAI-compatible endpoint",
+            env_keys=("CUSTOM_LLM_API_KEY",),
+            kind="openai_compat",
+            base_url=None,
+            text_model="default",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=85,
+            speed=3,
+            strength=3,
+            signup_url="https://platform.openai.com/docs/api-reference/chat",
+            notes="Any server that speaks /v1/chat/completions: LM Studio, llama.cpp, vLLM, LiteLLM or a "
+                  "self-hosted router. Set the URL and model in Settings > AI models.",
+        ),
+    ]
+})
 
 # BLACKBOX was a v2/v3 provider. Its old endpoint is not a documented public
 # chat API, so it is removed in v4 rather than shipped as a fake integration.
