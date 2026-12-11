@@ -319,13 +319,36 @@ resolve_packages_for_suite() {
   REQUESTED_PACKAGES=("${resolved[@]}")
 }
 
+# apt-get update exits non-zero when ANY source fails, including a third-party repository on the runner image
+# (packages.microsoft.com answered 403 for a while). That says nothing about the Ubuntu mirror we installed, so only
+# a failure that names this mirror counts.
+apt_update_tolerant() {
+  local base="$1" out status=0
+  out="$(mktemp)"
+  apt_cmd "$APT_UPDATE_TIMEOUT" apt-get update -q >"$out" 2>&1 || status=$?
+  cat "$out"
+  if [[ "$status" -ne 0 ]]; then
+    if grep -E '^(E|W): Failed to fetch|^Err:' "$out" | grep -qF -- "$base"; then
+      rm -f "$out"
+      return 1
+    fi
+    if ! grep -q -E '^(Get|Hit):' "$out"; then
+      rm -f "$out"
+      return 1
+    fi
+    log "apt-get update reported errors only for other sources; continuing with $base"
+  fi
+  rm -f "$out"
+  return 0
+}
+
 install_from_mirror() {
   local base="$1" suite="$2" key="$3" pkg
   log "installing ${REQUESTED_PACKAGES[*]} from ${base}"
   run_root env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
   disable_ubuntu_archive_sources
   write_sources "$base" "$suite" "$key"
-  apt_cmd "$APT_UPDATE_TIMEOUT" apt-get update -q || return 1
+  apt_update_tolerant "$base" || return 1
   resolve_packages_for_suite || return $?
   apt_cmd "$APT_INSTALL_TIMEOUT" apt-get install -y -q --no-install-recommends "${REQUESTED_PACKAGES[@]}" || return 1
   packages_installed "${REQUESTED_PACKAGES[@]}"
