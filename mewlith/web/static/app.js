@@ -2272,6 +2272,28 @@ function askFailoverOnce() {
   if (!hero) return;
   hero.appendChild(c);
 }
+// Settings > AI providers: one short line per provider saying what it is, what it is for and why you would
+// pick it. Every fact here comes from the provider registry (mewlith/providers.py notes) or the free-provider
+// catalogue (mewlith/data/free_providers.json). No prices or speed claims beyond what those files say.
+const PROVIDER_ABOUT = Object.freeze({
+  local: "Built-in AI that runs on this computer (or a llama.cpp / LM Studio server you point it at). No key and no internet needed, and your chats stay on this computer. Pick it first for private, offline answers.",
+  ollama: "Ollama installed on this computer. Free and private, works offline, no key. Pick it if you already run models in Ollama.",
+  custom: "Any server that speaks the OpenAI chat API: LM Studio, llama.cpp, vLLM, LiteLLM or your own router. Set its address and model in AI models. Pick it to use a model you host yourself; many local servers need no key.",
+  gemini: "Google's Gemini cloud API, with a free tier through AI Studio. Needs your own key; reads images and can call tools. A good free cloud choice, but the terms restrict unpaid-tier use, so read them first.",
+  groq: "Groq's cloud API, with a free tier. Needs your own key; reads images and can call tools. A free cloud option for chat and agent steps.",
+  openrouter: "OpenRouter's free (:free) models, which are rate-limited; openrouter/free picks a free model for you. Needs your own key. Chat and images only: it cannot call tools, so agent steps use another provider.",
+  sambanova: "SambaNova's cloud API. Free tier only while no payment method is linked, with a daily request limit. Needs your own key; text only. Its preview models are for evaluation, not production, and not for commercial use.",
+  nim: "NVIDIA's NIM cloud API, with free developer credits. Needs your own key; reads images and can call tools. The only cloud provider Mewlith's agent has been run live with.",
+  cerebras: "Cerebras' cloud API. A trial, not a permanent free tier: trial credits come after adding a payment method and expire after 30 days. Needs your own key; text only.",
+  mistral: "Mistral's cloud API. Paid: its free mode includes no API usage. Needs your own key; reads images and can call tools.",
+  openai: "OpenAI's cloud API. Paid, used only if you add a key and allow paid providers. Reads images and can call tools.",
+  claude: "Anthropic's Claude cloud API. Paid, used only if you add a key and allow paid providers. Reads images and can call tools.",
+  zai: "Z.ai's GLM cloud API. Needs a Z.ai key; which models you can use depends on your plan. Text only; can call tools.",
+  kimi: "Moonshot's Kimi cloud API. Needs a valid key, and usage may be billed. Reads images and can call tools.",
+});
+const provAbout = (id) => PROVIDER_ABOUT[id] ? `<span class="prov-about">${esc(PROVIDER_ABOUT[id])}</span>` : "";
+const freeAbout = (id) => PROVIDER_ABOUT[id] ? `<p class="prov-about free-about">${esc(PROVIDER_ABOUT[id])}</p>` : "";
+
 async function drawFree() {
   const box = $("#freeBody"); if (!box) return;
   let F;
@@ -2287,20 +2309,21 @@ async function drawFree() {
   const use = (p) => { const u = p.usage || {}, l = p.limits || {}; return `${n(u.requests || 0)}${l.verified && l.rpd ? " / " + n(l.rpd) : ""} requests today${u.limited ? `, ${u.limited} limit hits` : ""}`; };
   const rows = F.providers.filter((p) => p.routable).map((p) => `<div class="free-row" data-free="${esc(p.id)}">
     <div class="free-head"><b>${esc(p.name)}</b> <span class="pill ${p.tier === "free" ? "ok" : ""}">${p.tier === "trial" ? "Trial" : "Free tier"}</span> ${warn(p)} ${p.added ? `<span class="pill ok">Key saved</span>` : ""}</div>
+    ${freeAbout(p.id)}
     <p class="set-hint">${lim(p.limits)} ${esc(p.commercial_note || "")} <a href="${esc(p.tos_url)}" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></p>
     ${p.added ? `<p class="free-use">Usage: ${use(p)}</p><div class="free-act"><button class="btn sm" data-free-test>Test</button><button class="btn sm danger" data-free-remove>Remove key</button><span class="free-msg" aria-live="polite"></span></div>`
       : `<div class="free-act"><a class="btn sm" href="${esc(p.signup_url)}" target="_blank" rel="noopener noreferrer">1. Get a free key</a><input type="password" class="free-key" autocomplete="off" spellcheck="false" placeholder="2. Paste your key" aria-label="${esc(p.name)} key"><button class="btn sm" data-free-test>3. Test</button><button class="btn sm primary" data-free-add>Save</button><span class="free-msg" aria-live="polite"></span></div>`}
   </div>`).join("");
   const others = F.providers.filter((p) => !p.routable).map((p) => `<li><b>${esc(p.name)}</b> (${esc(p.tier)}): ${esc(p.wired_note || p.commercial_note || "")} <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("");
-  const paid = (F.paid_candidates || []).map((p) => `<label class="chk"><input type="checkbox" data-paid="${esc(p.id)}" ${F.paid_allowed.includes(p.id) ? "checked" : ""}> ${esc(p.label)}</label>`).join(" ");
+  const paid = (F.paid_candidates || []).map((p) => `<label class="chk paid-opt"><input type="checkbox" data-paid="${esc(p.id)}" ${F.paid_allowed.includes(p.id) ? "checked" : ""}><span>${esc(p.label)}</span></label>`).join("");
   const ev = (F.events || []).map((e) => `<li>${esc(new Date(e.at * 1000).toLocaleTimeString())}: ${esc(e.message)}</li>`).join("");
   box.innerHTML = `
-    <div class="free-consent"><p><b>${esc(FREE_Q)}</b></p>
-      <label class="chk"><input type="radio" name="foAuto" value="1" ${F.auto_failover ? "checked" : ""}> Yes: switch and carry on with the same task (default)</label>
-      <label class="chk"><input type="radio" name="foAuto" value="0" ${F.auto_failover ? "" : "checked"}> No: stop and ask me first</label></div>
+    <div class="free-consent" role="radiogroup" aria-label="${esc(FREE_Q)}"><p><b>${esc(FREE_Q)}</b></p>
+      <label class="chk"><input type="radio" name="foAuto" value="1" ${F.auto_failover ? "checked" : ""}><span>Yes: switch and carry on with the same task (default)</span></label>
+      <label class="chk"><input type="radio" name="foAuto" value="0" ${F.auto_failover ? "" : "checked"}><span>No: stop and ask me first</span></label></div>
     <p class="set-hint">Order: AI on this computer first, then the free providers below, then your other providers. Bring your own keys: Mewlith never shares, pools or rotates keys. Keys are kept in ${F.keychain ? esc(F.keychain) : "this session only (no password store was found)"} and never logged. Limits checked ${esc(F.checked)} on each provider's own page.</p>
     ${rows}
-    <details class="media-hint"><summary>Allowed to use paid</summary><p class="set-hint">A job that starts on a free or local provider never switches into a paid one unless you tick it here.</p>${paid || "<p class='set-hint'>No paid providers known.</p>"}</details>
+    <details class="media-hint"><summary>Allowed to use paid</summary><p class="set-hint">A job that starts on a free or local provider never switches into a paid one unless you tick it here.</p>${paid ? `<div class="paid-grid">${paid}</div>` : "<p class='set-hint'>No paid providers known.</p>"}</details>
     <details class="media-hint"><summary>Checked but not used (not free, trial-only or retired)</summary><ul>${others}</ul></details>
     <details class="media-hint"><summary>Switch log (${(F.events || []).length})</summary>${ev ? `<ul>${ev}</ul>` : "<p class='set-hint'>No switches yet.</p>"}</details>
     <details class="media-hint" id="freeEndpoint"><summary>Use the router from other apps on this computer</summary><p class="set-hint">An OpenAI-compatible endpoint that only answers this computer and needs the token below.</p><div id="freeEp"><button class="btn sm" id="freeShowEp">Show address and token</button></div></details>`;
@@ -2521,7 +2544,7 @@ PAGES.settings = async () => {
           <div class="set-block">
             <h4 data-help="provider-keys" title="Used until you close this window. Not written to disk.">Keys for this tab</h4>
             <p class="set-lead">Kept in this tab only, sent with each request, and wiped when the tab closes. A key in <code>.env</code> works without this.</p>
-            <form id="keyForm">${st.providers.filter((p) => !p.local).map((p) => `<label class="field"><span>${esc(p.label)} ${recPill(p)} ${p.configured ? statusPill("on") : ""}</span><input class="input" type="password" name="${p.id}" autocomplete="off" placeholder="${p.configured ? "configured (leave blank)" : "paste key"}" value="${esc(k[p.id] || "")}"></label>`).join("")}
+            <form id="keyForm">${st.providers.filter((p) => !p.local).map((p) => `<label class="field key-field"><span class="key-label">${esc(p.label)} ${recPill(p)} ${p.free_tier ? '<span class="pill">Free tier</span>' : '<span class="pill">Paid</span>'} ${p.configured ? statusPill("on") : ""}</span>${provAbout(p.id)}<input class="input" type="password" name="${p.id}" autocomplete="off" placeholder="${p.configured ? "configured (leave blank)" : "paste key"}" value="${esc(k[p.id] || "")}"></label>`).join("")}
             <div class="row"><button class="btn primary" type="submit">Use keys for this tab</button><button type="button" class="btn danger" id="forgetKeys">Forget keys</button></div></form>
           </div>
           ${HOSTED ? "" : `<div class="set-block" data-help="test-keys" title="One tiny request per model, so you can see which ones answer."><h4>Test keys</h4><p class="set-lead">One tiny request to every model ${BRAND_SHORT} may use. Models the key cannot see are skipped for an hour.</p>
@@ -2674,14 +2697,14 @@ PAGES.settings = async () => {
     const act = p.id === "local" && !p.configured ? `<button class="btn sm" data-goto-set="offline">Set up</button>` : `<button class="btn sm" data-ptest="${esc(id)}" title="Send one tiny request to ${esc(p.label)}">Test</button>`;
     return `<div class="order-item prov-row" role="listitem" data-pid="${esc(id)}"><span class="drag-h" title="Drag to reorder" aria-hidden="true">⋮⋮</span><span class="n">${i + 1}</span>
       <span class="prov-dot ${stt.k}" role="img" aria-label="${esc(stt.label)}" title="${esc(stt.label)}"></span>
-      <span class="nm">${esc(p.label)} ${recPill(p)} <span class="prov-state ${stt.k}">${esc(stt.label)}</span>${last}</span>
-      ${act}
+      <span class="nm"><span class="prov-title"><span class="prov-name">${esc(p.label)}</span>${recPill(p)}<span class="prov-state ${stt.k}">${esc(stt.label)}</span></span>${provAbout(p.id)}${last}</span>
+      <span class="prov-act">${act}</span>
       <button class="icon-btn sm" data-u="${i}" aria-label="Move ${esc(p.label)} up" ${i === 0 ? "disabled" : ""}>${icon("up")}</button><button class="icon-btn sm" data-d="${i}" aria-label="Move ${esc(p.label)} down" ${i === n - 1 ? "disabled" : ""}>${icon("down")}</button></div>`;
   };
   const drawOrder = () => {
     const main = order.filter((id) => ready(pOf(id))), more = order.filter((id) => !ready(pOf(id)));
     $("#orderList").innerHTML = main.map((id, i) => rowHtml(id, i, main.length)).join("") || '<p class="muted small">No provider is ready yet. Set up Offline AI or add a free key above.</p>';
-    $("#moreList").innerHTML = more.map((id) => { const p = pOf(id); return `<div class="order-item prov-row"><span class="prov-dot nokey" aria-hidden="true"></span><span class="nm">${esc(p.label)} ${recPill(p)} <span class="prov-state nokey">No key</span></span><button class="btn sm" data-addkey="${esc(id)}">Add key</button></div>`; }).join("") || '<p class="muted small">Every provider has a key.</p>';
+    $("#moreList").innerHTML = more.map((id) => { const p = pOf(id); return `<div class="order-item prov-row prov-more-row"><span class="prov-dot nokey" aria-hidden="true"></span><span class="nm"><span class="prov-title"><span class="prov-name">${esc(p.label)}</span>${recPill(p)}<span class="prov-state nokey">No key</span></span>${provAbout(p.id)}</span><span class="prov-act"><button class="btn sm" data-addkey="${esc(id)}">Add key</button></span></div>`; }).join("") || '<p class="muted small">Every provider has a key.</p>';
     $("#provMore summary").textContent = `Add more providers (${more.length})`;
     const move = (from, to) => { const ids = main.slice(); const [x] = ids.splice(from, 1); ids.splice(to, 0, x); order = [...ids, ...more]; drawOrder(); };
     $$("#orderList [data-u]").forEach((b) => b.onclick = () => move(+b.dataset.u, +b.dataset.u - 1));
