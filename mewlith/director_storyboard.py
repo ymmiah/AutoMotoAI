@@ -720,31 +720,114 @@ def _langs():
     return mod
 
 
+def _recommend():
+    """The skill's voice recommendation module (which voice, why, what was not used): stdlib only."""
+    import sys
+
+    d = str(director.SCRIPTS)
+    if d not in sys.path:
+        sys.path.insert(0, d)
+    import _recommend as mod
+
+    return mod
+
+
+_GPU_PROBE: dict[str, Any] = {}
+
+
+def _machine(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
+    """Machine facts for the recommendation ranking: offline mode from Settings, graphics card from the
+    hardware probe (once per process; it can shell out), installed voices from the models folder.
+    Every probe is failure-tolerant: a failure falls back (gpu None, installed []) and never breaks
+    the route. Supplied overrides (query params / request body) win over the server defaults."""
+    machine: dict[str, Any] = {"offline": False, "gpu": None, "vram_gb": None, "installed": []}
+    try:
+        from mewlith import settings
+
+        machine["offline"] = bool(settings.load().get("offline"))
+    except Exception:  # noqa: BLE001 - a settings read must not break the language list
+        pass
+    if "gpu" not in _GPU_PROBE:
+        try:
+            from mewlith import local_llm
+
+            gpu = local_llm.hardware().get("gpu") or {}
+            _GPU_PROBE["gpu"] = True if gpu else False
+            _GPU_PROBE["vram_gb"] = gpu.get("vram_gb")
+        except Exception:  # noqa: BLE001 - unknown graphics card: large models rank lower, nothing breaks
+            _GPU_PROBE["gpu"] = None
+            _GPU_PROBE["vram_gb"] = None
+    machine["gpu"] = _GPU_PROBE["gpu"]
+    machine["vram_gb"] = _GPU_PROBE.get("vram_gb")
+    try:
+        from mewlith import director_engines
+
+        machine["installed"] = _recommend().installed_voice_ids(director_engines.models_root())
+    except Exception:  # noqa: BLE001 - treat every voice as not installed rather than failing
+        machine["installed"] = []
+    for key, value in (overrides or {}).items():
+        if key in machine and value is not None:
+            machine[key] = value
+    return machine
+
+
+def _bool_param(value: str | None) -> bool | None:
+    if value is None:
+        return None
+    text = value.strip().lower()
+    if text in ("1", "true", "yes", "on"):
+        return True
+    if text in ("0", "false", "no", "off"):
+        return False
+    return None
+
+
 @router.get("/languages")
-def languages(request: Request) -> dict[str, Any]:
+def languages(request: Request, offline: str | None = None, gpu: str | None = None,
+              vram_gb: float | None = None, installed: str | None = None) -> dict[str, Any]:
     """Every language the picker offers (native name, voice status, which engines speak it, fallbacks) and, per engine, the
-    languages it speaks, from the licence-checked voice catalogue. Nothing is guessed: a language with no catalogued voice says so."""
+    languages it speaks, from the licence-checked voice catalogue. Nothing is guessed: a language with no catalogued voice says so.
+    Each language also carries a recommendation card (pick, explanation, justification, alternatives, refused engines);
+    offline/gpu/vram_gb/installed query params override this computer's facts for the ranking."""
     _auth(request)
     L = _langs()
-    return {"languages": L.language_list(), "engines": L.engine_table(), "checked": L.CHECKED}
+    overrides: dict[str, Any] = {"offline": _bool_param(offline), "gpu": _bool_param(gpu),
+                                 "vram_gb": vram_gb,
+                                 "installed": None if installed is None else
+                                 [x.strip() for x in installed.split(",") if x.strip()]}
+    recommendations = _recommend().recommend_all(_machine(overrides))
+    rows = [{**row, "recommendation": recommendations[row["code"]]} for row in L.language_list()]
+    return {"languages": rows, "engines": L.engine_table(), "checked": L.CHECKED}
+
+
+class MachineIn(_In):
+    offline: bool | None = None
+    gpu: bool | None = None
+    vram_gb: float | None = Field(None, gt=0, le=1024)
+    installed: list[str] | None = Field(None, max_length=200)
 
 
 class DetectIn(_In):
     text: str = Field("", max_length=20000)
     selected: list[str] = Field(default_factory=list, max_length=12)
     default: str = Field("en-GB", max_length=20)
+    machine: MachineIn | None = None
 
 
 @router.post("/detect-languages")
 def detect_languages(request: Request, body: DetectIn) -> dict[str, Any]:
     """Languages in a prompt or script: the ones asked for in words ('in Bangla and English'), the ones the text is written in
-    (by script, then a light offline word-based ID), and every sentence tagged. The screen pre-selects these; the person can change them."""
+    (by script, then a light offline word-based ID), and every sentence tagged. The screen pre-selects these; the person can change them.
+    A recommendation card is included per detected language; body.machine overrides this computer's facts for the ranking."""
     _auth(request)
     L = _langs()
     sel = [c for c in (L.known(x) for x in body.selected) if c]
     out = L.detect(body.text, sel or None, L.known(body.default) or "en-GB")
     names = {x["code"]: x["name"] for x in L.language_list()}
     out["names"] = {c: names.get(c, c) for c in out["languages"]}
+    overrides = body.machine.model_dump() if body.machine is not None else None
+    recommendations = _recommend().recommend_all(_machine(overrides))
+    out["recommendations"] = {c: recommendations[c] for c in out["languages"] if c in recommendations}
     return out
 
 

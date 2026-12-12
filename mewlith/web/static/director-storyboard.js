@@ -7,7 +7,7 @@
    page with textContent, or through the app's renderMarkdown (DOMPurify) for messages that carry
    copy-ready setup steps. Nothing typed here is ever run as a command. */
 import { icon, hydrateIcons } from "./icons.js";
-import { createLangPicker, coverageText, detectedText } from "./lang-picker.js";
+import { createLangPicker, coverageText, detectedText, recommendationCard } from "./lang-picker.js";
 
 const API = "/api/director/storyboard";
 const STEP_LABEL = { clips: "Clips: trims, speed, fit and filters", voices: "Record changed lines", cut: "Cut with transitions",
@@ -1222,6 +1222,17 @@ ${r.markdown}`);
     const hint = h("small", { class: "muted" });
     const fill = () => { const L = voicePick(voice, lang.value, first.voice, "Voice for every line"); hint.textContent = langHint(lang.value, L); };
     lang.id = "edAllLang"; lang.addEventListener("change", fill); fill();
+    // One recommendation card per distinct line language (same cards as the language picker).
+    // A line language the server did not list, or one without recommendation data, is skipped.
+    const seen = new Set(); const recCards = [];
+    for (const { shot } of model.shots(S.sl)) for (const ln of linesOf(shot)) {
+      const code = String(ln.lang || lang0() || "").toLowerCase();
+      if (!code || seen.has(code)) continue;
+      seen.add(code);
+      const row = (S.langs || []).find((l) => l.code.toLowerCase() === code);
+      const card = row && recommendationCard(row);
+      if (card) recCards.push(card);
+    }
     p.append(h("p", { class: "muted small", text: "One voice for the whole video, or pick a voice per line in the panel on the right." }),
       h("div", { class: "ed-form" }, h("label", { class: "ed-col" }, "Language and accent", lang), h("label", { class: "ed-col" }, "Voice", voice), hint,
         h("button", { type: "button", class: "btn primary", id: "edAllApply", onclick: () => {
@@ -1238,6 +1249,7 @@ ${r.markdown}`);
           h("span", { text: ` ${model.voicesFor(S.voices, ln.lang)?.name || ln.lang}${ln.voice ? ` · ${ln.voice}` : ""}` }),
           st && st !== "none" ? h("span", { class: `pill ${st}`, text: { missing: "not recorded", changed: "changed", ready: "recorded" }[st] || st }) : null);
       }))),
+      ...(recCards.length ? [h("h4", { text: "Why each line got its voice" }), h("div", { class: "rec-cards" }, recCards)] : []),
       h("button", { type: "button", class: "btn ghost sm", onclick: () => openDrawer("words") }, ico("book"), "Words and names…"));
   }
   function panelText(p) {

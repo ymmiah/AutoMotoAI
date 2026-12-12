@@ -823,8 +823,33 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .lp-opt.act,.lp-opt:hover{background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .lp-opt.on .lp-nat{font-weight:700}
 .lp-en{opacity:.75;font-size:12.5px}.lp-none{padding:10px;opacity:.7}
-.lp-cov{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;font-size:12px;opacity:.9}
+.lp-cov{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:12px;min-width:0}
+.lp-cov-line{margin:0;opacity:.9}
 .lp-cov-fallback{color:var(--warn)}.lp-cov-none{opacity:.8}
+/* Voice recommendation cards (picker and editor Voices tab). Scoped with [data-status] so the
+   unrelated Settings .rec-card in refresh.css is untouched. Theme variables only. */
+.rec-card[data-status]{display:flex;flex-direction:column;gap:6px;min-width:0;max-width:100%;box-sizing:border-box;margin:0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--panel2);color:var(--text);font-size:13px;overflow-wrap:anywhere}
+.rec-card[data-status] .rec-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.rec-card[data-status] .rec-lang{font-weight:700;font-size:14px}
+.rec-card[data-status] .rec-badge{font-size:11px;font-weight:700;padding:1px 8px;border-radius:999px;border:1px solid var(--line);background:var(--panel);color:var(--dim);white-space:nowrap}
+.rec-card[data-status] .rec-badge-offline{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.rec-card[data-status] .rec-badge-online{color:var(--info);border-color:color-mix(in srgb,var(--info) 45%,transparent)}
+.rec-card[data-status] .rec-badge-fallback,.rec-card[data-status] .rec-badge-your-choice{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 45%,transparent)}
+.rec-card[data-status] .rec-badge-no-voice{color:var(--bad);border-color:color-mix(in srgb,var(--bad) 45%,transparent)}
+.rec-card[data-status] .rec-pick{margin:0;font-weight:600}
+.rec-card[data-status][data-status="none"] .rec-pick{color:var(--dim)}
+.rec-card[data-status] .rec-why{margin:0}
+.rec-card[data-status] .rec-nagri{margin:0;color:var(--warn)}
+.rec-card[data-status] .rec-facts{margin:0;padding-left:18px;display:flex;flex-direction:column;gap:2px;color:var(--dim)}
+.rec-card[data-status] details{border-top:1px solid var(--line);padding-top:6px}
+.rec-card[data-status] summary{cursor:pointer;font-weight:600;color:var(--dim)}
+.rec-card[data-status] summary:hover,.rec-card[data-status] summary:focus-visible{color:var(--text)}
+.rec-card[data-status] details ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:2px;color:var(--dim)}
+.rec-card[data-status] .rec-copy{align-self:flex-start;border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:12.5px;font-weight:600;padding:5px 12px;cursor:pointer}
+.rec-card[data-status] .rec-copy:hover{border-color:var(--accent)}
+.rec-card[data-status] .rec-copy:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.rec-card[data-status] .rec-copy.copied{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
+.rec-cards{display:flex;flex-direction:column;gap:8px;min-width:0}
 .lp-detect{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:6px 0}
 .media-langs{grid-column:1 / -1}
 /* Offline AI > Processor: Automatic / GPU / CPU */
