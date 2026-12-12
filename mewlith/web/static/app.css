@@ -845,6 +845,14 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .rec-card[data-status] summary{cursor:pointer;font-weight:600;color:var(--dim)}
 .rec-card[data-status] summary:hover,.rec-card[data-status] summary:focus-visible{color:var(--text)}
 .rec-card[data-status] details ul{margin:6px 0 0;padding-left:18px;display:flex;flex-direction:column;gap:2px;color:var(--dim)}
+.rec-card[data-status] .rec-cmds{display:flex;flex-direction:column;gap:6px;min-width:0}
+.rec-card[data-status] .rec-cmd{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0}
+.rec-card[data-status] .rec-cmd-label{font-size:11px;font-weight:700;color:var(--dim)}
+.rec-card[data-status] .rec-cmd-text{flex:1 1 200px;min-width:0;padding:4px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);font-family:var(--mono,ui-monospace,monospace);font-size:12px;overflow-wrap:anywhere;white-space:pre-wrap}
+.rec-card[data-status] .rec-cmd-copy{border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:12px;font-weight:600;padding:4px 10px;cursor:pointer}
+.rec-card[data-status] .rec-cmd-copy:hover{border-color:var(--accent)}
+.rec-card[data-status] .rec-cmd-copy:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.rec-card[data-status] .rec-cmd-copy.copied{color:var(--ok);border-color:color-mix(in srgb,var(--ok) 45%,transparent)}
 .rec-card[data-status] .rec-copy{align-self:flex-start;border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--text);font:inherit;font-size:12.5px;font-weight:600;padding:5px 12px;cursor:pointer}
 .rec-card[data-status] .rec-copy:hover{border-color:var(--accent)}
 .rec-card[data-status] .rec-copy:focus-visible{outline:2px solid var(--accent);outline-offset:1px}

@@ -771,6 +771,22 @@ def _machine(overrides: dict[str, Any] | None = None) -> dict[str, Any]:
     return machine
 
 
+def _machine_block(machine: dict[str, Any]) -> dict[str, Any]:
+    """The machine facts a ranking used, as the API reports them."""
+    gpu = machine.get("gpu")
+    return {"gpu": gpu if isinstance(gpu, bool) else None, "vram_gb": machine.get("vram_gb"),
+            "installed": sorted({str(x) for x in (machine.get("installed") or [])}), "offline": bool(machine.get("offline"))}
+
+
+def _recommendations(machine: dict[str, Any]) -> dict[str, Any]:
+    """Recommendation cards by language code. Never raises: an unreadable catalogue gives no cards,
+    and the screens then show each language's plain coverage line."""
+    try:
+        return _recommend().recommend_all(machine)
+    except Exception:  # noqa: BLE001 - a recommendation problem must not break the language list
+        return {}
+
+
 def _bool_param(value: str | None) -> bool | None:
     if value is None:
         return None
@@ -787,7 +803,8 @@ def languages(request: Request, offline: str | None = None, gpu: str | None = No
               vram_gb: float | None = None, installed: str | None = None) -> dict[str, Any]:
     """Every language the picker offers (native name, voice status, which engines speak it, fallbacks) and, per engine, the
     languages it speaks, from the licence-checked voice catalogue. Nothing is guessed: a language with no catalogued voice says so.
-    Each language also carries a recommendation card (pick, explanation, justification, alternatives, refused engines);
+    Each language also carries a recommendation card (pick, explanation, justification, alternatives, refused engines),
+    and the response has a machine block {gpu, vram_gb, installed, offline} with the facts the ranking used;
     offline/gpu/vram_gb/installed query params override this computer's facts for the ranking."""
     _auth(request)
     L = _langs()
@@ -795,9 +812,12 @@ def languages(request: Request, offline: str | None = None, gpu: str | None = No
                                  "vram_gb": vram_gb,
                                  "installed": None if installed is None else
                                  [x.strip() for x in installed.split(",") if x.strip()]}
-    recommendations = _recommend().recommend_all(_machine(overrides))
-    rows = [{**row, "recommendation": recommendations[row["code"]]} for row in L.language_list()]
-    return {"languages": rows, "engines": L.engine_table(), "checked": L.CHECKED}
+    machine = _machine(overrides)
+    recommendations = _recommendations(machine)
+    # A language with no card (its catalogue entry could not be read) keeps its plain coverage line.
+    rows = [{**row, "recommendation": recommendations[row["code"]]} if row["code"] in recommendations else row
+            for row in L.language_list()]
+    return {"languages": rows, "engines": L.engine_table(), "checked": L.CHECKED, "machine": _machine_block(machine)}
 
 
 class MachineIn(_In):
@@ -818,7 +838,8 @@ class DetectIn(_In):
 def detect_languages(request: Request, body: DetectIn) -> dict[str, Any]:
     """Languages in a prompt or script: the ones asked for in words ('in Bangla and English'), the ones the text is written in
     (by script, then a light offline word-based ID), and every sentence tagged. The screen pre-selects these; the person can change them.
-    A recommendation card is included per detected language; body.machine overrides this computer's facts for the ranking."""
+    A recommendation card is included per detected language, plus a machine block {gpu, vram_gb, installed, offline} with
+    the facts the ranking used; body.machine overrides this computer's facts for the ranking."""
     _auth(request)
     L = _langs()
     sel = [c for c in (L.known(x) for x in body.selected) if c]
@@ -826,8 +847,10 @@ def detect_languages(request: Request, body: DetectIn) -> dict[str, Any]:
     names = {x["code"]: x["name"] for x in L.language_list()}
     out["names"] = {c: names.get(c, c) for c in out["languages"]}
     overrides = body.machine.model_dump() if body.machine is not None else None
-    recommendations = _recommend().recommend_all(_machine(overrides))
+    machine = _machine(overrides)
+    recommendations = _recommendations(machine)
     out["recommendations"] = {c: recommendations[c] for c in out["languages"] if c in recommendations}
+    out["machine"] = _machine_block(machine)
     return out
 
 

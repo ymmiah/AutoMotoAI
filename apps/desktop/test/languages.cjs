@@ -1,8 +1,8 @@
 // Make a video: multi-language voice. Real local server, no network, no voice engines.
 // A prompt that asks for Bangla and English picks both languages and says so ("Detected: ..."); the person can change
 // them (the picker is a searchable multi-select with native names, Sylheti is offered as a labelled Bangla fallback, and
-// every picked language gets a recommendation card: which voice, why, the facts, other options, what was refused, and a
-// Copy button); the quick start tags every line with its language; the editor can re-detect each line's language and
+// every picked language gets a recommendation card: which voice, why, the facts, other options, what was refused, a
+// Copy button, and one Copy button per install command); the quick start tags every line with its language; the editor can re-detect each line's language and
 // shows the same cards in its Voices tab; Settings > Video & media saves the default languages; the cards render in the
 // dark (midnight) and light (cloud) themes and at phone width without sideways scroll. Set SHOTS=<dir> for screenshots.
 const { chromium } = require('playwright');
@@ -101,6 +101,52 @@ const expectCard = async (page, scope, code) => {
     for (let i = 0; i < 20 && !/Bangla/i.test(copied); i++) { await delay(100); copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); }
     assert.match(copied, /Bangla/i, 'clipboard holds the recommendation');
     assert.match(copied, /Parler|Aditi/i, 'clipboard names the recommended voice');
+  });
+  await cardCheck('Bangla card says it is the chosen default and lists the smaller Piper voice first', async () => {
+    const bn = card(page, '#qsLangs', 'bn');
+    const text = await bn.evaluate(n => n.textContent);
+    assert.match(text, /chosen default for Bangla/i);
+    assert.match(text, /Piper[^.]*bn_BD[^.]*77 MB/i, 'the smaller Piper voice is named with its size');
+    assert.match(text, /share-alike/i);
+    assert.doesNotMatch(text, /copyable steps/i, 'no pointer to steps the card does not show');
+    assert.match(await bn.locator('details.rec-alts li').first().evaluate(n => n.textContent), /bn_BD/);
+    const en = await card(page, '#qsLangs', 'en-GB').evaluate(n => n.textContent);
+    assert.match(en, /chosen default for English/i);
+    assert.match(en, /en_GB-alba-medium[^.]*63 MB/i);
+  });
+  await cardCheck('every install command on a real card has its own Copy button that copies exactly that command', async () => {
+    const rows = card(page, '#qsLangs', 'bn').locator('.rec-cmd');
+    const n = await rows.count(); // 0 when the engine is already installed on this computer
+    for (let i = 0; i < n; i++) {
+      const row = rows.nth(i);
+      const cmd = (await row.locator('.rec-cmd-text').innerText()).trim();
+      await row.locator('button.rec-cmd-copy').click({ timeout: 4000 });
+      let copied = '';
+      for (let k = 0; k < 20 && copied !== cmd; k++) { await delay(100); copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); }
+      assert.equal(copied, cmd, 'clipboard holds the install command');
+      assert.match(await row.locator('button.rec-cmd-copy').getAttribute('aria-label'), /Copy the install command/);
+    }
+    console.log('  (' + n + ' install command(s) on the real Bangla card)');
+  });
+  await cardCheck('a card with install commands renders one Copy button per command (synthetic data, always runs)', async () => {
+    await page.evaluate(async () => {
+      const { recommendationCard } = await import('/static/lang-picker.js');
+      const pick = { engine: 'x', engine_name: 'Test engine', voice: 'v', size_label: '10 MB', offline: true, licence: 'Apache-2.0',
+        install_commands: [{ label: 'Install with pip', command: 'python -m pip install "a==1" "b>=2"' }, { label: 'macOS', command: 'brew install thing' }] };
+      const c = recommendationCard({ code: 'xx', name: 'Testish', recommendation: { status: 'recommended', pick, explanation: 'x <b>not html</b>', justification: ['f <img src=x onerror=alert(1)>'], alternatives: [], refused: [], unverified: [] } });
+      c.id = 'synthCard'; document.body.append(c);
+    });
+    const c = page.locator('#synthCard');
+    assert.equal(await c.locator('.rec-cmd').count(), 2);
+    assert.equal(await c.locator('button.rec-cmd-copy').count(), 2);
+    assert.equal(await c.locator('button.rec-copy').count(), 1, 'the whole-card Copy button is still there');
+    assert.equal(await c.locator('b, img').count(), 0, 'catalogue text is shown as text, never as HTML');
+    await c.locator('button.rec-cmd-copy').nth(1).click();
+    let copied = '';
+    for (let i = 0; i < 20 && copied !== 'brew install thing'; i++) { await delay(100); copied = await page.evaluate(() => navigator.clipboard.readText()).catch(() => ''); }
+    assert.equal(copied, 'brew install thing');
+    assert.equal(await c.locator('button.rec-cmd-copy').nth(1).getAttribute('data-copy-state'), 'copied');
+    await page.evaluate(() => document.getElementById('synthCard').remove());
   });
   await page.locator('#qsIdea').click(); // close the language list if the copy click opened it
   await shot(page, '02-detected-bangla-english');

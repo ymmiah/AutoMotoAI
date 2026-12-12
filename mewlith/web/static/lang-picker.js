@@ -67,6 +67,21 @@ export function recommendationCard(lang) {
     announce(ok ? "Copied" : "Couldn't copy. Select the text and press Ctrl+C.");
     copyBtn._recTimer = setTimeout(() => { copyBtn.textContent = "Copy"; copyBtn.classList.remove("copied"); delete copyBtn.dataset.copyState; }, 1500);
   });
+  // One Copy button per install command (pip, winget, brew), next to the command itself.
+  const cmds = (pick && Array.isArray(pick.install_commands) ? pick.install_commands : []).filter((c) => c && c.command);
+  const cmdRows = cmds.map((c) => {
+    const b = el("button", { type: "button", class: "rec-cmd-copy", "aria-label": "Copy the install command: " + c.command, text: "Copy" });
+    b.addEventListener("click", async () => {
+      const ok = await copyText(c.command);
+      clearTimeout(b._recTimer);
+      b.textContent = ok ? "Copied" : "Couldn't copy";
+      b.classList.toggle("copied", ok);
+      b.dataset.copyState = ok ? "copied" : "failed";
+      announce(ok ? "Copied" : "Couldn't copy. Select the text and press Ctrl+C.");
+      b._recTimer = setTimeout(() => { b.textContent = "Copy"; b.classList.remove("copied"); delete b.dataset.copyState; }, 1500);
+    });
+    return el("div", { class: "rec-cmd" }, el("span", { class: "rec-cmd-label", text: c.label || "Install" }), el("code", { class: "rec-cmd-text", text: c.command }), b);
+  });
   const details = (cls, summary, items) => items.length
     ? el("details", { class: cls }, el("summary", { text: summary }), el("ul", {}, items.map((t) => el("li", { text: t })))) : null;
   return el("article", { class: "rec-card", "data-code": lang.code || "", "data-status": status },
@@ -77,6 +92,7 @@ export function recommendationCard(lang) {
     rec.explanation ? el("p", { class: "rec-why", text: rec.explanation }) : null,
     rec.nagri ? el("p", { class: "rec-nagri", text: rec.nagri }) : null,
     facts.length ? el("ul", { class: "rec-facts" }, facts.map((f) => el("li", { text: f }))) : null,
+    cmdRows.length ? el("div", { class: "rec-cmds" }, cmdRows) : null,
     details("rec-alts", "Other options", alts.map((a) =>
       [a.engine_name, a.voice, a.licence, a.size_label, a.offline ? "Offline" : "Online"].filter(Boolean).join(" · ") + (a.reason ? " — " + a.reason : ""))),
     details("rec-refused", "Not used", notUsed.map((r) => (r.name || r.id || "") + (r.why ? " — " + r.why : ""))),
