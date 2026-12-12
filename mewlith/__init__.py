@@ -6,4 +6,4 @@ Built by Yasin Mohammed Miah (ymmiah), Student of BCU, BSc Computing Top-Up (Hon
 
 __version__ = "5.6.2"
 APP_NAME = "Mewlith"  # default display name; runtime code uses mewlith.brand.name() (env-overridable)
-CODENAME = "Agent"
+CODENAME = "Agent"  # kept for old callers (/api/health "codename"); not shown at startup any more

@@ -46,7 +46,8 @@ def test_table_and_checksums():
     assert "Windows-x64.msi" in t and "VSCode.vsix" in t and "pip install" in t
     assert "macOS-arm64.dmg" in t and "macOS-x64.dmg" in t
     assert "right-click → Open" in t
-    assert "**Linux, phone or tablet**" in t
+    assert "**Linux** (AppImage, x64)" in t and "Linux-amd64.deb" in t and "Linux-x86_64.rpm" in t
+    assert "**Phone or tablet** (Android and iOS apps: under development)" in t
     assert "**Mac, Linux, phone or tablet**" not in t
     assert "https://ymmiah.github.io/AutoMotoAI/START.html" in t
     assert "mewlith.com/START.html" not in t

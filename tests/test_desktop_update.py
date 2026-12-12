@@ -118,8 +118,11 @@ def test_mac_and_linux_installs_are_recognised_and_never_self_update():
     assert du.detect_unix_kind(exe_path="/usr/bin/mewlith", dpkg_owns=True) == "deb"
     assert du.detect_unix_kind(exe_path="/usr/bin/mewlith", rpm_owns=True) == "rpm"
     assert du.detect_unix_kind(exe_path="/home/x/mewlith") is None
-    for kind in ("macapp", "deb", "rpm", "appimage"):
+    for kind in ("deb", "rpm"):
         assert not du.can_self_update(kind)
+        assert du.kind_label(kind) != kind
+    for kind in ("macapp", "appimage"):  # signed Tauri updater payloads in latest.json
+        assert du.can_self_update(kind)
         assert du.kind_label(kind) != kind
 
 
@@ -127,8 +130,8 @@ def test_updates_dialog_shows_the_command_for_the_users_os():
     js = (ROOT / "mewlith" / "web" / "static" / "app.js").read_text(encoding="utf-8")
     assert "Or update from PowerShell" in js
     assert "Or update from a terminal" in js
-    assert "GitHub does not publish a Linux desktop installer" in js
-    assert "does not update itself" in js and "unsigned .dmg" in js
+    assert "The AppImage updates itself" in js and "sudo apt install ./Mewlith-*.deb" in js
+    assert "The Mac app updates itself" in js and "unsigned .dmg" in js
     assert 'cmd.os === "windows"' in js
 
 

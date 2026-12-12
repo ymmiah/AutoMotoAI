@@ -52,6 +52,7 @@ on this computer — no extra installs.
 - [Director: make a video](#director-make-a-video)
 - [Screenshots](#screenshots)
 - [Install](#install)
+- [Health check](#health-check)
 - [Quick start](#quick-start)
 - [Offline AI](#offline-ai)
 - [Platforms and roadmap](#platforms-and-roadmap)
@@ -242,7 +243,9 @@ Mewlith-… (older releases used the pre-rename AutoMoto-AI names).
 | **Advanced — msi** | [`Mewlith-5.6.1-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-5.6.1-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
 | **VS Code** | [`Mewlith-5.6.1-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/Mewlith-5.6.1-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
 | **Python 3.11+** (any OS) | [`mewlith-5.6.1-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.6.1/mewlith-5.6.1-py3-none-any.whl) | Command-line engine and web UI |
-| **Mac, Linux, phone or tablet** | [Start here: pick your device](docs/START.md) | Phones sign in from the browser; no store app yet |
+| **Mac** (Apple Silicon / Intel) | `Mewlith-<version>-macOS-arm64.dmg` / `-macOS-x64.dmg` on the [latest release](https://github.com/ymmiah/AutoMotoAI/releases/latest) (from the next tagged release) | Unsigned: right-click → Open the first time. Updates itself |
+| **Linux** (x64 / Arm64) | `.AppImage`, `.deb` or `.rpm` on the [latest release](https://github.com/ymmiah/AutoMotoAI/releases/latest) (from the next tagged release) | AppImage: any distro, updates itself. `.deb`: Ubuntu/Debian. `.rpm`: Fedora/openSUSE. [Steps](docs/START.md#c3-linux-desktop-app) |
+| **Phone or tablet** | [Start here: pick your device](docs/START.md) | Android and iOS apps: **under development**. Phones sign in from the browser for now |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:
 **[Install guide](docs/INSTALL.md)** · **[GUI guide](docs/GUI-GUIDE.md)**.
@@ -277,6 +280,46 @@ Pin a release with `-Version 5.6.1` / `--version 5.6.1`.
 Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md).
 
 </details>
+
+## Health check
+
+Something not working, or want to know your setup is safe? Run **Mewlith Doctor**. It shows what Mewlith needs (installed, missing or not running), checks the app, local AI, FFmpeg, Director engines, settings, your system and security, and offers a big **Fix it** button for each problem. It asks **Fix / Not now** first, backs up before it changes anything, can undo, and never touches your API keys. Opening it only looks: nothing changes until you press Fix. It works on a Mewlith you already installed, no update needed.
+
+**Easiest:** download the *Mewlith Doctor* launcher, double-click it, and a simple page opens in your browser ([step by step, with pictures](docs/DOCTOR.md)). Get it with one line:
+
+Windows (PowerShell):
+
+```powershell
+iwr "https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/Mewlith%20Doctor.cmd" -OutFile ([Environment]::GetFolderPath('Desktop') + "\Mewlith Doctor.cmd")
+```
+
+macOS:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/Mewlith%20Doctor.command" -o ~/Desktop/"Mewlith Doctor.command" && chmod +x ~/Desktop/"Mewlith Doctor.command"
+```
+
+Linux:
+
+```bash
+curl -fsSL "https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/Mewlith%20Doctor.sh" -o ~/Desktop/"Mewlith Doctor.sh" && chmod +x ~/Desktop/"Mewlith Doctor.sh"
+```
+
+Prefer a text table in the terminal (read-only)?
+
+**Windows** (PowerShell):
+
+```powershell
+iwr https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/mewlith-doctor.ps1 -OutFile "$env:TEMP\mewlith-doctor.ps1"; powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\mewlith-doctor.ps1" -Json "$HOME\mewlith-doctor-report.json"
+```
+
+**macOS / Linux:**
+
+```bash
+f=$(mktemp) && curl -fsSL https://raw.githubusercontent.com/ymmiah/AutoMotoAI/main/scripts/doctor/mewlith-doctor.sh -o "$f" && sh "$f" --json ~/mewlith-doctor-report.json
+```
+
+The text report is saved to the path you give (`mewlith-doctor-report.json` in your home folder above) and is safe to share. What it checks, how to read it and its limits: [Mewlith Doctor](docs/DOCTOR.md).
 
 ## Quick start
 
@@ -317,9 +360,9 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 | **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.6.1** (`.exe` / `.msi`); 5.6.2 is in beta. |
 | **VS Code** | Extension on the [v5.6.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
-| **Android / iOS** | The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
-| **macOS** (Apple Silicon and Intel) | Unsigned `.dmg` installers are built in CI and attached to each GitHub release, starting with the next tagged release. First launch: right-click → Open (no Apple signing). The in-app updater stays Windows-only. See [Start here](docs/START.md#c1-mac-desktop-app-unsigned). |
-| **Linux desktop app** | The same codebase can be built; those installers are not released or tested in CI yet. Use the Python engine and [Start here](docs/START.md) for now. |
+| **Android / iOS** | **Under development.** The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
+| **macOS** (Apple Silicon and Intel) | Unsigned `.dmg` installers are built in CI and attached to each GitHub release, starting with the next tagged release. First launch: right-click → Open (no Apple signing). The app updates itself from a signed update in the release (Tauri updater signature; no Apple notarisation). See [Start here](docs/START.md#c1-mac-desktop-app-unsigned). |
+| **Linux desktop app** (x64 and Arm64) | AppImage, `.deb` and `.rpm` are built and launch-tested in CI (Ubuntu 22.04) and attached to each GitHub release, starting with the next tagged release. The AppImage updates itself; `.deb`/`.rpm` copies update by installing the newer package. See [Start here](docs/START.md#c3-linux-desktop-app). |
 
 **What's next for Director** (planned, one release at a time; none of these ship yet):
 
@@ -339,6 +382,7 @@ Each one is a new entry in the engine registry, checked by the licence gate, and
 | **[Start here](docs/START.md)** | Short steps for a Windows PC, phone, Mac, Linux or VS Code |
 | **[GUI guide](docs/GUI-GUIDE.md)** | The app, page by page, with screenshots |
 | **[Install](docs/INSTALL.md)** | Every OS, Docker, updates, uninstall, troubleshooting |
+| **[Mewlith Doctor](docs/DOCTOR.md)** | Read-only health, system and security check you can run today |
 | **[Offline AI](docs/OFFLINE.md)** | Built-in models, sizes, import, and what "won't fit" means |
 | **[What you can ask for](docs/CAPABILITIES.md)** | Tasks and tools the assistant can take on |
 | **[Director](mewlith/skills_bundled/mewlith-director/SKILL.md)** · **[Models and licences](mewlith/skills_bundled/mewlith-director/sections/models.md)** | Make a video: voices, captions, stills, clips, sync and motion checks, and the engine licence gate |

@@ -1,0 +1,15 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "updater",
+  "description": "The branded update window (dist/updater.html): its buttons and dragging only. No files, shell, account commands, or network.",
+  "windows": [
+    "updater"
+  ],
+  "local": true,
+  "permissions": [
+    "allow-update-action",
+    "core:window:allow-start-dragging",
+    "core:window:allow-close",
+    "core:window:allow-minimize"
+  ]
+}

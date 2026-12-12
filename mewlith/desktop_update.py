@@ -126,7 +126,7 @@ def bash_update_command() -> str:
 def detect_unix_kind(
     *, exe_path: str | None = None, appimage: bool = False, dpkg_owns: bool = False, rpm_owns: bool = False
 ) -> str | None:
-    """macOS / Linux: macapp, appimage, deb, rpm, or None. GitHub ships no installer for these."""
+    """macOS / Linux: macapp, appimage, deb, rpm, or None (GitHub ships .dmg, .AppImage, .deb and .rpm files)."""
     if appimage:
         return "appimage"
     exe = (exe_path or "").replace("\\", "/")
@@ -166,8 +166,9 @@ def detect_kind(
 
 
 def can_self_update(kind: str) -> bool:
-    """The Store and winget copies must not silently run the GitHub installer."""
-    return kind in {"nsis", "msi", "portable"}  # never macapp / deb / rpm / appimage
+    """The Store and winget copies must not silently run the GitHub installer, and .deb / .rpm copies belong to
+    the package manager. The AppImage and the macOS .app replace themselves with the signed updater payload."""
+    return kind in {"nsis", "msi", "portable", "appimage", "macapp"}  # never msix / winget / deb / rpm
 
 
 def kind_label(kind: str) -> str:

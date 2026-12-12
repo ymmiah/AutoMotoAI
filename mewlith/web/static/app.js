@@ -271,6 +271,34 @@ function maybeStartIntro() {
   const uncover = () => { if (cover) { cover.style.opacity = "0"; setTimeout(() => cover.remove(), 260); } };
   introModule().then((m) => m.maybePlayIntro({ ...introCtx(), onReady: uncover })).catch(uncover);
 }
+// Engine and model downloads use the same branded card as the desktop update window (mw-progress.js).
+let progressCard = null, progressTimer = 0;
+function engineProgress(p, closeAfterMs = 0) {
+  if (!window.MewlithProgress) return;
+  clearTimeout(progressTimer);
+  if (!progressCard) {
+    const host = document.createElement("div");
+    host.className = "mwp-float";
+    document.body.appendChild(host);
+    progressCard = window.MewlithProgress.mount(host, { compact: true, onAction: (a) => {
+      if (a === "retry" && progressCard.retry) progressCard.retry();
+      else if (a === "cancel") api("/api/local/gguf/cancel", {}).catch(() => {});
+      else { host.remove(); progressCard = null; }
+    } });
+  }
+  progressCard.retry = p.onRetry || null;
+  progressCard.set(p);
+  if (closeAfterMs) progressTimer = setTimeout(() => { progressCard?.el.parentElement?.remove(); progressCard = null; }, closeAfterMs);
+}
+
+// First-launch disclaimer (disclaimer.js): after the intro, until this install agrees to the current text.
+function maybeShowDisclaimer() {
+  let param = "";
+  try { param = new URLSearchParams(location.search).get("disclaimer") || ""; } catch { /* no URL */ }
+  const force = param === "force";
+  if (!force && (param === "off" || navigator.webdriver || HOSTED)) return;
+  import("./disclaimer.js?v=" + encodeURIComponent(VERSION)).then((m) => m.maybeShowDisclaimer({ api, hosted: HOSTED, force })).catch(() => {});
+}
 const openWhatsNew = () => introModule().then((m) => m.openWhatsNew(introCtx())).catch((e) => toast(`What's new could not open: ${e.message}`, "bad"));
 const replayIntro = () => introModule().then((m) => m.replayIntro(introCtx())).catch((e) => toast(`The intro could not play: ${e.message}`, "bad"));
 
@@ -600,6 +628,7 @@ function openUpdates(st = { state: "checking" }) {
     store: ["ok", icon("ok_circle"), `This copy (${esc(cur)}) comes from the Microsoft Store, which installs updates automatically.`],
     downloading: ["", `<span class="spin" aria-hidden="true"></span>`, st.detail ? esc(st.detail) : `Downloading the update… ${st.percent != null ? esc(String(st.percent)) + "%" : ""}`],
     installing: ["", `<span class="spin" aria-hidden="true"></span>`, "Installing. The app will restart when this finishes."],
+    restarting: ["ok", `<span class="spin" aria-hidden="true"></span>`, "Restarting Mewlith…"],
     error: ["bad", icon("warn_circle"), `Couldn't update: ${esc(st.error || "unknown error")}`],
     browser: ["ok", icon("info"), "This page is served by your Mewlith engine. Use the desktop app for a one-click update, or the command below."],
   }[st.state] || ["", icon("info"), esc(st.state)];
@@ -616,8 +645,8 @@ function openUpdates(st = { state: "checking" }) {
     ${cmd.kind === "winget" ? "" : cmdBox("winget (if you installed with winget)", cmd.winget)}</div>`
     : `<div class="upd-cmds"><h4 class="muted" style="margin:12px 0 6px">Or update from a terminal</h4>
     <p class="muted small">${cmd.os === "macos"
-      ? "The Mac app does not update itself. Download the new unsigned .dmg from the GitHub release (Apple Silicon: macOS-arm64, Intel: macOS-x64), drag Mewlith to Applications, then right-click and choose Open the first time (or System Settings → Privacy & Security → Open Anyway). This command only updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it."
-      : "GitHub does not publish a Linux desktop installer, so there is nothing for the app to download and run. This command updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it. A .deb, .rpm or AppImage copy is updated with your package manager or by replacing the file from the release page."}</p>
+      ? "The Mac app updates itself with Update now (a signed .app update from the GitHub release). If that is not possible, download the new unsigned .dmg (Apple Silicon: macOS-arm64, Intel: macOS-x64), drag Mewlith to Applications, then right-click and choose Open the first time (or System Settings → Privacy & Security → Open Anyway). This command only updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it."
+      : "The AppImage updates itself with Update now (a signed update from the GitHub release). A .deb or .rpm copy belongs to your package manager: download the new package from the release and run sudo apt install ./Mewlith-*.deb or sudo dnf install ./Mewlith-*.rpm. This command updates the Mewlith engine; the script saves itself to a file, then checks the wheel's SHA-256 before installing it."}</p>
     ${cmdBox(osName + " (engine, SHA-256 checked)", cmd.bash)}</div>`;
   let actions = `<button type="button" class="btn" data-a="close">Close</button>`;
   if (st.state === "available" && cmd.canSelf) {
@@ -1010,6 +1039,95 @@ function setStepStatus(card, cls, html) {
   $(".st", card).innerHTML = html;
 }
 // ctx: { el, tid, live, steps:[], provider, model, switched:[] }
+// ---------------------------------------------------------------- output file cards
+// Every file the agent made shows as a card under the answer: icon, name, type, size, a check mark when
+// Mewlith opened it successfully, and Preview / Open / Save as (Download in a browser) / Show in folder.
+// Open / Show in folder / Save as act on the computer running Mewlith, so they only show for a local client.
+const RUNNABLE_EXT = /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|pif|cpl|hta|jar|lnk|url|reg|inf|msc|sh|bash|zsh|command|app|pkg|dmg|scpt|applescript|desktop|run|bin|appimage|deb|rpm|py|pyw|rb|pl|php|iso|img|vhdx?|docm|dotm|xlsm|xltm|xlsb|pptm|potm|ppsm|dll|so|dylib)$/i;
+const PREVIEW_EXT = /\.(png|jpe?g|gif|webp|pdf|docx?|odt|rtf|xlsx?|ods|pptx?|odp|md|markdown|txt|log|csv|tsv|json)$/i;
+const FILE_TYPES = [[/\.(pptx?|odp|pptm)$/i, "PowerPoint", "slides"], [/\.(docx?|odt|rtf|docm)$/i, "Word document", "file"],
+  [/\.(xlsx?|ods|xlsm)$/i, "Excel workbook", "sheet"], [/\.(csv|tsv)$/i, "Table (CSV)", "sheet"], [/\.pdf$/i, "PDF", "file"],
+  [/\.(png|jpe?g|gif|webp|bmp|svg)$/i, "Image", "image"], [/\.(mp4|mov|webm|mkv)$/i, "Video", "play"], [/\.(mp3|wav|m4a|ogg|flac)$/i, "Audio", "volume"],
+  [/\.(md|markdown)$/i, "Markdown", "file"], [/\.(txt|log)$/i, "Text", "file"], [/\.(zip|7z|gz|tar|rar)$/i, "Archive", "archive"],
+  [/\.(html?|css|js|ts|py|json|xml|ya?ml)$/i, "Code", "code"]];
+function fileType(name) {
+  for (const [re, label, ico] of FILE_TYPES) if (re.test(name)) return { label, ico };
+  const ext = (name.match(/\.([a-z0-9]{1,8})$/i) || [])[1];
+  return { label: ext ? ext.toUpperCase() + " file" : "File", ico: "file" };
+}
+const fmtBytes = (b) => b == null || b === "" ? "" : b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`;
+let fileActionsP = null;
+function fileActions() {
+  if (!fileActionsP) fileActionsP = api("/api/files/actions").catch(() => ({ local: false, desktop: false, open: false, reveal: false, save_dialog: false }));
+  return fileActionsP;
+}
+async function fileAction(path, action, btn) {
+  const name = path.split("/").pop();
+  if (action === "open" && RUNNABLE_EXT.test(name)) {
+    toast(`Not opened, for your safety: ${name} is a program or script (or can contain macros). Mewlith never runs files. Use Show in folder to look at it yourself.`, "warn");
+    return;
+  }
+  if (btn) btn.disabled = true;
+  try {
+    const r = await api("/api/files/action", { path, action });
+    if (action === "save") {
+      if (r.cancelled) return;
+      toast(r.fallback ? `No save dialog on this computer, so a copy went to ${r.saved}` : `Saved a copy to ${r.saved}`, r.fallback ? "info" : "", { copy: true });
+    } else if (action === "open") toast(`Opening ${name}…`, "info");
+  } catch (e) {
+    toast(e.data?.detail?.message || e.message || "That didn't work.", e.status === 409 ? "warn" : "bad");
+  } finally { if (btn) btn.disabled = false; }
+}
+function outputCard(f) {
+  const name = f.name || f.path.split("/").pop();
+  const t = fileType(name);
+  const bad = f.verified === false;
+  const card = document.createElement("div");
+  card.className = "out-card" + (bad ? " bad" : "");
+  card.setAttribute("role", "listitem");
+  card.dataset.path = f.path;
+  const status = f.verified === true && f.type && f.type !== "file" ? `<span class="out-ok" title="Mewlith opened this file and it is valid">${icon("check")} Checked</span>`
+    : bad ? `<span class="out-bad" title="${esc(f.problem || "")}">${icon("alert")} ${esc(f.problem || "Does not open")}</span>` : "";
+  const href = `/api/files/download?path=${encodeURIComponent(f.path)}`;
+  card.innerHTML = `<div class="out-ico" aria-hidden="true">${icon(t.ico)}</div>
+    <div class="out-meta"><div class="out-name" title="${esc(f.path)}">${esc(name)}</div>
+      <div class="out-sub"><span>${esc(t.label)}</span>${f.bytes != null ? `<span>${fmtBytes(f.bytes)}</span>` : ""}${status}</div>
+      <div class="out-path"><code>${esc(f.path)}</code></div></div>
+    <div class="out-actions">
+      ${PREVIEW_EXT.test(name) ? `<button type="button" class="btn sm" data-out="preview">${icon("eye")} Preview</button>` : ""}
+      <button type="button" class="btn sm" data-out="open" hidden>${icon(RUNNABLE_EXT.test(name) ? "shield" : "external")} Open</button>
+      <a class="btn sm" data-out="download" href="${href}" download="${esc(name)}">${icon("download")} Download</a>
+      <button type="button" class="btn sm" data-out="save" hidden>${icon("download")} Save as…</button>
+      <button type="button" class="btn sm" data-out="reveal" hidden>${icon("folder")} Show in folder</button>
+    </div>`;
+  $(".out-path", card).appendChild(copyButton({ getText: () => f.path, label: "file path", cls: "out-copy" }));
+  card.querySelector('[data-out="preview"]')?.addEventListener("click", () => shell.openPreview(f.path, { name, bytes: f.bytes ?? null }));
+  for (const a of ["open", "save", "reveal"]) card.querySelector(`[data-out="${a}"]`).addEventListener("click", (e) => fileAction(f.path, a, e.currentTarget));
+  fileActions().then((cap) => {
+    card.querySelector('[data-out="open"]').hidden = !cap.open;
+    card.querySelector('[data-out="reveal"]').hidden = !cap.reveal;
+    // Desktop app: the computer's own Save dialog (WebView downloads have no "Save as"). Browser: a normal download.
+    const desk = !!(cap.local && cap.desktop);
+    card.querySelector('[data-out="save"]').hidden = !desk;
+    card.querySelector('[data-out="download"]').hidden = desk;
+  });
+  return card;
+}
+function renderOutputFiles(el, files) {
+  const content = $(".content", el) || el;
+  let box = $(".out-files", content);
+  if (!box) {
+    box = document.createElement("section");
+    box.className = "out-files";
+    box.setAttribute("aria-label", "Files made");
+    const ans = $(".answer", content);
+    if (ans && ans.nextSibling) content.insertBefore(box, ans.nextSibling); else content.appendChild(box);
+  }
+  const list = files.slice(0, 30);
+  box.innerHTML = `<div class="out-head">${icon("folder")} <b>Files made</b> <span class="muted">${list.length}</span></div><div class="out-list" role="list"></div>`;
+  const host = $(".out-list", box);
+  for (const f of list) if (f?.path) host.appendChild(outputCard(f));
+}
 function renderEvent(ctx, ev) {
   const steps = $(".steps", ctx.el), st = $(".st-text", ctx.el);
   const card = () => ev.id && $$(".step", steps).find((c) => c.dataset.id === ev.id);
@@ -1088,12 +1206,24 @@ function renderEvent(ctx, ev) {
     }
     case "artifacts": {
       if (!ev.files?.length) break;
-      const n = document.createElement("div"); n.className = "note artifacts";
-      const kb = (b) => b == null ? "" : b < 1024 ? `${b} B` : b < 1048576 ? `${Math.round(b / 1024)} KB` : `${(b / 1048576).toFixed(1)} MB`;
-      n.innerHTML = `${icon("file")} <b>Files made</b><ul>${ev.files.slice(0, 30).map((f) => `<li><button type="button" class="linkish" data-open-file="${esc(f.path)}" data-bytes="${f.bytes ?? ""}">Open ${esc(f.name || f.path)}</button> · <a href="/api/files/download?path=${encodeURIComponent(f.path)}" download>Download</a><span class="muted"> · ${esc(f.path)} · ${kb(f.bytes)}</span></li>`).join("")}</ul>`;
-      steps.appendChild(n);
+      renderOutputFiles(ctx.el, ev.files);
       shell.noteFiles(ev.files);
-      n.querySelectorAll("[data-open-file]").forEach((b) => { b.onclick = () => shell.openPreview(b.dataset.openFile, { bytes: b.dataset.bytes ? Number(b.dataset.bytes) : null }); }); break;
+      break;
+    }
+    case "verify_retry": {
+      const n = document.createElement("div"); n.className = "note warn verify-note";
+      n.innerHTML = `${icon("shield")} The AI said work was done that no tool confirmed. Mewlith sent it back with the real results.`;
+      steps.appendChild(n); break;
+    }
+    case "verification": {
+      const files = ev.files || [];
+      if (ev.ok && !files.length) break;
+      const n = document.createElement("div"); n.className = "note verify-note" + (ev.ok ? " ok" : " warn");
+      n.dataset.verified = ev.ok ? "yes" : "no";
+      n.innerHTML = ev.ok
+        ? `${icon("check")} Checked: ${files.filter((f) => f.verified).length} of ${files.length} file${files.length === 1 ? "" : "s"} open correctly.`
+        : `${icon("alert")} <span><b>Not verified.</b> ${esc((ev.problems || []).slice(0, 3).join(" "))}</span>`;
+      steps.appendChild(n); break;
     }
     case "error": ctx.error = ev.error; break;
   }
@@ -2698,10 +2828,17 @@ PAGES.settings = async () => {
   box.innerHTML = `
     <div class="ai-status" data-state="${stateName}">
       <span class="ai-dot" aria-hidden="true"></span>
-      <div><b>Built-in engine: ${stateLabel}</b><div class="muted small">${esc(forHost(g.why || ""))}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for ${where}: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}, ${esc(runtime.backend || (g.tune.gpu_layers ? "GPU offload after the GPU engine downloads" : "CPU only"))}.</div>` : ""}${runtime.load?.state === "loading" ? `<div class="small">Loading ${esc(runtime.load.model || "model")}… ${esc(String(runtime.load.percent || 0))}% (${esc(runtime.load.attempt || "")})</div><div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(runtime.load.percent || 0))}"><span style="width:${Number(runtime.load.percent) || 0}%"></span></div>` : ""}${runtime.load?.note ? `<div class="small warn-text">${esc(runtime.load.note)}</div>` : ""}</div>
+      <div><b>${esc(runtime.engine_name || "Built-in engine")}: ${stateLabel}</b><div class="muted small">${esc(forHost(g.why || ""))}${g.free_gb != null ? ` About ${esc(String(g.free_gb))} GB free.` : ""}</div>${g.tune ? `<div class="muted small">Tuned for ${where}: ${esc(String(g.tune.threads))} threads, context ${esc(String(g.tune.context))}, batch ${esc(String(g.tune.batch))}, memory mapping on${g.tune.flash_attn ? ", flash attention" : ""}, KV cache ${esc(g.tune.kv_type)}, ${esc(runtime.backend || (g.tune.gpu_layers ? "GPU offload after the GPU engine downloads" : "CPU only"))}.</div>` : ""}${runtime.load?.state === "loading" ? `<div class="small">Starting ${esc(runtime.engine_name || "the engine")}: ${esc(runtime.load.attempt || "loading the model")} · ${esc(String(runtime.load.percent || 0))}%</div><div class="load-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${esc(String(runtime.load.percent || 0))}"><span style="width:${Number(runtime.load.percent) || 0}%"></span></div>` : ""}${runtime.load?.note ? `<div class="small warn-text">${esc(runtime.load.note)}</div>` : ""}</div>
       <div class="ai-status-act"><button type="button" class="btn sm" id="offlineCheck">Refresh</button></div>
     </div>
     ${runtime.message ? `<p class="small">${esc(runtime.message)}</p>` : ""}
+    <div class="rec-card proc-card"><h4>${icon("cpu")} Processor</h4>
+      <p class="small muted" style="margin:0 0 8px">Automatic picks the fastest engine build for this computer's graphics card (NVIDIA, AMD, Intel, Apple or Qualcomm) and falls back to the CPU if a build will not start.${runtime.plan?.length ? ` Order here: ${esc(runtime.plan.join(" → "))}.` : ""}${runtime.last_good ? ` Worked last time: ${esc(runtime.last_good)}.` : ""}</p>
+      <div class="seg" role="radiogroup" aria-label="Processor">${["auto", "gpu", "cpu"].map((p) => `<label class="seg-opt"><input type="radio" name="offProc" value="${p}" ${(runtime.processor || "auto") === p ? "checked" : ""}><span>${{ auto: "Automatic", gpu: "GPU", cpu: "CPU" }[p]}</span></label>`).join("")}</div>
+      <details class="adv-backend"><summary>Advanced: engine build</summary>
+        <label class="small">Build <select id="offBackend" class="input">${Object.entries(runtime.backends || { auto: "Automatic" }).map(([k, v]) => `<option value="${esc(k)}" ${(runtime.backend_choice || "auto") === k ? "selected" : ""}>${esc(v)}</option>`).join("")}</select></label>
+        <p class="muted small">SYCL and OpenVINO (Intel) and ROCm (AMD) are optional. A build that is not published for this computer is skipped.</p>
+      </details></div>
     ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder. Each old copy is checked byte for byte (SHA-256) against Mewlith's copy before it is deleted; anything that differs is kept.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
     <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet.</p>
     ${recCard}
@@ -2733,6 +2870,8 @@ PAGES.settings = async () => {
     } catch (err) { out.textContent = err.message; out.className = "small bad"; }
     finally { b.disabled = false; }
   });
+  $$('input[name="offProc"]', box).forEach((r) => r.onchange = async () => { if (await saveSetting({ offline_processor: r.value })) { toast("Processor saved. It applies the next time the model loads."); drawOffline(); } });
+  const ob = $("#offBackend"); if (ob) ob.onchange = async () => { if (await saveSetting({ offline_backend: ob.value })) { toast("Engine build saved. It applies the next time the model loads."); drawOffline(); } };
   $("#offlineCheck").onclick = async () => { try { await api("/api/local?fresh=1"); } catch { /* drawOffline shows the error */ } drawOffline(); };
   const setGguF = async (id) => {
     try {
@@ -2758,8 +2897,10 @@ PAGES.settings = async () => {
     catch (err) { toast(err.message, "bad"); }
   });
   const beginPull = async (id) => {
+    const label = (g.models || []).find((m) => m.id === id)?.label || id;
     try { await api("/api/local/gguf/pull", { id }); toast("Downloading. The first time also fetches the engine."); }
-    catch (err) { toast(err.message, "bad"); return; }
+    catch (err) { toast(err.message, "bad"); engineProgress({ state: "error", title: "Download did not start", error: err.message, buttons: ["close"] }); return; }
+    engineProgress({ state: "downloading", title: "Downloading " + label, percent: 0 });
     for (let i = 0; i < 1800 && box.isConnected; i++) {
       await sleep(2000);
       if (!box.isConnected) return;
@@ -2768,8 +2909,9 @@ PAGES.settings = async () => {
       const job = next.gguf?.jobs?.[id];
       const progressItem = $$("[data-gguf-pull]", box).find((e) => e.dataset.ggufPull === id);
       if (progressItem) progressItem.textContent = `Downloading ${job?.percent || 0}%`;
-      if (job?.state === "done") { await setGguF(id); return; }
-      if (job?.state === "error") { toast(job.error || "Download failed", "bad"); await drawOffline(); return; }
+      if (job?.state === "downloading") engineProgress({ state: "downloading", title: "Downloading " + label, percent: job.percent || 0, detail: job.stage || "" });
+      if (job?.state === "done") { engineProgress({ state: "latest", title: label + " is ready", line: "Downloaded and checked. Starting it now.", buttons: ["close"] }, 2500); await setGguF(id); return; }
+      if (job?.state === "error") { toast(job.error || "Download failed", "bad"); engineProgress({ state: "error", title: "Download did not finish", error: job.error || "Download failed", onRetry: () => beginPull(id) }); await drawOffline(); return; }
     }
   };
   $$("[data-gguf-pull]", box).forEach((b) => b.onclick = () => { b.disabled = true; beginPull(b.dataset.ggufPull); });
@@ -3106,6 +3248,7 @@ async function boot() {
   } catch { applyTheme(localStorage.getItem("mewlith_theme") || "midnight"); applyLayout(localStorage.getItem("mewlith_layout") || "centred", false); }
   configureOrb({ settings: () => state.settings, hosted: HOSTED });
   maybeStartIntro();
+  maybeShowDisclaimer();
   setTimeout(askFailoverOnce, 2500); // asked once: automatic switching between your AI providers
   setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !mobile()) shell.togglePanel(true);

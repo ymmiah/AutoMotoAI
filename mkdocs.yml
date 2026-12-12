@@ -27,6 +27,7 @@ nav:
   - iPhone apps: IOS.md
   - Phone control (Android and iPhone): PHONE-CONTROL.md
   - Offline AI (no key, no internet): OFFLINE.md
+  - Mewlith Doctor (health and security check): DOCTOR.md
   - Your own server (easy guide): SERVER-SETUP.md
   - Hosting: HOSTING.md
   - Windows app distribution: WINDOWS-DISTRIBUTION.md

@@ -1,10 +1,11 @@
 name: Desktop app
-# Builds the Windows installers (.exe NSIS + .msi) and unsigned macOS .dmg installers
-# (Apple Silicon and Intel) on every change to the app or the engine. Windows is smoke-tested
+# Builds the Windows installers (.exe NSIS + .msi), unsigned macOS .dmg installers
+# (Apple Silicon and Intel) and Linux AppImage / .deb / .rpm packages (x64 and Arm64) on every change to the app or the engine. Windows is smoke-tested
 # on a clean runner (silent install, launch, local engine health, close, uninstall). On a
 # version tag, attaches the installers to that tag's GitHub Release. The signed updater
-# manifest (latest.json) is Windows-only: macOS builds are unsigned (no Apple Developer
-# account, no notarisation) and are not added to the in-app updater. The complete
+# manifest (latest.json) is written by the Windows job, then the updater-manifest job adds the
+# signed Linux AppImage and macOS .app.tar.gz entries. macOS builds stay unsigned by Apple (no
+# Developer ID, no notarisation); the Tauri updater signature (minisign) still protects their updates. The complete
 # SHA256SUMS.txt is written later by the Publish workflow, once every asset is attached.
 # Also builds the Microsoft Store package (.msixupload, unsigned: the Store signs it) and test-installs it.
 # Optional Azure Artifact Signing (formerly Trusted Signing) Authenticode-signs the app executable, then the
@@ -17,9 +18,9 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
-    paths: ["apps/desktop/**", "mewlith/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/ci/**", ".github/workflows/desktop.yml"]
+    paths: ["apps/desktop/**", "mewlith/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/install.sh", "scripts/ci/**", ".github/workflows/desktop.yml"]
   pull_request:
-    paths: ["apps/desktop/**", "mewlith/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/ci/**", ".github/workflows/desktop.yml"]
+    paths: ["apps/desktop/**", "mewlith/**", "pyproject.toml", "packaging/msstore/**", "packaging/branding/**", "scripts/install.ps1", "scripts/install.sh", "scripts/ci/**", ".github/workflows/desktop.yml"]
   workflow_dispatch:
     inputs:
       store_upload:
@@ -269,8 +270,8 @@ jobs:
     # Unsigned .dmg for Apple Silicon (aarch64) and Intel (x86_64). The macOS 14
     # runner image was retired on 2 Nov 2026, so these use macos-15 (arm64) and
     # macos-15-intel (native x86_64). No Apple signing or notarisation: do not add
-    # APPLE_* secrets or a signing identity other than "-". The in-app updater stays
-    # Windows-only, so this job never writes latest.json.
+    # APPLE_* secrets or a signing identity other than "-". The .app.tar.gz is the signed Tauri
+    # updater payload; this job never writes latest.json (the updater-manifest job adds the darwin entries).
     runs-on: ${{ matrix.os }}
     timeout-minutes: 75
     permissions:
@@ -386,7 +387,7 @@ jobs:
           }
           Path("engine-bundle.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
           PY
-          npx tauri build --target "${{ matrix.target }}" --bundles dmg --config engine-bundle.json
+          npx tauri build --target "${{ matrix.target }}" --bundles app,dmg --config engine-bundle.json
       - name: Collect the installer
         run: bash scripts/ci/collect-macos.sh --out out --target "${{ matrix.target }}" --asset "${{ matrix.asset }}"
       - name: Check the .dmg mounts and is named Mewlith
@@ -423,6 +424,12 @@ jobs:
             cat /tmp/mewlith-codesign.txt >&2
             exit 1
           fi
+      - name: Sign updater payload (macOS .app.tar.gz)
+        # The updater signing key signs every auto-update: only this step gets it.
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: bash scripts/ci/updater-sign.sh --dir out
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: mewlith-${{ matrix.asset }}
@@ -433,6 +440,159 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash scripts/ci/release-macos.sh --dir out --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+
+  linux:
+    # AppImage, .deb and .rpm for x64 (ubuntu-22.04) and Arm64 (ubuntu-22.04-arm). Built on 22.04 so the
+    # packages run on older glibc distros too. The AppImage updates itself (signed .sig in latest.json); the
+    # .deb / .rpm are updated by installing the newer package. The updater key is only in the signing step.
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    permissions:
+      contents: write   # only used on tags, to attach the packages to the release
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-22.04
+            arch: x86_64
+          - os: ubuntu-22.04-arm
+            arch: aarch64
+    env:
+      MEWLITH_DEFAULT_SERVER: ${{ vars.MEWLITH_DEFAULT_SERVER || vars.AUTOMOTO_DEFAULT_SERVER }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+        with:
+          toolchain: stable
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          workspaces: apps/desktop/src-tauri -> target
+          prefix-key: linux-${{ matrix.arch }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "20"
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: System libraries for Tauri (WebKitGTK 4.1) and the package tools
+        run: |
+          bash scripts/ci/apt-install.sh libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
+            libssl-dev patchelf rpm file xvfb xauth desktop-file-utils
+      - name: Versions agree and build the matching engine wheel
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          ver = lambda p, rx: re.search(rx, Path(p).read_text(encoding="utf-8"), re.M).group(1)
+          py = ver("pyproject.toml", r'^version = "(.+)"')
+          cargo = ver("apps/desktop/src-tauri/Cargo.toml", r'^version = "(.+)"')
+          engine = ver("mewlith/__init__.py", r'^__version__ = "(.+)"')
+          conf = json.loads(Path("apps/desktop/src-tauri/tauri.conf.json").read_text(encoding="utf-8"))["version"]
+          pkg = json.loads(Path("apps/desktop/package.json").read_text(encoding="utf-8"))["version"]
+          print(f"pyproject {py} · tauri.conf {conf} · Cargo {cargo} · package.json {pkg}")
+          if len({conf, cargo, pkg}) != 1 or engine != py or conf.replace("-beta.", "b") != py:
+              raise SystemExit("versions differ")
+          if os.environ.get("GITHUB_REF", "").startswith("refs/tags/v") and os.environ.get("GITHUB_REF_NAME") != f"v{conf}":
+              raise SystemExit("tag does not match the app version")
+          PY
+          python3 -m pip wheel --no-deps --wheel-dir engine-wheel .
+          for w in engine-wheel/*.whl; do sha256sum "$w" | awk '{print $1}' > "$w.sha256"; done
+      - name: Rust unit tests and lint (Linux code paths)
+        if: matrix.arch == 'x86_64'
+        working-directory: apps/desktop/src-tauri
+        run: |
+          cargo test --locked
+          cargo clippy --locked --all-targets -- -D warnings
+      - name: Install the app's npm packages (no signing key in this step)
+        working-directory: apps/desktop
+        run: |
+          npm ci --no-fund --no-audit
+          node --check dist/app.js
+          node --check dist/updater.js
+          node --check dist/mw-progress.js
+      - name: Build the AppImage, .deb and .rpm
+        working-directory: apps/desktop
+        env:
+          APPIMAGE_EXTRACT_AND_RUN: "1"
+          NO_STRIP: "true"
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = {"bundle": {"resources": {"../../../scripts/install.sh": "resources/install.sh",
+                                             "../../../engine-wheel/": "resources/"},
+                               "createUpdaterArtifacts": False}}
+          Path("engine-bundle.json").write_text(json.dumps(config, indent=2) + "\n", encoding="utf-8")
+          PY
+          npx tauri build --bundles appimage,deb,rpm --config engine-bundle.json
+      - name: Collect the packages
+        run: bash scripts/ci/collect-linux.sh --out out --arch "${{ matrix.arch }}"
+      - name: Smoke test - package contents and a headless launch
+        run: |
+          deb="$(ls out/*.deb)"; rpmf="$(ls out/*.rpm)"; app="$(ls out/*.AppImage)"
+          dpkg-deb -I "$deb" | tee /tmp/deb-info.txt
+          grep -q "Package: mewlith" /tmp/deb-info.txt
+          dpkg-deb -c "$deb" | grep -E "usr/bin/(M|m)ewlith$"
+          dpkg-deb -c "$deb" | grep -q "\.desktop$"
+          rpm -qip "$rpmf"
+          rpm -qlp "$rpmf" | grep -E "usr/bin/(M|m)ewlith$"
+          file "$app" | grep -Eq "ELF"
+          (cd /tmp && "$OLDPWD/$app" --appimage-extract >/dev/null)
+          test -x /tmp/squashfs-root/AppRun
+          file /tmp/squashfs-root/usr/bin/* | tee /tmp/bin-type.txt
+          if [[ "${{ matrix.arch }}" == "aarch64" ]]; then grep -q "aarch64" /tmp/bin-type.txt; else grep -q "x86-64" /tmp/bin-type.txt; fi
+          # The window must come up and stay up (timeout's 124) - a crash on start fails the job.
+          set +e
+          MEWLITH_NO_UPDATE_CHECK=1 WEBKIT_DISABLE_COMPOSITING_MODE=1 LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a timeout 25 /tmp/squashfs-root/AppRun > /tmp/launch.log 2>&1
+          code=$?
+          set -e
+          tail -n 40 /tmp/launch.log || true
+          if [[ $code -ne 124 ]]; then echo "the app exited with $code during the launch test" >&2; exit 1; fi
+      - name: Sign updater payload (AppImage)
+        # The updater signing key signs every auto-update: only this step gets it.
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: bash scripts/ci/updater-sign.sh --dir out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mewlith-linux-${{ matrix.arch }}
+          path: out/*
+          if-no-files-found: error
+      - name: Attach to the GitHub Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ci/release-linux.sh --dir out --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+
+  updater-manifest:
+    # On a version tag, once Windows, macOS and Linux are attached: add the signed AppImage and macOS .app.tar.gz
+    # entries to the latest.json the Windows job wrote, then refresh SHA256SUMS.txt so it matches the new file.
+    needs: [windows, macos, linux]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Merge latest.json (Windows + Linux + macOS)
+        run: |
+          mkdir -p assets
+          gh release download "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --dir assets --pattern latest.json --pattern '*.sig' --clobber
+          python3 scripts/ci/updater_manifest.py --dir assets --tag "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"
+          gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber assets/latest.json
+      - name: Refresh SHA256SUMS.txt (latest.json changed)
+        run: python3 scripts/ci/write_release_sums.py release --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --wait-minutes 20 --notes
 
   store-upload:
     # Upload the MSIX to Partner Center and leave the submission as a DRAFT (you review and submit it

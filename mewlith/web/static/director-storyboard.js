@@ -548,13 +548,16 @@ ${r.markdown}`);
   const TABS = [["media", "folder", "Media"], ["titles", "edit", "Text"], ["trans", "link", "Transitions"], ["looks", "sun", "Filters"],
     ["make", "sparkle", "Make"], ["voices", "mic", "Voices"], ["text", "list", "Script"]];
   const LAYOUT_KEY = "mewlith_editor_layout";
-  const LAYOUT = { lw: [300, 240, 440], rw: [320, 270, 480], th: [0, 170, 0] };
+  // [default, min, max] in px. The inspector now runs the full height (beside the timeline), so it gets more room.
+  const LAYOUT = { lw: [300, 220, 440], rw: [340, 280, 520], th: [0, 150, 0] };
+  /** The default width for a side panel: smaller panels on 1280-1400 px screens leave the preview room. */
+  const defaultW = (k) => { const w = window.innerWidth || 1440; return w < 1400 ? { lw: 280, rw: 320 }[k] : LAYOUT[k][0]; };
   function loadLayout() { try { return JSON.parse(localStorage.getItem(LAYOUT_KEY) || "{}") || {}; } catch { return {}; } }
   function applyLayout() {
     const L = loadLayout(); const H = root.clientHeight || window.innerHeight;
     const clampTo = (k, v) => { const [, lo, hi0] = LAYOUT[k]; const hi = k === "th" ? Math.max(lo, Math.round(H * 0.6)) : hi0; return Math.max(lo, Math.min(hi, v)); };
-    root.style.setProperty("--ed-lw", `${clampTo("lw", L.lw || LAYOUT.lw[0])}px`);
-    root.style.setProperty("--ed-rw", `${clampTo("rw", L.rw || LAYOUT.rw[0])}px`);
+    root.style.setProperty("--ed-lw", `${clampTo("lw", L.lw || defaultW("lw"))}px`);
+    root.style.setProperty("--ed-rw", `${clampTo("rw", L.rw || defaultW("rw"))}px`);
     if (L.th) root.style.setProperty("--ed-th", `${clampTo("th", L.th)}px`); else root.style.removeProperty("--ed-th");
   }
   function splitter(id, key, label, horiz) {
@@ -643,7 +646,7 @@ ${r.markdown}`);
           h("div", { class: "ed-tlabels", "aria-hidden": "true" }, h("div", { class: "ed-tlab ruler" }),
             ...[["play", "Video", "video"], ["edit", "Text", "text"], ["mic", "Voice", "voice"], ["volume", "Music", "music"], ["list", "Captions", "captions"]].map(([i, t, k]) => h("div", { class: `ed-tlab ${k}`, title: t }, ico(i), h("span", { text: t })))),
           h("div", { class: "ed-tlscroll", id: "edScroll" }, h("div", { class: "ed-tlin", id: "edTracks" })))),
-      h("nav", { class: "ed-mobilebar", "aria-label": "Tools" }, ...TABS.filter(([k]) => ["media", "titles", "looks", "make", "voices"].includes(k)).map(([k, i, t]) =>
+      h("nav", { class: "ed-mobilebar", "aria-label": "Tools" }, ...TABS.filter(([k]) => ["media", "titles", "trans", "looks", "make", "voices"].includes(k)).map(([k, i, t]) =>
         h("button", { type: "button", class: "ed-mtab", dataset: { tab: k }, onclick: () => { S.panel = k; drawLeft(); sheet("left"); } }, ico(i), h("span", { text: t }))),
         h("button", { type: "button", class: "ed-mtab", onclick: () => openDrawer() }, ico("settings"), h("span", { text: "Settings" }))),
       h("div", { class: "ed-scrim", id: "edScrim", hidden: true, onclick: () => { closeDrawer(); closeExport(); sheet(""); } }),
@@ -803,15 +806,24 @@ ${r.markdown}`);
       h("small", { class: "muted", text: "Or drop videos, pictures or music here. Video up to 2 GB, pictures 40 MB, sound 500 MB." }), pick,
       h("div", { class: "ed-ups", id: "edUps", "aria-live": "polite" }));
     p.append(drop);
-    const imp = (S.view.imported || []).filter((x) => x.kind !== "audio");
+    const imp = S.view.imported || [];
     if (imp.length) {
-      p.append(h("h4", { text: "Your media" }), h("div", { class: "ed-mgrid", role: "list", "aria-label": "Your media" }, ...imp.map((m) => {
+      const files = imp.map((m) => m.file); S.binSel = S.binSel || new Set();
+      for (const f of [...S.binSel]) if (!files.includes(f)) S.binSel.delete(f);
+      p.append(h("div", { class: "ed-binhead" }, h("h4", { text: "Your media" }),
+        h("button", { type: "button", class: "btn sm", id: "edAddSel", hidden: !S.binSel.size, onclick: () => addSelected([]) }, ico("plus"), h("span", { text: `Add ${S.binSel.size} to the timeline` }))),
+      h("p", { class: "muted small ed-binhelp", text: "Drag onto a track (Alt or Shift: overwrite), or select and press Enter. Ctrl or Shift selects more than one." }),
+      h("div", { class: "ed-mgrid", role: "listbox", "aria-multiselectable": "true", "aria-label": "Your media" }, ...imp.map((m) => {
         const th = h("div", { class: "ed-mthumb" }); th.style.aspectRatio = "16 / 9";
-        if (m.thumb) th.append(h("img", { src: media(m.thumb), alt: "", loading: "lazy" })); else th.append(ico(m.kind === "video" ? "play" : "image"));
-        return h("div", { class: "ed-mitem imp", role: "listitem", draggable: "true", title: `${m.name} — drag onto the timeline, or press Add`, dataset: { file: m.file },
-          ondragstart: (e) => { e.dataTransfer.setData("application/x-mewlith-media", m.file); e.dataTransfer.effectAllowed = "copy"; } },
-          th, h("span", { class: "ed-mcap" }, h("b", { text: m.name }), h("small", { text: `${m.kind === "video" ? "Video" : "Picture"}${m.seconds ? ` · ${Number(m.seconds).toFixed(1)} s` : ""}` })),
-          h("button", { type: "button", class: "btn sm ed-addm", "aria-label": `Add ${m.name} to the timeline`, onclick: () => placeMedia(m.file) }, ico("plus"), "Add"));
+        if (m.thumb) th.append(h("img", { src: media(m.thumb), alt: "", loading: "lazy", draggable: "false" })); else th.append(ico(m.kind === "video" ? "play" : m.kind === "audio" ? "volume" : "image"));
+        const on = S.binSel.has(m.file);
+        return h("div", { class: `ed-mitem imp${on ? " on" : ""}`, role: "option", tabindex: "0", "aria-selected": String(on), title: `${m.name}: drag onto a track, or select and press Enter`, dataset: { file: m.file, kind: m.kind },
+          onclick: (e) => { if (e.target.closest(".ed-addm") || S.dragging) return; binSelect(e, m.file, files); },
+          onkeydown: (e) => { if (e.target.closest(".ed-addm")) return; if (e.key === "Enter") { e.preventDefault(); addSelected(S.binSel.has(m.file) ? files.filter((f) => S.binSel.has(f)) : [m.file]); } else if (e.key === " ") { e.preventDefault(); binSelect({ ctrlKey: true }, m.file, files); } },
+          onpointerdown: (e) => { if (e.target.closest(".ed-addm")) return; const fs = S.binSel.has(m.file) && S.binSel.size > 1 ? files.filter((f) => S.binSel.has(f)) : [m.file];
+            startDrag(e, { kind: "media", files: fs, count: fs.length, label: fs.length > 1 ? `${fs.length} items` : m.name, thumb: m.thumb ? media(m.thumb) : "" }); } },
+          th, h("span", { class: "ed-mcap" }, h("b", { text: m.name }), h("small", { text: `${m.kind === "video" ? "Video" : m.kind === "audio" ? "Sound" : "Picture"}${m.seconds ? ` · ${Number(m.seconds).toFixed(1)} s` : ""}` })),
+          h("button", { type: "button", class: "btn sm ed-addm", "aria-label": `Add ${m.name} to the timeline`, onclick: () => addSelected([m.file]) }, ico("plus"), "Add"));
       })));
     }
     const list = h("div", { class: "ed-mgrid", role: "list", "aria-label": "Shots" });
@@ -835,7 +847,10 @@ ${r.markdown}`);
   // ---- importing your own files: chunked upload, checked on the server (type by content, size, ffprobe)
   const IMPORT_EXT = /\.(mp4|mov|m4v|webm|mkv|png|jpe?g|webp|wav|mp3|m4a|flac)$/i;
   async function importFiles(files, place = false) {
+    const added = [];
     for (const file of files) {
+      const big = /\.(png|jpe?g|webp)$/i.test(file.name) ? 40 : /\.(wav|mp3|m4a|flac)$/i.test(file.name) ? 500 : 2048;
+      if (IMPORT_EXT.test(file.name) && file.size > big * 1024 * 1024) { say(`**${file.name}** is too big (the limit is ${big >= 1024 ? "2 GB" : big + " MB"}).`, "warn"); continue; }
       if (!IMPORT_EXT.test(file.name)) { say(`**${file.name}** is not a video, picture or sound this editor can use (.mp4 .mov .webm .png .jpg .webp .wav .mp3 .m4a .flac).`, "warn"); continue; }
       const row = h("div", { class: "ed-up" }, h("span", { class: "ed-ell", title: file.name, text: file.name }), h("progress", { max: "100", value: "0", "aria-label": `Importing ${file.name}` }));
       q("#edUps")?.append(row);
@@ -848,9 +863,16 @@ ${r.markdown}`);
         const done = await call("/import/finish", { upload: st.upload });
         S.view = { ...S.view, imported: done.project.imported, music: done.project.music };
         toast?.(`Imported ${done.name}`);
-        if (done.kind === "audio") { if (!S.settings.music) edit(() => { S.settings.music = done.file; }); }
+        if (place && typeof place === "object") added.push(done.file);
+        else if (done.kind === "audio") { if (!S.settings.music) edit(() => { S.settings.music = done.file; }); }
         else if (place) placeMedia(done.file, done.seconds);
       } catch (e) { fail(e); } finally { row.remove(); }
+    }
+    if (added.length) { // dropped from the computer onto a track: land where it was dropped
+      drawTimeline();
+      const tg = dropTarget(place.x, place.y, { kind: "media", files: added }, place.over);
+      if (tg?.ok) applyDrop(tg, { kind: "media", files: added });
+      else { if (tg?.hint) say(tg.hint, "warn"); addSelected(added); }
     }
     drawLeft(); drawTimeline();
   }
@@ -868,22 +890,218 @@ ${r.markdown}`);
     })) { S.sel = id; S.selText = null; drawAll(); toast?.(`Added ${file.split("/").pop()} as ${id}`); }
   }
   function wireDrop() {
-    const zones = [q(".ed-stage"), q("#edLeft"), q(".ed-tl")].filter(Boolean);
-    for (const z of zones) {
-      z.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].some((t) => t === "Files" || t === "application/x-mewlith-media")) { e.preventDefault(); z.classList.add("ed-dropping"); } });
-      z.addEventListener("dragleave", () => z.classList.remove("ed-dropping"));
+    const types = (e) => [...(e.dataTransfer?.types || [])];
+    const kindsOf = (e) => { const k = [...(e.dataTransfer?.items || [])].filter((i) => i.kind === "file").map((i) => (i.type.startsWith("audio") ? "x.mp3" : i.type.startsWith("image") ? "x.png" : "x.mp4")); return k.length ? k : ["x.mp4"]; };
+    for (const z of [q(".ed-stage"), q("#edLeft"), q(".ed-tl")].filter(Boolean)) {
+      const left = z.id === "edLeft";
+      z.addEventListener("dragover", (e) => {
+        if (!types(e).includes("Files")) return;
+        e.preventDefault(); e.dataTransfer.dropEffect = "copy"; z.classList.add("ed-dropping");
+        if (!left) showDrop(dropTarget(e.clientX, e.clientY, { kind: "media", files: kindsOf(e) }, e.altKey || e.shiftKey));
+      });
+      z.addEventListener("dragleave", (e) => { if (!z.contains(e.relatedTarget)) { z.classList.remove("ed-dropping"); showDrop(null); } });
       z.addEventListener("drop", (e) => {
-        z.classList.remove("ed-dropping");
-        const own = e.dataTransfer.getData("application/x-mewlith-media");
-        if (own) { e.preventDefault(); placeMedia(own); return; }
-        if (e.dataTransfer.files?.length) { e.preventDefault(); importFiles([...e.dataTransfer.files], z.classList.contains("ed-tl") || z.classList.contains("ed-stage")); }
+        z.classList.remove("ed-dropping"); showDrop(null);
+        if (!e.dataTransfer?.files?.length) return;
+        e.preventDefault();
+        importFiles([...e.dataTransfer.files], left ? false : { x: e.clientX, y: e.clientY, over: e.altKey || e.shiftKey });
       });
     }
+    if (!window.__edNoNav) { // a file dropped beside the drop areas must never make the window open it
+      window.__edNoNav = true;
+      window.addEventListener("dragover", (e) => { if (types(e).includes("Files")) e.preventDefault(); });
+      window.addEventListener("drop", (e) => { if (types(e).includes("Files")) e.preventDefault(); });
+    }
+  }
+
+  // ---------- drag and drop (pointer events: works in WebView2, WKWebView, browsers, touch and pen)
+  // From Your media to a track (insert at the snapped point; Alt or Shift overwrites the clip under the pointer),
+  // titles to the Text track, transitions onto a cut, files from the computer onto Your media or a track.
+  const isAudioFile = (f) => /\.(wav|mp3|m4a|flac)$/i.test(f);
+  const kindOfFile = (f) => (S.view.imported || []).find((x) => x.file === f)?.kind || (isAudioFile(f) ? "audio" : /\.(png|jpe?g|webp)$/i.test(f) ? "image" : "video");
+  const TRACK_HINT = {
+    sound: "Sound goes on the Music track.", visual: "Pictures and videos go on the Video track.",
+    text: "The Text track takes titles: drag a style from Text and titles.", script: "Voice and captions come from the script. Drop pictures and videos on the Video track and sound on the Music track.",
+    title: "Text goes on the Text track.", tx: "Drop a transition on the cut between two clips.",
+  };
+  /** Where a drag would land. payload.kind: media (files) | title (preset) | tx (transition type). */
+  function dropTarget(x, y, payload, overwrite) {
+    const el = document.elementFromPoint(x, y);
+    const trEl = q("#edTracks"); const z = S.zoom;
+    const stage = el?.closest?.(".ed-stage"); const track = el?.closest?.(".ed-track");
+    if (!stage && !track) return null;
+    const kinds = payload.kind === "media" ? payload.files.map(kindOfFile) : [];
+    const sound = kinds.length && kinds.every((k) => k === "audio"); const visual = kinds.length && kinds.every((k) => k !== "audio");
+    const L = model.layout(S.sl); const total = model.total(S.sl);
+    const raw = trEl ? Math.max(0, (x - trEl.getBoundingClientRect().left) / z) : S.t;
+    const name = stage ? "video" : ["video", "text", "voice", "music", "captions"].find((k) => track.classList.contains(k));
+    const bad = (hint) => ({ ok: false, track: name, el: stage || track, hint });
+    if (payload.kind === "title") {
+      if (name !== "text") return bad(TRACK_HINT.title);
+      const t = r3(Math.min(Math.max(0, total - 0.5), model.snap(raw, S.snap, L.flatMap((e) => [e.start, e.start + e.dur]).concat([S.t]), 0.25, 12 / z)));
+      return { ok: true, track: "text", el: track, mode: "title", t, label: "Add text at " + model.tc(t) };
+    }
+    if (payload.kind === "tx") {
+      if (name !== "video" || stage) return bad(TRACK_HINT.tx);
+      let best = null;
+      for (let i = 0; i < L.length - 1; i++) { const p = L[i].start + L[i].dur; if (!best || Math.abs(p - raw) < Math.abs(best.t - raw)) best = { t: p, clip: L[i].id, next: L[i + 1].id }; }
+      if (!best || Math.abs(best.t - raw) * z > 60) return bad(TRACK_HINT.tx);
+      return { ok: true, track: "video", el: track, mode: "tx", t: best.t, clip: best.clip, label: (TX_NAMES[payload.type] || payload.type) + " between " + best.clip + " and " + best.next };
+    }
+    if (name === "music") return sound ? { ok: true, track: "music", el: track, mode: "music", t: 0, label: S.settings.music ? "Replace the music" : "Add as music" } : bad(TRACK_HINT.visual);
+    if (name === "text") return bad(TRACK_HINT.text);
+    if (name === "voice" || name === "captions") return bad(TRACK_HINT.script);
+    if (!visual) return bad(sound ? TRACK_HINT.sound : TRACK_HINT.visual);
+    if (stage) return { ok: true, track: "video", el: stage, ...insertPoint(S.t, L, total, z, false) };
+    return { ok: true, track: "video", el: track, ...insertPoint(raw, L, total, z, overwrite) };
+  }
+  /** Insert point on the video track: snapped to clip edges, the playhead and the grid. Inside a clip it splits that clip. */
+  function insertPoint(raw, L, total, z, overwrite) {
+    if (!L.length) return { mode: "insert", t: 0, label: "Add as the first clip" };
+    if (overwrite) {
+      const e = L.find((x) => raw >= x.start && raw < x.start + x.dur) || L[L.length - 1];
+      return { mode: "overwrite", clip: e.id, t: e.start, end: e.start + e.dur, label: "Overwrite " + e.id };
+    }
+    const edges = [...new Set(L.flatMap((e) => [r3(e.start), r3(e.start + e.dur)]))];
+    let t = Math.min(total, model.snap(raw, S.snap, edges.concat([S.t]), 0.25, 12 / z));
+    const near = edges.reduce((a, p) => (Math.abs(p - t) < Math.abs(a - t) ? p : a), edges[0]);
+    if (Math.abs(near - t) > 0.05) {
+      const e = L.find((x) => t > x.start && t < x.start + x.dur); const off = e ? t - e.start : 0;
+      if (e && mediaOf(e.id) && off > 0.5 && e.dur - off > 0.5) return { mode: "split", clip: e.id, off: r3(off), t, label: "Insert at " + model.tc(t) + " (splits " + e.id + ")" };
+      t = near;
+    } else t = near;
+    return { mode: "insert", t, label: "Insert at " + model.tc(t) };
+  }
+  function fillShot(id, file, secs, keepLength) {
+    const f = model.find(S.sl, id); if (!f) return;
+    const sh = f.sc.shots[f.i]; const name = file.split("/").pop();
+    const m = (S.view.imported || []).find((x) => x.file === file) || {}; const s = Number(secs || m.seconds || 0);
+    Object.assign(sh, { source: "footage", footage: { file, in_s: 0 }, action: "Your media: " + name, image_prompt: "Your media: " + name });
+    if (!keepLength) sh.duration_s = r3(Math.max(0.6, Math.min(30, s || 4)));
+    delete S.trims[id];
+    if (!keepLength) delete sh.vo;
+  }
+  /** Apply a drop as one undoable edit. Returns the ids it added or changed. */
+  function applyDrop(tg, payload) {
+    let ids = [];
+    const ok = edit(() => {
+      if (tg.mode === "title") { addTextAt(payload.preset, tg.t); return true; }
+      if (tg.mode === "tx") { const f = model.find(S.sl, tg.clip); if (!f) return false; const sh = f.sc.shots[f.i]; sh.transition_out = { type: payload.type, duration_s: payload.type === "cut" ? 0 : Number(sh.transition_out?.duration_s) || 0.5 }; model.fixTx?.(S.sl); ids = [tg.clip]; return true; }
+      const files = payload.files.filter((f) => (tg.mode === "music" ? kindOfFile(f) === "audio" : kindOfFile(f) !== "audio"));
+      if (!files.length) return false;
+      if (tg.mode === "music") { S.settings.music = files[0]; return true; }
+      let after = null, before = null; const L = model.layout(S.sl);
+      if (tg.mode === "overwrite") { fillShot(tg.clip, files[0], 0, true); ids.push(tg.clip); after = tg.clip; files.shift(); }
+      else if (tg.mode === "split") {
+        const e = L.find((x) => x.id === tg.clip); const m = mediaOf(e.id); const img = isImage(m.file);
+        const nid = model.split(S.sl, e.id, tg.off, m.file, img ? 0 : m.in0, img ? 0 : fxOf(e.id).speed); if (!nid) return false;
+        if (S.fx[e.id]) S.fx[nid] = clone(S.fx[e.id]); after = e.id;
+      } else { const b = L.find((x) => Math.abs(x.start - tg.t) < 0.05); if (b) before = b.id; else after = L[L.length - 1]?.id || null; }
+      for (const file of files) {
+        const id = model.insertAfter(S.sl, before && !ids.length ? before : after, lang0()); if (!id) return ids.length > 0;
+        if (before && !ids.length) model.drop(S.sl, id, before, false);
+        fillShot(id, file); ids.push(id); after = id; before = null;
+      }
+      model.endCut(S.sl);
+      return ids.length > 0;
+    }, false);
+    if (!ok) return [];
+    if (tg.mode === "music") toast?.("Music: " + payload.files.find(isAudioFile).split("/").pop());
+    else if (tg.mode === "tx") toast?.("Transition added after " + tg.clip);
+    else if (tg.mode !== "title") { S.sel = ids[ids.length - 1] || S.sel; S.selText = null; toast?.(tg.mode === "overwrite" ? "Overwrote " + tg.clip : "Added " + ids.length + " clip" + (ids.length === 1 ? "" : "s") + " at " + model.tc(tg.t)); }
+    S.binSel?.clear?.();
+    drawAll();
+    return ids;
+  }
+  function addTextAt(preset, t) {
+    const total = model.total(S.sl); if (!total || S.overlays.length >= 60) return;
+    let n = 1; while (S.overlays.some((o) => o.id === "t" + n)) n += 1;
+    const start = r3(Math.min(t, Math.max(0, total - 0.5))); const dur = r3(Math.max(0.5, Math.min(3, total - start)));
+    S.overlays.push({ id: "t" + n, text: preset.text, start, dur, pos: preset.pos, size: preset.size, color: preset.color, style: preset.style });
+    S.selText = "t" + n; S.sel = null;
+  }
+  // the drop marker on the tracks and the highlighted drop area
+  function showDrop(tg, ghost) {
+    const tr = q("#edTracks"); let mk = q("#edDropMark");
+    root.querySelectorAll(".ed-droptarget,.ed-dropbad").forEach((x) => x.classList.remove("ed-droptarget", "ed-dropbad"));
+    if (ghost) { ghost.classList.toggle("bad", !!tg && !tg.ok); const hint = ghost.querySelector(".ed-ghint"); if (hint) hint.textContent = !tg ? "" : tg.ok ? tg.label : tg.hint; }
+    if (!tg) { mk?.remove(); return; }
+    tg.el?.classList.add(tg.ok ? "ed-droptarget" : "ed-dropbad");
+    if (!tg.ok || !tr || tg.el?.classList.contains("ed-stage") || tg.mode === "music") { mk?.remove(); return; }
+    if (!mk) { mk = h("div", { class: "ed-dropmark", id: "edDropMark", "aria-hidden": "true" }, h("span", { class: "ed-dropmlab" })); tr.append(mk); }
+    const z = S.zoom; mk.classList.toggle("ow", tg.mode === "overwrite");
+    mk.style.left = (tg.t * z) + "px"; mk.style.width = tg.mode === "overwrite" ? Math.max(4, (tg.end - tg.t) * z) + "px" : "";
+    mk.style.top = tg.el.offsetTop + "px"; mk.style.height = tg.el.offsetHeight + "px";
+    mk.querySelector(".ed-dropmlab").textContent = tg.label;
+  }
+  function autoScroll(x) {
+    const sc = q("#edScroll"); if (!sc) return; const r = sc.getBoundingClientRect();
+    if (x > r.left && x < r.left + 40) sc.scrollLeft -= 14; else if (x < r.right && x > r.right - 40) sc.scrollLeft += 14;
+  }
+  /** Start a pointer drag (after a 5 px move; touch waits for a short hold so lists still scroll). */
+  function startDrag(ev, payload) {
+    if (ev.button !== 0) return;
+    const x0 = ev.clientX, y0 = ev.clientY, touchy = ev.pointerType === "touch";
+    let on = false, ghost = null, last = null, armed = !touchy, held = 0;
+    if (touchy) held = setTimeout(() => { armed = true; }, 280);
+    const begin = () => {
+      on = true; S.dragging = true;
+      ghost = h("div", { class: "ed-ghost", "aria-hidden": "true" },
+        payload.thumb ? h("img", { src: payload.thumb, alt: "" }) : null,
+        h("b", { class: "ed-ell", text: payload.label }), payload.count > 1 ? h("span", { class: "ed-gcount", text: String(payload.count) }) : null,
+        h("small", { class: "ed-ghint" }));
+      document.body.append(ghost); root.classList.add("ed-dragging");
+      if (root.classList.contains("ed-narrow")) sheet("");
+      if (S.playing) stop();
+    };
+    const mv = (m) => {
+      if (!on) { if (Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return; if (!armed) { cleanup(); return; } begin(); }
+      m.preventDefault();
+      const gw = ghost.offsetWidth || 200, gh = ghost.offsetHeight || 60; // keep the ghost and its hint on screen
+      const gx = m.clientX + 14 + gw > innerWidth ? m.clientX - gw - 10 : m.clientX + 14;
+      const gy = m.clientY + 14 + gh > innerHeight ? m.clientY - gh - 10 : m.clientY + 14;
+      ghost.style.transform = "translate(" + gx + "px," + gy + "px)";
+      autoScroll(m.clientX);
+      last = dropTarget(m.clientX, m.clientY, payload, m.altKey || m.shiftKey);
+      showDrop(last, ghost);
+    };
+    const up = () => { const was = on, tg = last; cleanup(); if (!was) return; if (tg?.ok) applyDrop(tg, payload); else if (tg?.hint) say(tg.hint, "warn"); };
+    const cancel = () => { last = null; cleanup(); };
+    const key = (k) => { if (k.key === "Escape" && on) { k.preventDefault(); k.stopPropagation(); cancel(); } };
+    function cleanup() {
+      clearTimeout(held);
+      window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); window.removeEventListener("pointercancel", cancel);
+      document.removeEventListener("keydown", key, true);
+      ghost?.remove(); showDrop(null); root.classList.remove("ed-dragging");
+      if (on) setTimeout(() => { S.dragging = false; }, 0);
+      on = false;
+    }
+    window.addEventListener("pointermove", mv, { passive: false }); window.addEventListener("pointerup", up); window.addEventListener("pointercancel", cancel);
+    document.addEventListener("keydown", key, true);
+  }
+  // Your media: click selects (Ctrl/Cmd adds, Shift picks a range), Enter or Add puts the selection on the timeline
+  function binSelect(ev, file, list) {
+    S.binSel = S.binSel || new Set();
+    if (ev.shiftKey && S.binLast) { const a = list.indexOf(S.binLast), b = list.indexOf(file); for (const f of list.slice(Math.min(a, b), Math.max(a, b) + 1)) S.binSel.add(f); }
+    else if (ev.ctrlKey || ev.metaKey) { if (S.binSel.has(file)) S.binSel.delete(file); else S.binSel.add(file); }
+    else { S.binSel.clear(); S.binSel.add(file); }
+    S.binLast = file;
+    root.querySelectorAll(".ed-mitem.imp").forEach((x) => { const on = S.binSel.has(x.dataset.file); x.classList.toggle("on", on); x.setAttribute("aria-selected", String(on)); });
+    const n = S.binSel.size; const b = q("#edAddSel"); if (b) { b.hidden = !n; b.lastChild.textContent = "Add " + n + " to the timeline"; }
+  }
+  function addSelected(files) {
+    files = files.length ? files : [...(S.binSel || [])];
+    if (!files.length) { say("Select something in Your media first.", "warn"); return; }
+    const L = model.layout(S.sl); const sel = L.find((e) => e.id === S.sel) || L[L.length - 1];
+    const vis = files.filter((f) => !isAudioFile(f)), snd = files.filter(isAudioFile);
+    if (vis.length) applyDrop(sel ? { ok: true, mode: "insert", t: sel.start + sel.dur } : { ok: true, mode: "insert", t: 0 }, { kind: "media", files: vis });
+    if (snd.length) applyDrop({ ok: true, mode: "music", t: 0 }, { kind: "media", files: snd });
   }
   function panelTitles(p) {
     p.append(h("p", { class: "muted small", text: "Pick a style to add it at the playhead, then type your words in the panel on the right." }),
       h("div", { class: "ed-presets" }, ...TEXT_PRESETS.map((t) => {
-        const b = h("button", { type: "button", class: `ed-preset tx-${t.style}`, dataset: { preset: t.style }, title: `Add ${t.name.toLowerCase()}`, onclick: () => addText(t) }, h("span", { class: "ed-ell", text: t.name }));
+        const b = h("button", { type: "button", class: `ed-preset tx-${t.style}`, dataset: { preset: t.style }, title: `Add ${t.name.toLowerCase()} at the playhead, or drag it onto the Text track`, onclick: () => { if (!S.dragging) addText(t); },
+          onpointerdown: (e) => startDrag(e, { kind: "title", preset: t, label: t.name }) }, h("span", { class: "ed-ell", text: t.name }));
         b.style.color = t.color; return b;
       })));
     if (S.overlays.length) {
@@ -903,7 +1121,9 @@ ${r.markdown}`);
     p.append(h("p", { class: "muted small", text: id ? (last ? "The last clip ends the video. Pick another clip to set the join after it." : `Join after ${id}. Click a transition to use it; the export renders it with ffmpeg xfade.`) : "Select a clip, then pick how it flows into the next one." }));
     const cur = id ? model.find(S.sl, id)?.sc.shots[model.find(S.sl, id).i].transition_out?.type || "cut" : null;
     p.append(h("div", { class: "ed-txgrid", role: "radiogroup", "aria-label": "Transition after the selected clip" }, ...TRANSITIONS.map((t) =>
-      h("button", { type: "button", role: "radio", class: `ed-txb tx-${t}`, "aria-checked": String(cur === t), disabled: !id || last, title: TX_NAMES[t], dataset: { tx: t }, onclick: () => setTransition(id, t) },
+      h("button", { type: "button", role: "radio", class: `ed-txb tx-${t}`, "aria-checked": String(cur === t), "aria-disabled": String(!id || last), title: `${TX_NAMES[t]}: click to use it after the selected clip, or drag it onto a cut`, dataset: { tx: t },
+        onclick: () => { if (S.dragging) return; if (!id || last) { say("Select a clip that has another clip after it, or drag the transition onto a cut.", "warn"); return; } setTransition(id, t); },
+        onpointerdown: (e) => startDrag(e, { kind: "tx", type: t, label: TX_NAMES[t] }) },
         h("span", { class: "ed-txicon", "aria-hidden": "true" }), h("span", { class: "ed-ell", text: TX_NAMES[t] })))),
       h("button", { type: "button", class: "btn ghost sm", onclick: () => openDrawer("transitions") }, ico("settings"), "All joins at once…"));
   }
@@ -1074,7 +1294,9 @@ ${r.markdown}`);
   }
   function fit(quiet) {
     const sc = q("#edScroll"); const w = (sc?.clientWidth || 900) - 40;
-    S.zoom = Math.max(8, Math.min(400, w / Math.max(4, model.total(S.sl) || 4)));
+    // On a phone, the first view keeps clips wide enough to read and grab (scroll for the rest); Fit shows it all.
+    const floor = quiet && root.classList.contains("ed-narrow") ? 28 : 8;
+    S.zoom = Math.max(floor, Math.min(400, w / Math.max(4, model.total(S.sl) || 4)));
     if (!quiet) { S.zoomSet = true; drawTimeline(); }
   }
   function keepHead() { const sc = q("#edScroll"); if (!sc) return; const x = S.t * S.zoom; if (x < sc.scrollLeft || x > sc.scrollLeft + sc.clientWidth - 30) sc.scrollLeft = Math.max(0, x - sc.clientWidth / 3); }
@@ -1346,7 +1568,42 @@ ${r.markdown}`);
       if (!S.playing || Math.abs(v.currentTime - want) > 0.35) { try { v.currentTime = want; } catch { /* not loaded yet */ } }
       if (S.playing && v.paused) v.play().catch(() => {});
     }
-    caption(e); overlaysAt(S.t);
+    joinAt(e, off); caption(e); overlaysAt(S.t);
+  }
+  /** Preview the join into the next shot (dissolve, fades, wipes, slides) like the export's xfade does. */
+  function joinAt(e, off) {
+    const scr = q("#edScreen"); if (!scr) return;
+    const d = e ? model.trS(e.shot) : 0;
+    const L = e ? model.layout(S.sl) : [];
+    const nx = e ? L[L.findIndex((x) => x.id === e.id) + 1] : null;
+    let layer = scr.querySelector(".ed-txl"), fade = scr.querySelector(".ed-txfade");
+    if (!e || !d || !nx || off < e.dur - d) { layer?.remove(); fade?.remove(); return; }
+    const p = Math.max(0, Math.min(1, (off - (e.dur - d)) / d));
+    const a = assetsOf(nx.id).assets || {}; const nfx = fxOf(nx.id);
+    if (!layer || layer.dataset.id !== nx.id) {
+      layer?.remove();
+      layer = a.clip ? h("video", { src: media(a.clip), poster: a.still ? media(a.still) : undefined, muted: true, playsinline: true, preload: "auto" })
+        : a.still ? h("img", { src: media(a.still), alt: "" }) : h("div", { class: "ed-empty" });
+      layer.classList.add("ed-txl", `fit-${nfx.fit}`); layer.dataset.id = nx.id; layer.setAttribute("aria-hidden", "true");
+      scr.append(layer);
+    }
+    if (!fade) { fade = h("div", { class: "ed-txfade", "aria-hidden": "true" }); scr.append(fade); }
+    if (layer.tagName === "VIDEO") {
+      const want = inOf(nx) + (off - (e.dur - d)) * nfx.speed;
+      if (!S.playing || Math.abs(layer.currentTime - want) > 0.35) { try { layer.currentTime = want; } catch { /* not loaded yet */ } }
+      if (S.playing && layer.paused) layer.play().catch(() => {});
+    }
+    const kind = e.shot.transition_out?.type || "dissolve";
+    let op = 1, clip = "none", tf = "none", fo = 0, fc = "#000";
+    if (kind === "fade_black" || kind === "fade_white") { fc = kind === "fade_white" ? "#fff" : "#000"; op = p < 0.5 ? 0 : 1; fo = 1 - Math.abs(p * 2 - 1); }
+    else if (kind === "wipe_left") clip = `inset(0 0 0 ${((1 - p) * 100).toFixed(2)}%)`;
+    else if (kind === "wipe_right") clip = `inset(0 ${((1 - p) * 100).toFixed(2)}% 0 0)`;
+    else if (kind === "slide_left") tf = `translateX(${((1 - p) * 100).toFixed(2)}%)`;
+    else if (kind === "slide_right") tf = `translateX(${(-(1 - p) * 100).toFixed(2)}%)`;
+    else op = p; // dissolve, and any other join the export knows, previews as a cross-fade
+    layer.style.opacity = String(op); layer.style.clipPath = clip; layer.style.transform = tf;
+    layer.style.filter = cssFilter(nfx) || "none";
+    fade.style.background = fc; fade.style.opacity = String(fo);
   }
   /** Text items showing at time t, placed like the export (position grid, size as a share of the height). */
   function overlaysAt(t) {

@@ -145,7 +145,7 @@ def routine_runner(prompt: str) -> dict[str, Any]:
 
 # Swagger UI loads scripts from a CDN, so it is off unless you opt in (MEWLITH_API_DOCS=1).
 _DOCS = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
-app = FastAPI(title=f"{brand.name()} {CODENAME}", version=__version__, docs_url="/api/docs" if _DOCS else None,
+app = FastAPI(title=brand.name(), version=__version__, docs_url="/api/docs" if _DOCS else None,
               redoc_url=None, openapi_url="/api/openapi.json" if _DOCS else None)
 app.include_router(hosted.router)  # hosted-mode auth/admin API (only reachable when MEWLITH_MODE=multiuser)
 from mewlith import visual_studio
@@ -804,7 +804,7 @@ app.mount("/static", VersionedStaticFiles(directory=WEB_DIR / "static", version=
 
 @app.get("/api/health")
 def health() -> dict[str, Any]:
-    return {"ok": True, "app": brand.name(), "brand": brand.name(), "codename": CODENAME, "version": __version__, "os": OS_LABEL}
+    return {"ok": True, "app": brand.name(), "brand": brand.name(), "codename": CODENAME, "engine_name": brand.ENGINE_NAME, "version": __version__, "os": OS_LABEL}
 
 
 @app.get("/api/status")
@@ -1409,6 +1409,32 @@ def settings_get(request: Request) -> dict[str, Any]:
     return {**settings_mod.load(), "effective_approval_mode": policy.mode()}
 
 
+@app.get("/api/disclaimer")
+def disclaimer_get(request: Request) -> dict[str, Any]:
+    """The first-launch disclaimer and whether this install agreed to the current version."""
+    _authorise(request)
+    from mewlith import disclaimer
+
+    if tenancy.multiuser():
+        return {**disclaimer.load(), "accepted": True, "hosted": True}
+    return disclaimer.status(settings_mod.load(), __version__)
+
+
+@app.post("/api/disclaimer/accept")
+def disclaimer_accept(body: dict[str, Any], request: Request) -> dict[str, Any]:
+    _authorise(request, local_only=True)
+    from mewlith import disclaimer
+
+    if body.get("agree") is not True:
+        raise HTTPException(400, "tick I agree first")
+    try:
+        rec = disclaimer.record(int(body.get("version") or -1), __version__)
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(409, str(exc)) from None
+    settings_mod.record_disclaimer(rec)
+    return disclaimer.status(settings_mod.load(), __version__)
+
+
 @app.put("/api/settings")
 def settings_put(body: dict[str, Any], request: Request) -> dict[str, Any]:
     _authorise(request, local_only=True)
@@ -1985,6 +2011,52 @@ def files_download(request: Request, path: str):
                         headers={"X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox"})
 
 
+class FileActionIn(BaseModel):
+    path: str = Field(..., min_length=1, max_length=400)
+    action: Literal["open", "reveal", "save"]
+
+
+@app.get("/api/files/actions")
+def files_actions(request: Request) -> dict[str, Any]:
+    """Which file-card buttons work for this client: Open / Show in folder / Save as need this computer."""
+    _authorise(request)
+    from mewlith import file_actions as fa
+
+    local = _local(request)
+    can = fa.available() if local else {"open": False, "reveal": False, "save_dialog": False}
+    return {"local": local, "desktop": _desktop_shell(request), "platform": fa.platform() if local else "",
+            **can}
+
+
+@app.post("/api/files/action")
+def files_action(request: Request, body: FileActionIn) -> dict[str, Any]:
+    """Open a workspace file in its default app, show it in the file manager, or save a copy (OS dialog).
+
+    Security: session token (never a LAN/mobile bearer or a hosted account - this acts on this computer),
+    loopback only, a real file inside the default workspace (symlinks resolved, traversal and sensitive
+    names refused by _ws_path), and "open" never runs programs or scripts (file_actions.runnable)."""
+    _authorise(request, local_only=True)
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403, "files can only be opened on the computer running Mewlith")
+    from mewlith import file_actions as fa
+
+    p = _ws_path(body.path)
+    if not p.is_file():
+        raise HTTPException(404, "no such file")
+    try:
+        if body.action == "open":
+            fa.open_file(p)
+            return {"ok": True}
+        if body.action == "reveal":
+            fa.reveal(p)
+            return {"ok": True}
+        return fa.save_copy(p)
+    except fa.ActionError as exc:
+        raise HTTPException(409 if exc.blocked else 422, {"message": str(exc), "blocked": exc.blocked}) from None
+    except OSError as exc:
+        raise HTTPException(422, {"message": f"couldn't do that ({exc.__class__.__name__})", "blocked": False}) from None
+
+
 class FileDeleteIn(BaseModel):
     path: str = Field(..., min_length=1, max_length=400)
 
@@ -2255,7 +2327,7 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}/"  # nosec B104 - display URL only
     launch = f"{url}?launch={new_launch_token(ttl=3600)}"
     write_session_file(url, port)
-    print(f"{brand.name()} v{__version__} \"{CODENAME}\" -> {url}", flush=True)
+    print(f"{brand.name()} {__version__} is ready: {url}", flush=True)
     print(f"Open (one-time link): {launch}", flush=True)
     tools, errors = mcp_mod.connect_all()
     MCP_TOOLS[:] = tools
@@ -2281,7 +2353,7 @@ def run_hosted(host: str, port: int) -> None:
 
     accounts.prune()
     hosts = sorted(_allowed_hosts() - LOCAL_HOSTS)
-    print(f"{brand.name()} v{__version__} \"{CODENAME}\" - HOSTED (multi-user) mode on {host}:{port}", flush=True)
+    print(f"{brand.name()} {__version__} is ready: hosted (multi-user) mode on {host}:{port}", flush=True)
     shown = "/setup"
     if host not in ("0.0.0.0", "::"):  # nosec B104 - choosing a log URL, not binding
         shown_host = "127.0.0.1" if host == "localhost" else host

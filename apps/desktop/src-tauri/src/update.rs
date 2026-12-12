@@ -1,9 +1,12 @@
-//! Detect how this copy of the Windows app was installed, and the GitHub
+//! Detect how this copy of the app was installed, and the GitHub
 //! release / SHA256SUMS / terminal-command details the Updates dialog shows.
 //!
 //! The Microsoft Store (MSIX) build must never self-update. winget users are
 //! pointed at `winget upgrade`. NSIS / MSI / portable copies use the signed
 //! Tauri updater first, then a SHA-256-checked installer from GitHub.
+//! Linux AppImage and the macOS .app update through the signed Tauri updater only
+//! (latest.json has linux-*/darwin-* entries). .deb and .rpm copies are owned by the
+//! package manager, so they are told to install the new package instead.
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
@@ -94,9 +97,10 @@ impl Kind {
         }
     }
 
-    /// The Store and winget copies must not silently run the GitHub installer.
+    /// The Store and winget copies must not silently run the GitHub installer, and .deb/.rpm copies belong to
+    /// the package manager. The AppImage and the macOS .app replace themselves with the signed updater payload.
     pub fn can_self_update(self) -> bool {
-        matches!(self, Kind::Nsis | Kind::Msi | Kind::Portable)
+        matches!(self, Kind::Nsis | Kind::Msi | Kind::Portable | Kind::AppImage | Kind::MacApp)
     }
 }
 
@@ -163,6 +167,33 @@ pub fn installer_filename(version: &str, msi: bool) -> String {
         format!("Mewlith-{ver}-Windows-x64.msi")
     } else {
         format!("Mewlith-Setup-{ver}-Windows-x64.exe")
+    }
+}
+
+/// The release asset the signed updater downloads for this kind of copy; its SHA-256 must be in SHA256SUMS.txt.
+/// The names match scripts/ci/release_notes.py names() and scripts/ci/updater_manifest.py.
+pub fn updater_asset_name(version: &str, kind: Kind, arch: &str) -> String {
+    let ver = version.trim().trim_start_matches('v');
+    let linux_arch = if arch == "aarch64" { "aarch64" } else { "x86_64" };
+    let mac_arch = if arch == "aarch64" { "arm64" } else { "x64" };
+    match kind {
+        Kind::AppImage => format!("Mewlith-{ver}-Linux-{linux_arch}.AppImage"),
+        Kind::MacApp => format!("Mewlith-{ver}-macOS-{mac_arch}.app.tar.gz"),
+        Kind::Msi => installer_filename(ver, true),
+        _ => installer_filename(ver, false),
+    }
+}
+
+/// What a copy that cannot update itself should do, in plain words (shown in the update window).
+/// Used by the macOS and Linux installers; Windows has its own winget/MSI/Store paths.
+#[cfg_attr(target_os = "windows", allow(dead_code))]
+pub fn manual_update_hint(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Deb => "This copy was installed from a .deb package. Download the new .deb from the release and open it, or run: sudo apt install ./Mewlith-*.deb",
+        Kind::Rpm => "This copy was installed from an .rpm package. Download the new .rpm from the release and run: sudo dnf install ./Mewlith-*.rpm",
+        Kind::Winget => "This copy was installed with winget. Run the winget command shown in the Updates dialog.",
+        Kind::Msix => "The Microsoft Store installs updates for this copy.",
+        _ => "Download the new version from the GitHub release.",
     }
 }
 
@@ -266,9 +297,8 @@ pub fn is_cancelled() -> bool {
     CANCEL.load(Ordering::SeqCst)
 }
 
-/// macOS: GitHub ships an unsigned .dmg, but the in-app updater does not install it (no
-/// darwin entries in latest.json). Linux: no desktop installer yet. The dialog shows the
-/// engine command and the Releases link. The kind is still reported so the right words are shown.
+/// macOS: the .app updates itself from the signed .app.tar.gz in latest.json (the .dmg is for first installs).
+/// Linux: the AppImage updates itself; .deb and .rpm copies are updated with the new package.
 pub fn detect_unix_kind(exe: Option<&Path>, appimage_env: bool, dpkg_owns: bool, rpm_owns: bool) -> Option<Kind> {
     if appimage_env {
         return Some(Kind::AppImage);
@@ -438,9 +468,24 @@ mod tests {
         assert_eq!(detect_unix_kind(Some(Path::new("/usr/bin/mewlith")), false, true, false), Some(Kind::Deb));
         assert_eq!(detect_unix_kind(Some(Path::new("/usr/bin/mewlith")), false, false, true), Some(Kind::Rpm));
         assert_eq!(detect_unix_kind(Some(Path::new("/home/x/mewlith")), false, false, false), None);
-        for k in [Kind::MacApp, Kind::Deb, Kind::Rpm, Kind::AppImage] {
+        for k in [Kind::Deb, Kind::Rpm, Kind::Winget, Kind::Msix, Kind::Unknown] {
             assert!(!k.can_self_update());
         }
+        for k in [Kind::MacApp, Kind::AppImage] {
+            assert!(k.can_self_update());
+        }
+    }
+
+    #[test]
+    fn updater_assets_match_the_release_names() {
+        assert_eq!(updater_asset_name("v5.6.3", Kind::AppImage, "x86_64"), "Mewlith-5.6.3-Linux-x86_64.AppImage");
+        assert_eq!(updater_asset_name("5.6.3", Kind::AppImage, "aarch64"), "Mewlith-5.6.3-Linux-aarch64.AppImage");
+        assert_eq!(updater_asset_name("5.6.3", Kind::MacApp, "aarch64"), "Mewlith-5.6.3-macOS-arm64.app.tar.gz");
+        assert_eq!(updater_asset_name("5.6.3", Kind::MacApp, "x86_64"), "Mewlith-5.6.3-macOS-x64.app.tar.gz");
+        assert_eq!(updater_asset_name("5.6.3", Kind::Msi, "x86_64"), "Mewlith-5.6.3-Windows-x64.msi");
+        assert_eq!(updater_asset_name("5.6.3", Kind::Nsis, "x86_64"), "Mewlith-Setup-5.6.3-Windows-x64.exe");
+        assert!(manual_update_hint(Kind::Deb).contains(".deb"));
+        assert!(manual_update_hint(Kind::Rpm).contains(".rpm"));
     }
 
     #[test]

@@ -28,6 +28,10 @@ DEFAULT_SHORT = AGENT_NAME
 # Developer Studio's pipeline persona (user decision: "call this agent Mew"). It is AutoMoto following the
 # bundled ``mew-pipeline`` skill - CI, red checks, security, claims, releases and deploys on any project.
 PIPELINE_AGENT_NAME = "Mew"
+# The built-in offline AI engine's display name, in ONE place (placeholder until the owner picks one of the
+# candidates in the PR: Mewforge, Purrlith, Mewspark, Pawlith, Felith). Status lines, Settings and the desktop
+# update window read it from here (the web UI through /api/local and /api/health).
+ENGINE_NAME = "Mewforge"
 PIPELINE_SKILL = "mew-pipeline"
 
 # Installer / Windows app branding (packaging/branding/generate.py reads these; re-run it after a change)
