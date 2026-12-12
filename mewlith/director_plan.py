@@ -33,6 +33,7 @@ PLAN_SCHEMA: dict[str, Any] = {
                 "required": ["picture"],
                 "properties": {
                     "line": {"type": "string", "maxLength": 300},
+                    "lang": {"type": "string", "maxLength": 12},
                     "picture": {"type": "string", "minLength": 1, "maxLength": 600},
                     "motion": {"type": "string", "maxLength": 200},
                     "seconds": {"type": "number", "minimum": 1, "maximum": 20},

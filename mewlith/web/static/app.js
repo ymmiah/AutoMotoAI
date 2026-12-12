@@ -5,6 +5,7 @@ import * as shell from "./shell.js";
 import { mountStudioAgentBridge } from "./studio-agent-bridge.js";
 import { attachStudioDrop, bindStudioQueue, enqueueStudioTask } from "./studio-queue.js";
 import { orbSignal, configureOrb, orbSetting, rememberOrbSetting } from "./orb-bridge.js";
+import { createLangPicker } from "./lang-picker.js";
 
 // Auth: the HttpOnly session cookie set by the one-time launch link (the page never sees a token).
 const TOKEN = document.querySelector('meta[name="mewlith-token"]')?.content || "";
@@ -2377,6 +2378,8 @@ async function drawMedia(tabKeys) {
         <label class="switch-row"><input type="checkbox" id="mediaLabelOn" ${L.mode !== "off" ? "checked" : ""}> <span>Label videos as AI-generated</span></label>
         <select class="input" id="mediaLabelMode" aria-label="How the AI label shows" ${L.mode === "off" ? "disabled" : ""}>${[["start", "On screen for the first seconds"], ["always", "On screen all the time"], ["none", "AI note in the file only"]].map(([v, t]) => `<option value="${v}" ${(L.mode === "off" ? "start" : L.mode) === v ? "selected" : ""}>${t}</option>`).join("")}</select>
         <span class="set-hint media-labelhint">${esc(L.hint || "")}</span></div>
+      <div class="media-row" data-stage="langs"><div class="media-name"><b>Spoken languages</b><span class="set-hint">Make a video starts with these. Say "in Bangla and English" in your idea and they are picked for you; each video can change them.</span><span class="media-src">scripts/_langs.py, data/voices.json</span></div>
+        <div id="mediaLangs" class="media-langs"><span class="muted small">Loading languages…</span></div></div>
     </div>
     <div class="row"><button type="button" class="btn sm primary" id="mediaSave">${icon("check")} Save video & media</button><span class="muted small">Each video can still choose its own in Make a video.</span></div>`;
   hydrateIcons(box);
@@ -2391,6 +2394,12 @@ async function drawMedia(tabKeys) {
       catch (err) { toast(err.message, "bad"); } finally { t.disabled = false; }
     };
   });
+  let langPick = null;
+  api("/api/director/storyboard/languages").then((j) => {
+    const host = $("#mediaLangs", box); if (!host) return;
+    langPick = createLangPicker({ languages: j.languages || [], selected: state.settings?.media_langs || [], id: "mediaLangPick", label: "Spoken languages for new videos" });
+    host.replaceChildren(langPick.root, Object.assign(document.createElement("small"), { className: "muted", textContent: "Leave empty to use English (UK). Voices run on this computer; a language with no local voice says so instead of faking one." }));
+  }).catch(() => { const host = $("#mediaLangs", box); if (host) host.textContent = "Languages could not load."; });
   $("#mediaLabelOn", box).onchange = (e) => { $("#mediaLabelMode", box).disabled = !e.target.checked; };
   const collect = () => {
     const eng = {};
@@ -2402,7 +2411,7 @@ async function drawMedia(tabKeys) {
     const prev = tasks.video_script || {};
     tasks.video_script = { provider: plan, model: prev.provider === plan ? (prev.model || "") : "" };
     const label = $("#mediaLabelOn", box).checked ? $("#mediaLabelMode", box).value : "off";
-    if (await saveSetting({ media_engines: Object.keys(eng).length ? eng : null, media_label: label, ai_tasks: tasks })) { toast("Video & media saved"); drawMedia(tabKeys); }
+    if (await saveSetting({ media_engines: Object.keys(eng).length ? eng : null, media_label: label, ai_tasks: tasks, ...(langPick ? { media_langs: langPick.get() } : {}) })) { toast("Video & media saved"); drawMedia(tabKeys); }
   };
   $("#mediaSave", box).onclick = () => saveAll(collect(), $('.media-row[data-stage="plan"] [data-media]', box).value);
   $("#mediaRec", box).onclick = () => { $("#mediaLabelOn", box).checked = true; saveAll(M.recommended || {}, "local"); };

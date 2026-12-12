@@ -42,6 +42,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import _registry as R  # noqa: E402
 import _voices as V  # noqa: E402
+import _langs as LG  # noqa: E402
 from _pronounce import apply as pronounce, lexicon as load_lexicon  # noqa: E402
 from _engines import ENGINE_FAILED, NO_ENGINE, NOT_COVERED, check_files, die, offline_env, pins, sha256, to_floats, write_wav  # noqa: E402
 
@@ -100,6 +101,12 @@ def route(line: dict, bible: dict | None, override: str, models: Path) -> dict:
     """Which engine and stock voice speak this line: {"engine","name","speaker","locale"} or {"other": why}."""
     want = _wanted(line, bible, override)
     lang = line["lang"]
+    fb = LG.fallback_for(lang, line.get("text", ""))  # Sylheti has no voice of its own: standard Bangla, labelled, never silent about it
+    if fb and fb.get("blocked"):
+        return {"other": fb["blocked"]}
+    if fb:
+        r = route({**line, "lang": fb["to"]}, bible, override, models)
+        return {**r, "fallback": {"from": lang, "to": fb["to"], "note": fb["note"]}} if "other" not in r else r
     loc = V.locale(lang)
     if want and want.lower() not in ("default", "stock"):
         if _CLONE.search(want):
@@ -539,7 +546,9 @@ def main() -> int:
             other += [{**ln, "shot": j["shot"], "target": j["target"], "why": r["other"]} for ln, r in plan if "other" in r]
 
     for j, plan in ready:
-        desc = "; ".join(f"{r['locale']} {V.voice_id(r['engine'], r['name'], r['speaker'])}" for _, r in plan)
+        desc = "; ".join(f"{r['locale']} {V.voice_id(r['engine'], r['name'], r['speaker'])}"
+                         + (f" [FALLBACK {r['fallback']['from']}->{r['fallback']['to']}: {r['fallback']['note']}]" if r.get("fallback") else "")
+                         for _, r in plan)
         print(f"{'PLAN' if a.check else 'VOICE'} {j['shot'] or 'narration'} -> {j['target']} ({desc})")
     for it in other:
         print(f"OTHER {it['shot'] or 'narration'} {it['lang']}: {it['why']}")

@@ -1,0 +1,117 @@
+/* Language picker: multi-select, searchable, with native names and an honest line for each language about who can voice it.
+   Used by Make a video (voice step) and Settings > AI providers > Video & media. Everything typed or fetched is put on the
+   page with textContent (never as HTML). Works with the keyboard (arrows, Space or Enter, Esc, Backspace) and with touch. */
+
+const STATUS = {
+  local: ["ok", "Voice on this computer"],
+  fallback: ["warn", "Fallback voice"],
+  none: ["", "No local voice"],
+};
+
+function el(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v === undefined || v === null || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = String(v);
+    else if (k.startsWith("on") && typeof v === "function") n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : String(v));
+  }
+  for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
+  return n;
+}
+
+/** One honest sentence about who voices a language: from the voice catalogue, never guessed. */
+export function coverageText(l) {
+  if (!l) return "";
+  const engines = (l.engines || []).map((e) => e.name.replace(/\s*\(.*\)$/, "").replace(/-82M.*$/, "").replace(/ v1\.0$/, ""));
+  if (l.status === "local") return "Spoken on this computer by " + engines.join(" or ") + "." + (l.note && /sign-in|needs/i.test(l.note) ? " " + l.note.split(/(?<=\.)\s/).find((x) => /sign-in|needs/i.test(x)) : "");
+  if (l.fallback) return l.native.split(" / ")[0] + " has no voice of its own: it is spoken in " + l.fallback.label + ", labelled as a fallback. " + (l.verified ? "" : "(Unverified: no open Sylheti voice is known.)");
+  return "No licensed local voice: you get copy-ready lines and free options (nothing is faked).";
+}
+
+/** "Bangla (Bengali)" -> "Bangla", "English - British" -> "English (British)": the short name people say. */
+export const shortName = (n) => { const m = String(n || "").match(/^(.*?)\s+-\s+(.*)$/); return m ? m[1] + " (" + m[2] + ")" : String(n || "").replace(/\s*\(.*?\)\s*$/, ""); };
+const norm = (s) => String(s || "").normalize("NFKD").toLowerCase();
+
+/** createLangPicker({languages, selected, onChange, label, max}) -> {root, get, set, focus, onUser}. */
+export function createLangPicker({ languages = [], selected = [], onChange = () => {}, label = "Languages", max = 8, id = "langPick" } = {}) {
+  const byCode = new Map(languages.map((l) => [l.code, l]));
+  let sel = selected.filter((c) => byCode.has(c)).slice(0, max);
+  let open = false, active = 0, query = "";
+  const listId = id + "List";
+  const chips = el("div", { class: "lp-chips" });
+  const input = el("input", { type: "text", class: "lp-input", id: id + "Input", autocomplete: "off", spellcheck: "false", role: "combobox", "aria-autocomplete": "list",
+    "aria-expanded": "false", "aria-controls": listId, "aria-label": label + ": type to search, for example Bangla, বাংলা or Sylheti", placeholder: "Add a language: Bangla, বাংলা, Sylheti, Hindi…" });
+  const list = el("div", { class: "lp-list", id: listId, role: "listbox", "aria-multiselectable": "true", "aria-label": label, hidden: true });
+  const cov = el("ul", { class: "lp-cov", "aria-label": "Who speaks each language" });
+  const box = el("div", { class: "lp-box" }, chips, input);
+  const root = el("div", { class: "lp", id }, box, list, cov);
+  const api = { root, onUser: () => {} };
+
+  const nameOf = (c) => { const l = byCode.get(c); return l ? shortName(l.name) : c; };
+  const visible = () => {
+    const q = norm(query.trim());
+    return languages.filter((l) => !q || [l.name, l.native, l.code, ...(l.aliases || [])].some((x) => norm(x).includes(q)))
+      .sort((a, b) => (sel.includes(b.code) - sel.includes(a.code)) || (["local", "fallback", "none"].indexOf(a.status) - ["local", "fallback", "none"].indexOf(b.status)));
+  };
+  const drawChips = () => {
+    chips.replaceChildren(...sel.map((c, i) => {
+      const l = byCode.get(c);
+      return el("span", { class: "lp-chip", "data-code": c, title: l ? coverageText(l) : c },
+        el("span", { class: "lp-chip-n", lang: l && l.script === "latin" ? undefined : c.split("-")[0], text: l ? l.native.split(" / ")[0] : c }),
+        el("small", { text: nameOf(c) + (i === 0 && sel.length > 1 ? " · first" : "") }),
+        el("button", { type: "button", class: "lp-x", "aria-label": "Remove " + nameOf(c), onclick: (e) => { e.stopPropagation(); toggle(c, true); } }, "×"));
+    }));
+    cov.replaceChildren(...sel.map((c) => { const l = byCode.get(c); return el("li", { class: "lp-cov-" + (l ? l.status : "none") }, el("b", { text: nameOf(c) + ": " }), coverageText(l)); }));
+  };
+  const drawList = () => {
+    const rows = visible();
+    active = Math.max(0, Math.min(active, rows.length - 1));
+    list.replaceChildren(...(rows.length ? rows.map((l, i) => {
+      const on = sel.includes(l.code); const [cls, txt] = STATUS[l.status] || STATUS.none;
+      return el("div", { class: "lp-opt" + (i === active ? " act" : "") + (on ? " on" : ""), role: "option", id: id + "Opt" + i, "aria-selected": String(on), "data-code": l.code,
+        onmousedown: (e) => e.preventDefault(), onclick: () => { toggle(l.code); input.focus(); } },
+        el("span", { class: "lp-tick", "aria-hidden": "true", text: on ? "✓" : "" }),
+        el("span", { class: "lp-nat", lang: l.script === "latin" ? undefined : l.code.split("-")[0], text: l.native }),
+        el("span", { class: "lp-en", text: l.name }),
+        el("span", { class: "pill " + cls, text: txt }));
+    }) : [el("div", { class: "lp-none", text: "No language matches. Try another spelling." })]));
+    input.setAttribute("aria-activedescendant", rows.length ? id + "Opt" + active : "");
+    const a = list.querySelector(".act"); if (a && a.scrollIntoView) a.scrollIntoView({ block: "nearest" });
+  };
+  const setOpen = (v) => { open = v; list.hidden = !v; input.setAttribute("aria-expanded", String(v)); if (v) drawList(); };
+  function toggle(code, fromChip = false) {
+    const i = sel.indexOf(code);
+    if (i >= 0) sel.splice(i, 1); else if (sel.length < max) sel.push(code); else return;
+    query = ""; input.value = ""; drawChips(); if (open) drawList();
+    api.onUser(); onChange(sel.slice());
+  }
+  input.addEventListener("focus", () => setOpen(true));
+  input.addEventListener("input", () => { query = input.value; active = 0; setOpen(true); });
+  input.addEventListener("keydown", (e) => {
+    const rows = visible();
+    if (e.key === "ArrowDown") { e.preventDefault(); setOpen(true); active = Math.min(rows.length - 1, active + 1); drawList(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); active = Math.max(0, active - 1); drawList(); }
+    else if (e.key === "Enter" || (e.key === " " && !query)) { if (open && rows[active]) { e.preventDefault(); toggle(rows[active].code); } }
+    else if (e.key === "Escape") { if (open) { e.preventDefault(); e.stopPropagation(); setOpen(false); } }
+    else if (e.key === "Backspace" && !input.value && sel.length) toggle(sel[sel.length - 1], true);
+  });
+  box.addEventListener("click", () => input.focus());
+  document.addEventListener("click", (e) => { if (open && !root.contains(e.target)) setOpen(false); });
+  drawChips();
+  return Object.assign(api, {
+    get: () => sel.slice(),
+    set: (codes, { silent = true } = {}) => { sel = codes.filter((c) => byCode.has(c)).slice(0, max); drawChips(); if (open) drawList(); if (!silent) onChange(sel.slice()); },
+    focus: () => input.focus(),
+    nameOf,
+  });
+}
+
+/** The text of the "Detected: Bangla, English (change)" chip. */
+export function detectedText(det, names) {
+  const n = (c) => (names && names[c]) || c;
+  if (!det || !det.languages || !det.languages.length) return "";
+  const from = det.asked && det.asked.length ? "from your prompt" : "from the text";
+  return "Detected: " + det.languages.map((c) => shortName(n(c))).join(", ") + " (" + from + ")";
+}
