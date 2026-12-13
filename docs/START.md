@@ -1,17 +1,17 @@
 # Start here: pick your device
 
-**Mewlith** — Build. Automate. Evolve. **AutoMoto** is the AI agent by Mewlith, and it runs on your own
-computer: it researches the web, works on your documents and files, remembers what matters and asks before
-every risky step. Mewlith is at [mewlith.com](https://mewlith.com).
-
 > This guide is for **Mewlith 5.7.0**, the current stable release
-> ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0), published 13 December 2026).
-> On Windows, the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8):
-> Microsoft signs that copy, so Windows does not show an unknown-publisher warning. The Store package follows
-> the GitHub release, so it may still show an earlier version for a short time; the direct installers on the
-> GitHub release are 5.7.0 now.
+> ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0)).
+> On Windows, the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
 
 Every code box has a **copy button** in its top-right corner. Click it, then paste with **Ctrl+V** (Mac: **⌘+V**).
+
+**Mewlith** — Build. Automate. Evolve. **AutoMoto** is the AI agent by Mewlith, and it runs on your own
+computer: it researches the web, works on your documents and files, remembers what matters and asks before
+every risky step. Mewlith is at [mewlith.com](https://mewlith.com). On Windows, Microsoft signs the Store
+copy, so Windows does not show an unknown-publisher warning. The Store package follows the GitHub release,
+so it may still show an earlier version for a short time; the direct installers on the GitHub release are
+5.7.0 now (published 13 December 2026).
 
 ## What's new in 5.7.0
 
@@ -326,9 +326,8 @@ On the iPhone itself:
 
 ### C1. Mac desktop app (unsigned)
 
-The Mac app is an unsigned `.dmg` from the
-[5.7.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0). Pick the file that matches
-your Mac:
+The Mac app is an unsigned `.dmg` from [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest)
+(5.7.0 and later). Pick the file that matches your Mac:
 
 * Apple Silicon (M1, M2, M3, M4):
   [`Mewlith-5.7.0-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-macOS-arm64.dmg)
@@ -346,14 +345,13 @@ your Mac:
 xattr -dr com.apple.quarantine /Applications/Mewlith.app
 ```
 
-From 5.7.0 the Mac app updates itself from the signed update on the GitHub release. A 5.6.2 or older Mac copy
-has no updater, so download the 5.7.0 `.dmg` once and replace the app in Applications. The command-line engine
-in [C2](#c2-command-line-engine-mac-or-linux) still works if you prefer the browser.
+From 5.7.0 the Mac app updates itself from the signed update on the release. A Mac that has 5.6.2 or older has no updater, so download the 5.7.0 `.dmg` once and replace the app in Applications.
+The command-line engine in [C2](#c2-command-line-engine-mac-or-linux) still works if you prefer the browser.
 
 ### C3. Linux desktop app
 
-The [5.7.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0) has three Linux files
-for x64 PCs and for Arm64 (for example a Raspberry Pi 5). Pick one:
+From 5.7.0, [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest) has three
+Linux files for x64 PCs and for Arm64 (for example a Raspberry Pi 5). Pick one:
 
 * **AppImage**, any distro:
   [`Mewlith-5.7.0-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-x86_64.AppImage)

@@ -6,14 +6,14 @@ AutoMoto, the AI agent by Mewlith, runs on your own computer: it researches the 
 PowerPoint, PDF, CSV and ZIP files in a sandbox, remembers what matters and asks before every risky step.
 Every command on this site has a **copy button** in the top-right corner of its box.
 
-> **Latest GitHub release: 5.7.0** (13 December 2026). New: Linux and macOS desktop apps with self-update, the
-> Mewlith free router, easier AI provider and Offline AI setup in Settings, multi-language voice recommendation
-> cards in Make a video, no more fake "done" answers, file cards in the chat, and Mewlith Doctor. On Windows,
-> [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8) (recommended; the Store package
-> follows the GitHub release and may lag briefly). The
-> [GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0) also has advanced direct `.exe` /
-> `.msi` installers, which may show a SmartScreen warning until they are signed, plus Mac `.dmg`, Linux
-> AppImage / `.deb` / `.rpm`, the VS Code extension and the Python wheel.
+> **Latest GitHub release: 5.7.0**. On Windows, [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)
+> (recommended). The [GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0) also has
+> advanced direct `.exe` / `.msi` installers, which may show a SmartScreen warning until they are signed.
+> The release also has Mac `.dmg`, Linux AppImage / `.deb` / `.rpm`, the VS Code extension and the Python
+> wheel. 5.7.0 was published on 13 December 2026; the Store package follows the GitHub release and may lag
+> briefly. New in 5.7.0: Linux and macOS desktop apps with self-update, the Mewlith free router, easier AI
+> provider and Offline AI setup in Settings, multi-language voice recommendation cards in Make a video, no
+> more fake "done" answers, file cards in the chat, and Mewlith Doctor.
 
 **👉 [Start here: pick your device](START.md)** has easy steps for a Windows PC, an Android phone or iPhone, a Mac,
 Linux or VS Code.
