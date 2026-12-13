@@ -1,4 +1,4 @@
-# Store listing for Mewlith 5.6.2 (English, United Kingdom / United States)
+# Store listing for Mewlith 5.7.0 (English, United Kingdom / United States)
 
 Limits in Partner Center: description 10,000 characters, short description 1,000, "What's new" 1,500, up to 20
 features (200 characters each), up to 7 search terms.
@@ -78,16 +78,14 @@ productivity
 ## What's new in this version
 
 ```
-Mewlith 5.6.2 (the app is now called Mewlith, with the new Mewlith icon).
+Mewlith 5.7.0.
 
-NEW: Make a video. A video editor on your computer with a timeline for pictures, clips, text, voice, music and captions. Preview, trim, split, undo, speed, looks and transitions are built in.
-- Voices stay in sync: no overlapping lines, and the export checks the timing and the captions.
-- AI clips that really move: weak clips are measured and remade.
-- Add your own pronunciations for names and brands.
-- Voices, captions, pictures and clips are made on your PC, and Mewlith asks before it downloads anything.
-- A new engine list checks every engine's licence before it runs or downloads.
-
-Also: a fresh look, Offline AI fixed, one-click updates and a tour of what is new.
+NEW: free AI, switched for you. Settings > AI providers lists free AI providers, tests each one, and moves to the next when one runs out or fails, after asking you once. A job that starts on a free or local provider never moves to a paid one unless you allow it.
+- Easier setup: a recommended order, a Test button on every provider, Test all, and a short note on what each provider is and why you would pick it.
+- Offline AI picks the best engine build for your graphics card and recommends models that fit this computer.
+- Make a video: voices in more languages, with a card that explains which voice was picked and why. Transitions now play in the preview, and you can drag media, titles and transitions onto the timeline.
+- Files Mewlith makes appear as cards with Preview, Open, Save as and Show in folder, and an answer that claims a file that is not there is flagged.
+- A branded update window and a calmer launch.
 ```
 
 ## Other fields
