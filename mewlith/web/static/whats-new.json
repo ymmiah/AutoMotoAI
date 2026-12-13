@@ -3,6 +3,47 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
+      "version": "5.7.0",
+      "title": "What's new in Mewlith 5.7.0",
+      "cards": [
+        {
+          "id": "mac-linux",
+          "icon": "shield",
+          "title": "A Linux app, and Mac and Linux that update themselves",
+          "body": "Mewlith now has a Linux app (AppImage, .deb and .rpm). The Mac app and the Linux AppImage can update themselves from now on; .deb and .rpm copies update through your package manager.",
+          "why": "The same Mewlith on every computer you use."
+        },
+        {
+          "id": "free-ai",
+          "icon": "chip",
+          "title": "Free AI, switched for you",
+          "body": "Settings, then AI providers lists free providers, tests each one, and moves to the next when one runs out. Every provider has a short note on what it is and why you would pick it.",
+          "why": "Keep working without paying, and know what each choice means."
+        },
+        {
+          "id": "voices-languages",
+          "icon": "palette",
+          "title": "Voices in more languages",
+          "body": "Make a video now picks a voice for each language and shows a card with why that voice was chosen, how big it is and what it costs to install.",
+          "why": "You can see the reason for every voice before you download anything."
+        },
+        {
+          "id": "editor-drag-drop",
+          "icon": "palette",
+          "title": "Drag and drop in Make a video",
+          "body": "Drag media, titles and transitions onto the timeline, and see transitions in the preview before you export.",
+          "why": "Editing feels like a normal video editor."
+        },
+        {
+          "id": "files-made",
+          "icon": "shield",
+          "title": "Files you can trust",
+          "body": "Files Mewlith makes appear as cards with Preview, Open, Save as and Show in folder, and an answer that claims a file that is not there is flagged.",
+          "why": "No more fake 'done'."
+        }
+      ]
+    },
+    {
       "version": "5.6.2",
       "title": "What's new in Mewlith 5.6.2",
       "cards": [
