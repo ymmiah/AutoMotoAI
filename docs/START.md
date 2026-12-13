@@ -1,7 +1,7 @@
 # Start here: pick your device
 
-> This guide is for **Mewlith 5.6.1**, the current stable release
-> ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1)).
+> This guide is for **Mewlith 5.7.0**, the current stable release
+> ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0)).
 > On Windows, the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
 
 Every code box has a **copy button** in its top-right corner. Click it, then paste with **Ctrl+V** (Mac: **⌘+V**).
@@ -50,12 +50,12 @@ the app for you.
 
 Use this only if you cannot use the Microsoft Store.
 
-1. Open the **[v5.6.1 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1)**.
+1. Open the **[v5.7.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0)**.
 2. Scroll down to **Assets**.
-3. Click **`Mewlith-Setup-5.6.1-Windows-x64.exe`** to download it. It installs just for you and doesn't
+3. Click **`Mewlith-Setup-5.7.0-Windows-x64.exe`** to download it. It installs just for you and doesn't
    need an admin password.
 
-   *(The other installer, `Mewlith-5.6.1-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
+   *(The other installer, `Mewlith-5.7.0-Windows-x64.msi`, is for school or work IT and needs admin rights.)*
 
    If **Edge** says the file *isn't commonly downloaded*, click **⋯ → Keep → Show more → Keep anyway**.
 
@@ -63,7 +63,7 @@ Use this only if you cannot use the Microsoft Store.
    *PowerShell* → open it) and paste:
 
    ```powershell
-   (Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.6.1-Windows-x64.exe").Hash
+   (Get-FileHash "$HOME\Downloads\Mewlith-Setup-5.7.0-Windows-x64.exe").Hash
    ```
 
    Compare the result with the line for that file in `SHA256SUMS.txt` on the same release page.
@@ -244,7 +244,7 @@ On the iPhone itself:
 ### C1. Mac desktop app (unsigned)
 
 The Mac app is an unsigned `.dmg` from [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest)
-(starting with the next tagged release after this lands). Pick the file that matches your Mac:
+(5.7.0 and later). Pick the file that matches your Mac:
 
 * Apple Silicon (M1, M2, M3, M4): `Mewlith-<version>-macOS-arm64.dmg`
 * Intel: `Mewlith-<version>-macOS-x64.dmg`
@@ -260,12 +260,12 @@ The Mac app is an unsigned `.dmg` from [GitHub Releases](https://github.com/ymmi
 xattr -dr com.apple.quarantine /Applications/Mewlith.app
 ```
 
-The app does not update itself. For a new version, download the new `.dmg` and replace the app in Applications.
+From 5.7.0 the Mac app updates itself from the signed update on the release. A Mac that has 5.6.2 or older has no updater, so download the 5.7.0 `.dmg` once and replace the app in Applications.
 The command-line engine in [C2](#c2-command-line-engine-mac-or-linux) still works if you prefer the browser.
 
 ### C3. Linux desktop app
 
-From the next tagged release, [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest) has three
+From 5.7.0, [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest) has three
 Linux files for x64 PCs and for Arm64 (for example a Raspberry Pi 5). Pick one:
 
 * **AppImage**, any distro: `Mewlith-<version>-Linux-x86_64.AppImage` (Arm64: `-Linux-aarch64.AppImage`). Updates itself.
@@ -366,12 +366,12 @@ sign in to a shared account server.
 
 1. Install Mewlith on the computer first: Windows → [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–3 (or
    [INSTALL.md](INSTALL.md#3-windows-1011)), Mac/Linux → [C](#c-mac-or-linux).
-2. Download **`Mewlith-5.6.1-VSCode.vsix`** from the
-   [v5.6.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.6.1) (Assets).
+2. Download **`Mewlith-5.7.0-VSCode.vsix`** from the
+   [v5.7.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0) (Assets).
 3. Install it. In a terminal, in your **Downloads** folder:
 
    ```bash
-   code --install-extension Mewlith-5.6.1-VSCode.vsix
+   code --install-extension Mewlith-5.7.0-VSCode.vsix
    ```
 
    (Or in VS Code: **Extensions → ⋯ → Install from VSIX…** and pick the file.)
