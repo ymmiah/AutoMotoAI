@@ -183,6 +183,12 @@ def fallback_for(lang: str, text: str = "") -> dict[str, Any] | None:
                                 "accent is not Sylheti."}
 
 
+def _voice_ids(entry: Any) -> list[str]:
+    """The voice ids of a catalogue locale entry; anything malformed (no list, a non-text id) is skipped, never raised on."""
+    voices = entry.get("voices") if isinstance(entry, dict) else None
+    return [v for v in voices if isinstance(v, str)] if isinstance(voices, list) else []
+
+
 def coverage(code: str) -> dict[str, Any]:
     """What can voice this language, from the catalogue only: nothing is guessed."""
     loc = catalogue_locales()
@@ -194,7 +200,7 @@ def coverage(code: str) -> dict[str, Any]:
                       "Bangla-script text and are labelled as a fallback."}
     entry = loc.get(code)
     engines: dict[str, int] = {}
-    for vid in (entry or {}).get("voices", []):
+    for vid in _voice_ids(entry):
         eid = vid.split(":", 1)[0]
         engines[eid] = engines.get(eid, 0) + 1
     status = entry["status"] if entry else ("fallback" if fb else "none")
@@ -227,7 +233,7 @@ def engine_table() -> dict[str, Any]:
     loc = catalogue_locales()
     per: dict[str, list[str]] = {}
     for code, e in loc.items():
-        for eid in {v.split(":", 1)[0] for v in e.get("voices", [])}:
+        for eid in {v.split(":", 1)[0] for v in _voice_ids(e)}:
             per.setdefault(eid, []).append(code)
     engines = [{**engine_info(eid), "languages": per.get(eid, [])} for eid in V.ENGINES if per.get(eid)]
     reg = R.registry()["engines"]
