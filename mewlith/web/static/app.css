@@ -883,7 +883,9 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .prov-row .prov-name { font-weight: 600; overflow-wrap: anywhere; }
 .prov-row .prov-title .pill, .prov-row .prov-state { margin-left: 0; white-space: nowrap; }
 .prov-row .prov-act { display: flex; justify-content: flex-end; }
-.prov-row .prov-act .btn { min-width: 64px; justify-content: center; }
+/* One fixed width for Test / Set up / Add key, so the buttons line up whatever font the system uses
+   (a min-width let "Set up" grow wider than "Test" with wider fonts). 84px = the grid column. */
+.prov-row .prov-act .btn { width: 84px; min-width: 84px; justify-content: center; white-space: nowrap; }
 .prov-row > .icon-btn { justify-self: center; }
 @media (max-width: 720px) {
   #orderList .prov-row { grid-template-columns: 16px 24px 12px minmax(0, 1fr) 30px 30px;

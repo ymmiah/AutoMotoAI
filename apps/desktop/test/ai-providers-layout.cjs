@@ -23,13 +23,15 @@ const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: toke
   GEMINI_API_KEY: 'test-gemini-key-123', GROQ_API_KEY: 'test-groq-key-123' };
 const server = spawn(process.env.PYTHON || 'python', ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });
+const WATCHDOG_MS = Number(process.env.PROVLAYOUT_TIMEOUT_MS || 10 * 60 * 1000);
 const delay = ms => new Promise(r => setTimeout(r, ms));
 const near = (a, b, tol = 1.5) => Math.abs(a - b) <= tol;
 let passed = 0;
 const ok = (cond, msg) => { assert.ok(cond, msg); passed++; };
-(async () => {
+let browser = null;
+async function run() {
   for (let i = 0; i < 200; i++) { if (await fetch(base + '/api/health').then(r => r.ok).catch(() => false)) break; await delay(100); }
-  const browser = await chromium.launch({ args: ['--no-sandbox'] });
+  browser = await chromium.launch({ args: ['--no-sandbox'] });
   for (const theme of ['midnight', 'cloud']) {
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       const tag = `${theme} ${w}x${h}`;
@@ -98,6 +100,39 @@ const ok = (cond, msg) => { assert.ok(cond, msg); passed++; };
       await ctx.close();
     }
   }
-  await browser.close();
   console.log(`ai-providers-layout: ${passed} checks passed`);
-})().catch(e => { console.error(e); console.error(log.slice(-2000)); process.exitCode = 1; }).finally(async () => { server.kill(); await delay(300); rmSync(data, { recursive: true, force: true }); });
+}
+// Always stop Chromium and the local server, so a failed check can never leave CI hanging until its timeout.
+let cleaned = false;
+async function cleanup() {
+  if (cleaned) return; cleaned = true;
+  if (browser) { await Promise.race([browser.close().catch(() => {}), delay(5000)]); }
+  try { server.kill(); } catch {}
+  await delay(300);
+  try { server.kill('SIGKILL'); } catch {}
+  rmSync(data, { recursive: true, force: true });
+}
+const bail = async (label, err) => {
+  console.error(label, err && err.stack ? err.stack : err);
+  console.error(log.slice(-2000));
+  await cleanup();
+  process.exit(1);
+};
+process.on('uncaughtException', e => { bail('uncaught exception:', e); });
+process.on('unhandledRejection', e => { bail('unhandled rejection:', e); });
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => { bail('received ' + sig, ''); });
+// Hard stop well inside the CI job timeout if anything (server start, browser launch) never returns.
+const watchdog = setTimeout(() => { bail('timed out after ' + WATCHDOG_MS + ' ms', ''); }, WATCHDOG_MS);
+watchdog.unref();
+(async () => {
+  try {
+    await run();
+  } catch (e) {
+    console.error(e);
+    console.error(log.slice(-2000));
+    process.exitCode = 1;
+  } finally {
+    await cleanup();
+  }
+  process.exit(process.exitCode || 0);
+})();
