@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.7.0 (stable, part of Mewlith 5.7.0)
+- Packaged as `mewlith-5.7.0.vsix`. The extension is built with `@vscode/vsce` 4.1.1 on Node 22, which clears the `css-what` npm audit advisories. The engine in this release adds the free AI router, easier AI provider setup, multi-language voice for Make a video, and file cards in chat.
+
 ## 5.6.2 (stable, part of Mewlith 5.6.2)
 - Packaged as `mewlith-5.6.2.vsix`. The engine in this release adds Make a video (Director), the engine licence gate, the refreshed look and the one-click app update.
 
