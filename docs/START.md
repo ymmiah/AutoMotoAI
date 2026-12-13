@@ -6,6 +6,88 @@
 
 Every code box has a **copy button** in its top-right corner. Click it, then paste with **Ctrl+V** (Mac: **⌘+V**).
 
+**Mewlith** — Build. Automate. Evolve. **AutoMoto** is the AI agent by Mewlith, and it runs on your own
+computer: it researches the web, works on your documents and files, remembers what matters and asks before
+every risky step. Mewlith is at [mewlith.com](https://mewlith.com). On Windows, Microsoft signs the Store
+copy, so Windows does not show an unknown-publisher warning. The Store package follows the GitHub release,
+so it may still show an earlier version for a short time; the direct installers on the GitHub release are
+5.7.0 now (published 13 December 2026).
+
+## What's new in 5.7.0
+
+5.7.0 is the stable release after 5.6.2 (pull requests #179 to #199). The full list, with checksums, is in the
+[5.7.0 release notes](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0) and the
+[CHANGELOG](https://github.com/ymmiah/AutoMotoAI/blob/main/CHANGELOG.md).
+
+* **Linux desktop app.** AppImage, `.deb` and `.rpm` downloads for x64 and Arm64 (for example a Raspberry Pi 5),
+  attached to the GitHub release. See [C3](#c3-linux-desktop-app).
+* **macOS desktop app, and self-update on macOS and Linux.** Unsigned `.dmg` installers for Apple Silicon and
+  Intel; from 5.7.0 the Mac app and the Linux AppImage update themselves. `.deb` and `.rpm` copies do not
+  self-update: the app shows the `apt` or `dnf` command instead. See [C1](#c1-mac-desktop-app-unsigned).
+* **Branded update window.** A small window with the Mewlith cat and a progress ring shows checking, update
+  available, downloading, installing, restarting, up to date, Store-managed, and errors with **Retry**, in light
+  and dark and with reduced motion respected.
+* **First-run disclaimer and a calmer launch.** The installers' licence page and the first launch show a
+  disclaimer with an "I agree" box, shown again only when its text version changes. The disclaimer text is a
+  draft that still needs a lawyer's review.
+* **Mewlith free router.** **Settings → AI providers → Free AI** lists verified free providers (each row sourced
+  to the provider's own page; unclear limits are marked unverified), keeps keys in your operating system's
+  keychain, and switches to the next provider when one runs out or fails, after a one-time consent. A job that
+  starts on a free or local provider never moves to a paid one unless you tick that provider "Allowed to use
+  paid".
+* **Settings: easy setup and testing.** The recommended order is Offline AI, then Free AI, then your other
+  providers. Each provider has a status dot, a **Test** button, **Test all** and drag-to-reorder, plus a short
+  note saying what it is, whether it runs here or in the cloud, whether it is free, a free tier, a trial or
+  paid, and whether it needs a key. Offline AI leads with models recommended for this computer, and **Test
+  offline AI** shows the seconds taken and tokens per second.
+* **AI models and Video & media settings.** Pick which AI or model does which job, including a custom
+  OpenAI-compatible endpoint and the LM Studio, llama.cpp and Ollama addresses. Make a video uses the built-in
+  offline AI as its planner by default.
+* **Offline AI picks the best build for your graphics card.** It tries CUDA, ROCm, Metal, OpenCL or Vulkan builds
+  in a fixed order for the detected card and driver, skips and remembers any that fail, then falls back to the
+  CPU build and smaller models. **Settings** has a Processor switch (Automatic, GPU, CPU) and an Advanced list
+  of backends.
+* **Make a video: multi-language voice with recommendation cards.** Language detection, a language picker,
+  per-line language tags and caption fonts. Each picked language gets a card with the recommended voice, what it
+  is (engine, size, offline or online, licence), why it was picked, collapsed "Other options" and "Not used"
+  lists, and copy buttons. The ranking is fixed: licence is a hard gate, offline before online, installed
+  before download, smaller download, graphics-card fit, then catalogue order.
+* **Make a video: transitions, editor layout and drag and drop.** The preview plays every transition the export
+  applies (dissolve, fades, wipes and slides), the Transitions tab is on phones and tablets, and drag and drop
+  works in the desktop app: drag from Your media to a track, several items at once, files from the computer,
+  titles and transitions.
+* **No more fake "done" answers.** Mewlith keeps a ledger of what its tools really did and opens every file a
+  tool produced to check it. A claimed file that does not exist or does not open sends the answer back to the AI
+  with the real results; if the AI still claims it, the answer is shown with a **Not verified** banner and each
+  unbacked line marked *(unverified)*.
+* **Files made appear as cards in the chat**, with an icon, name, type, size and a **Checked** mark, plus
+  **Preview**, **Open**, **Save as…**, **Show in folder** and a copy button for the path. **Open** never runs
+  programs, scripts or macro files: it shows a safety warning instead.
+* **Mewlith Doctor.** A read-only health, system and security check for an installed Mewlith, with PASS / WARN /
+  FAIL, a one-line fix and a copyable command for each problem. By default it changes nothing, uploads nothing
+  and redacts keys. See [Mewlith Doctor](DOCTOR.md).
+* **VS Code extension** updated to 5.7.0 (see [D](#d-vs-code)); its build tooling was updated to clear security
+  advisories.
+
+## Which file do I need?
+
+| You have | Download |
+|---|---|
+| **Windows 10/11** (recommended) | [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8) — signed by Microsoft, no unknown-publisher warning |
+| Windows, advanced (`.exe`, just for you, no admin) | [`Mewlith-Setup-5.7.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-Setup-5.7.0-Windows-x64.exe) — may show a SmartScreen warning until signed |
+| Windows, advanced (`.msi`, IT / company PCs) | [`Mewlith-5.7.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Windows-x64.msi) — may show a SmartScreen warning until signed |
+| **Mac** (Apple Silicon, M1–M4) | [`Mewlith-5.7.0-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-macOS-arm64.dmg) — unsigned, see [C1](#c1-mac-desktop-app-unsigned) |
+| **Mac** (Intel) | [`Mewlith-5.7.0-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-macOS-x64.dmg) — unsigned, see [C1](#c1-mac-desktop-app-unsigned) |
+| **Linux** AppImage (x64 / Arm64) | [`Mewlith-5.7.0-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-x86_64.AppImage) · [`Mewlith-5.7.0-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-aarch64.AppImage) |
+| **Linux** `.deb` (x64 / Arm64) | [`Mewlith-5.7.0-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-amd64.deb) · [`Mewlith-5.7.0-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-arm64.deb) |
+| **Linux** `.rpm` (x64 / Arm64) | [`Mewlith-5.7.0-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-x86_64.rpm) · [`Mewlith-5.7.0-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-aarch64.rpm) |
+| **VS Code** | [`Mewlith-5.7.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-VSCode.vsix) |
+| **Command line** (Python, any OS) | [`mewlith-5.7.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/mewlith-5.7.0-py3-none-any.whl) |
+| **Phone or tablet** | No store app yet (Android and iOS apps are under development): sign in from the browser, see [B](#b-phone-or-tablet-android-and-iphone) |
+
+You can ignore the other files on the release page: `.sig` files and `latest.json` are used by the app's
+automatic updates, `SHA256SUMS.txt` lists checksums, and `mewlith-5.7.0.tar.gz` is the Python source package.
+
 ## Which one are you?
 
 | I have… | Go to |
@@ -22,7 +104,7 @@ Every code box has a **copy button** in its top-right corner. Click it, then pas
 
 **Two words you'll see:**
 
-* **Account**: a username and password on an **Mewlith server** that someone runs (often your admin, teacher or
+* **Account**: a username and password on a **Mewlith server** that someone runs (often your admin, teacher or
   Yasin). Your chats and files are saved **on that server**, so you see them on every device. You don't need your own
   AI key.
 * **Local mode**: Mewlith runs **only on your own computer**, with no account. Local mode is available without an
@@ -161,9 +243,10 @@ More about every page: [GUI guide](GUI-GUIDE.md) (from section 5).
 
 * **Back to the first screen** (switch between account and Local mode): menu **Mewlith → Sign-in screen /
   switch mode**, or press **Ctrl+Shift+H**.
-* **Updates:** the beta app checks for a newer **beta** when it starts and asks *"… is available. Install it
-  now?"*. Click **Yes** and it restarts by itself. To check yourself: **Mewlith → Check for updates…**. Every
-  update is signed, and the app refuses one that isn't.
+* **Updates:** the app checks for a newer version when it starts and shows the branded update window (the
+  Mewlith cat with a progress ring). Click to install and it restarts by itself. To check yourself:
+  **Mewlith → Check for updates…**. Every update is signed, and the app refuses one that isn't. The Microsoft
+  Store copy is updated by the Store instead.
 * **Sign out on this PC:** **Mewlith → Sign out of this device**.
 
 ### A8. Uninstall
@@ -246,8 +329,10 @@ On the iPhone itself:
 The Mac app is an unsigned `.dmg` from [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest)
 (5.7.0 and later). Pick the file that matches your Mac:
 
-* Apple Silicon (M1, M2, M3, M4): `Mewlith-<version>-macOS-arm64.dmg`
-* Intel: `Mewlith-<version>-macOS-x64.dmg`
+* Apple Silicon (M1, M2, M3, M4):
+  [`Mewlith-5.7.0-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-macOS-arm64.dmg)
+* Intel:
+  [`Mewlith-5.7.0-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-macOS-x64.dmg)
 
 1. Open the `.dmg` and drag **Mewlith** into **Applications**.
 2. The first time you open it, Finder may say the app can't be opened because it is from an unidentified
@@ -268,9 +353,16 @@ The command-line engine in [C2](#c2-command-line-engine-mac-or-linux) still work
 From 5.7.0, [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases/latest) has three
 Linux files for x64 PCs and for Arm64 (for example a Raspberry Pi 5). Pick one:
 
-* **AppImage**, any distro: `Mewlith-<version>-Linux-x86_64.AppImage` (Arm64: `-Linux-aarch64.AppImage`). Updates itself.
-* **Ubuntu, Debian, Mint**: `Mewlith-<version>-Linux-amd64.deb` (Arm64: `-Linux-arm64.deb`).
-* **Fedora, RHEL, openSUSE**: `Mewlith-<version>-Linux-x86_64.rpm` (Arm64: `-Linux-aarch64.rpm`).
+* **AppImage**, any distro:
+  [`Mewlith-5.7.0-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-x86_64.AppImage)
+  (Arm64: [`Mewlith-5.7.0-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-aarch64.AppImage)).
+  Updates itself.
+* **Ubuntu, Debian, Mint**:
+  [`Mewlith-5.7.0-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-amd64.deb)
+  (Arm64: [`Mewlith-5.7.0-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-arm64.deb)).
+* **Fedora, RHEL, openSUSE**:
+  [`Mewlith-5.7.0-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-x86_64.rpm)
+  (Arm64: [`Mewlith-5.7.0-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-aarch64.rpm)).
 
 AppImage (run it from the folder you downloaded it to):
 
@@ -327,10 +419,10 @@ On a Mac or Linux you can also:
    cd AutoMotoAI
    ```
 
-5. Install the **beta** engine (leave out `--version 5.6.0b3` to get stable 5.5.0):
+5. Install the 5.7.0 engine:
 
    ```bash
-   ./scripts/install.sh --version 5.6.0b3
+   ./scripts/install.sh --version 5.7.0
    ```
 
 6. Add your free AI key (see [A5 Step 3](#a5-local-mode-no-account-just-this-pc) for getting one). Open the
@@ -411,12 +503,13 @@ Local mode is different: it keeps everything on that one PC and isn't part of yo
 
 ## F. For admins (running the account server)
 
-People can only sign in once someone runs an **Mewlith account server** (hosted mode). Free ways to run one, step
+People can only sign in once someone runs a **Mewlith account server** (hosted mode). Free ways to run one, step
 by step: **[HOSTING.md](HOSTING.md)** and [INSTALL.md § 7](INSTALL.md#7-host-it-for-other-people). Use HTTPS
 (Cloudflare Tunnel or Caddy), because the Windows app refuses `http://` servers that aren't on the same PC.
 
-> **Run 5.6.0b3 on the server.** The Windows app's sign-in uses features that are new in 5.6.0. A 5.5.0 server
-> works in browsers but **not** in the app.
+> **Run 5.7.0 on the server.** The Windows app's sign-in uses features that are new in 5.6.0, so the server
+> needs 5.6.0 or newer; 5.7.0 is the current stable release. A 5.5.0 server works in browsers but **not** in
+> the app.
 
 **Make accounts** (on the server, where `MEWLITH_DATA_DIR` points to the server's data). Create a user (it asks
 for a password twice):
@@ -460,7 +553,7 @@ Or in the browser: **Admin → Users → + Bonus / Quota** ([GUI guide § 20](GU
 gh variable set MEWLITH_DEFAULT_SERVER --body "https://mewlith.example.org" --repo ymmiah/AutoMotoAI
 ```
 
-The **next** app build (the next beta tag) has it filled in. People can still change it. Already-released installers
+The **next** app build has it filled in. People can still change it. Already-released installers
 keep an empty box.
 
 ---
@@ -475,14 +568,14 @@ keep an empty box.
 | *"Use https:// - your password and device key must not travel unencrypted"* | The address starts with `http://`. Use the `https://` address from your admin (try it in a browser first). |
 | *"Network error …"* or *"the server answered …"* | Check the address and your internet. Open the address in a browser: you should see the Mewlith sign-in page. |
 | *"wrong username or password"* | Check Caps Lock. Ask your admin to reset it (`mewlith admin passwd <name>`). |
-| *"That address is not a Mewlith account server (hosted mode is off, or it is older than 5.6)"* | Sign-in works in a browser but not in the app: the server needs 5.6.0b3. Ask the admin ([F](#f-for-admins-running-the-account-server)). |
+| *"That address is not a Mewlith account server (hosted mode is off, or it is older than 5.6)"* | Sign-in works in a browser but not in the app: the server needs 5.6.0 or newer (5.7.0 is current). Ask the admin ([F](#f-for-admins-running-the-account-server)). |
 | *"too many sign-in attempts - wait 15 minutes"* | Wait 15 minutes, then try again carefully. |
 | *"this device was signed out - sign in again"* | Someone signed this PC out in **My devices**, or the password changed. Sign in again. |
 | *The local engine is not installed yet* | Do [A5](#a5-local-mode-no-account-just-this-pc) Steps 1–2. |
 | The engine install says Python is missing | Click **Install the local engine** again and type **y** when it offers to install Python, or install it yourself with `winget install -e --id Python.Python.3.13 --scope user`, **close** PowerShell, then try again. |
 | Local mode opens, but the AI doesn't answer | Add a key (A5 Step 3), then close and reopen the app. Menu **Help → Open the local engine log** shows what happened. |
 | *"NVIDIA NIM: the key was rejected (403)"* | The key is wrong or expired. Make a new one at <https://build.nvidia.com> (**Get API Key**), replace the `NVIDIA_API_KEY=` line in your settings file (A5 Step 3), then close and reopen the app. |
-| *"model not available to this key (404) - tried …"* (or `nim: NotFoundError: Error code: 404`) | The key works, but NVIDIA doesn't let it use those models. 5.6.0-beta.3 tries other models by itself. To see which ones answer, open **Settings → Test keys** (or run `mewlith doctor`), then put the suggested line, e.g. `NIM_MODEL=openai/gpt-oss-20b`, in your settings file. |
+| *"model not available to this key (404) - tried …"* (or `nim: NotFoundError: Error code: 404`) | The key works, but NVIDIA doesn't let it use those models. Mewlith tries other models by itself. To see which ones answer, open **Settings → Test keys** (or run `mewlith doctor`), then put the suggested line, e.g. `NIM_MODEL=openai/gpt-oss-20b`, in your settings file. |
 | *"503 = provider busy … retried 2 times"* (or `InternalServerError: Error code: 503`) | The AI company's servers are overloaded. It's not your key. Mewlith already waited and tried other models. Try again in a minute. |
 | *"All AI providers failed"* with only one key | Add a second **free** key so one company can't stop you: Gemini (<https://aistudio.google.com/apikey>, `GEMINI_API_KEY=`) or Groq (<https://console.groq.com/keys>, `GROQ_API_KEY=`). |
 | Local mode opens a Mewlith you started yourself | If something already runs on port 8765 (e.g. `mewlith serve`), the app opens that one instead of starting a second. |
@@ -507,3 +600,11 @@ keep an empty box.
 
 More fixes: [INSTALL.md § 11](INSTALL.md#11-troubleshooting) and [GUI guide § 22](GUI-GUIDE.md#22-troubleshooting).
 Still stuck? Open an issue: <https://github.com/ymmiah/AutoMotoAI/issues> (never paste keys or passwords there).
+
+---
+
+**Mewlith** — Build. Automate. Evolve. · [mewlith.com](https://mewlith.com) ·
+[Privacy policy](https://mewlith.com/PRIVACY.html) · AutoMoto is the AI agent by Mewlith.
+Mewlith is free and open source under the
+[AGPL-3.0-only licence](https://github.com/ymmiah/AutoMotoAI/blob/main/LICENSE); a
+[commercial licence](https://github.com/ymmiah/AutoMotoAI/blob/main/COMMERCIAL-LICENSE.md) is also available.
