@@ -216,8 +216,16 @@ const expectCard = async (page, scope, code) => {
   await page.evaluate(() => { location.hash = '#/storyboard'; });
   await page.reload(); await page.locator('.ed-track.video .ed-clip').first().waitFor({ timeout: 20000 });
   await page.locator('.ed-tab', { hasText: 'Voices' }).first().click();
-  await page.locator('#edDetectLangs').click();
-  await page.waitForFunction(() => /Saved/.test(document.querySelector('#edSave')?.textContent || ''), null, { timeout: 8000 });
+  // The editor initially says "Saved" for the old revision. Wait for this click's
+  // autosave, otherwise a fast poll can read the deliberately wrong tag back.
+  const savedDetectionResponse = page.waitForResponse(response =>
+    response.request().method() === 'PUT' &&
+    new URL(response.url()).pathname === '/api/director/storyboard/project', { timeout: 10000 });
+  const [savedDetection] = await Promise.all([
+    savedDetectionResponse,
+    page.locator('#edDetectLangs').click(),
+  ]);
+  assert.ok(savedDetection.ok(), `language detection autosave returned ${savedDetection.status()}`);
   const after = await api(`/project?project=${encodeURIComponent(projPath)}`);
   assert.equal(after.shotlist.scenes.flatMap(s => s.shots).find(s => s.shot_id === wrong.shot_id).vo.lang, 'bn', 'the Bangla line is back to Bangla');
   await cardCheck('editor Voices tab shows a card per line language', async () => {
