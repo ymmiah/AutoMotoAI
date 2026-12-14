@@ -120,3 +120,29 @@ def test_a_real_engine_loads_with_the_built_command(monkeypatch):
     assert gguf_runtime.load_state()["note"] == ""
     log = gguf_runtime.engine_log_path().read_text(encoding="utf-8", errors="replace")
     assert "-lm mmap" in log and "invalid argument" not in log
+
+
+def test_memory_preflight_tries_smaller_download_and_keeps_selection(monkeypatch, engine):
+    _, calls = engine
+    big = _model("big.gguf", 4000)
+    small = _model("small.gguf", 100)
+    settings.update({"gguf_model": big})
+    original_fit = gguf_runtime.fit_plan
+
+    def fit(step, tuned, path, hw, mem=None):
+        plan = original_fit(step, tuned, path, hw, mem)
+        return dict(plan, fits=path.name.endswith("small.gguf"))
+
+    def start(binary, model, spec, attempt):
+        calls.append((Path(model).name, spec))
+        return "http://127.0.0.1:1/v1", ""
+
+    monkeypatch.setattr(gguf_runtime, "fit_plan", fit)
+    monkeypatch.setattr(gguf_runtime, "_start_once", start)
+    assert gguf_runtime.ensure_running() == "http://127.0.0.1:1/v1"
+    assert len(calls) == 1 and calls[0][0].endswith("small.gguf")
+    assert "answering for now" in gguf_runtime.load_state()["note"]
+    assert gguf_runtime.load_state()["model"] == small
+    assert settings.get("gguf_model") == big
+    with pytest.raises(ValueError, match="too large"):
+        gguf_runtime.ensure_running(big)

@@ -1325,7 +1325,13 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
             except ValueError as exc:
                 yield "data: " + json.dumps({"error": str(exc)[:300]}) + "\n\n"
                 return
+            if gguf_runtime.generation_cancelled():
+                yield "data: " + json.dumps({"cancelled": True}) + "\n\n"
+                return
             full = "".join(parts).strip()
+            if not full:
+                yield "data: " + json.dumps({"error": "The offline model returned no reply."}) + "\n\n"
+                return
             elapsed = max(time.monotonic() - started, 0.001)
             tps = round(count / elapsed, 1)
             model = gguf_runtime.active_filename() or "builtin"
@@ -1337,10 +1343,17 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
                                         "provider": "local", "model": model,
                                         "notice": gguf_runtime.load_state().get("note") or ""}) + "\n\n"
             return
-        res = _run_chat(history, prefer=body.prefer, need_vision=False, keys=None if meter else body.keys,
-                        client=body.client, desktop=desktop, meter=meter)
+        try:
+            res = _run_chat(history, prefer=body.prefer, need_vision=False, keys=None if meter else body.keys,
+                            client=body.client, desktop=desktop, meter=meter)
+        except HTTPException as exc:
+            if exc.status_code != 400:
+                raise
+            yield "data: " + json.dumps({"error": str(exc.detail)}) + "\n\n"
+            return
         if isinstance(res, JSONResponse):
-            yield "data: " + json.dumps({"error": "The model did not answer."}) + "\n\n"
+            payload = json.loads(res.body)
+            yield "data: " + json.dumps({"error": payload.get("error") or "The model did not answer."}) + "\n\n"
             return
         convs.add_message(body.conversation_id, "assistant", res["text"],
                           {"provider": res["provider"], "model": res["model"], "tried": res["tried"], "mode": "chat",

@@ -1251,6 +1251,8 @@ function retryFrom(el) {
   ta.value = text; autosize(); send();
 }
 function finishBot(el, text, meta = {}, { error = false } = {}) {
+  const status = $(".st-text", el);
+  if (error && status) status.textContent = "Failed";
   orbSignal({ type: "run-end", el });
   const ans = $(".answer", el);
   ans.innerHTML = "";
@@ -1531,7 +1533,7 @@ async function send() {
     setBusy(true); $(".st-text", el).textContent = "Writing…";
     orbSignal({ type: "run-start", el, label: "Writing…" });
     const ctrl = { cancelled: false, abort: null }; activeCtx = { el, tid: null, steps: [], switched: [], chat: ctrl };
-    const streamLocal = !!(state.settings?.offline || prefer() === "local" || state.settings?.gguf_model);
+    const streamLocal = !!(state.settings?.offline || ["local", "gguf"].includes(prefer()) || state.settings?.gguf_model);
     try {
       if (streamLocal) await streamLocalChat(conv, message, el, ctrl);
       else {
@@ -1584,8 +1586,9 @@ async function streamLocalChat(conv, message, el, ctrl) {
     }
   }
   if (ctrl.cancelled) return;
-  const finalText = meta?.text || text;
-  finishBot(el, finalText, { ...(meta || {}), mode: "chat", tps: meta?.tps });
+  if (!meta || !(meta.text || text).trim()) throw new Error("The model stopped before finishing its reply.");
+  const finalText = meta.text || text;
+  finishBot(el, finalText, { ...meta, mode: "chat", tps: meta.tps });
   if (meta?.notice) toast(meta.notice, "warn", { copy: true });
   if (meta?.actions?.length) renderActions(el, meta.actions);
 }

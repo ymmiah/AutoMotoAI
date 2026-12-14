@@ -1399,13 +1399,30 @@ def ensure_running(model_id: str | None = None) -> str:
     steps = plan_backends(hw)
     first_gpu = next((s for s in steps if s.get("gpu")), None) if steps else None
     preflight = fit_plan(first_gpu or {"backend": "cpu", "gpu": False}, tuned, model, hw, mem)
+    size = model.stat().st_size
+    smaller = []
+    for other in installed_ids():
+        path = _installed_path(other)
+        if other != wanted and path is not None and path.stat().st_size < size:
+            smaller.append((other, path))
+    smaller.sort(key=lambda entry: entry[1].stat().st_size)
+    fit_error = ""
     if not preflight["fits"]:
-        _LOAD.update({"state": "error", "percent": 0, "fit": preflight})
-        raise ValueError(
+        fit_error = (
             f"{_label(str(wanted))} is too large for this computer right now: it needs about {preflight['need_gb']:.1f} GB "
             f"and there are {preflight['ram_free_gb']:.1f} GB of RAM and {preflight['vram_free_gb']:.1f} GB of graphics "
-            "memory free. What to do: close other apps and try again, or choose a smaller model in Settings > Offline AI."
+            "memory free."
         )
+        # An explicit Test must still report the requested model. For ordinary
+        # chat, go straight to a downloaded fallback if it fits the CPU.
+        cpu_fit = {"backend": "cpu", "gpu": False}
+        fallback_tune = safe_spec(tuned)
+        smaller = [(other, path) for other, path in smaller
+                   if fit_plan(cpu_fit, fallback_tune, path, hw, mem)["fits"]]
+        if model_id is not None or not smaller:
+            _LOAD.update({"state": "error", "percent": 0, "fit": preflight})
+            raise ValueError(f"{fit_error} Close other apps and try again, or choose a smaller model in Settings > Offline AI.")
+        steps = [step for step in steps if not step["gpu"]]
     if not steps:
         info = ensure_runtime()
         steps = [{"backend": "cpu", "key": None, "gpu": False, "why": "only build"}]
@@ -1473,12 +1490,13 @@ def ensure_running(model_id: str | None = None) -> str:
         (str(wanted), model, cpu_tuned, "tuned settings"),
         (str(wanted), model, safe_spec(cpu_tuned), "safe settings (CPU only, no flash attention, f16 cache, 4k context)"),
     ]
-    size = model.stat().st_size
-    for other in sorted(installed_ids(), key=lambda m: (_installed_path(m) or model).stat().st_size):
-        path = _installed_path(other)
-        if other == wanted or path is None or path.stat().st_size >= size:
-            continue
-        attempts.append((other, path, safe_spec(cpu_tuned), "a smaller downloaded model"))
+    if fit_error:
+        attempts.clear()
+        failures.append(fit_error)
+    for other, path in smaller:
+        spec = safe_spec(_spec_for(cpu_step, tuned, path, hw, mem))
+        spec["draft_model"] = ""
+        attempts.append((other, path, spec, "a smaller downloaded model"))
     for which, path, spec, attempt in attempts:
         _LOAD.update({"attempt": attempt, "model": which, "percent": 0})
         url, why = _start_once(binary, path, spec, attempt)
