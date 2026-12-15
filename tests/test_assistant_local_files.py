@@ -48,7 +48,9 @@ def call(name, **args):
 def _seed_source():
     source = sandbox.root() / "notes" / "source.txt"
     source.parent.mkdir(parents=True, exist_ok=True)
-    source.write_text(SOURCE_TEXT, encoding="utf-8")
+    # newline="" keeps the exact bytes on Windows too (no CRLF translation),
+    # so the read-back comparison below is identical on every platform.
+    source.write_text(SOURCE_TEXT, encoding="utf-8", newline="")
     return source
 
 
@@ -76,7 +78,10 @@ def test_assistant_reads_local_file_creates_via_approval_and_reopens_it():
     # Stayed on the local model the whole run; no cloud provider was touched.
     assert {entry["provider"] for entry in log} == {"ollama"}
     # The source contents really reached the model as a tool result.
-    tool_texts = [m.get("content") or "" for entry in log for m in entry["messages"]
+    # Normalise CRLF: a Windows checkout/tool result may carry \r\n even
+    # though SOURCE_TEXT is \n-joined; the exact lines must still match.
+    tool_texts = [(m.get("content") or "").replace("\r\n", "\n")
+                  for entry in log for m in entry["messages"]
                   if m.get("role") == "tool"]
     assert any(SOURCE_TEXT.strip() in text for text in tool_texts)
     # Creating the file went through the normal approval flow, exactly once,
