@@ -136,3 +136,48 @@ def test_files_listing_skips_dangling_symlink(client):
     assert r.status_code == 200, r.text
     names = [item["name"] for item in r.json()["items"]]
     assert "real.txt" in names and "dangling.txt" not in names
+
+
+def _stream_hi(client):
+    conv = client.post("/api/conversations", headers=H, json={"mode": "chat"}).json()
+    return client.post("/api/conversations/chat/stream", headers=H,
+                       json={"conversation_id": conv["id"], "message": "Hi", "prefer": "local"})
+
+
+def test_chat_stream_keeps_provider_failure_detail(client, monkeypatch):
+    from mewlith import gguf_runtime
+
+    monkeypatch.setattr(gguf_runtime, "ready", lambda: False)
+
+    def fail(*args, **kwargs):
+        raise router.AllProvidersFailed([{"provider": "local", "model": "sample", "error": "engine stopped during load"}])
+
+    monkeypatch.setattr(server, "ask", fail)
+    reply = _stream_hi(client)
+    assert reply.status_code == 200
+    assert "engine stopped during load" in reply.text
+    assert '"done": true' not in reply.text
+
+
+def test_chat_stream_handles_no_provider(client, monkeypatch):
+    from mewlith import gguf_runtime
+
+    monkeypatch.setattr(gguf_runtime, "ready", lambda: False)
+
+    def fail(*args, **kwargs):
+        raise router.NoProviderError("Choose a downloaded model")
+
+    monkeypatch.setattr(server, "ask", fail)
+    assert "Choose a downloaded model" in _stream_hi(client).text
+
+
+@pytest.mark.parametrize("tokens, expected", [((), "returned no reply"), (("Hello",), '"done": true')])
+def test_chat_stream_requires_nonempty_local_reply(client, monkeypatch, tokens, expected):
+    from mewlith import gguf_runtime
+
+    monkeypatch.setattr(gguf_runtime, "ready", lambda: True)
+    monkeypatch.setattr(gguf_runtime, "iter_chat", lambda *a, **k: iter(tokens))
+    monkeypatch.setattr(gguf_runtime, "generation_cancelled", lambda: False)
+    reply = _stream_hi(client)
+    assert expected in reply.text
+    assert ('"done": true' in reply.text) == bool(tokens)
