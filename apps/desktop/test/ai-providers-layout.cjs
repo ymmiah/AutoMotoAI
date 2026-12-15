@@ -139,8 +139,18 @@ async function checkOfflineSetup() {
     const provider = page.locator('#freeBody [data-free="groq"]');
     const keyUrl = 'https://console.groq.com/keys';
     assert.equal(await provider.getByRole('link', { name: '1. Get a free key' }).getAttribute('href'), keyUrl);
-    await provider.getByRole('button', { name: 'Copy link' }).click();
+    await provider.getByRole('link', { name: '1. Get a free key' }).locator('..').getByRole('button', { name: 'Copy link' }).click();
     ok(await page.evaluate(() => navigator.clipboard.readText()) === keyUrl, 'copies the provider URL, not the key');
+    // Terms and Source are setup links too: each gets the same copy button, so a
+    // link that will not open in the desktop shell can still be pasted into a browser.
+    const terms = provider.getByRole('link', { name: 'Terms' });
+    const termsUrl = await terms.getAttribute('href');
+    ok(/^https:\/\//.test(termsUrl), 'Terms link is an https address');
+    await terms.locator('..').getByRole('button', { name: 'Copy link' }).click();
+    ok(await page.evaluate(() => navigator.clipboard.readText()) === termsUrl, 'copies the Terms URL');
+    const bareExternal = await page.evaluate(() => [...document.querySelectorAll('#freeBody a[href^="http"]')]
+      .filter(a => !a.hasAttribute('data-copy')).map(a => a.textContent.trim()));
+    ok(bareExternal.length === 0, 'every external Free AI link has a copy button: ' + bareExternal.join(', '));
 
     await page.locator('[data-set="offline"]').first().click();
     const browse = page.getByRole('link', { name: 'Browse GGUF models' });

@@ -114,6 +114,11 @@
         "category": "Mewlith"
       },
       {
+        "command": "mewlith.doctor",
+        "title": "Run Offline AI Doctor",
+        "category": "Mewlith"
+      },
+      {
         "command": "mewlith.status",
         "title": "Show connection status",
         "category": "Mewlith"

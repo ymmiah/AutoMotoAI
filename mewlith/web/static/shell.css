@@ -154,7 +154,9 @@ html:is([data-chrome="custom"], [data-chrome="bar"]) :is(.sidebar, .info, .scrim
 .chat { container: chat-layout / inline-size; }
 @container chat-layout (width < 580px) { .workbench-rail { display: none; } }
 .composer .bar .icon-btn { border-radius: 50%; width: 36px; height: 36px; }
-.cmp-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: transparent; color: var(--dim); font-size: 13px; white-space: nowrap; }
+.cmp-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: transparent; color: var(--dim); font-size: 13px; white-space: nowrap; flex: 0 1 auto; min-width: 0; max-width: 100%; }
+.cmp-chip .cmp-label { overflow: hidden; text-overflow: ellipsis; }
+.cmp-chip .svg { flex: none; }
 .cmp-chip:hover, .cmp-chip[aria-expanded="true"] { background: var(--hover); color: var(--text); }
 .cmp-chip .svg { width: 15px; height: 15px; }
 .cmp-chip.auto { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, var(--line2)); }

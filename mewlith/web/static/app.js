@@ -97,6 +97,13 @@ function toast(msg, kind = "", { copy = false } = {}) {
   const dismiss = () => { clearTimeout(timer); t.classList.add("out"); setTimeout(() => t.remove(), 260); };
   const arm = () => { timer = setTimeout(dismiss, kind === "bad" ? 8000 : 3600); };
   x.onclick = dismiss;
+  // Keep the stack above the composer: in a short or zoomed window a full stack
+  // would otherwise cover the microphone and Send buttons. Extra toasts scroll.
+  const composer = $("#composer");
+  if (composer) {
+    const room = composer.getBoundingClientRect().top - host.getBoundingClientRect().top - 8;
+    host.style.maxHeight = Math.max(0, room) + "px";
+  } else host.style.maxHeight = "";
   t.addEventListener("mouseenter", () => clearTimeout(timer));
   t.addEventListener("mouseleave", arm);
   t.addEventListener("focusin", () => clearTimeout(timer));
@@ -2320,7 +2327,7 @@ const PROVIDER_ABOUT = Object.freeze({
   mistral: "Mistral's cloud API. Paid: its free mode includes no API usage. Needs your own key; reads images and can call tools.",
   openai: "OpenAI's cloud API. Paid, used only if you add a key and allow paid providers. Reads images and can call tools.",
   claude: "Anthropic's Claude cloud API. Paid, used only if you add a key and allow paid providers. Reads images and can call tools.",
-  zai: "Z.ai's GLM cloud API. Needs a Z.ai key; which models you can use depends on your plan. Text only; can call tools.",
+  zai: "Z.ai's GLM cloud API. Needs a Z.ai key. Mewlith defaults to the free Flash models (text, tools and a vision Flash); paid GLM models only if you set them yourself.",
   kimi: "Moonshot's Kimi cloud API. Needs a valid key, and usage may be billed. Reads images and can call tools.",
 });
 const provAbout = (id) => PROVIDER_ABOUT[id] ? `<span class="prov-about">${esc(PROVIDER_ABOUT[id])}</span>` : "";
@@ -2342,11 +2349,11 @@ async function drawFree() {
   const rows = F.providers.filter((p) => p.routable).map((p) => `<div class="free-row" data-free="${esc(p.id)}">
     <div class="free-head"><b>${esc(p.name)}</b> <span class="pill ${p.tier === "free" ? "ok" : ""}">${p.tier === "trial" ? "Trial" : "Free tier"}</span> ${warn(p)} ${p.added ? `<span class="pill ok">Key saved</span>` : ""}</div>
     ${freeAbout(p.id)}
-    <p class="set-hint">${lim(p.limits)} ${esc(p.commercial_note || "")} <a href="${esc(p.tos_url)}" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></p>
+    <p class="set-hint">${lim(p.limits)} ${esc(p.commercial_note || "")} ${publicLink(p.tos_url, "Terms")} · ${publicLink(p.source, "Source")}</p>
     ${p.added ? `<p class="free-use">Usage: ${use(p)}</p><div class="free-act"><button class="btn sm" data-free-test>Test</button><button class="btn sm danger" data-free-remove>Remove key</button><span class="free-msg" aria-live="polite"></span></div>`
       : `<div class="free-act">${publicLink(p.signup_url, "1. Get a free key")}<input type="password" class="free-key" autocomplete="off" spellcheck="false" placeholder="2. Paste your key" aria-label="${esc(p.name)} key"><button class="btn sm" data-free-test>3. Test</button><button class="btn sm primary" data-free-add>Save</button><span class="free-msg" aria-live="polite"></span></div>`}
   </div>`).join("");
-  const others = F.providers.filter((p) => !p.routable).map((p) => `<li><b>${esc(p.name)}</b> (${esc(p.tier)}): ${esc(p.wired_note || p.commercial_note || "")} <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("");
+  const others = F.providers.filter((p) => !p.routable).map((p) => `<li><b>${esc(p.name)}</b> (${esc(p.tier)}): ${esc(p.wired_note || p.commercial_note || "")} ${publicLink(p.source, "Source")}</li>`).join("");
   const paid = (F.paid_candidates || []).map((p) => `<label class="chk paid-opt"><input type="checkbox" data-paid="${esc(p.id)}" ${F.paid_allowed.includes(p.id) ? "checked" : ""}><span>${esc(p.label)}</span></label>`).join("");
   const ev = (F.events || []).map((e) => `<li>${esc(new Date(e.at * 1000).toLocaleTimeString())}: ${esc(e.message)}</li>`).join("");
   box.innerHTML = `
@@ -2401,13 +2408,13 @@ async function drawMedia(tabKeys) {
   const D = M.detect || {}, H = M.hints || {};
   const NAMES = { ollama: "Ollama", lmstudio: "LM Studio / llama.cpp", comfyui: "ComfyUI", ffmpeg: "FFmpeg" };
   const chips = Object.keys(NAMES).map((k) => `<span class="pill ${D[k]?.running ? "ok" : ""}">${icon(D[k]?.running ? "check" : "x")} ${NAMES[k]}${D[k]?.running ? (D[k].models ? `: ${D[k].models} models` : ": found") : ": not found"}</span>`).join(" ");
-  const hints = Object.keys(NAMES).filter((k) => !D[k]?.running && H[k]).map((k) => `<details class="media-hint"><summary>Set up ${NAMES[k]}</summary><p>${esc(H[k].what)} <a href="${esc(H[k].get)}" target="_blank" rel="noopener noreferrer">Get it</a></p><pre>${esc(H[k].cmd)}</pre></details>`).join("");
+  const hints = Object.keys(NAMES).filter((k) => !D[k]?.running && H[k]).map((k) => `<details class="media-hint"><summary>Set up ${NAMES[k]}</summary><p>${esc(H[k].what)} ${publicLink(H[k].get, "Get it")}</p><pre>${esc(H[k].cmd)}</pre></details>`).join("");
   const badge = (o) => !o ? "" : `<span class="pill ${o.verdict === "INCLUDE" || o.verdict === "OK" ? "ok" : o.verdict === "EXCLUDE" || o.verdict === "NO-COMMERCIAL" ? "bad" : ""}" title="${esc(o.licence_source || "")}">${esc(o.licence || "No licence needed")}</span>`;
   const detail = (st, id) => {
     const o = (st.options || []).find((x) => x.id === id);
     if (!o) return "";
     const where = o.run === "outside" ? "Made on their site, then imported" : "On this computer";
-    return `${badge(o)} <span class="muted small">${esc(where)} · ${esc(o.key || "No key")}${o.endpoint ? ` · <a href="${esc(o.endpoint)}" target="_blank" rel="noopener noreferrer">site</a>` : ""}${o.note ? ` · ${esc(o.note)}` : ""}</span>`;
+    return `${badge(o)} <span class="muted small">${esc(where)} · ${esc(o.key || "No key")}${o.endpoint ? ` · ${publicLink(o.endpoint, "site") || `<a href="${esc(o.endpoint)}" target="_blank" rel="noopener noreferrer">site</a>`}` : ""}${o.note ? ` · ${esc(o.note)}` : ""}</span>`;
   };
   const planProv = A.tasks?.video_script?.provider || "local";
   const planOpts = (A.providers || []).map((p) => `<option value="${esc(p.id)}" ${p.id === planProv ? "selected" : ""}>${esc(p.label)}${p.ready ? "" : " - not set up"}</option>`).join("");

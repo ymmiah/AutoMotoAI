@@ -36,10 +36,14 @@ async function check() {
     { label: 'zoomed desktop and saved wide dock', w: 1280, zoom: 1.6, preview: 980, workbench: true },
     { label: 'small desktop window', w: 720, zoom: 1.6, preview: 0, workbench: false },
     { label: 'phone-sized viewport in Chat', w: 390, zoom: 1, preview: 0, workbench: false, mode: 'chat' },
+    { label: 'zoom 1.25 and widest dock', w: 1440, zoom: 1.25, preview: 980, workbench: true },
+    { label: 'zoom 1.5 at desktop breakpoint with dock', w: 1101, zoom: 1.5, preview: 680, workbench: false },
+    { label: 'narrow 320 window', w: 320, zoom: 1, preview: 0, workbench: false },
+    { label: 'short zoomed window', w: 1100, h: 480, zoom: 1.6, preview: 0, workbench: false },
   ];
   const failures = [];
   for (const opts of scenarios) {
-    const ctx = await browser.newContext({ viewport: { width: opts.w, height: 920 }, reducedMotion: 'reduce' });
+    const ctx = await browser.newContext({ viewport: { width: opts.w, height: opts.h || 920 }, reducedMotion: 'reduce' });
     try {
       const page = await ctx.newPage();
       const posts = [];
@@ -53,7 +57,11 @@ async function check() {
         localStorage.setItem('mewlith_layout', workbench ? 'workbench' : 'centred');
         window.SpeechRecognition = class {
           start() { if (window.__denyTestMic) throw new Error('Test mic refusal'); this.onstart?.(); }
-          stop() { this.onend?.(); }
+          stop() {
+            if (window.__micStopMode === 'throw') throw new Error('InvalidStateError');
+            if (window.__micStopMode === 'noop') return; // never fires onend
+            this.onend?.();
+          }
         };
       }, opts);
       if (opts.workbench) {
@@ -79,13 +87,25 @@ async function check() {
         const rect = id => document.getElementById(id).getBoundingClientRect();
         const bar = rect('composer'), mic = rect('micBtn'), send = rect('sendBtn');
         const hit = (r, id) => !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#' + id);
+        const kids = [...document.querySelectorAll('#composer .bar > *')]
+          .map(e => ({ id: e.id || e.className, r: e.getBoundingClientRect() }))
+          .filter(k => k.r.width > 0 && k.r.height > 0);
+        const overlaps = [];
+        for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) {
+          const a = kids[i].r, b = kids[j].r;
+          if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) overlaps.push(kids[i].id + '~' + kids[j].id);
+        }
         return { gap: +(send.left - mic.right).toFixed(2), micW: +mic.width.toFixed(2),
           sendW: +send.width.toFixed(2), innerW: +bar.width.toFixed(2),
           inside: mic.left >= bar.left && send.right <= bar.right + 1,
+          // Every visible bar control (attach, approval chip, model, mic, Send) stays
+          // inside the composer card: a squeezed chip must shrink, not spill out.
+          barInside: kids.every(k => k.r.left >= bar.left - 1 && k.r.right <= bar.right + 1),
+          overlaps,
           targets: hit(mic, 'micBtn') && hit(send, 'sendBtn') };
       });
       console.log(opts.label, JSON.stringify(result));
-      if (result.gap < 3 || result.micW < 34 || result.sendW < 34 || !result.inside || !result.targets) {
+      if (result.gap < 3 || result.micW < 34 || result.sendW < 34 || !result.inside || !result.barInside || result.overlaps.length || !result.targets) {
         failures.push(opts.label);
         continue;
       }
@@ -97,10 +117,46 @@ async function check() {
       await page.evaluate(() => { window.__denyTestMic = true; });
       await page.locator('#micBtn').click();
       assert.equal(await page.locator('#micBtn').getAttribute('aria-pressed'), 'false', 'permission failure resets the microphone');
+      await page.evaluate(() => { window.__denyTestMic = false; });
+      for (const stopMode of ['throw', 'noop']) {
+        await page.locator('#micBtn').click();
+        assert.equal(await page.locator('#micBtn').getAttribute('aria-pressed'), 'true', 'dictation restarts before ' + stopMode + ' stop');
+        await page.evaluate(mode => { window.__micStopMode = mode; }, stopMode);
+        await page.locator('#micBtn').click();
+        await page.waitForFunction(() => document.getElementById('micBtn').getAttribute('aria-pressed') === 'false', null, { timeout: 3000 });
+        await page.evaluate(() => { window.__micStopMode = ''; });
+      }
+      if (opts.label === 'short zoomed window') {
+        // A stack of notices must not cover the microphone or Send in a short window.
+        await page.evaluate(() => { window.__denyTestMic = true; });
+        for (let i = 0; i < 3; i++) await page.locator('#micBtn').click();
+        await page.evaluate(() => { window.__denyTestMic = false; });
+        const toastCover = await page.evaluate(() => {
+          const hit = id => { const r = document.getElementById(id).getBoundingClientRect();
+            return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('#' + id); };
+          const mic = document.getElementById('micBtn').getBoundingClientRect();
+          const send = document.getElementById('sendBtn').getBoundingClientRect();
+          const host = document.getElementById('toasts').getBoundingClientRect();
+          const covers = [...document.querySelectorAll('#toasts .toast')].some(t => {
+            const raw = t.getBoundingClientRect();
+            // The stack scrolls inside its host box; only the clipped part is visible.
+            const r = { left: Math.max(raw.left, host.left), right: Math.min(raw.right, host.right),
+              top: Math.max(raw.top, host.top), bottom: Math.min(raw.bottom, host.bottom) };
+            return r.bottom > r.top && [mic, send].some(b => r.left < b.right && b.left < r.right && r.top < b.bottom && b.top < r.bottom);
+          });
+          return { covers, targets: hit('micBtn') && hit('sendBtn'), toasts: document.querySelectorAll('#toasts .toast').length };
+        });
+        assert.equal(toastCover.covers, false, 'toast stack does not cover mic or Send: ' + JSON.stringify(toastCover));
+        assert.equal(toastCover.targets, true, 'mic and Send stay clickable under a toast stack');
+      }
       await page.locator('#composerInput').press('Shift+Enter');
       assert.match(await page.locator('#composerInput').inputValue(), /\n/, 'Shift+Enter still inserts a newline');
       if (process.env.COMPOSER_TEST_SCREENSHOT && opts.label === 'workbench and widest dock') {
         await page.locator('#composer').screenshot({ path: process.env.COMPOSER_TEST_SCREENSHOT });
+      }
+      if (process.env.COMPOSER_TEST_SCREENSHOT_DIR) {
+        const slug = opts.label.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+        await page.screenshot({ path: process.env.COMPOSER_TEST_SCREENSHOT_DIR + '/' + slug + '.png' });
       }
       const [sent] = await Promise.all([
         page.waitForRequest(req => req.method() === 'POST' && new URL(req.url()).pathname === requestPath, { timeout: 6000 }),

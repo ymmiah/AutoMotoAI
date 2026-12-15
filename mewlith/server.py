@@ -1333,14 +1333,21 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
                 yield "data: " + json.dumps({"error": "The offline model returned no reply."}) + "\n\n"
                 return
             elapsed = max(time.monotonic() - started, 0.001)
-            tps = round(count / elapsed, 1)
+            # Split load from reply: a cold model can spend most of the wait
+            # loading, which used to drag the reported tokens/second down and
+            # read as "the model is slow" when it was only starting.
+            load_seconds = float(gguf_runtime.load_state().get("load_seconds") or 0.0)
+            reply_seconds = round(max(elapsed - load_seconds, 0.001), 1)
+            tps = round(count / max(elapsed - load_seconds, 0.001), 1)
             model = gguf_runtime.active_filename() or "builtin"
             convs.add_message(body.conversation_id, "assistant", full,
-                              {"provider": "local", "model": model, "mode": "chat", "tps": tps})
+                              {"provider": "local", "model": model, "mode": "chat", "tps": tps,
+                               "load_seconds": load_seconds, "reply_seconds": reply_seconds})
             if meter:
                 meter.add(elapsed, requests=1, tokens=max(count, 1), kind="chat", detail=f"local/{model}")
             yield "data: " + json.dumps({"done": True, "text": full, "tps": tps,
                                         "provider": "local", "model": model,
+                                        "load_seconds": load_seconds, "reply_seconds": reply_seconds,
                                         "notice": gguf_runtime.load_state().get("note") or ""}) + "\n\n"
             return
         try:

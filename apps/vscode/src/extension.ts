@@ -294,6 +294,20 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
     }
   });
 
+  reg("mewlith.doctor", async () => {
+    try {
+      const d = await getClient().offlineDoctor();
+      const line = d.ok
+        ? `Offline AI Doctor: ready (${d.model || "selected model"}, load ${d.load_seconds ?? "?"}s, reply ${d.reply_seconds ?? "?"}s)`
+        : `Offline AI Doctor: ${d.message || d.code || "not ready"} ${d.next_step || ""}`.trim();
+      output.appendLine(line);
+      if (d.ok) vscode.window.showInformationMessage(line);
+      else vscode.window.showWarningMessage(line);
+    } catch (e) {
+      showError(e);
+    }
+  });
+
   reg("mewlith.status", async () => {
     try {
       const c = getClient();

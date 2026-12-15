@@ -78,6 +78,22 @@ def test_each_adapter_answers_through_its_own_endpoint(pid, fakes, monkeypatch):
         assert call["sdk"] == "ollama" and call["request"]["model"] == model
 
 
+def test_zai_defaults_to_the_free_flash_model_on_the_zai_endpoint(fakes, monkeypatch):
+    for name in ("ZAI_MODEL", "ZAI_STRONG_MODEL", "ZAI_VISION_MODEL", "ZAI_AGENT_MODEL"):
+        monkeypatch.delenv(name, raising=False)
+    spec = prov.REGISTRY["zai"]
+    # glm-4.6 is token-metered on Z.ai's pricing page; the defaults must be the
+    # models listed Free there (checked 2026-12-15), with a copyable key link.
+    assert spec.free_tier is True
+    assert spec.signup_url == "https://z.ai/manage-apikey/apikey-list"
+    text = prov.complete(spec, doctor.PING, spec.model_for(), "test-key", temperature=0, max_tokens=1, timeout=5)
+    assert text == "ok"
+    assert fakes[-1]["base_url"] == "https://api.z.ai/api/paas/v4"
+    assert fakes[-1]["request"]["model"] == "glm-4.7-flash"
+    assert spec.model_for(vision=True) == "glm-4.6v-flash"
+    assert "glm-4.6" not in spec.all_models("agent") + spec.all_models("strong")
+
+
 def test_doctor_only_tests_the_provider_asked_for(monkeypatch):
     seen = []
     monkeypatch.setattr(doctor, "check_provider", lambda spec, key, **kw: seen.append(spec.id) or

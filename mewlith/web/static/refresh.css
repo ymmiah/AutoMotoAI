@@ -245,4 +245,4 @@ kbd { border-radius: 6px; padding: 1px 6px; background: var(--bg2); }
 .upd-state > div { min-width: 0; overflow-wrap: anywhere; }
 
 /* In Chat and Assistant, notices must not sit over the input or its action buttons. */
-body:has(#composer) .toasts { top: calc(var(--chrome-h, 0px) + 64px); bottom: auto; }
+body:has(#composer) .toasts { top: calc(var(--chrome-h, 0px) + 64px); bottom: auto; overflow-y: auto; overscroll-behavior: contain; }

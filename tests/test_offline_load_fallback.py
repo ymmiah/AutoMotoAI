@@ -146,3 +146,47 @@ def test_memory_preflight_tries_smaller_download_and_keeps_selection(monkeypatch
     assert settings.get("gguf_model") == big
     with pytest.raises(ValueError, match="too large"):
         gguf_runtime.ensure_running(big)
+
+
+def test_kimi_vl_sized_model_failing_to_load_reports_error_not_ready(monkeypatch, engine):
+    # Issue 8: a Kimi-VL-sized model that cannot load must end in an honest
+    # error state with a reason code and recovery, never "ready"/done.
+    big = _model("kimi-vl.gguf", 9000)
+    settings.update({"gguf_model": big})
+    monkeypatch.setattr(gguf_runtime, "_start_once",
+                        lambda *a: (None, "it ran out of memory while loading"))
+    with pytest.raises(ValueError) as err:
+        gguf_runtime.ensure_running()
+    text = str(err.value)
+    assert "smaller model" in text and "Offline AI" in text
+    state = gguf_runtime.load_state()
+    assert state["state"] == "error" and state["failure_code"] == "memory"
+    assert settings.get("gguf_model") == big  # the user's choice is not silently changed
+
+
+def test_load_seconds_recorded_and_zero_when_already_warm(monkeypatch, engine):
+    big = _model("warm.gguf", 100)
+    settings.update({"gguf_model": big})
+    monkeypatch.setattr(gguf_runtime, "_start_once",
+                        lambda *a: ("http://127.0.0.1:9/v1", ""))
+    gguf_runtime.ensure_running()
+    assert gguf_runtime.load_state()["load_seconds"] >= 0
+    assert "_started_at" not in gguf_runtime.load_state()
+
+    class _Warm:
+        def poll(self):
+            return None
+
+        def terminate(self):
+            pass
+
+        def wait(self, timeout=None):
+            return 0
+
+    path = gguf_runtime._installed_path(big)
+    monkeypatch.setattr(gguf_runtime, "_PROC", _Warm())
+    monkeypatch.setattr(gguf_runtime, "_PROC_PORT", 9)
+    monkeypatch.setattr(gguf_runtime, "_PROC_MODEL", str(path))
+    gguf_runtime._LOAD["load_seconds"] = 42.0
+    assert gguf_runtime.ensure_running() == "http://127.0.0.1:9/v1"
+    assert gguf_runtime.load_state()["load_seconds"] == 0.0  # warm: no load paid by this reply

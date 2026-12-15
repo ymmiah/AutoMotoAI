@@ -274,6 +274,26 @@ SHORTCUT_FIX = r"""  ; installs before the Start menu folder existed put the sho
   Pop $0
 """.replace("\\\\", "\\")
 
+DOCTOR_SHORTCUT = r"""  ; Mewlith Doctor: bundled under resources\doctor (tauri.conf.json bundle.resources); give it its own
+  ; Start-menu entry next to the app so it can be found without downloading the launcher again.
+  ${If} $AppStartMenuFolder != ""
+    CreateDirectory "$SMPROGRAMS\$AppStartMenuFolder"
+    CreateShortcut "$SMPROGRAMS\$AppStartMenuFolder\Mewlith Doctor.lnk" "$INSTDIR\resources\doctor\Mewlith Doctor.cmd" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+  ${Else}
+    CreateShortcut "$SMPROGRAMS\Mewlith Doctor.lnk" "$INSTDIR\resources\doctor\Mewlith Doctor.cmd" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+  ${EndIf}
+"""
+
+DOCTOR_UNINSTALL = r"""
+!macro NSIS_HOOK_PREUNINSTALL
+  ; remove the Mewlith Doctor Start-menu entry made in NSIS_HOOK_POSTINSTALL
+  ${If} $AppStartMenuFolder != ""
+    Delete "$SMPROGRAMS\$AppStartMenuFolder\Mewlith Doctor.lnk"
+  ${EndIf}
+  Delete "$SMPROGRAMS\Mewlith Doctor.lnk"
+!macroend
+"""
+
 
 # Runs before files are copied. Finds an install of the app from before the rename (DisplayName "AutoMoto AI...")
 # and runs its own uninstaller silently, stops its leftover engine and log-on task, deletes the old engine folder
@@ -402,8 +422,8 @@ VIAddVersionKey "Comments" "{q(brand.TAGLINE)}"
   WriteRegStr SHCTX "${{UNINSTKEY}}" "URLUpdateInfo" "{brand.REPO_URL}/releases"
   WriteRegStr SHCTX "${{UNINSTKEY}}" "Contact" "{q(PUB)}"
   WriteRegStr SHCTX "${{UNINSTKEY}}" "Comments" "{q(brand.TAGLINE)}"
-{SHORTCUT_FIX}!macroend
-{OLD_INSTALL_CLEANUP}"""
+{DOCTOR_SHORTCUT}{SHORTCUT_FIX}!macroend
+{DOCTOR_UNINSTALL}{OLD_INSTALL_CLEANUP}"""
 
 
 # -------------------------------------------------------------------------------------------- MSIX / Store

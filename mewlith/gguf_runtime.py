@@ -11,6 +11,7 @@ download: the Q4 weights are hundreds of gigabytes. Smaller Kimi variants are.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -620,7 +621,7 @@ def runtime_status() -> dict[str, Any]:
             "processor": proc, "backend_choice": back, "backends": BACKENDS,
             "last_good": backend_memory().get("last_good"),
             "supported": supported, "message": message, "port": _PROC_PORT if running else None,
-            "load": dict(_LOAD)}
+            "load": load_state()}
 
 
 def _find_binary(root: Path) -> Path | None:
@@ -699,39 +700,130 @@ def _local_open(target: str | urllib.request.Request, *, timeout: float):
     return opener.open(target, timeout=timeout)
 
 
+_RETRYABLE_HTTP = {429, 500, 502, 503, 504}
+_DOWNLOAD_MAX_WAIT_S = 60.0  # a longer Retry-After is reported, not slept through
+_sleep = time.sleep  # tests replace this
+
+
+class DownloadBusy(ValueError):
+    """The download host asked for a wait longer than Mewlith will sleep through."""
+
+    def __init__(self, code: int, wait_s: float, attempts: int) -> None:
+        self.code, self.wait_s, self.attempts = code, wait_s, attempts
+        minutes = max(1, round(wait_s / 60))
+        super().__init__(
+            f"The download host is busy (HTTP {code}) and asked Mewlith to wait about "
+            f"{minutes} minute{'s' if minutes != 1 else ''} before retrying. Nothing was "
+            "downloaded and no API key is needed. Press Download again after that wait.")
+
+
+def _download_attempts() -> int:
+    try:
+        return max(1, min(6, int(os.environ.get("MEWLITH_DOWNLOAD_ATTEMPTS") or 4)))
+    except ValueError:
+        return 4
+
+
+def _retry_after_s(headers: Any) -> float | None:
+    """Retry-After as seconds (delta-seconds or HTTP-date), or None when absent/unreadable."""
+    raw = None
+    try:
+        raw = headers.get("Retry-After") if headers is not None else None
+    except Exception:  # noqa: BLE001 - a odd header must not break the download
+        raw = None
+    if not raw:
+        return None
+    raw = str(raw).strip()
+    if raw.isdigit():
+        return float(raw)
+    try:
+        from datetime import datetime, timezone
+        from email.utils import parsedate_to_datetime
+
+        when = parsedate_to_datetime(raw)
+        if when is None:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
 def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: bool = False) -> None:
+    """Fetch one pinned file, retrying a busy host (429/5xx) and dropped connections.
+
+    The same path serves model files and the engine bundle, so both get the same
+    bounded retries: at most ``MEWLITH_DOWNLOAD_ATTEMPTS`` tries (default 4),
+    honouring Retry-After up to a minute; a longer requested wait is reported
+    honestly instead of sleeping. Each retry restarts the file (no resume), and
+    the job row says what is happening while it waits.
+    """
     _pinned_https(url)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": "Mewlith"})
-    try:
-        with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310 - HTTPS host checked above
-            total = int(response.headers.get("Content-Length") or 0)
-            done = 0
-            digest = hashlib.sha256()
-            with tmp.open("wb") as handle:
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    handle.write(chunk)
-                    digest.update(chunk)
-                    done += len(chunk)
-                    if job in _JOBS:
-                        _JOBS[job].update(bytes=done, total_bytes=total,
-                                          percent=min(99, int(100 * done / total)) if total else 0)
-        if total and done != total:
-            raise ValueError("The download was incomplete. Check your connection and retry.")
-        if expected and digest.hexdigest() != expected:
-            raise ValueError("The download did not match the pinned checksum, so it was discarded.")
-        if gguf:
-            # Reading the entire multi-GB file here can exhaust memory just before inference.
-            with tmp.open("rb") as handle:
-                if done < 32 or handle.read(4) != _MAGIC:
-                    raise ValueError("The download is not a usable GGUF file. Try the model's source page.")
-        tmp.replace(dest)
-    finally:
-        tmp.unlink(missing_ok=True)
+    attempts = _download_attempts()
+    for attempt in range(1, attempts + 1):
+        request = urllib.request.Request(url, headers={"User-Agent": "Mewlith"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310 - HTTPS host checked above
+                total = int(response.headers.get("Content-Length") or 0)
+                done = 0
+                digest = hashlib.sha256()
+                with tmp.open("wb") as handle:
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        handle.write(chunk)
+                        digest.update(chunk)
+                        done += len(chunk)
+                        if job in _JOBS:
+                            _JOBS[job].update(bytes=done, total_bytes=total, message="",
+                                              percent=min(99, int(100 * done / total)) if total else 0)
+            if total and done != total:
+                raise ConnectionError("The download was incomplete. Check your connection and retry.")
+            if expected and digest.hexdigest() != expected:
+                raise ConnectionError("The download did not match the pinned checksum, so it was discarded.")
+            if gguf:
+                # Reading the entire multi-GB file here can exhaust memory just before inference.
+                with tmp.open("rb") as handle:
+                    if done < 32 or handle.read(4) != _MAGIC:
+                        raise ValueError("The download is not a usable GGUF file. Try the model's source page.")
+            tmp.replace(dest)
+            if job in _JOBS:
+                _JOBS[job].update(message="", attempt=attempt)
+            return
+        except urllib.error.HTTPError as exc:
+            retry_after = _retry_after_s(exc.headers)
+            if exc.code not in _RETRYABLE_HTTP:
+                raise
+            if retry_after is not None and retry_after > _DOWNLOAD_MAX_WAIT_S:
+                raise DownloadBusy(exc.code, retry_after, attempt) from exc
+            if attempt >= attempts:
+                raise
+            wait = retry_after if retry_after is not None else float(2 ** attempt)
+            _download_wait(job, exc.code, wait, attempt, attempts)
+        except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.IncompleteRead) as exc:
+            # A dropped connection / incomplete file / bad checksum may be transient.
+            # (Disk-full and permission errors are plain OSError and are not retried.)
+            if attempt >= attempts:
+                if isinstance(exc, ConnectionError):
+                    raise ValueError(str(exc)) from exc
+                raise
+            _download_wait(job, None, float(2 ** attempt), attempt, attempts)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def _download_wait(job: str, code: int | None, wait: float, attempt: int, attempts: int) -> None:
+    why = f"the download host is busy (HTTP {code})" if code else "the connection dropped"
+    if job in _JOBS:
+        _JOBS[job].update(
+            state="downloading", attempt=attempt + 1, retry_in_s=round(wait, 1),
+            message=(f"Waiting {wait:.0f} seconds because {why}, then retrying "
+                     f"(attempt {attempt + 1} of {attempts}). No API key is needed."))
+    _sleep(wait)
 
 
 def _member_target(dest: Path, name: str) -> Path:
@@ -846,12 +938,16 @@ def ensure_runtime(key: tuple | None = None, *, allow_download: bool = True) -> 
             _safe_extract(archive, target)
             archive.unlink(missing_ok=True)
     except Exception as exc:
+        if isinstance(exc, urllib.error.HTTPError) and exc.code in _RETRYABLE_HTTP:
+            exc = ValueError(
+                f"The engine download host is still busy (HTTP {exc.code}) after automatic retries. "
+                "Wait a minute, then try again. No API key is needed.")
         _JOBS["runtime"] = {"id": "runtime", "state": "error", "percent": 0, "error": str(exc)[:300]}
         if key is None and current.get("cpu_binary") and target != runtime_dir():
             # the GPU build could not be fetched (offline?): keep using the CPU build already here
             return {**current, "binary": current["cpu_binary"], "installed": True, "downloaded": False,
                     "message": f"The GPU engine could not be downloaded ({str(exc)[:120]}). Using the CPU engine."}
-        raise
+        raise exc
     binary = _find_binary(target)
     if binary is None:
         raise ValueError("The engine archive did not contain llama-server.")
@@ -893,7 +989,8 @@ def pull(model_id: str) -> dict[str, Any]:
             _record(model.id, model.filename, label=model.label, family=model.family, source=model.repo)
             _JOBS[model.id] = {"id": model.id, "state": "done", "percent": 100, "error": None}
         except urllib.error.HTTPError as exc:
-            message = ("The model download host is busy (HTTP 429). Wait a minute, then retry. "
+            message = ("The model download host is still busy (HTTP 429) after automatic retries. "
+                       "Wait a minute, then press Download to retry. "
                        "No API key is needed.") if exc.code == 429 else str(exc)[:300]
             _JOBS[model.id] = {"id": model.id, "state": "error", "percent": 0, "error": message}
         except Exception as exc:  # noqa: BLE001 - shown to the user
@@ -1254,7 +1351,7 @@ def _cause_of(why: str) -> str:
 
 
 def load_state() -> dict[str, Any]:
-    return dict(_LOAD)
+    return {k: v for k, v in _LOAD.items() if not k.startswith("_")}
 
 
 def _load_timeout() -> float:
@@ -1455,7 +1552,9 @@ def ensure_running(model_id: str | None = None, *, allow_download: bool = True) 
         raise ValueError("Choose a downloaded model in Settings > Offline AI first.")
     if _PROC is not None and _PROC.poll() is None and _PROC_PORT and _PROC_MODEL:
         if _PROC_MODEL == str(model) or (model_id is None and _LOAD.get("fallback_for") == str(model)):
+            _LOAD["load_seconds"] = 0.0  # already warm: this reply pays no load time
             return f"http://127.0.0.1:{_PROC_PORT}/v1"
+    _LOAD["_started_at"] = time.monotonic()
     stop()
     _LOAD.pop("failure_code", None)
     hw = _hw()
@@ -1611,8 +1710,10 @@ def _started(url: str, wanted: Any, which: str, step: dict[str, Any], label: str
     touch()
     _ensure_watcher()
     _remember_backend(hw, step["backend"], gpu_failed)
+    started_at = _LOAD.pop("_started_at", None)
     _LOAD.update({"state": "ready", "percent": 100, "note": note, "model": which,
-                  "backend": step["backend"], "backend_label": label})
+                  "backend": step["backend"], "backend_label": label,
+                  "load_seconds": round(time.monotonic() - started_at, 1) if started_at else 0.0})
     return url
 
 

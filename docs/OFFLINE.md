@@ -34,13 +34,17 @@ Full **Kimi K2** is about a trillion parameters. Even the Q4 copy is about **624
 split into many files. It is listed so that size is visible, and there is no download button
 for it.
 
-These are the sizes of the Q4 copies in the catalog. A graphics card is not required. The
-built-in engine uses the CPU, so larger models answer more slowly.
+These are the sizes of the copies in the catalog (Q4, except the Qwen3 0.6B Q8). A graphics
+card is not required. The built-in engine uses the CPU, so larger models answer more slowly.
+The full list, with each model's licence and source link, is checked by
+`python scripts/model_matrix.py`; that script also lists every cloud model Mewlith offers
+and which of them have actually been verified with a real reply.
 
 | Model | Disk | Memory | Notes |
 |---|---|---|---|
 | Kimi-VL A3B Thinking | about 10 GB | 16 GB, 24 GB comfortable | Moonshot's smaller open model. Text only in this download. |
 | Kimi K2 thinking distill, 32B | about 20 GB | 32 GB | A community distill, not the original trillion-parameter weights. |
+| Qwen3 0.6B / 4B / 8B | 0.6–5.0 GB | 2–16 GB | Apache-2.0. The 0.6B also speeds up the 4B and 8B when downloaded. |
 | Qwen 2.5 0.5B / 1.5B / 3B / 7B | 0.4–4.7 GB | 2–16 GB | 3B is the everyday laptop pick. 7B is tight on 8 GB. |
 | Llama 3.2 1B / 3B, Llama 3.1 8B | 0.8–4.9 GB | 4–16 GB | Llama community licence. |
 | Mistral 7B Instruct v0.3 | about 4.4 GB | 8 GB, 16 GB comfortable | Apache-2.0. |
