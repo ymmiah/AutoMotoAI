@@ -83,7 +83,7 @@ def test_every_attempt_failing_gives_an_actionable_message(monkeypatch, engine):
         gguf_runtime.ensure_running()
     text = str(err.value)
     assert "Pick a smaller model." not in text
-    assert "safe settings" in text and "Settings > Providers" in text and "llama-server.log" in text
+    assert "safe settings" in text and "Offline AI Doctor" in text and "llama-server.log" in text
 
 
 def test_the_selected_model_is_the_one_started(monkeypatch, engine):

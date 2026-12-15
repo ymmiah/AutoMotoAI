@@ -14,9 +14,13 @@ where Mewlith is installed.
 1. Open **Settings → Offline AI**.
 2. Read the memory and disk line on each model. A row marked **Won't fit** explains why this
    computer cannot run it. Pick a row that fits, or the one marked **Best fit**.
-3. Click **Download**. The first time this also fetches the engine. Leave the app open until
-   the row says the file is ready.
-4. Click **Use**, then **Test**. Test sends one short prompt to the model on this computer.
+3. Click **Download and use**. Stay in **Offline AI** while the file downloads. The first
+   test may also fetch the engine. Mewlith marks the model ready and selects it only after
+   it gets a short local reply. Initial setup needs an internet connection.
+4. If a download fails, **Retry** or open its **Model page**. Use the copy button beside
+   the link if the desktop app cannot open your browser. You can also **Browse GGUF models**
+   and import a compatible file manually. For one you already have, use **Test** to check
+   it before choosing **Use**.
 5. Optional: tick **Offline only**. Cloud models and web search stay off until you turn it off
    or click **Use cloud providers**.
 
@@ -67,3 +71,7 @@ A separate OpenAI-compatible server on this computer still works with `LOCAL_LLM
 | A studio review still mentions Ollama | That older review path uses Ollama when you have not selected a built-in model. Select one under Offline AI and try the chat. |
 
 More: [Start here](START.md) · [Help in the app](GUI-GUIDE.md) · [Store release steps](store/RELEASE_STEPS.md)
+
+### Offline AI Doctor
+
+In **Settings → Offline AI**, choose **Run offline check**. It checks the selected built-in GGUF and asks it for a short local reply. It reports load and reply times separately. A failed check gives a reason code and a next step. Nothing is downloaded unless you choose **Install offline engine** and confirm. The check does not resend a chat message, run an Assistant task, or change your model selection.

@@ -86,7 +86,7 @@ def test_cpu_only_and_too_large():
     (1, "ggml_cuda_init: failed to initialize CUDA: no CUDA-capable device is detected", "driver", "driver"),
     (1, "cudaMalloc failed: out of memory", "memory", "graphics memory"),
     (1, "gguf_init_from_file_impl: failed to read magic", "model", "damaged"),
-    (1, "llama_model_load: error loading model: unknown model architecture: 'foo'", "model", "architecture"),
+    (1, "llama_model_load: error loading model: unknown model architecture: 'foo'", "unsupported_model", "architecture"),
     (0xC000001D, "", "isa", "instructions"),
 ])
 def test_explain_failure(code, log, cause, words):

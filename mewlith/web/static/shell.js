@@ -665,9 +665,24 @@ function dictate(btn) {
     ta.value = (start ? start.replace(/\s*$/, " ") : "") + said;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   };
-  recog.onerror = (e) => { if (e.error !== "aborted") ctx.toast(`Voice typing stopped: ${e.error}`, "warn"); };
-  recog.onend = () => { orbSignal({ type: "listen-end", id: session }); recog = null; btn.classList.remove("listening"); btn.setAttribute("aria-pressed", "false"); ta.focus(); };
-  recog.start();
+  const finish = () => {
+    if (recog !== session) return;
+    orbSignal({ type: "listen-end", id: session });
+    recog = null;
+    btn.classList.remove("listening");
+    btn.setAttribute("aria-pressed", "false");
+    if (ta.isConnected) ta.focus();
+  };
+  session.onerror = (e) => {
+    if (e.error !== "aborted") ctx.toast(`Voice typing stopped: ${e.error}`, "warn");
+    finish();
+  };
+  session.onend = finish;
+  try { session.start(); }
+  catch {
+    finish();
+    ctx.toast("Voice typing could not start. Check microphone permissions and try again.", "warn");
+  }
 }
 
 // ---------------------------------------------------------------- message actions

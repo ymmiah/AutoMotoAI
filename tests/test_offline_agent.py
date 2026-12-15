@@ -99,3 +99,22 @@ def test_cloud_runs_do_not_get_the_local_rules(monkeypatch):
     assert res.text == "hello"
     assert log[0]["provider"] == "nim"
     assert "Local model operating rules" not in log[0]["messages"][0]["content"]
+
+
+def test_bare_offline_greeting_does_not_plan_or_inherit_old_work():
+    log = []
+    agent = Agent(memory=Memory(), skills={}, client="web", transport=scripted(("Hello!", []), log=log))
+    result = agent.run([{"role": "user", "content": "create the quarterly deck"},
+                        {"role": "assistant", "content": "Previous plan"}, {"role": "user", "content": "Hi!"}])
+    assert result.text == "Hello!" and result.stopped == "done"
+    assert [e["type"] for e in result.events] == ["thinking", "final"]
+    assert len(log) == 1 and log[0]["provider"] == "ollama"
+    assert [entry["content"] for entry in log[0]["messages"] if entry["role"] != "system"] == ["Hi!"]
+
+
+def test_bare_offline_greeting_rejects_model_tool_calls():
+    agent = Agent(memory=Memory(), skills={}, client="web",
+                  transport=scripted(("", [call("write_file", path="scratch/unwanted.txt", content="x")])))
+    result = agent.run("hi")
+    assert result.stopped == "error"
+    assert not (sandbox.root() / "scratch" / "unwanted.txt").exists()

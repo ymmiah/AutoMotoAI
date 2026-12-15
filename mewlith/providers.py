@@ -710,22 +710,27 @@ def _timeout(spec: ProviderSpec, timeout: float) -> float:
         return 600.0
 
 
-def _openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout) -> str:
+def _openai_reply(spec: ProviderSpec, key: str, timeout: float, **kwargs: Any):
     from openai import OpenAI
 
-    client = OpenAI(
-        api_key=key,
-        base_url=spec.url(),
-        timeout=_timeout(spec, timeout),
-        max_retries=0,  # failover is the router's job
-        default_headers=spec.extra_headers or None,
-    )
-    resp = client.chat.completions.create(
-        model=model,
-        messages=messages,
-        temperature=temperature,
-        max_tokens=max_tokens,
-    )
+    base_url = spec.url()
+    sdk = {"api_key": key, "base_url": base_url, "timeout": _timeout(spec, timeout),
+           "max_retries": 0, "default_headers": spec.extra_headers or None}
+    if not spec.local:
+        return OpenAI(**sdk).chat.completions.create(**kwargs)
+    if not base_url:
+        # An empty base URL otherwise silently selects the SDK's cloud default.
+        raise ProviderError(spec.id, "No offline engine address is available.")
+    import httpx
+
+    # System proxies must not receive local prompts or interfere with loopback.
+    with httpx.Client(trust_env=False, follow_redirects=False, timeout=_timeout(spec, timeout)) as http:
+        return OpenAI(**sdk, http_client=http).chat.completions.create(**kwargs)
+
+
+def _openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout) -> str:
+    resp = _openai_reply(spec, key, timeout, model=model, messages=messages,
+                         temperature=temperature, max_tokens=max_tokens)
     choice = resp.choices[0] if resp.choices else None
     text = (choice.message.content or "").strip() if choice and choice.message else ""
     if spec.local:
@@ -916,12 +921,8 @@ def complete(spec: ProviderSpec, messages, model: str, key: str, *, temperature:
 # Agent turns (tool calling)
 # ---------------------------------------------------------------------------
 def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout):
-    from openai import OpenAI
-
     from mewlith import toolcalls as tc
 
-    client = OpenAI(api_key=key, base_url=spec.url(), timeout=_timeout(spec, timeout), max_retries=0,
-                    default_headers=spec.extra_headers or None)
     kwargs: dict[str, Any] = {"model": model, "temperature": temperature, "max_tokens": max_tokens}
     if native and tools:
         kwargs["messages"] = tc.render_openai(messages, provider=spec.id)
@@ -929,7 +930,7 @@ def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, tem
         kwargs["tool_choice"] = "auto"
     else:
         kwargs["messages"] = tc.render_text(messages, tools)
-    resp = client.chat.completions.create(**kwargs)
+    resp = _openai_reply(spec, key, timeout, **kwargs)
     choice = resp.choices[0] if resp.choices else None
     if not choice or not choice.message:
         raise ProviderError(spec.id, "empty response")

@@ -19,7 +19,7 @@ const token = randomBytes(32).toString('hex');
 const port = 8885, base = `http://127.0.0.1:${port}`;
 const server = spawn(process.env.PYTHON || 'python', ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], {
   cwd: root,
-  env: { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000' },
+  env: { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_OFFLINE: '0', MEWLITH_RATE_LIMIT: '10000' },
   stdio: ['ignore', 'pipe', 'pipe'],
 });
 let log = '';

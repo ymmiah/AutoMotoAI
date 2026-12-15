@@ -288,6 +288,8 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
 
     if local_llm.offline():  # Offline mode: only AI that runs on this computer
         configured = [p for p in configured if p.local]
+        if any(p.id == "local" for p in configured) and not local_llm.ollama_requested() and prefer != "ollama":
+            configured = [p for p in configured if p.id != "ollama"]
     if need_vision:
         configured = [p for p in configured if p.supports_vision]
     by_priority = sorted(configured, key=lambda p: (_order_index(p.id), p.priority))
@@ -446,11 +448,19 @@ def _offline() -> bool:
 
 
 def status(keys: dict[str, str] | None = None) -> dict[str, Any]:
-    return {
-        "mode": config.ai_provider(),
-        "offline": _offline(),
-        "providers": [p.public(keys) for p in sorted(REGISTRY.values(), key=lambda p: p.priority)],
-    }
+    offline = _offline()
+    providers = [p.public(keys) for p in sorted(REGISTRY.values(), key=lambda p: p.priority)]
+    if offline:
+        # The router can consider Ollama as a fallback in offline mode even on
+        # a fresh install. Don't advertise it as ready if it has no local model.
+        from mewlith import local_llm
+
+        for row in providers:
+            if row["id"] == "ollama" and row["configured"]:
+                ollama = local_llm.ollama_status()
+                row["configured"] = bool(ollama["running"] and any(m.get("name") for m in ollama["models"]))
+                break
+    return {"mode": config.ai_provider(), "offline": offline, "providers": providers}
 
 
 # ---------------------------------------------------------------------------

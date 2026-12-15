@@ -145,7 +145,14 @@ html:is([data-chrome="custom"], [data-chrome="bar"]) :is(.sidebar, .info, .scrim
 .composer, .file-ideas, .footer-note { max-width: calc(var(--chat-w) + 40px); }
 .composer { border-radius: 26px; padding: 4px 8px 8px; background: var(--panel); border: 1px solid var(--line2); box-shadow: 0 4px 24px rgba(0,0,0,.18); }
 .composer textarea { padding: 14px 12px 6px; font-size: 15px; }
-.composer .bar { gap: 4px; position: relative; }
+.composer .bar { flex-wrap: wrap; gap: 6px; position: relative; }
+.composer-actions { display: flex; align-items: center; gap: 6px; max-width: 100%; min-width: 0; margin-inline-start: auto; }
+.composer-actions .cmp-model { min-width: 0; }
+.composer-actions :is(#micBtn, #sendBtn) { flex: 0 0 36px; }
+/* In a narrow centre pane a second right rail would steal the compose column.
+   Use the chat width, not the window width: zoom and the dock change it. */
+.chat { container: chat-layout / inline-size; }
+@container chat-layout (width < 580px) { .workbench-rail { display: none; } }
 .composer .bar .icon-btn { border-radius: 50%; width: 36px; height: 36px; }
 .cmp-chip { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line2); background: transparent; color: var(--dim); font-size: 13px; white-space: nowrap; }
 .cmp-chip:hover, .cmp-chip[aria-expanded="true"] { background: var(--hover); color: var(--text); }
@@ -154,7 +161,8 @@ html:is([data-chrome="custom"], [data-chrome="bar"]) :is(.sidebar, .info, .scrim
 .cmp-model { field-sizing: content; appearance: none; height: 34px; padding: 0 28px 0 12px; border-radius: 999px; border: 0; color: var(--dim); font-size: 13px; max-width: 200px; cursor: pointer; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%238b8b8b' stroke-width='2.5'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center; }
 .cmp-model:hover { background-color: var(--hover); color: var(--text); }
 .cmp-model option { background: var(--panel); color: var(--text); }
-.cmp-dd { bottom: 44px; left: 40px; min-width: 280px; }
+.cmp-dd { bottom: calc(100% + 4px); inset-inline-start: 0; min-width: min(280px, 100%); max-width: 100%; }
+.cmp-dd > button { white-space: normal; }
 .composer .send { border-radius: 50%; width: 36px; height: 36px; background: var(--text); color: var(--bg); }
 .composer .send:disabled { opacity: .3; }
 #micBtn.listening { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
@@ -208,6 +216,11 @@ html:is([data-chrome="custom"], [data-chrome="bar"]) :is(.sidebar, .info, .scrim
 /* ---------------------------------------------------------------- responsive */
 @media (min-width: 1101px) {
   html:is([data-chrome="custom"], [data-chrome="bar"]) .info { top: 0; }
+  .app { --dock-sidebar: var(--side-w); --dock-rail: var(--rail-w); }
+  .app.side-collapsed { --dock-sidebar: 0px; }
+  .app.rail-off { --dock-rail: 0px; }
+  /* Re-clamp saved preview widths after resizing or zooming. Keep both panes usable. */
+  .app > .info { width: min(var(--info-w), max(220px, calc(100% - var(--dock-sidebar) - var(--dock-rail) - 360px))); }
 }
 @media (max-width: 1100px) {
   .info { position: fixed; right: 0; top: 0; bottom: 0; z-index: 40; box-shadow: var(--shadow); width: min(92vw, var(--info-w)); }

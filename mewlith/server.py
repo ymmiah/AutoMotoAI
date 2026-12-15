@@ -310,7 +310,7 @@ app.include_router(director_storyboard.router)  # Director PR 3: storyboard scre
 
 # -- request guard: Host / Origin checks, rate limits, security headers ------------------
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
-EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/v1/chat/completions",
+EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/local/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/v1/chat/completions",
              "/api/visual/studio/preview", "/api/visual/studio/export",
              "/api/visual/studio/repair", "/api/visual/studio/ai-review",
              "/api/visual/studio/animation-preview",
@@ -1522,6 +1522,17 @@ def local_ai_test(request: Request, body: dict[str, Any]) -> dict[str, Any]:
         return local_llm.test_ollama(model)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
+
+
+@app.post("/api/local/doctor")
+def local_ai_doctor(request: Request) -> dict[str, Any]:
+    """Diagnose the selected built-in model without using cloud or downloading anything."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    if any(task.status in {"queued", "running", "waiting_approval"} for task in list(TASKS.tasks.values())):
+        return offline_doctor._failure("busy")
+    return offline_doctor.run()
 
 
 @app.post("/api/local/gguf/pull")

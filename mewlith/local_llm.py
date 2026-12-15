@@ -104,11 +104,17 @@ def ollama_model() -> str:
     return config.env("OLLAMA_MODEL") or _setting("local_model") or "qwen2.5:3b"
 
 
+def ollama_requested() -> bool:
+    """An explicit Ollama choice is distinct from the Offline only switch."""
+    return bool(config.env("OLLAMA_MODEL") or _setting("local_model")
+                or _setting("ollama_url") or
+                (config.env("MEWLITH_OLLAMA") or "").lower() in ("1", "true", "yes", "on"))
+
+
 def enabled(provider_id: str) -> bool:
     """A local provider is used only when the user turned it on (no surprise localhost probing)."""
     if provider_id == "ollama":
-        return bool(config.env("OLLAMA_MODEL") or _setting("local_model") or _setting("ollama_url") or offline()
-                    or (config.env("MEWLITH_OLLAMA") or "").lower() in ("1", "true", "yes", "on"))
+        return ollama_requested() or offline()
     if provider_id == "local":
         if (config.env("LOCAL_LLM_URL") or _setting("local_llm_url") or "").strip():
             return local_server_url() is not None

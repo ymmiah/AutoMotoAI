@@ -103,6 +103,14 @@ def test_local_providers_off_until_turned_on(monkeypatch):
     assert o.url() == "http://127.0.0.1:9/v1" and o.public()["local"] is True
 
 
+@pytest.mark.parametrize("models", [[], [{"name": "qwen2.5:3b"}]])
+def test_offline_status_only_advertises_ollama_when_it_has_a_model(monkeypatch, models):
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
+    monkeypatch.setattr(local_llm, "ollama_status", lambda: {"running": True, "models": models})
+    rows = router.status()["providers"]
+    assert next(row["configured"] for row in rows if row["id"] == "ollama") is bool(models)
+
+
 def test_settings_model_turns_ollama_on():
     settings.update({"local_model": "qwen2.5:3b"})
     assert REGISTRY["ollama"].key() == "local" and REGISTRY["ollama"].model_for() == "qwen2.5:3b"
@@ -201,3 +209,13 @@ def test_api_local_panel_is_local_only():
     assert d["recommend"]["best"] and d["ollama"]["running"] is False and d["offline"] is False
     assert c.post("/api/local/pull", headers=H, json={"model": "bad name!"}).status_code == 400
     assert c.get("/api/local").status_code in (401, 403)
+
+def test_builtin_offline_model_does_not_try_implicit_ollama_first(monkeypatch):
+    from mewlith import gguf_runtime
+
+    monkeypatch.setattr(gguf_runtime, "ready", lambda: True)
+    monkeypatch.setattr(local_llm, "ollama_requested", lambda: False)
+    monkeypatch.setattr(local_llm, "offline", lambda: True)
+    args = {"need_vision": False, "task": "general"}
+    assert [p.id for p in router.plan_order(prefer=None, **args)] == ["local"]
+    assert [p.id for p in router.plan_order(prefer="ollama", **args)][:2] == ["ollama", "local"]

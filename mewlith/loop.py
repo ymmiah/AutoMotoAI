@@ -293,6 +293,43 @@ class Agent:
 
         goal = next((m.get("content") for m in reversed(messages) if m.get("role") == "user"), "")
         goal_text = goal if isinstance(goal, str) else " ".join(p.get("text", "") for p in goal if isinstance(p, dict))
+        # A bare greeting is a text reply, not a new tool task. Do not carry
+        # previous assistant plans or file/tool messages into this one turn.
+        from mewlith import local_llm
+
+        if (self.coding_budget is None and self.client in ("web", "desktop", "mobile")
+                and isinstance(goal, str) and (local_llm.offline() or prefer in {"local", "gguf", "ollama"})
+                and re.fullmatch(r"(?:hi|hello|hey)[!?. ]*", goal.strip(), re.IGNORECASE)):
+            history = [{"role": "user", "content": goal}]
+            if cancel is not None and cancel.is_set():
+                return AgentResult("Cancelled.", 0, stopped="cancelled", history=history)
+            if self.meter is not None and (why := self.meter.check()):
+                emit({"type": "quota", "step": 0, "text": why})
+                return AgentResult(why, 0, stopped="quota", events=events, history=history)
+            emit({"type": "thinking", "step": 1})
+            begun = time.monotonic()
+            try:
+                options = {"transport": self.transport} if self.transport else {}
+                answer = router.ask_turn(
+                    [{"role": "system", "content": "Reply to this greeting naturally in one short sentence."},
+                     *history], [], known=set(), prefer=prefer, keys=keys, ai_task="chat", max_tokens=96, **options,
+                )
+            except (router.NoProviderError, router.AllProvidersFailed) as exc:
+                self._meter(time.monotonic() - begun, history, "", "model", "failed")
+                emit({"type": "error", "step": 1, "error": str(exc)})
+                return AgentResult(f"✗ {exc}", 0, stopped="error", events=events, history=history)
+            self._meter(time.monotonic() - begun, history, answer.text, "model",
+                        f"{answer.provider}/{answer.model}")
+            if cancel is not None and cancel.is_set():
+                return AgentResult("Cancelled.", 0, stopped="cancelled", events=events, history=history)
+            if not answer.text.strip() or answer.tool_calls:
+                reason = "The offline model did not return a text reply to your greeting."
+                emit({"type": "error", "step": 1, "error": reason})
+                return AgentResult(reason, 1, answer.provider, answer.model, stopped="error",
+                                   events=events, history=history)
+            emit({"type": "final", "step": 1, "text": answer.text})
+            return AgentResult(answer.text, 1, answer.provider, answer.model, events=events,
+                               history=history + [{"role": "assistant", "content": answer.text}])
         if self.client not in ("routine", "eval"):
             from mewlith import automemory
 

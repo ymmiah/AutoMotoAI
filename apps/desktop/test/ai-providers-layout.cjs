@@ -31,7 +31,7 @@ const ok = (cond, msg) => { assert.ok(cond, msg); passed++; };
 let browser = null;
 async function run() {
   for (let i = 0; i < 200; i++) { if (await fetch(base + '/api/health').then(r => r.ok).catch(() => false)) break; await delay(100); }
-  browser = await chromium.launch({ args: ['--no-sandbox'] });
+  browser = await chromium.launch({ args: ['--no-sandbox'], executablePath: process.env.CHROMIUM_PATH || undefined });
   for (const theme of ['midnight', 'cloud']) {
     for (const [w, h] of [[1440, 900], [390, 844]]) {
       const tag = `${theme} ${w}x${h}`;
@@ -100,7 +100,64 @@ async function run() {
       await ctx.close();
     }
   }
+  await checkOfflineSetup();
   console.log(`ai-providers-layout: ${passed} checks passed`);
+}
+// The desktop web content is real. Simulate only the multi-GB download and local inference
+// so CI never needs hardware, a provider key, or an external download.
+async function checkOfflineSetup() {
+  const ctx = await browser.newContext({ permissions: ['clipboard-read', 'clipboard-write'] });
+  try {
+    const page = await ctx.newPage();
+    const id = 'qwen2.5-1.5b';
+    const model = { id, label: 'Test text model', family: 'Qwen', repo: 'Qwen/Qwen2.5-1.5B-Instruct-GGUF',
+      can_run: true, can_download: true, downloadable: true, download_gb: 1.1, min_ram_gb: 4, installed: false };
+    let download = null, tested = 0, selected = null, useCalls = 0;
+    await page.route('**/api/local', (r) => r.fulfill({ json: { gguf: {
+      models: [model], best: id, selected, jobs: download ? { [id]: download } : {},
+      runtime: { installed: true }, custom: [],
+    } } }));
+    await page.route('**/api/local/gguf/pull', async (r) => {
+      model.installed = true;
+      download = { state: 'done', percent: 100 };
+      await r.fulfill({ json: download });
+    });
+    await page.route('**/api/local/test', async (r) => {
+      tested++;
+      assert.equal(r.request().postDataJSON().model, id);
+      assert.equal(useCalls, 0, 'never switch before getting a reply');
+      await r.fulfill({ json: tested === 1 ? { ok: false } : { ok: true, seconds: 1.1 } });
+    });
+    await page.route('**/api/local/gguf/use', async (r) => {
+      useCalls++;
+      selected = r.request().postDataJSON().id;
+      await r.fulfill({ json: { id: selected, selected: true } });
+    });
+
+    await page.goto(base + '/?launch=' + token + '#/settings');
+    await page.locator('[data-set="providers"]').first().click();
+    const provider = page.locator('#freeBody [data-free="groq"]');
+    const keyUrl = 'https://console.groq.com/keys';
+    assert.equal(await provider.getByRole('link', { name: '1. Get a free key' }).getAttribute('href'), keyUrl);
+    await provider.getByRole('button', { name: 'Copy link' }).click();
+    ok(await page.evaluate(() => navigator.clipboard.readText()) === keyUrl, 'copies the provider URL, not the key');
+
+    await page.locator('[data-set="offline"]').first().click();
+    const browse = page.getByRole('link', { name: 'Browse GGUF models' });
+    assert.equal(await browse.getAttribute('target'), '_blank');
+    await browse.locator('..').getByRole('button', { name: 'Copy link' }).click();
+    ok(await page.evaluate(() => navigator.clipboard.readText()) === 'https://huggingface.co/models?library=gguf',
+      'copies the model catalogue URL');
+
+    await page.getByRole('button', { name: /Download and use/ }).click();
+    await page.getByText('Model is not ready', { exact: true }).waitFor();
+    ok(tested === 1 && useCalls === 0, 'empty reply does not switch models');
+    await page.locator('.mwp-float').getByRole('button', { name: 'Retry' }).click();
+    await page.getByText('Test text model is ready', { exact: true }).waitFor();
+    ok(tested === 2 && useCalls === 1 && selected === id, 'successful reply selects the tested model');
+  } finally {
+    await ctx.close();
+  }
 }
 // Always stop Chromium and the local server, so a failed check can never leave CI hanging until its timeout.
 let cleaned = false;
