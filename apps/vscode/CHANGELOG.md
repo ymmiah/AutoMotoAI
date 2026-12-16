@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.7.1 (stable, part of Mewlith 5.7.1)
+- Packaged as `mewlith-5.7.1.vsix`. New **Run Offline AI Doctor** command. The `semver` dependency is overridden to 7.8.6, clearing the moderate ReDoS advisory GHSA-rfgr-cjwv-66j6. The engine in this release fixes the desktop composer overlap, offline Chat and Assistant honesty, Doctor packaging in the installers, Z.ai free Flash defaults and download rate-limit retries.
+
 ## 5.7.0 (stable, part of Mewlith 5.7.0)
 - Packaged as `mewlith-5.7.0.vsix`. The extension is built with `@vscode/vsce` 4.1.1 on Node 22, which clears the `css-what` npm audit advisories. The engine in this release adds the free AI router, easier AI provider setup, multi-language voice for Make a video, and file cards in chat.
 

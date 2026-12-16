@@ -2,7 +2,7 @@
   "name": "mewlith",
   "displayName": "Mewlith",
   "description": "AutoMoto, the AI agent by Mewlith — chat with your local agent in VS Code: ask about code, fix errors, explain files and run agent tasks on your project; every risky step asks you first.",
-  "version": "5.7.0",
+  "version": "5.7.1",
   "publisher": "ymmiah",
   "author": {
     "name": "Yasin Mohammed Miah",
@@ -208,7 +208,7 @@
     "test:unit": "npm run compile && mocha out/test/unit/*.test.js",
     "test:integration": "npm run compile && node out/test/integration/run.js",
     "test": "npm run test:unit",
-    "package": "vsce package --no-dependencies -o mewlith-5.7.0.vsix",
+    "package": "vsce package --no-dependencies -o mewlith-5.7.1.vsix",
     "vscode:prepublish": "npm run compile"
   },
   "devDependencies": {

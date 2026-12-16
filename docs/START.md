@@ -3,6 +3,8 @@
 > This guide is for **Mewlith 5.7.0**, the current stable release
 > ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0)).
 > On Windows, the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8).
+> **Mewlith 5.7.1 is in preparation** (composer and offline AI reliability fixes, Doctor in the
+> installers); the download links below stay on 5.7.0 until the 5.7.1 files exist.
 
 Every code box has a **copy button** in its top-right corner. Click it, then paste with **Ctrl+V** (Mac: **⌘+V**).
 
