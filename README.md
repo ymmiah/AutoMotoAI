@@ -33,11 +33,11 @@ on this computer — no extra installs.
 <p>
   <sub>
     <strong>Advanced:</strong>
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-Setup-5.7.0-Windows-x64.exe">direct installer (.exe)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-Setup-5.7.1-Windows-x64.exe">direct installer (.exe)</a>
     ·
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Windows-x64.msi">direct installer (.msi)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Windows-x64.msi">direct installer (.msi)</a>
     — may show a SmartScreen warning until signed.
-    See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0">v5.7.0 release</a>.
+    See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.1">v5.7.1 release</a>.
   </sub>
 </p>
 
@@ -232,19 +232,19 @@ Full-size screenshots of the current build (web UI, dark theme). Click any image
 (Store ID `9N9J7FLSSFG8`). Microsoft signs this copy, so Windows does not show an
 unknown-publisher warning, and the Store updates the app for you.
 
-**Advanced — direct installers** from the [v5.7.0 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0).
+**Advanced — direct installers** from the [v5.7.1 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.1).
 These may show a SmartScreen warning until they are Authenticode-signed. Since 5.6.1 the files are named
 Mewlith-… (older releases used the pre-rename AutoMoto-AI names).
 
 | You have | Get | Notes |
 |---|---|---|
 | **Windows 10/11** | **[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)** | Recommended |
-| **Advanced — exe** | [`Mewlith-Setup-5.7.0-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-Setup-5.7.0-Windows-x64.exe) | Per-user, no admin |
-| **Advanced — msi** | [`Mewlith-5.7.0-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
-| **VS Code** | [`Mewlith-5.7.0-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
-| **Python 3.11+** (any OS) | [`mewlith-5.7.0-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/mewlith-5.7.0-py3-none-any.whl) | Command-line engine and web UI |
-| **Mac** (Apple Silicon / Intel) | [`Mewlith-5.7.0-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-macOS-arm64.dmg) / [`Mewlith-5.7.0-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-macOS-x64.dmg) | Unsigned: right-click → Open the first time. A Mac on 5.6.2 or older must download this once; from 5.7.0 the app updates itself |
-| **Linux** (x64 / Arm64) | [`Mewlith-5.7.0-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-x86_64.AppImage) / [`Mewlith-5.7.0-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-amd64.deb) / [`Mewlith-5.7.0-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-x86_64.rpm); Arm64: [`-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-aarch64.AppImage) / [`-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-arm64.deb) / [`-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.0/Mewlith-5.7.0-Linux-aarch64.rpm) | AppImage: any distro, updates itself. `.deb`: Ubuntu/Debian. `.rpm`: Fedora/openSUSE. [Steps](docs/START.md#c3-linux-desktop-app) |
+| **Advanced — exe** | [`Mewlith-Setup-5.7.1-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-Setup-5.7.1-Windows-x64.exe) | Per-user, no admin |
+| **Advanced — msi** | [`Mewlith-5.7.1-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
+| **VS Code** | [`Mewlith-5.7.1-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
+| **Python 3.11+** (any OS) | [`mewlith-5.7.1-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/mewlith-5.7.1-py3-none-any.whl) | Command-line engine and web UI |
+| **Mac** (Apple Silicon / Intel) | [`Mewlith-5.7.1-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-macOS-arm64.dmg) / [`Mewlith-5.7.1-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-macOS-x64.dmg) | Unsigned: right-click → Open the first time. A Mac on 5.6.2 or older must download this once; from 5.7.0 the app updates itself |
+| **Linux** (x64 / Arm64) | [`Mewlith-5.7.1-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-x86_64.AppImage) / [`Mewlith-5.7.1-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-amd64.deb) / [`Mewlith-5.7.1-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-x86_64.rpm); Arm64: [`-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-aarch64.AppImage) / [`-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-arm64.deb) / [`-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-aarch64.rpm) | AppImage: any distro, updates itself. `.deb`: Ubuntu/Debian. `.rpm`: Fedora/openSUSE. [Steps](docs/START.md#c3-linux-desktop-app) |
 | **Phone or tablet** | [Start here: pick your device](docs/START.md) | Android and iOS apps: **under development**. Phones sign in from the browser for now |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:
@@ -276,7 +276,7 @@ cd AutoMotoAI
 ```
 
 Then add a provider key to `~/.mewlith/.env` and run `mewlith serve`.
-Pin a release with `-Version 5.7.0` / `--version 5.7.0`.
+Pin a release with `-Version 5.7.1` / `--version 5.7.1`.
 Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md).
 
 </details>
@@ -357,8 +357,8 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 
 | Platform | Status |
 |---|---|
-| **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.7.0** (`.exe` / `.msi`). |
-| **VS Code** | Extension on the [v5.7.0 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.0). |
+| **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.7.1** (`.exe` / `.msi`). |
+| **VS Code** | Extension on the [v5.7.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.1). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
 | **Android / iOS** | **Under development.** The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
 | **macOS** (Apple Silicon and Intel) | Unsigned `.dmg` installers are built in CI and attached to each GitHub release from 5.7.0. First launch: right-click → Open (no Apple signing). The app updates itself from a signed update in the release (Tauri updater signature; no Apple notarisation). See [Start here](docs/START.md#c1-mac-desktop-app-unsigned). |

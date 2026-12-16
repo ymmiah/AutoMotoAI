@@ -2,7 +2,7 @@
 
 Inventory made 2026-12-15 for PR #204 (issue: "Mewlith Doctor and other features
 seem missing from installed app"). It compares what is advertised
-(`README.md`, `docs/START.md`, `CHANGELOG.md` 5.7.0,
+(`README.md`, `docs/START.md`, `CHANGELOG.md` 5.7.1,
 `packaging/msstore/listing.md`) with what each package's build configuration
 actually puts on the computer. It is a **packaging** inventory: "present"
 means the files/entry points are in the package configuration, not that the
@@ -17,10 +17,12 @@ checked is marked unverified, plainly.
   installed result on that platform for this build.
 - **—** — not applicable to that package.
 
-**Important:** the Doctor bundling below is new in PR #204. The published
-5.7.0 Windows installers, Store package, Linux and macOS packages do **not**
-contain Mewlith Doctor at all; until now it was only downloadable separately
-(`docs/DOCTOR.md`). Also, the desktop CI workflow overrides
+**Important:** the Doctor bundling below is new in PR #204 and ships in the
+published 5.7.1 Windows installers (`.exe` and `.msi`, with a Start-menu
+shortcut), Linux and macOS packages and VS Code extension. The published
+5.7.0 packages and the Store package (which follows the GitHub release and
+may lag) do **not** contain Mewlith Doctor; before 5.7.1 it was only
+downloadable separately (`docs/DOCTOR.md`). Also, the desktop CI workflow overrides
 `bundle.resources` when it builds each platform (`.github/workflows/desktop.yml`),
 so the workflow must list the Doctor files too, or a build that replaces
 (rather than merges) the resource map would silently drop them again. That
@@ -90,7 +92,7 @@ Notes on specific rows:
 
 | Claim | Evidence in this repo |
 |---|---|
-| Advertised features | `README.md` (Key features, Director, Health check, Install table), `docs/START.md` (What's new in 5.7.0), `CHANGELOG.md` 5.7.0, `packaging/msstore/listing.md` |
+| Advertised features | `README.md` (Key features, Director, Health check, Install table), `docs/START.md` (What's new in 5.7.1), `CHANGELOG.md` 5.7.1, `packaging/msstore/listing.md` |
 | Desktop shell + bundled resources | `apps/desktop/src-tauri/tauri.conf.json` (`bundle.resources`, `bundle.windows.nsis.startMenuFolder`, `bundle.windows.wix.template`, `bundle.linux`, `bundle.macOS`) |
 | CI adds engine wheel / swaps install script per platform | `.github/workflows/desktop.yml` (`engine-bundle.json` resource overrides for Windows, macOS, Linux) |
 | Doctor files bundled, siblings kept together | `tauri.conf.json` resources map `scripts/doctor/*` → `resources/doctor/*`; launchers expect `mewlith_doctor.py` / `mewlith-doctor.sh` / `mewlith-doctor.ps1` beside them (`scripts/doctor/Mewlith Doctor.cmd`, `.sh`, `.command`) |

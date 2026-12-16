@@ -4,7 +4,7 @@ Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO
 
 ## 5.7.1 — composer and offline AI reliability fixes
 
-Patch release after 5.7.0. Covers pull requests #203 and #204. Not yet released: the Microsoft Store package and website follow the tag, and the install scripts keep installing 5.7.0 until the 5.7.1 wheel hash is pinned from the real release assets.
+Patch release after 5.7.0, published 16 December 2026. Covers pull requests #203 and #204. The install scripts now install 5.7.1 by default, pinned to the wheel hash from the v5.7.1 `SHA256SUMS.txt`; the Microsoft Store package and website follow the GitHub release and may lag briefly.
 
 - **Fixed: microphone and Send buttons no longer overlap.** The composer keeps its controls separate and clickable with a wide docked preview, the Workbench open, zoom up to 1.6 and narrow or phone widths (10 layout scenarios tested in Chromium). A microphone that fails to start, stops with an error or is denied now resets the button instead of leaving it stuck, and the approval chip and message toasts no longer cover the composer in short zoomed windows.
 - **Offline Chat and Assistant no longer fake success.** A model that fails to load now reports the error with a reason code and next step: no stale plan, no "Done", and no referral to get a cloud key when you asked for local AI. A failed download or test never changes the selected model, and download progress stops at 99% until the file is checked. A plain greeting is answered directly, without Assistant planning or old task context; "hi, create a file…" still plans.
