@@ -33,7 +33,7 @@ const MAX_IMAGES = 4;
 
 const state = {
   convs: [], cur: null, mode: localStorage.getItem("mewlith_mode") || "agent",
-  providers: [], desktop: false, settings: null, attachments: [], files: [], running: new Map(),
+  providers: [], desktop: false, offline: false, settings: null, attachments: [], files: [], running: new Map(),
   route: "", pageTimer: null, busy: false, me: null, quota: null, drafts: new Map(),
 };
 
@@ -97,6 +97,13 @@ function toast(msg, kind = "", { copy = false } = {}) {
   const dismiss = () => { clearTimeout(timer); t.classList.add("out"); setTimeout(() => t.remove(), 260); };
   const arm = () => { timer = setTimeout(dismiss, kind === "bad" ? 8000 : 3600); };
   x.onclick = dismiss;
+  // Keep the stack above the composer: in a short or zoomed window a full stack
+  // would otherwise cover the microphone and Send buttons. Extra toasts scroll.
+  const composer = $("#composer");
+  if (composer) {
+    const room = composer.getBoundingClientRect().top - host.getBoundingClientRect().top - 8;
+    host.style.maxHeight = Math.max(0, room) + "px";
+  } else host.style.maxHeight = "";
   t.addEventListener("mouseenter", () => clearTimeout(timer));
   t.addEventListener("mouseleave", arm);
   t.addEventListener("focusin", () => clearTimeout(timer));
@@ -188,6 +195,15 @@ async function copyText(text, btn) {
   else { flashCopied(null, ok); toast(ok ? "Copied" : "Couldn't copy. Select the text and press Ctrl+C.", ok ? undefined : "warn"); }
   return ok;
 }
+// These controls copy public destination URLs, never the key entered next to them.
+function publicLink(value, label) {
+  try {
+    const u = new URL(value);
+    if (u.protocol !== "https:" || u.username || u.password) return "";
+    const href = esc(u.href);
+    return `<span class="public-link"><a href="${href}" target="_blank" rel="noopener noreferrer" data-copy="${href}" data-copy-label="link">${esc(label)}</a></span>`;
+  } catch { return ""; }
+}
 installCopyButtons(document.body);
 
 // ---------------------------------------------------------------- theme
@@ -272,7 +288,7 @@ function maybeStartIntro() {
   introModule().then((m) => m.maybePlayIntro({ ...introCtx(), onReady: uncover })).catch(uncover);
 }
 // Engine and model downloads use the same branded card as the desktop update window (mw-progress.js).
-let progressCard = null, progressTimer = 0;
+let progressCard = null, progressTimer = 0, offlineSetupBusy = false;
 function engineProgress(p, closeAfterMs = 0) {
   if (!window.MewlithProgress) return;
   clearTimeout(progressTimer);
@@ -344,7 +360,7 @@ matchMedia("(max-width: 1100px)").addEventListener("change", syncWorkbenchRail);
 // ---------------------------------------------------------------- providers
 async function refreshStatus() {
   const [st, full] = await Promise.all([api("/api/status", { keys: keys() }), api("/api/status")]);
-  state.providers = st.providers; state.desktop = full.desktop;
+  state.providers = st.providers; state.offline = !!st.offline; state.desktop = full.desktop;
   const pick = $("#providerPick");
   const saved = localStorage.getItem("mewlith_prefer") || "auto";
   pick.innerHTML = `<option value="auto">Auto · best available</option>` + st.providers.map((p) =>
@@ -880,11 +896,12 @@ function renderChat(conv) {
           <button type="button" class="cmp-chip" id="approvalChip" aria-haspopup="menu" aria-expanded="false" title="How the assistant works and when it asks you">${icon("shield")}<span class="cmp-label">Assistant</span>${icon("chev_down")}</button>
           <div class="am-dd cmp-dd" role="menu" id="approvalMenu" aria-label="Mode and approvals" hidden></div>
           <span class="hint">Enter to send · Shift+Enter new line · ${isMac ? "⌘" : "Ctrl"}+K commands</span>
-          <span class="spacer"></span>
-          <label class="sr" for="modelPick">Model</label>
-          <select class="cmp-model" id="modelPick" title="Which AI answers first"></select>
-          <button type="button" class="icon-btn" id="micBtn" aria-label="Dictate" title="Voice typing" aria-pressed="false">${icon("mic")}</button>
-          <button class="send" id="sendBtn" aria-label="Send message" title="Send (Enter)">${icon("send")}</button>
+          <div class="composer-actions">
+            <label class="sr" for="modelPick">Model</label>
+            <select class="cmp-model" id="modelPick" title="Which AI answers first"></select>
+            <button type="button" class="icon-btn" id="micBtn" aria-label="Dictate" title="Voice typing" aria-pressed="false">${icon("mic")}</button>
+            <button type="submit" class="send" id="sendBtn" aria-label="Send message" title="Send (Enter)">${icon("send")}</button>
+          </div>
         </div>
       </form>
       <div class="footer-note"><a href="#/files">Browse files</a> · <a href="#/memory">Saved memory</a> · ${BRAND_SHORT} can make mistakes. Risky actions always ask you first.</div>
@@ -1257,7 +1274,18 @@ function finishBot(el, text, meta = {}, { error = false } = {}) {
   const ans = $(".answer", el);
   ans.innerHTML = "";
   ans.appendChild(renderMarkdown(text || "(no answer)"));
-  if (error) el.classList.add("error");
+  if (error) {
+    el.classList.add("error");
+    $(".plan-note", el)?.remove();
+    if (!HOSTED && (state.offline || ["local", "gguf"].includes(prefer()))) {
+      const doctor = document.createElement("button");
+      doctor.type = "button";
+      doctor.className = "btn sm";
+      doctor.textContent = "Open Offline AI Doctor";
+      doctor.onclick = openOfflineSettings;
+      ans.appendChild(doctor);
+    }
+  }
   const worked = meta.worked !== undefined ? meta.worked : (Date.now() - Number(el.dataset.started || Date.now())) / 1000;
   $(".msg-worked", el)?.remove();
   if (meta.mode === "agent" && worked >= 1 && !error) {
@@ -1472,11 +1500,19 @@ function askVisualOutput() {
     );
   });
 }
+function openOfflineSettings() {
+  try { sessionStorage.setItem("mewlith_settings_panel", "offline"); } catch { /* use default tab */ }
+  location.hash = "#/settings";
+}
 async function send() {
   const ta = $("#composerInput");
   let text = ta.value.trim();
   const draftText = text;
   if (!text && !state.attachments.length && !state.files.length) return;
+  if (!HOSTED && state.offline && !state.providers.some((p) => p.local && p.configured)) {
+    toast("No offline model is ready. Download and test a model in Offline AI. No API key is needed.", "warn");
+    openOfflineSettings(); return;
+  }
   if (!state.providers.some((p) => p.configured) && !Object.keys(keys()).length) {
     if (HOSTED) { toast("This server has no AI provider configured yet - tell the admin.", "bad"); return; }
     toast("No AI provider is configured. Add a key in Settings.", "bad");
@@ -2200,7 +2236,7 @@ async function drawModels(tabKeys) {
     </div>
     <div class="row"><button type="button" class="btn sm" id="custSave">${icon("check")} Save endpoint</button><button type="button" class="btn sm ghost" id="custClear">Remove</button><button type="button" class="btn sm ghost" data-check="custom">Test</button></div>
     <h4>Free cloud AI</h4>
-    <ul class="ai-free">${free.map((p) => `<li><b>${esc(p.label)}</b> ${p.ready ? `<span class="pill ok">ready</span>` : p.signup_url ? `<a href="${esc(p.signup_url)}" target="_blank" rel="noopener noreferrer">Get a free key</a>` : ""}<span class="set-hint">${esc(p.notes || "")}</span></li>`).join("")}</ul>`;
+    <ul class="ai-free">${free.map((p) => `<li><b>${esc(p.label)}</b> ${p.ready ? `<span class="pill ok">ready</span>` : publicLink(p.signup_url, "Get a free key")}<span class="set-hint">${esc(p.notes || "")}</span></li>`).join("")}</ul>`;
   hydrateIcons(box);
   const fillList = (row, models) => { row.querySelector("datalist").innerHTML = models.map((m) => `<option value="${esc(m)}">`).join(""); };
   $$(".ai-job", box).forEach((row) => {
@@ -2291,7 +2327,7 @@ const PROVIDER_ABOUT = Object.freeze({
   mistral: "Mistral's cloud API. Paid: its free mode includes no API usage. Needs your own key; reads images and can call tools.",
   openai: "OpenAI's cloud API. Paid, used only if you add a key and allow paid providers. Reads images and can call tools.",
   claude: "Anthropic's Claude cloud API. Paid, used only if you add a key and allow paid providers. Reads images and can call tools.",
-  zai: "Z.ai's GLM cloud API. Needs a Z.ai key; which models you can use depends on your plan. Text only; can call tools.",
+  zai: "Z.ai's GLM cloud API. Needs a Z.ai key. Mewlith defaults to the free Flash models (text, tools and a vision Flash); paid GLM models only if you set them yourself.",
   kimi: "Moonshot's Kimi cloud API. Needs a valid key, and usage may be billed. Reads images and can call tools.",
 });
 const provAbout = (id) => PROVIDER_ABOUT[id] ? `<span class="prov-about">${esc(PROVIDER_ABOUT[id])}</span>` : "";
@@ -2313,11 +2349,11 @@ async function drawFree() {
   const rows = F.providers.filter((p) => p.routable).map((p) => `<div class="free-row" data-free="${esc(p.id)}">
     <div class="free-head"><b>${esc(p.name)}</b> <span class="pill ${p.tier === "free" ? "ok" : ""}">${p.tier === "trial" ? "Trial" : "Free tier"}</span> ${warn(p)} ${p.added ? `<span class="pill ok">Key saved</span>` : ""}</div>
     ${freeAbout(p.id)}
-    <p class="set-hint">${lim(p.limits)} ${esc(p.commercial_note || "")} <a href="${esc(p.tos_url)}" target="_blank" rel="noopener noreferrer">Terms</a> · <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></p>
+    <p class="set-hint">${lim(p.limits)} ${esc(p.commercial_note || "")} ${publicLink(p.tos_url, "Terms")} · ${publicLink(p.source, "Source")}</p>
     ${p.added ? `<p class="free-use">Usage: ${use(p)}</p><div class="free-act"><button class="btn sm" data-free-test>Test</button><button class="btn sm danger" data-free-remove>Remove key</button><span class="free-msg" aria-live="polite"></span></div>`
-      : `<div class="free-act"><a class="btn sm" href="${esc(p.signup_url)}" target="_blank" rel="noopener noreferrer">1. Get a free key</a><input type="password" class="free-key" autocomplete="off" spellcheck="false" placeholder="2. Paste your key" aria-label="${esc(p.name)} key"><button class="btn sm" data-free-test>3. Test</button><button class="btn sm primary" data-free-add>Save</button><span class="free-msg" aria-live="polite"></span></div>`}
+      : `<div class="free-act">${publicLink(p.signup_url, "1. Get a free key")}<input type="password" class="free-key" autocomplete="off" spellcheck="false" placeholder="2. Paste your key" aria-label="${esc(p.name)} key"><button class="btn sm" data-free-test>3. Test</button><button class="btn sm primary" data-free-add>Save</button><span class="free-msg" aria-live="polite"></span></div>`}
   </div>`).join("");
-  const others = F.providers.filter((p) => !p.routable).map((p) => `<li><b>${esc(p.name)}</b> (${esc(p.tier)}): ${esc(p.wired_note || p.commercial_note || "")} <a href="${esc(p.source)}" target="_blank" rel="noopener noreferrer">Source</a></li>`).join("");
+  const others = F.providers.filter((p) => !p.routable).map((p) => `<li><b>${esc(p.name)}</b> (${esc(p.tier)}): ${esc(p.wired_note || p.commercial_note || "")} ${publicLink(p.source, "Source")}</li>`).join("");
   const paid = (F.paid_candidates || []).map((p) => `<label class="chk paid-opt"><input type="checkbox" data-paid="${esc(p.id)}" ${F.paid_allowed.includes(p.id) ? "checked" : ""}><span>${esc(p.label)}</span></label>`).join("");
   const ev = (F.events || []).map((e) => `<li>${esc(new Date(e.at * 1000).toLocaleTimeString())}: ${esc(e.message)}</li>`).join("");
   box.innerHTML = `
@@ -2372,13 +2408,13 @@ async function drawMedia(tabKeys) {
   const D = M.detect || {}, H = M.hints || {};
   const NAMES = { ollama: "Ollama", lmstudio: "LM Studio / llama.cpp", comfyui: "ComfyUI", ffmpeg: "FFmpeg" };
   const chips = Object.keys(NAMES).map((k) => `<span class="pill ${D[k]?.running ? "ok" : ""}">${icon(D[k]?.running ? "check" : "x")} ${NAMES[k]}${D[k]?.running ? (D[k].models ? `: ${D[k].models} models` : ": found") : ": not found"}</span>`).join(" ");
-  const hints = Object.keys(NAMES).filter((k) => !D[k]?.running && H[k]).map((k) => `<details class="media-hint"><summary>Set up ${NAMES[k]}</summary><p>${esc(H[k].what)} <a href="${esc(H[k].get)}" target="_blank" rel="noopener noreferrer">Get it</a></p><pre>${esc(H[k].cmd)}</pre></details>`).join("");
+  const hints = Object.keys(NAMES).filter((k) => !D[k]?.running && H[k]).map((k) => `<details class="media-hint"><summary>Set up ${NAMES[k]}</summary><p>${esc(H[k].what)} ${publicLink(H[k].get, "Get it")}</p><pre>${esc(H[k].cmd)}</pre></details>`).join("");
   const badge = (o) => !o ? "" : `<span class="pill ${o.verdict === "INCLUDE" || o.verdict === "OK" ? "ok" : o.verdict === "EXCLUDE" || o.verdict === "NO-COMMERCIAL" ? "bad" : ""}" title="${esc(o.licence_source || "")}">${esc(o.licence || "No licence needed")}</span>`;
   const detail = (st, id) => {
     const o = (st.options || []).find((x) => x.id === id);
     if (!o) return "";
     const where = o.run === "outside" ? "Made on their site, then imported" : "On this computer";
-    return `${badge(o)} <span class="muted small">${esc(where)} · ${esc(o.key || "No key")}${o.endpoint ? ` · <a href="${esc(o.endpoint)}" target="_blank" rel="noopener noreferrer">site</a>` : ""}${o.note ? ` · ${esc(o.note)}` : ""}</span>`;
+    return `${badge(o)} <span class="muted small">${esc(where)} · ${esc(o.key || "No key")}${o.endpoint ? ` · ${publicLink(o.endpoint, "site") || `<a href="${esc(o.endpoint)}" target="_blank" rel="noopener noreferrer">site</a>`}` : ""}${o.note ? ` · ${esc(o.note)}` : ""}</span>`;
   };
   const planProv = A.tasks?.video_script?.provider || "local";
   const planOpts = (A.providers || []).map((p) => `<option value="${esc(p.id)}" ${p.id === planProv ? "selected" : ""}>${esc(p.label)}${p.ready ? "" : " - not set up"}</option>`).join("");
@@ -2530,6 +2566,7 @@ PAGES.settings = async () => {
           <p class="set-lead">Auto tries this list from the top and moves on when a provider errors.${HOSTED ? "" : ` To pick the AI for each job, open <a href="#" data-goto-set="models">AI models</a>.`}</p>
           ${HOSTED ? "" : `<div class="set-block free-group" id="freeGroup"><h4>${icon("star")} Free AI (Mewlith router)</h4>
             <p class="set-hint">Your main cloud option: add your own free keys and Mewlith moves between them when one runs out.</p>
+            <p class="set-hint">If a website doesn’t open, use the copy icon next to its link and paste the address into your browser.</p>
             <div id="freeBody" class="skel-block" aria-busy="true" aria-live="polite"><div class="skel"></div><div class="skel short"></div></div></div>`}
           ${HOSTED ? "" : `<div class="set-block media-group" id="mediaGroup"><h4>${icon("play")} Video & media</h4>
             <p class="set-hint">Everything Make a video uses, stage by stage: provider, model, where it runs, the key it needs, its licence and a Test button. Each video can override these in Make a video.</p>
@@ -2547,7 +2584,7 @@ PAGES.settings = async () => {
           <div class="set-block">
             <h4 data-help="provider-keys" title="Used until you close this window. Not written to disk.">Keys for this tab</h4>
             <p class="set-lead">Kept in this tab only, sent with each request, and wiped when the tab closes. A key in <code>.env</code> works without this.</p>
-            <form id="keyForm">${st.providers.filter((p) => !p.local).map((p) => `<label class="field key-field"><span class="key-label">${esc(p.label)} ${recPill(p)} ${p.free_tier ? '<span class="pill">Free tier</span>' : '<span class="pill">Paid</span>'} ${p.configured ? statusPill("on") : ""}</span>${provAbout(p.id)}<input class="input" type="password" name="${p.id}" autocomplete="off" placeholder="${p.configured ? "configured (leave blank)" : "paste key"}" value="${esc(k[p.id] || "")}"></label>`).join("")}
+            <form id="keyForm">${st.providers.filter((p) => !p.local).map((p) => `<label class="field key-field"><span class="key-label">${esc(p.label)} ${recPill(p)} ${p.free_tier ? '<span class="pill">Free tier</span>' : '<span class="pill">Paid</span>'} ${p.configured ? statusPill("on") : ""}</span>${provAbout(p.id)}<input class="input" type="password" name="${p.id}" autocomplete="off" placeholder="${p.configured ? "configured (leave blank)" : "paste key"}" value="${esc(k[p.id] || "")}"></label>${publicLink(p.signup_url, "Get " + p.label + " API key")}`).join("")}
             <div class="row"><button class="btn primary" type="submit">Use keys for this tab</button><button type="button" class="btn danger" id="forgetKeys">Forget keys</button></div></form>
           </div>
           ${HOSTED ? "" : `<div class="set-block" data-help="test-keys" title="One tiny request per model, so you can see which ones answer."><h4>Test keys</h4><p class="set-lead">One tiny request to every model ${BRAND_SHORT} may use. Models the key cannot see are skipped for an hour.</p>
@@ -2803,6 +2840,9 @@ PAGES.settings = async () => {
   const g = d.gguf || { models: [], custom: [], runtime: {}, jobs: {}, why: "" };
   const runtime = g.runtime || {};
   const jobs = g.jobs || {};
+  const modelSource = (m) => /^[\w.-]+\/[\w.-]+$/.test(m.repo || "") ? publicLink("https://huggingface.co/" + m.repo, "Model page") : "";
+  const downloadLine = (job) => job.total_bytes ? `${job.percent || 0}% · ${(job.bytes / 1048576 || 0).toFixed(1)} of ${(job.total_bytes / 1048576).toFixed(1)} MB`
+    : job.bytes ? `${(job.bytes / 1048576).toFixed(1)} MB received` : "Connecting to the download server…";
   const where = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(location.hostname) ? "this computer" : "this server";
   const forHost = (t) => String(t || "").replace(/\bThis computer\b/g, where === "this server" ? "This server" : "This computer").replace(/\bthis computer\b/g, where).replace(/\bthis PC\b/g, where === "this server" ? "this server" : "this PC");
   const stateName = runtime.running ? "running" : runtime.installed ? "installed" : "missing";
@@ -2827,22 +2867,22 @@ PAGES.settings = async () => {
       action = `${active ? "" : `<button type="button" class="btn sm" data-gguf-use="${esc(m.id)}" ${!m.can_run ? "disabled" : ""}>Use</button>`}
         <button type="button" class="btn sm" data-gguf-test="${esc(m.id)}" ${m.can_run ? "" : "disabled"}>Test</button>
         <button type="button" class="btn sm" data-gguf-del="${esc(m.id)}">Delete</button>`;
-    } else if (pulling) action = `<span class="muted" aria-live="polite">Downloading ${job.percent || 0}%</span>`;
-    else action = `<button type="button" class="btn sm" data-gguf-pull="${esc(m.id)}" ${m.can_download ? "" : "disabled"}>Download ${m.download_gb || "?"} GB</button>`;
+    } else if (pulling) action = `<span class="muted" aria-live="polite">${esc(downloadLine(job))}</span>`;
+    else action = `<button type="button" class="btn sm" data-gguf-pull="${esc(m.id)}" ${m.can_download ? "" : "disabled"}>Download and use (${m.download_gb || "?"} GB)</button>`;
     const needs = m.min_ram_gb ? `${m.download_gb || "?"} GB disk · about ${m.min_ram_gb} GB memory` : `${m.download_gb || "?"} GB disk`;
     const fit = m.fit_note ? `<div class="fit${g.best === m.id ? " best" : ""}">${esc(forHost(m.fit_note))}</div>` : "";
-    return `<div class="model-row${active ? " in-use" : ""}" ${active ? 'aria-current="true"' : ""}><div><b>${esc(m.label)}</b> ${inUse} ${recommended} ${blocked}${fit}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(forHost(m.reason || m.note || ""))}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}</div><div class="model-actions">${action}</div></div>`;
+    return `<div class="model-row${active ? " in-use" : ""}" ${active ? 'aria-current="true"' : ""}><div><b>${esc(m.label)}</b> ${inUse} ${recommended} ${blocked}${fit}<div class="muted small">${esc(m.family)} · ${esc(needs)}${m.params ? ` · ${esc(m.params)}` : ""}</div><div class="muted small">${esc(forHost(m.reason || m.note || ""))}</div>${m.license ? `<div class="muted small">Licence: ${esc(m.license)}</div>` : ""}${error ? `<div class="bad small">${esc(error)}</div>` : ""}<div class="small">${modelSource(m)}</div></div><div class="model-actions">${action}</div></div>`;
   };
   const models = g.models || [];
-  const fits = (m) => m.can_run && (m.downloadable || m.installed);
+  const fits = (m) => m.can_run && (m.can_download || m.installed);
   const recIds = [...models.filter((m) => m.id === g.best && fits(m)), ...models.filter((m) => m.id !== g.best && fits(m) && m.tools).sort((x, y) => (x.download_gb || 0) - (y.download_gb || 0))].slice(0, 3).map((m) => m.id);
   const recRow = (m) => {
     const job = jobs[m.id]; const pulling = job?.state === "downloading"; const active = g.selected === m.id;
     const act = active ? `<span class="pill in-use">${icon("check")} In use</span>` : m.installed ? `<button type="button" class="btn sm primary" data-gguf-use="${esc(m.id)}">Use</button>`
-      : pulling ? `<span class="muted" aria-live="polite">Downloading ${job.percent || 0}%</span>` : `<button type="button" class="btn sm primary" data-gguf-pull="${esc(m.id)}">Download and use (${m.download_gb || "?"} GB)</button>`;
-    return `<div class="model-row rec-model${active ? " in-use" : ""}"><div><b>${esc(m.label)}</b> ${m.id === g.best ? `<span class="pill best">${icon("star")} Best for ${where}</span>` : ""} <span class="pill ok">Fast on ${where}</span><div class="muted small">${esc(m.download_gb || "?")} GB download · fits in about ${esc(m.min_ram_gb || "?")} GB of memory · works with no internet</div></div><div class="model-actions">${act}</div></div>`;
+      : pulling ? `<span class="muted" aria-live="polite">${esc(downloadLine(job))}</span>` : `<button type="button" class="btn sm primary" data-gguf-pull="${esc(m.id)}">Download and use (${m.download_gb || "?"} GB)</button>`;
+    return `<div class="model-row rec-model${active ? " in-use" : ""}"><div><b>${esc(m.label)}</b> ${m.id === g.best ? `<span class="pill best">${icon("star")} Best for ${where}</span>` : ""} <span class="pill ok">Estimated fit</span><div class="muted small">${esc(m.download_gb || "?")} GB download · fits in about ${esc(m.min_ram_gb || "?")} GB of memory</div><div class="small">${modelSource(m)}</div></div><div class="model-actions">${act}</div></div>`;
   };
-  const recCard = recIds.length ? `<div class="rec-card offline-rec"><h4>${icon("star")} Recommended for ${where}</h4><p class="small" style="margin:0 0 6px">These fit ${where} and answer fast. One click downloads the model (and the engine the first time), then uses it.</p>${recIds.map((id) => recRow(models.find((m) => m.id === id))).join("")}</div>` : "";
+  const recCard = recIds.length ? `<div class="rec-card offline-rec"><h4>${icon("star")} Recommended for ${where}</h4><p class="small" style="margin:0 0 6px">These models are estimated to fit. Download and use checks that the model can answer before switching. Initial setup needs internet.</p>${recIds.map((id) => recRow(models.find((m) => m.id === id))).join("")}</div>` : "";
   const rest = models.filter((m) => !recIds.includes(m.id));
   const SIZES = [["Small and fastest (under 3 GB)", (m) => (m.download_gb || 0) < 3], ["Medium (3 to 8 GB)", (m) => (m.download_gb || 0) >= 3 && (m.download_gb || 0) <= 8], ["Large and slower (over 8 GB)", (m) => (m.download_gb || 0) > 8]];
   const fitting = rest.filter((m) => m.can_run || m.installed), tooBig = rest.filter((m) => !(m.can_run || m.installed));
@@ -2866,9 +2906,17 @@ PAGES.settings = async () => {
         <p class="muted small">SYCL and OpenVINO (Intel) and ROCm (AMD) are optional. A build that is not published for this computer is skipped.</p>
       </details></div>
     ${g.legacy_duplicates?.files?.length ? `<div class="rec-card"><h4>${icon("disk")} Free about ${esc(String(g.legacy_duplicates.gb))} GB</h4><p class="small" style="margin:0 0 8px">The old AutoMoto folder still has a second copy of ${esc(g.legacy_duplicates.files.join(", "))}. Mewlith uses the copy in its own folder. Each old copy is checked byte for byte (SHA-256) against Mewlith's copy before it is deleted; anything that differs is kept.</p><div class="row"><button type="button" class="btn sm" id="ggufLegacy">${icon("trash")} Delete the old copies</button></div></div>` : ""}
-    <p class="muted small">The first download also fetches the engine (llama.cpp). After that, the model answers with no internet.</p>
+    <p class="muted small">Offline AI Doctor only checks files already on this computer. Downloading or installing the engine needs internet once; local replies do not need an API key.</p>
+    <p class="small">${publicLink("https://huggingface.co/models?library=gguf", "Browse GGUF models")} · Already have a .gguf file? Import it below. A model from outside the recommended list may not work with this engine.</p>
     ${recCard}
-    <div class="offline-test"><button type="button" class="btn sm primary" id="offlineTest" ${g.selected ? "" : "disabled"}>${icon("check")} Test offline AI</button><span class="muted small" id="offlineTestOut" aria-live="polite">${g.selected ? "Runs a short prompt on the model in use and reports its speed." : "Download a recommended model first."}</span></div>
+    <div class="rec-card">
+      <h4>Offline AI Doctor</h4>
+      <div class="row">
+        <button type="button" class="btn sm primary" id="offlineDoctor">Run offline check</button>
+        <button type="button" class="btn sm" id="offlineInstall" hidden>Install offline engine</button>
+      </div>
+      <p class="muted small" id="offlineTestOut" role="status">Checks the selected model and asks it for a short reply. No downloads, cloud calls or message retries.</p>
+    </div>
     ${grouped || '<p class="muted small">No models to show.</p>'}
     ${custom ? `<h4 class="model-family">Imported</h4>${custom}` : ""}
     <form id="ggufImport" class="row"><input class="input" name="path" aria-label="Path to a GGUF file on this computer" placeholder="Path to a .gguf file already on this computer"><button class="btn sm" type="submit">Import</button></form>
@@ -2886,16 +2934,33 @@ PAGES.settings = async () => {
     try { const r = await api("/api/local/gguf/cleanup-legacy", { confirm: true }); toast(`Freed ${r.freed_gb} GB`); drawOffline(); }
     catch (err) { toast(err.message, "bad"); }
   });
-  $("#offlineTest")?.addEventListener("click", async (e) => {
-    const b = e.currentTarget, out = $("#offlineTestOut"); b.disabled = true; out.textContent = "Testing… (the first run loads the model)"; out.className = "muted small";
+  const check = $("#offlineDoctor");
+  const install = $("#offlineInstall");
+  const result = $("#offlineTestOut");
+  async function runDoctor() {
+    check.disabled = true; install.hidden = true;
+    result.textContent = "Checking… a cold model can take a while to load."; result.className = "muted small";
     try {
-      const t = await api("/api/local/test", { model: g.selected, engine: "gguf" });
-      out.textContent = t.ok ? `Works: answered in ${t.seconds ?? "?"} s${t.tokens_per_s ? `, about ${t.tokens_per_s} tokens per second` : ""}${t.backend ? ` (${t.backend})` : ""}.` : "The offline model did not answer.";
-      out.className = t.ok ? "small ok" : "small bad";
-      if (t.note) toast(t.note, "warn", { copy: true });
-    } catch (err) { out.textContent = err.message; out.className = "small bad"; }
-    finally { b.disabled = false; }
-  });
+      const d = await api("/api/local/doctor", {});
+      result.textContent = d.ok
+        ? `${d.message} Load: ${d.load_seconds ?? "?"} s. Reply: ${d.reply_seconds ?? "?"} s${d.backend ? ` (${d.backend})` : ""}.`
+        : `${d.message} ${d.next_step} [${d.code}]`;
+      result.className = d.ok ? "small ok" : "small bad";
+      install.hidden = !(d.code === "engine_missing" && g.selected);
+    } catch (err) { result.textContent = err.message; result.className = "small bad"; }
+    finally { check.disabled = false; }
+  }
+  check.onclick = runDoctor;
+  install.onclick = async () => {
+    if (!(await confirmDialog("Download the offline engine for your computer and test the selected model? This needs an internet connection and does not send your chat anywhere.", { ok: "Download and test" }))) return;
+    install.disabled = true; check.disabled = true;
+    result.textContent = "Installing and testing the local engine…";
+    try {
+      await api("/api/local/test", { model: g.selected, engine: "gguf" });
+      await runDoctor();
+    } catch (err) { result.textContent = err.message; result.className = "small bad"; }
+    finally { install.disabled = false; check.disabled = false; }
+  };
   $$('input[name="offProc"]', box).forEach((r) => r.onchange = async () => { if (await saveSetting({ offline_processor: r.value })) { toast("Processor saved. It applies the next time the model loads."); drawOffline(); } });
   const ob = $("#offBackend"); if (ob) ob.onchange = async () => { if (await saveSetting({ offline_backend: ob.value })) { toast("Engine build saved. It applies the next time the model loads."); drawOffline(); } };
   $("#offlineCheck").onclick = async () => { try { await api("/api/local?fresh=1"); } catch { /* drawOffline shows the error */ } drawOffline(); };
@@ -2905,7 +2970,8 @@ PAGES.settings = async () => {
       toast(`Using ${id}`);
       await refreshStatus();
       await drawOffline();
-    } catch (err) { toast(err.message, "bad"); }
+      return true;
+    } catch (err) { toast(err.message, "bad"); return false; }
   };
   $$("[data-gguf-use]", box).forEach((b) => b.onclick = () => setGguF(b.dataset.ggufUse));
   $$("[data-gguf-test]", box).forEach((b) => b.onclick = async () => {
@@ -2923,24 +2989,53 @@ PAGES.settings = async () => {
     catch (err) { toast(err.message, "bad"); }
   });
   const beginPull = async (id) => {
+    if (offlineSetupBusy) return;
+    offlineSetupBusy = true;
+    $$("[data-gguf-pull], [data-gguf-use], [data-gguf-test], #offlineDoctor, #offlineInstall", box).forEach((b) => { b.disabled = true; });
     const label = (g.models || []).find((m) => m.id === id)?.label || id;
-    try { await api("/api/local/gguf/pull", { id }); toast("Downloading. The first time also fetches the engine."); }
-    catch (err) { toast(err.message, "bad"); engineProgress({ state: "error", title: "Download did not start", error: err.message, buttons: ["close"] }); return; }
-    engineProgress({ state: "downloading", title: "Downloading " + label, percent: 0 });
-    for (let i = 0; i < 1800 && box.isConnected; i++) {
-      await sleep(2000);
-      if (!box.isConnected) return;
-      let next;
-      try { next = await api("/api/local"); } catch { continue; }
-      const job = next.gguf?.jobs?.[id];
-      const progressItem = $$("[data-gguf-pull]", box).find((e) => e.dataset.ggufPull === id);
-      if (progressItem) progressItem.textContent = `Downloading ${job?.percent || 0}%`;
-      if (job?.state === "downloading") engineProgress({ state: "downloading", title: "Downloading " + label, percent: job.percent || 0, detail: job.stage || "" });
-      if (job?.state === "done") { engineProgress({ state: "latest", title: label + " is ready", line: "Downloaded and checked. Starting it now.", buttons: ["close"] }, 2500); await setGguF(id); return; }
-      if (job?.state === "error") { toast(job.error || "Download failed", "bad"); engineProgress({ state: "error", title: "Download did not finish", error: job.error || "Download failed", onRetry: () => beginPull(id) }); await drawOffline(); return; }
+    let testing = false;
+    try {
+      engineProgress({ state: "waiting", title: "Downloading " + label, line: "Connecting to the download server…" });
+      let job = await api("/api/local/gguf/pull", { id });
+      const deadline = Date.now() + 3_600_000;
+      while (job?.state !== "done") {
+        if (job?.state === "error") throw new Error(job.error || "Download failed.");
+        if (Date.now() >= deadline) throw new Error("Still waiting for the download. Retry to check its progress.");
+        if (job?.total_bytes) {
+          engineProgress({ state: "downloading", title: "Downloading " + label, percent: job.percent,
+            received: job.bytes, total: job.total_bytes, buttons: [] });
+        } else {
+          engineProgress({ state: "waiting", title: "Downloading " + label, line: downloadLine(job || {}) });
+        }
+        await sleep(2000);
+        const next = await api("/api/local");
+        job = next.gguf?.jobs?.[id];
+        if (!job && (next.gguf?.models || []).some((m) => m.id === id && m.installed)) job = {state: "done"};
+        if (!job) throw new Error("Lost download status. Refresh Offline AI and retry.");
+      }
+      testing = true;
+      engineProgress({ state: "waiting", title: "Testing " + label,
+        line: "The engine is loading the model and checking for a short reply. The first run can take longer." });
+      const check = await api("/api/local/test", { model: id, engine: "gguf" });
+      if (!check.ok) throw new Error(check.note || "This model did not return a reply.");
+      // Do not apply a selection after the user leaves this setup view.
+      if (!box.isConnected || box.closest("[hidden]")) {
+        engineProgress({ state: "latest", title: label + " passed its test", line: "Open Offline AI to choose Use." }, 5000);
+        return;
+      }
+      if (!(await setGguF(id))) throw new Error("Model answered, but could not be selected. Use it from Offline AI.");
+      engineProgress({ state: "latest", title: label + " is ready",
+        line: `It answered locally${check.seconds != null ? " in " + check.seconds + " s" : ""} and is now selected.` }, 5000);
+    } catch (err) {
+      engineProgress({ state: "error", title: testing ? "Model is not ready" : "Download could not finish",
+        error: err.message, detail: testing ? "The model is downloaded. Retry or try a smaller model." : "Retry or open the model page to download and import the GGUF file.",
+        onRetry: () => beginPull(id) });
+    } finally {
+      offlineSetupBusy = false;
+      if (box.isConnected) await drawOffline();
     }
   };
-  $$("[data-gguf-pull]", box).forEach((b) => b.onclick = () => { b.disabled = true; beginPull(b.dataset.ggufPull); });
+  $$("[data-gguf-pull]", box).forEach((b) => b.onclick = () => beginPull(b.dataset.ggufPull));
   $("#ggufImport").onsubmit = async (e) => {
     e.preventDefault();
     const path = new FormData(e.currentTarget).get("path")?.trim();

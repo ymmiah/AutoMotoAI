@@ -293,6 +293,49 @@ class Agent:
 
         goal = next((m.get("content") for m in reversed(messages) if m.get("role") == "user"), "")
         goal_text = goal if isinstance(goal, str) else " ".join(p.get("text", "") for p in goal if isinstance(p, dict))
+        # A bare greeting is a text reply, not a new tool task. Do not carry
+        # previous assistant plans or file/tool messages into this one turn.
+        from mewlith import local_llm
+
+        if (self.coding_budget is None and self.client not in ("routine", "eval")
+                and isinstance(goal, str) and (local_llm.offline() or prefer in {"local", "gguf", "ollama"})
+                and re.fullmatch(
+                    r"(?:(?:hi|hello|hey|hiya|greetings)(?:\s+there|\s+automoto)?"
+                    r"|good\s+(?:morning|afternoon|evening)(?:\s+there|\s+automoto)?)"
+                    r"[!?. ]*",
+                    goal.strip(), re.IGNORECASE)):
+            history = [{"role": "user", "content": goal}]
+            if cancel is not None and cancel.is_set():
+                return AgentResult("Cancelled.", 0, stopped="cancelled", history=history)
+            if self.meter is not None and (why := self.meter.check()):
+                emit({"type": "quota", "step": 0, "text": why})
+                return AgentResult(why, 0, stopped="quota", events=events, history=history)
+            emit({"type": "thinking", "step": 1})
+            begun = time.monotonic()
+            try:
+                options = {"transport": self.transport} if self.transport else {}
+                answer = router.ask_turn(
+                    [{"role": "system", "content": "Reply to this greeting naturally in one short sentence."},
+                     *history], [], known=set(), prefer=prefer, keys=keys, ai_task="chat", max_tokens=96, **options,
+                )
+            except (router.NoProviderError, router.AllProvidersFailed) as exc:
+                self._meter(time.monotonic() - begun, history, "", "model", "failed")
+                emit({"type": "error", "step": 1, "error": str(exc),
+                      "code": "no_provider" if isinstance(exc, router.NoProviderError) else "model_failed",
+                      "tried": getattr(exc, "tried", [])})
+                return AgentResult(f"✗ {exc}", 0, stopped="error", events=events, history=history)
+            self._meter(time.monotonic() - begun, history, answer.text, "model",
+                        f"{answer.provider}/{answer.model}")
+            if cancel is not None and cancel.is_set():
+                return AgentResult("Cancelled.", 0, stopped="cancelled", events=events, history=history)
+            if not answer.text.strip() or answer.tool_calls:
+                reason = "The offline model did not return a text reply to your greeting."
+                emit({"type": "error", "step": 1, "error": reason})
+                return AgentResult(reason, 1, answer.provider, answer.model, stopped="error",
+                                   events=events, history=history)
+            emit({"type": "final", "step": 1, "text": answer.text})
+            return AgentResult(answer.text, 1, answer.provider, answer.model, events=events,
+                               history=history + [{"role": "assistant", "content": answer.text}])
         if self.client not in ("routine", "eval"):
             from mewlith import automemory
 
@@ -362,7 +405,10 @@ class Agent:
                 turn = router.ask_turn(history, schemas, **kw)
             except (router.NoProviderError, router.AllProvidersFailed) as exc:
                 self._meter(time.monotonic() - t_model, history, "", "model", "failed")
+                # An error event (never a final/"done") so the UI clears any plan
+                # it is showing instead of leaving a stale plan beside the failure.
                 emit({"type": "error", "step": step, "error": str(exc),
+                      "code": "no_provider" if isinstance(exc, router.NoProviderError) else "model_failed",
                       "tried": getattr(exc, "tried", [])})
                 return AgentResult(f"✗ {exc}", step - 1, *last, stopped="error", events=events, history=history)
             if self.coding_budget is not None:
@@ -374,6 +420,7 @@ class Agent:
             failed = [t for t in turn.tried if not t.get("ok")]
             dead |= {t["provider"] for t in failed if t.get("status") in (401, 403)}
             emit({"type": "model", "step": step, "provider": turn.provider, "model": turn.model, "mode": turn.mode,
+                  "ms": int((time.monotonic() - t_model) * 1000),
                   "switched": [f"{t['provider']}/{t['model']}: {t.get('error', '')[:80]}" for t in failed],
                   "switch_note": next((t.get("switch") for t in reversed(turn.tried) if t.get("ok")), None)})
             if not turn.tool_calls:

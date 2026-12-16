@@ -116,6 +116,31 @@
    "models": []
   },
   {
+   "id": "zai",
+   "name": "Z.ai (GLM Flash)",
+   "base_url": "https://api.z.ai/api/paas/v4",
+   "openai_compatible": true,
+   "tier": "free",
+   "signup_url": "https://z.ai/manage-apikey/apikey-list",
+   "tos_url": "https://docs.z.ai/guides/overview/pricing",
+   "source": "https://docs.z.ai/guides/overview/pricing",
+   "commercial": "unverified",
+   "commercial_note": "Checked 2026-12-15: GLM-4.7-Flash, GLM-4.5-Flash and GLM-4.6V-Flash are listed Free; flagship GLM models are token-metered and Mewlith only uses them if you set ZAI_MODEL yourself. Read Z.ai's terms for your use.",
+   "limits": {
+    "rpm": null,
+    "rpd": null,
+    "tpm": null,
+    "tpd": null,
+    "verified": false,
+    "note": "No fixed free rate limit is published; Z.ai applies dynamic limits."
+   },
+   "models": [
+    "glm-4.7-flash",
+    "glm-4.5-flash",
+    "glm-4.6v-flash"
+   ]
+  },
+  {
    "id": "cloudflare",
    "name": "Cloudflare Workers AI",
    "base_url": "",

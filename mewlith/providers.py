@@ -21,7 +21,7 @@ from typing import Any, Callable
 from mewlith import brand, config
 
 
-_FREE_ROUTER_IDS = frozenset({"groq", "gemini", "openrouter", "sambanova", "nim", "cerebras"})
+_FREE_ROUTER_IDS = frozenset({"groq", "gemini", "openrouter", "sambanova", "nim", "cerebras", "zai"})
 
 
 @dataclass(frozen=True)
@@ -372,21 +372,31 @@ REGISTRY: dict[str, ProviderSpec] = {
             env_keys=("ZAI_API_KEY",),
             kind="openai_compat",
             base_url="https://api.z.ai/api/paas/v4",
-            text_model="glm-4.6",
-            vision_model=None,
-            strong_model="glm-4.6",
-            supports_vision=False,
+            # Defaults are the models Z.ai lists as Free (input, cached input and output) on
+            # https://docs.z.ai/guides/overview/pricing (checked 2026-12-15): GLM-4.7-Flash,
+            # GLM-4.5-Flash and the vision GLM-4.6V-Flash. The flagships are token-metered
+            # (GLM-4.6 is $0.60 in / $2.20 out per 1M tokens there), so they are never a
+            # default or a fallback: set ZAI_MODEL / ZAI_STRONG_MODEL yourself to opt in to
+            # paying. No fixed free rate limit is published; Z.ai applies dynamic limits.
+            text_model="glm-4.7-flash",
+            vision_model="glm-4.6v-flash",
+            strong_model=None,  # strong steps stay on the free Flash model unless ZAI_STRONG_MODEL opts in
+            supports_vision=True,
             supports_tools=True,
             supports_streaming=True,
-            free_tier=False,
-            priority=70,
-            speed=3,
-            strength=5,
+            free_tier=True,
+            priority=42,
+            speed=4,
+            strength=4,
             model_env="ZAI_MODEL",
+            vision_env="ZAI_VISION_MODEL",
             strong_env="ZAI_STRONG_MODEL",
             agent_env="ZAI_AGENT_MODEL",
             signup_url="https://z.ai/manage-apikey/apikey-list",
-            notes="Cloud API, requires a Z.ai key. Model availability depends on your plan.",
+            notes="Free Flash models (glm-4.7-flash, glm-4.5-flash, glm-4.6v-flash for images) with a free "
+                  "Z.ai key; no fixed free rate limit is published. Bigger GLM models such as glm-4.6 are "
+                  "paid per token and are only used if you set ZAI_MODEL or ZAI_STRONG_MODEL yourself.",
+            fallbacks={"text": ("glm-4.5-flash",), "agent": ("glm-4.5-flash",)},
         ),
         ProviderSpec(
             id="kimi",
@@ -710,22 +720,27 @@ def _timeout(spec: ProviderSpec, timeout: float) -> float:
         return 600.0
 
 
-def _openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout) -> str:
+def _openai_reply(spec: ProviderSpec, key: str, timeout: float, **kwargs: Any):
     from openai import OpenAI
 
-    client = OpenAI(
-        api_key=key,
-        base_url=spec.url(),
-        timeout=_timeout(spec, timeout),
-        max_retries=0,  # failover is the router's job
-        default_headers=spec.extra_headers or None,
-    )
-    resp = client.chat.completions.create(
-        model=model,
-        messages=messages,
-        temperature=temperature,
-        max_tokens=max_tokens,
-    )
+    base_url = spec.url()
+    sdk = {"api_key": key, "base_url": base_url, "timeout": _timeout(spec, timeout),
+           "max_retries": 0, "default_headers": spec.extra_headers or None}
+    if not spec.local:
+        return OpenAI(**sdk).chat.completions.create(**kwargs)
+    if not base_url:
+        # An empty base URL otherwise silently selects the SDK's cloud default.
+        raise ProviderError(spec.id, "No offline engine address is available.")
+    import httpx
+
+    # System proxies must not receive local prompts or interfere with loopback.
+    with httpx.Client(trust_env=False, follow_redirects=False, timeout=_timeout(spec, timeout)) as http:
+        return OpenAI(**sdk, http_client=http).chat.completions.create(**kwargs)
+
+
+def _openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout) -> str:
+    resp = _openai_reply(spec, key, timeout, model=model, messages=messages,
+                         temperature=temperature, max_tokens=max_tokens)
     choice = resp.choices[0] if resp.choices else None
     text = (choice.message.content or "").strip() if choice and choice.message else ""
     if spec.local:
@@ -916,12 +931,8 @@ def complete(spec: ProviderSpec, messages, model: str, key: str, *, temperature:
 # Agent turns (tool calling)
 # ---------------------------------------------------------------------------
 def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout):
-    from openai import OpenAI
-
     from mewlith import toolcalls as tc
 
-    client = OpenAI(api_key=key, base_url=spec.url(), timeout=_timeout(spec, timeout), max_retries=0,
-                    default_headers=spec.extra_headers or None)
     kwargs: dict[str, Any] = {"model": model, "temperature": temperature, "max_tokens": max_tokens}
     if native and tools:
         kwargs["messages"] = tc.render_openai(messages, provider=spec.id)
@@ -929,7 +940,7 @@ def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, tem
         kwargs["tool_choice"] = "auto"
     else:
         kwargs["messages"] = tc.render_text(messages, tools)
-    resp = client.chat.completions.create(**kwargs)
+    resp = _openai_reply(spec, key, timeout, **kwargs)
     choice = resp.choices[0] if resp.choices else None
     if not choice or not choice.message:
         raise ProviderError(spec.id, "empty response")

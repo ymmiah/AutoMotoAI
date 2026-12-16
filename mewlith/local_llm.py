@@ -104,11 +104,17 @@ def ollama_model() -> str:
     return config.env("OLLAMA_MODEL") or _setting("local_model") or "qwen2.5:3b"
 
 
+def ollama_requested() -> bool:
+    """An explicit Ollama choice is distinct from the Offline only switch."""
+    return bool(config.env("OLLAMA_MODEL") or _setting("local_model")
+                or _setting("ollama_url") or
+                (config.env("MEWLITH_OLLAMA") or "").lower() in ("1", "true", "yes", "on"))
+
+
 def enabled(provider_id: str) -> bool:
     """A local provider is used only when the user turned it on (no surprise localhost probing)."""
     if provider_id == "ollama":
-        return bool(config.env("OLLAMA_MODEL") or _setting("local_model") or _setting("ollama_url") or offline()
-                    or (config.env("MEWLITH_OLLAMA") or "").lower() in ("1", "true", "yes", "on"))
+        return ollama_requested() or offline()
     if provider_id == "local":
         if (config.env("LOCAL_LLM_URL") or _setting("local_llm_url") or "").strip():
             return local_server_url() is not None
@@ -504,8 +510,23 @@ def recommend(hw: dict[str, Any] | None = None) -> dict[str, Any]:
 # ---------------------------------------------------------------------------
 # Ollama API (local only)
 # ---------------------------------------------------------------------------
+_sleep = time.sleep  # tests replace this
+
+
+def _local_open(target: str | urllib.request.Request, *, timeout: float):
+    """Open a local-server URL without the system proxy.
+
+    Plain ``urlopen`` honours ``http_proxy``/``HTTPS_PROXY`` from the
+    environment, which sent loopback Ollama requests to a proxy that could
+    not reach them (and would have seen local prompts). Local traffic must
+    go direct, like the built-in engine's opener in gguf_runtime.
+    """
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    return opener.open(target, timeout=timeout)  # noqa: S310  # nosec B310 - validated local address only
+
+
 def _get(path: str, timeout: float = 3.0) -> Any:
-    with urllib.request.urlopen(ollama_url() + path, timeout=timeout) as r:  # noqa: S310  # nosec B310 - http(s) to a validated local address only
+    with _local_open(ollama_url() + path, timeout=timeout) as r:
         return json.loads(r.read().decode("utf-8") or "{}")
 
 
@@ -648,7 +669,7 @@ def model_info(name: str) -> dict[str, Any]:
     try:
         req = urllib.request.Request(ollama_url() + "/api/show", data=json.dumps({"model": name}).encode(),
                                      headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(req, timeout=5) as r:  # noqa: S310  # nosec B310 - validated local address only
+        with _local_open(req, timeout=5) as r:
             data = json.loads(r.read().decode("utf-8") or "{}")
         caps = data.get("capabilities")
         if isinstance(caps, list):
@@ -740,29 +761,68 @@ def pull(name: str, *, wait: bool = False) -> dict[str, Any]:
 
     def run() -> None:
         st = _PULLS[name]
-        try:
-            req = urllib.request.Request(ollama_url() + "/api/pull", data=json.dumps({"model": name}).encode(),
-                                         headers={"Content-Type": "application/json"}, method="POST")
-            with urllib.request.urlopen(req, timeout=60 * 60) as r:  # noqa: S310  # nosec B310 - http(s) to a validated local address only
-                for raw in r:
-                    try:
-                        ev = json.loads(raw.decode("utf-8"))
-                    except ValueError:
-                        continue
-                    if ev.get("error"):
-                        raise RuntimeError(ev["error"])
-                    st["status"] = ev.get("status") or st["status"]
-                    if ev.get("total"):
-                        st["percent"] = int(100 * (ev.get("completed") or 0) / ev["total"])
-            st.update(state="done", status="success", percent=100)
-            forget_installed()
-            from mewlith import providers
+        # Ollama resumes partial layers, so re-asking after a busy registry
+        # (HTTP 429/5xx, surfaced either as the response status or as a
+        # streamed error line) is safe. Bounded: 3 tries, Retry-After honoured
+        # up to a minute, then an honest message instead of "isn't running".
+        for attempt in range(1, 4):
+            try:
+                req = urllib.request.Request(ollama_url() + "/api/pull", data=json.dumps({"model": name}).encode(),
+                                             headers={"Content-Type": "application/json"}, method="POST")
+                with _local_open(req, timeout=60 * 60) as r:
+                    for raw in r:
+                        try:
+                            ev = json.loads(raw.decode("utf-8"))
+                        except ValueError:
+                            continue
+                        if ev.get("error"):
+                            raise RuntimeError(str(ev["error"]))
+                        st["status"] = ev.get("status") or st["status"]
+                        if ev.get("total"):
+                            st["percent"] = int(100 * (ev.get("completed") or 0) / ev["total"])
+                st.update(state="done", status="success", percent=100, error=None)
+                forget_installed()
+                from mewlith import providers
 
-            providers.clear_unavailable("ollama")  # an earlier "not found" for this model is now wrong
-        except urllib.error.URLError:
-            st.update(state="error", error="Ollama isn't running. Install it from ollama.com and open it, then try again.")
-        except Exception as e:  # noqa: BLE001
-            st.update(state="error", error=str(e)[:300])
+                providers.clear_unavailable("ollama")  # an earlier "not found" for this model is now wrong
+                return
+            except urllib.error.HTTPError as exc:
+                if exc.code in (429, 500, 502, 503, 504) and attempt < 3:
+                    from mewlith.gguf_runtime import _retry_after_s
+
+                    wait = _retry_after_s(exc.headers)
+                    wait = min(wait, 60.0) if wait is not None else float(2 ** attempt)
+                    st.update(status=f"download host busy (HTTP {exc.code}); retrying in {wait:.0f}s "
+                                     f"(attempt {attempt + 1} of 3)")
+                    _sleep(wait)
+                    continue
+                if exc.code == 429:
+                    st.update(state="error", error="The model download host is still busy (HTTP 429) after "
+                                                   "automatic retries. Wait a minute, then press Download to "
+                                                   "retry. No API key is needed.")
+                else:
+                    st.update(state="error", error=f"Ollama could not download the model (HTTP {exc.code}).")
+                return
+            except RuntimeError as exc:
+                busy = re.search(r"\b(429|500|502|503|504)\b|too many requests", str(exc), re.I)
+                if busy and attempt < 3:
+                    wait = float(2 ** attempt)
+                    st.update(status=f"download host busy; retrying in {wait:.0f}s (attempt {attempt + 1} of 3)")
+                    _sleep(wait)
+                    continue
+                if busy:
+                    st.update(state="error", error="The model download host is still busy after automatic "
+                                                   "retries. Wait a minute, then press Download to retry. "
+                                                   "No API key is needed.")
+                else:
+                    st.update(state="error", error=str(exc)[:300])
+                return
+            except urllib.error.URLError:
+                st.update(state="error", error="Ollama isn't running. Install it from ollama.com and open it, then try again.")
+                return
+            except Exception as e:  # noqa: BLE001
+                st.update(state="error", error=str(e)[:300])
+                return
 
     if wait:
         run()
@@ -839,7 +899,7 @@ def test_ollama(name: str) -> dict[str, Any]:
                                      headers={"Content-Type": "application/json"}, method="POST")
     started = time.monotonic()
     try:
-        with urllib.request.urlopen(request, timeout=300) as response:  # noqa: S310  # nosec B310 - local only
+        with _local_open(request, timeout=300) as response:
             data = json.load(response)
     except urllib.error.HTTPError as exc:
         raise ValueError(f"Local model could not load: {_ollama_error(exc)}") from exc

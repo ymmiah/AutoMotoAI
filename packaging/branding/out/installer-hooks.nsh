@@ -19,6 +19,14 @@ VIAddVersionKey "Comments" "Build. Automate. Evolve."
   WriteRegStr SHCTX "${UNINSTKEY}" "URLUpdateInfo" "https://github.com/ymmiah/AutoMotoAI/releases"
   WriteRegStr SHCTX "${UNINSTKEY}" "Contact" "Yasin Mohammed Miah"
   WriteRegStr SHCTX "${UNINSTKEY}" "Comments" "Build. Automate. Evolve."
+  ; Mewlith Doctor: bundled under resources\doctor (tauri.conf.json bundle.resources); give it its own
+  ; Start-menu entry next to the app so it can be found without downloading the launcher again.
+  ${If} $AppStartMenuFolder != ""
+    CreateDirectory "$SMPROGRAMS\$AppStartMenuFolder"
+    CreateShortcut "$SMPROGRAMS\$AppStartMenuFolder\Mewlith Doctor.lnk" "$INSTDIR\resources\doctor\Mewlith Doctor.cmd" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+  ${Else}
+    CreateShortcut "$SMPROGRAMS\Mewlith Doctor.lnk" "$INSTDIR\resources\doctor\Mewlith Doctor.cmd" "" "$INSTDIR\${MAINBINARYNAME}.exe" 0
+  ${EndIf}
   ; installs before the Start menu folder existed put the shortcut in the Start menu root: keep only one
   Push $0
   Push $1
@@ -36,6 +44,14 @@ VIAddVersionKey "Comments" "Build. Automate. Evolve."
   Pop $2
   Pop $1
   Pop $0
+!macroend
+
+!macro NSIS_HOOK_PREUNINSTALL
+  ; remove the Mewlith Doctor Start-menu entry made in NSIS_HOOK_POSTINSTALL
+  ${If} $AppStartMenuFolder != ""
+    Delete "$SMPROGRAMS\$AppStartMenuFolder\Mewlith Doctor.lnk"
+  ${EndIf}
+  Delete "$SMPROGRAMS\Mewlith Doctor.lnk"
 !macroend
 
 !macro MEWLITH_UNINSTALL_OLD_ENTRY

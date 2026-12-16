@@ -86,6 +86,10 @@ export class MewlithClient {
     return this.request("/api/agent/info");
   }
 
+  offlineDoctor(): Promise<any> {
+    return this.request("/api/local/doctor", {});
+  }
+
   launchUrl(): Promise<string> {
     return this.request<{ url: string }>("/api/session/launch", {}).then((r) => r.url);
   }

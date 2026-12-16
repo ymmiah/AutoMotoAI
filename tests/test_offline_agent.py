@@ -99,3 +99,72 @@ def test_cloud_runs_do_not_get_the_local_rules(monkeypatch):
     assert res.text == "hello"
     assert log[0]["provider"] == "nim"
     assert "Local model operating rules" not in log[0]["messages"][0]["content"]
+
+
+def test_bare_offline_greeting_does_not_plan_or_inherit_old_work():
+    log = []
+    agent = Agent(memory=Memory(), skills={}, client="web", transport=scripted(("Hello!", []), log=log))
+    result = agent.run([{"role": "user", "content": "create the quarterly deck"},
+                        {"role": "assistant", "content": "Previous plan"}, {"role": "user", "content": "Hi!"}])
+    assert result.text == "Hello!" and result.stopped == "done"
+    assert [e["type"] for e in result.events] == ["thinking", "final"]
+    assert len(log) == 1 and log[0]["provider"] == "ollama"
+    assert [entry["content"] for entry in log[0]["messages"] if entry["role"] != "system"] == ["Hi!"]
+
+
+def test_bare_offline_greeting_rejects_model_tool_calls():
+    agent = Agent(memory=Memory(), skills={}, client="web",
+                  transport=scripted(("", [call("write_file", path="scratch/unwanted.txt", content="x")])))
+    result = agent.run("hi")
+    assert result.stopped == "error"
+    assert not (sandbox.root() / "scratch" / "unwanted.txt").exists()
+
+
+def test_offline_model_failure_is_an_error_not_done_and_never_a_cloud_referral(monkeypatch):
+    # Regression (issue 8): a local load/model failure beside "Done", an old plan
+    # and a cloud-key referral. The run must end as an error with a reason code,
+    # no final event, and no sign-up/key referral while Offline is on.
+    monkeypatch.setenv("GEMINI_API_KEY", "test-g")
+    monkeypatch.setenv("GROQ_API_KEY", "test-q")
+    log = []
+
+    def transport(spec, messages, model, key, *, tools, native, **_):
+        log.append(spec.id)
+        raise ProviderError("ollama", "the built-in engine could not load the model", status=500)
+
+    agent = Agent(memory=Memory(), skills={}, client="web", transport=transport)
+    res = agent.run([{"role": "user", "content": "create the quarterly deck"},
+                     {"role": "assistant", "content": "Old plan: step 1, step 2"},
+                     {"role": "user", "content": "summarise my notes file"}])
+    assert res.stopped == "error"
+    assert set(log) == {"ollama"}  # never fell back to a cloud provider
+    types = [e["type"] for e in res.events]
+    assert "final" not in types and types[-1] == "error"
+    error = res.events[-1]
+    assert error["code"] == "model_failed" and error["tried"]
+    lowered = res.text.lower()
+    for referral in ("gemini", "groq", "api key", "sign up", "signup", "aistudio", "console.groq"):
+        assert referral not in lowered, referral
+
+
+def test_wider_greetings_still_skip_the_planner_and_old_context():
+    for greeting in ("Hi there!", "good morning", "Hello Automoto"):
+        log = []
+        agent = Agent(memory=Memory(), skills={}, client="web",
+                      transport=scripted(("Hello!", []), log=log))
+        result = agent.run([{"role": "user", "content": "create the quarterly deck"},
+                            {"role": "assistant", "content": "Previous plan"},
+                            {"role": "user", "content": greeting}])
+        assert result.text == "Hello!" and result.stopped == "done", greeting
+        assert [e["type"] for e in result.events] == ["thinking", "final"], greeting
+        assert [m["content"] for m in log[0]["messages"] if m["role"] != "system"] == [greeting]
+
+
+def test_a_greeting_with_a_task_is_not_a_greeting():
+    log = []
+    agent = Agent(memory=Memory(), skills={}, client="web",
+                  transport=scripted(("On it.", []), log=log))
+    result = agent.run("hi, create a file called notes.txt")
+    assert result.stopped == "done"
+    # Went through the normal agent path (planner/agents events), not the greeting path.
+    assert [e["type"] for e in result.events] != ["thinking", "final"]

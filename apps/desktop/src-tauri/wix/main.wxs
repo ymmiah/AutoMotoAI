@@ -215,6 +215,15 @@
                 <RemoveFolder Id="ApplicationProgramsFolder" On="uninstall"/>
                 <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Start Menu Shortcut" Type="integer" Value="1" KeyPath="yes"/>
            </Component>
+            <Component Id="DoctorShortcut" Guid="*">
+                <Shortcut Id="DoctorStartMenuShortcut"
+                    Name="Mewlith Doctor"
+                    Description="Check Mewlith and offline AI on this computer"
+                    Target="[INSTALLDIR]resources\doctor\Mewlith Doctor.cmd"
+                    Icon="ProductIcon"
+                    WorkingDirectory="INSTALLDIR" />
+                <RegistryValue Root="HKCU" Key="Software\\{{manufacturer}}\\{{product_name}}" Name="Doctor Shortcut" Type="integer" Value="1" KeyPath="yes"/>
+            </Component>
         </DirectoryRef>
 
         {{#each merge_modules as |msm| ~}}
@@ -255,6 +264,7 @@
                 <ComponentRef Id="Path"/>
                 <ComponentRef Id="CMP_UninstallShortcut" />
                 <ComponentRef Id="ApplicationShortcut" />
+                <ComponentRef Id="DoctorShortcut" />
                 <ComponentRef Id="ApplicationShortcutDesktop" />
             </Feature>
 

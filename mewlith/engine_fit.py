@@ -294,8 +294,14 @@ def explain_failure(code: int | None, log: str, *, timeout_s: float | None = Non
     if re.search(r"no cuda-capable device|cuda driver version is insufficient|ggml_cuda_init: failed|"
                  r"no vulkan devices|vkcreateinstance failed|failed to initialize vulkan|no usable gpu", low):
         return "driver", f"the {gpu_name or 'graphics'} driver could not be used"
+    if re.search(r"address already in use|failed to bind|couldn.t bind|bind.*10048", low):
+        return "port_in_use", "the engine could not open its local port"
+    if re.search(r"permission denied|access is denied", low):
+        return "permissions", "the engine could not access one of its files"
+    if re.search(r"no space left|disk is full|not enough space on the disk", low):
+        return "disk_full", "the drive does not have enough free space"
     if "unknown model architecture" in low:
-        return "model", "this engine build does not know this model's architecture yet"
+        return "unsupported_model", "this engine build does not know this model's architecture yet"
     if re.search(r"invalid magic|failed to read magic|gguf_init_from_file.*failed|data is not within the file bounds|"
                  r"corrupt|truncated", low):
         return "model", "the model file looks damaged or incomplete"
@@ -322,6 +328,10 @@ _ACTION = {
     "flag": "update Mewlith in Settings > Updates",
     "dll": "update your graphics driver, or choose Processor: CPU in Settings > Offline AI",
     "driver": "update your graphics driver, or choose Processor: CPU in Settings > Offline AI",
+    "unsupported_model": "choose a recommended text model in Settings > Offline AI",
+    "port_in_use": "retry so the engine can choose another local port",
+    "permissions": "check that your user account can read the offline files",
+    "disk_full": "free disk space before trying again",
     "model": "delete the model in Settings > Offline AI and download it again (or update Mewlith for new models)",
     "isa": "choose Processor: CPU in Settings > Offline AI",
     "timeout": "close other apps and try again; on a slow disk set MEWLITH_LLAMA_LOAD_S=600",
@@ -330,7 +340,7 @@ _ACTION = {
 
 def action_for(causes: list[str]) -> str:
     """What to do, for the most telling cause among the attempts (memory beats the rest)."""
-    for cause in ("memory", "model", "flag", "dll", "driver", "isa", "timeout"):
+    for cause in ("memory", "unsupported_model", "model", "flag", "dll", "driver", "isa", "timeout", "port_in_use", "permissions", "disk_full"):
         if cause in causes:
             return _ACTION[cause]
-    return "open the engine log, or add a free Gemini or Groq key in Settings > Providers as a backup"
+    return "open Offline AI Doctor in Settings for a local check"

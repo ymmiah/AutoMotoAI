@@ -158,6 +158,13 @@ def explain_failures(tried: list[dict[str, Any]]) -> list[str]:
         busy = [t for t in ts if t.get("transient")]
         if any(t.get("status") in (401, 403) for t in ts):
             bad = next(t for t in ts if t.get("status") in (401, 403))
+            if spec and spec.local:
+                # A local server has no key to remake; never answer an offline
+                # failure with a cloud sign-up referral.
+                lines.append(f"{label}: the local server refused the request ({bad['status']}) on model "
+                             f"{bad['model']}. Check it is running on this computer, or pick a downloaded "
+                             "model in Settings > Offline AI and press Test.")
+                continue
             lines.append(f"{label}: the key was rejected ({bad['status']}) on model {bad['model']} - it is wrong, "
                          f"expired or has no access. Make a new key{' at ' + signup if signup else ''} and put it "
                          f"in {env}.")
@@ -274,8 +281,8 @@ def _no_provider_message() -> str:
 
     if local_llm.offline():
         return ("Offline mode is on, but no model is ready on this computer yet. Open Settings > Offline AI, "
-                "download a model that fits this PC, and press Test. You do not need to install Ollama. "
-                "Or turn Offline mode off.")
+                "download a model that fits this PC, and press Test (Offline AI Doctor checks the model "
+                "already chosen). You do not need to install Ollama, and no cloud key is needed.")
     return ("No AI provider key found. Add at least one key (e.g. NVIDIA_API_KEY, GEMINI_API_KEY, "
             "GROQ_API_KEY or OPENROUTER_API_KEY) to .env - see .env.example - or download a free model "
             "in Settings > Offline AI (docs/OFFLINE.md).")
@@ -288,6 +295,22 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
 
     if local_llm.offline():  # Offline mode: only AI that runs on this computer
         configured = [p for p in configured if p.local]
+        if not local_llm.ollama_requested() and prefer != "ollama":
+            # Ollama is only *implicitly* configured because Offline is on. Try it
+            # only when it is actually there: never ahead of a ready built-in
+            # model, and not at all when it is not running with a model (that
+            # used to fail slowly and read as "local AI is broken").
+            if any(p.id == "local" for p in configured):
+                configured = [p for p in configured if p.id != "ollama"]
+            elif any(p.id == "ollama" for p in configured):
+                try:
+                    ollama = local_llm.ollama_status()
+                    ready = bool(ollama.get("running")
+                                 and any(m.get("name") for m in ollama.get("models") or []))
+                except Exception:  # noqa: BLE001 - a failed probe means "not ready"
+                    ready = False
+                if not ready:
+                    configured = [p for p in configured if p.id != "ollama"]
     if need_vision:
         configured = [p for p in configured if p.supports_vision]
     by_priority = sorted(configured, key=lambda p: (_order_index(p.id), p.priority))
@@ -446,11 +469,19 @@ def _offline() -> bool:
 
 
 def status(keys: dict[str, str] | None = None) -> dict[str, Any]:
-    return {
-        "mode": config.ai_provider(),
-        "offline": _offline(),
-        "providers": [p.public(keys) for p in sorted(REGISTRY.values(), key=lambda p: p.priority)],
-    }
+    offline = _offline()
+    providers = [p.public(keys) for p in sorted(REGISTRY.values(), key=lambda p: p.priority)]
+    if offline:
+        # The router can consider Ollama as a fallback in offline mode even on
+        # a fresh install. Don't advertise it as ready if it has no local model.
+        from mewlith import local_llm
+
+        for row in providers:
+            if row["id"] == "ollama" and row["configured"]:
+                ollama = local_llm.ollama_status()
+                row["configured"] = bool(ollama["running"] and any(m.get("name") for m in ollama["models"]))
+                break
+    return {"mode": config.ai_provider(), "offline": offline, "providers": providers}
 
 
 # ---------------------------------------------------------------------------

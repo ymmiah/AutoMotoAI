@@ -11,6 +11,7 @@ download: the Q4 weights are hundreds of gigabytes. Smaller Kimi variants are.
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import os
 import platform
@@ -620,7 +621,7 @@ def runtime_status() -> dict[str, Any]:
             "processor": proc, "backend_choice": back, "backends": BACKENDS,
             "last_good": backend_memory().get("last_good"),
             "supported": supported, "message": message, "port": _PROC_PORT if running else None,
-            "load": dict(_LOAD)}
+            "load": load_state()}
 
 
 def _find_binary(root: Path) -> Path | None:
@@ -688,32 +689,141 @@ def _loopback_http(url: str) -> None:
         raise ValueError("The built-in engine only answers on this computer.")
 
 
-def _download(url: str, dest: Path, *, expected: str | None, job: str) -> None:
+class _NoLocalRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _local_open(target: str | urllib.request.Request, *, timeout: float):
+    _loopback_http(target.full_url if isinstance(target, urllib.request.Request) else target)
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoLocalRedirect())
+    return opener.open(target, timeout=timeout)
+
+
+_RETRYABLE_HTTP = {429, 500, 502, 503, 504}
+_DOWNLOAD_MAX_WAIT_S = 60.0  # a longer Retry-After is reported, not slept through
+_sleep = time.sleep  # tests replace this
+
+
+class DownloadBusy(ValueError):
+    """The download host asked for a wait longer than Mewlith will sleep through."""
+
+    def __init__(self, code: int, wait_s: float, attempts: int) -> None:
+        self.code, self.wait_s, self.attempts = code, wait_s, attempts
+        minutes = max(1, round(wait_s / 60))
+        super().__init__(
+            f"The download host is busy (HTTP {code}) and asked Mewlith to wait about "
+            f"{minutes} minute{'s' if minutes != 1 else ''} before retrying. Nothing was "
+            "downloaded and no API key is needed. Press Download again after that wait.")
+
+
+def _download_attempts() -> int:
+    try:
+        return max(1, min(6, int(os.environ.get("MEWLITH_DOWNLOAD_ATTEMPTS") or 4)))
+    except ValueError:
+        return 4
+
+
+def _retry_after_s(headers: Any) -> float | None:
+    """Retry-After as seconds (delta-seconds or HTTP-date), or None when absent/unreadable."""
+    raw = None
+    try:
+        raw = headers.get("Retry-After") if headers is not None else None
+    except Exception:  # noqa: BLE001 - a odd header must not break the download
+        raw = None
+    if not raw:
+        return None
+    raw = str(raw).strip()
+    if raw.isdigit():
+        return float(raw)
+    try:
+        from datetime import datetime, timezone
+        from email.utils import parsedate_to_datetime
+
+        when = parsedate_to_datetime(raw)
+        if when is None:
+            return None
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=timezone.utc)
+        return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: bool = False) -> None:
+    """Fetch one pinned file, retrying a busy host (429/5xx) and dropped connections.
+
+    The same path serves model files and the engine bundle, so both get the same
+    bounded retries: at most ``MEWLITH_DOWNLOAD_ATTEMPTS`` tries (default 4),
+    honouring Retry-After up to a minute; a longer requested wait is reported
+    honestly instead of sleeping. Each retry restarts the file (no resume), and
+    the job row says what is happening while it waits.
+    """
     _pinned_https(url)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    request = urllib.request.Request(url, headers={"User-Agent": "Mewlith"})
-    with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310 - HTTPS host checked above
-        total = int(response.headers.get("Content-Length") or 0)
-        done = 0
-        digest = hashlib.sha256()
-        with tmp.open("wb") as handle:
-            while True:
-                chunk = response.read(1024 * 1024)
-                if not chunk:
-                    break
-                handle.write(chunk)
-                digest.update(chunk)
-                done += len(chunk)
-                if job in _JOBS:
-                    percent = int(100 * done / total) if total else 0
-                    _JOBS[job]["percent"] = percent
-                    _JOBS[job]["bytes"] = done
-        got = digest.hexdigest()
-    if expected and got != expected:
-        tmp.unlink(missing_ok=True)
-        raise ValueError("The download did not match the pinned checksum, so it was discarded.")
-    tmp.replace(dest)
+    attempts = _download_attempts()
+    for attempt in range(1, attempts + 1):
+        request = urllib.request.Request(url, headers={"User-Agent": "Mewlith"})
+        try:
+            with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310 - HTTPS host checked above
+                total = int(response.headers.get("Content-Length") or 0)
+                done = 0
+                digest = hashlib.sha256()
+                with tmp.open("wb") as handle:
+                    while True:
+                        chunk = response.read(1024 * 1024)
+                        if not chunk:
+                            break
+                        handle.write(chunk)
+                        digest.update(chunk)
+                        done += len(chunk)
+                        if job in _JOBS:
+                            _JOBS[job].update(bytes=done, total_bytes=total, message="",
+                                              percent=min(99, int(100 * done / total)) if total else 0)
+            if total and done != total:
+                raise ConnectionError("The download was incomplete. Check your connection and retry.")
+            if expected and digest.hexdigest() != expected:
+                raise ConnectionError("The download did not match the pinned checksum, so it was discarded.")
+            if gguf:
+                # Reading the entire multi-GB file here can exhaust memory just before inference.
+                with tmp.open("rb") as handle:
+                    if done < 32 or handle.read(4) != _MAGIC:
+                        raise ValueError("The download is not a usable GGUF file. Try the model's source page.")
+            tmp.replace(dest)
+            if job in _JOBS:
+                _JOBS[job].update(message="", attempt=attempt)
+            return
+        except urllib.error.HTTPError as exc:
+            retry_after = _retry_after_s(exc.headers)
+            if exc.code not in _RETRYABLE_HTTP:
+                raise
+            if retry_after is not None and retry_after > _DOWNLOAD_MAX_WAIT_S:
+                raise DownloadBusy(exc.code, retry_after, attempt) from exc
+            if attempt >= attempts:
+                raise
+            wait = retry_after if retry_after is not None else float(2 ** attempt)
+            _download_wait(job, exc.code, wait, attempt, attempts)
+        except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.IncompleteRead) as exc:
+            # A dropped connection / incomplete file / bad checksum may be transient.
+            # (Disk-full and permission errors are plain OSError and are not retried.)
+            if attempt >= attempts:
+                if isinstance(exc, ConnectionError):
+                    raise ValueError(str(exc)) from exc
+                raise
+            _download_wait(job, None, float(2 ** attempt), attempt, attempts)
+        finally:
+            tmp.unlink(missing_ok=True)
+
+
+def _download_wait(job: str, code: int | None, wait: float, attempt: int, attempts: int) -> None:
+    why = f"the download host is busy (HTTP {code})" if code else "the connection dropped"
+    if job in _JOBS:
+        _JOBS[job].update(
+            state="downloading", attempt=attempt + 1, retry_in_s=round(wait, 1),
+            message=(f"Waiting {wait:.0f} seconds because {why}, then retrying "
+                     f"(attempt {attempt + 1} of {attempts}). No API key is needed."))
+    _sleep(wait)
 
 
 def _member_target(dest: Path, name: str) -> Path:
@@ -726,7 +836,7 @@ def _member_target(dest: Path, name: str) -> Path:
 
 
 def _safe_extract(archive: Path, dest: Path) -> None:
-    """Write archive members one by one. Links and paths outside dest are refused."""
+    """Extract pinned archives without writing outside dest or creating filesystem links."""
     dest.mkdir(parents=True, exist_ok=True)
     if archive.suffix == ".zip":
         with zipfile.ZipFile(archive) as zf:
@@ -740,15 +850,37 @@ def _safe_extract(archive: Path, dest: Path) -> None:
                     shutil.copyfileobj(src, out)
         return
     with tarfile.open(archive, "r:gz") as tf:
-        for member in tf.getmembers():
-            if member.issym() or member.islnk():
-                raise ValueError("The engine archive contained a link, which was refused.")
+        members: dict[Path, tarfile.TarInfo] = {}
+        aliases: dict[Path, Path] = {}
+        # The pinned Unix builds include same-directory SONAME aliases. Materialise these
+        # as ordinary files. Never create a symlink, follow a directory alias or use a
+        # target outside the current archive.
+        library_name = re.compile(r"lib[A-Za-z0-9_.-]+(?:\.so(?:\.[0-9]+)*|\.dylib)")
+        for member in tf:
             target = _member_target(dest, member.name)
-            if member.isdir():
-                target.mkdir(parents=True, exist_ok=True)
-                continue
-            if not member.isfile():
+            if target in members:
+                raise ValueError("The engine archive contained a duplicate entry.")
+            members[target] = member
+            if member.issym():
+                if not library_name.fullmatch(target.name) or not library_name.fullmatch(member.linkname):
+                    raise ValueError("The engine archive contained an unsupported link.")
+                aliases[target] = target.with_name(member.linkname)
+            elif not (member.isdir() or member.isfile()):
                 raise ValueError("The engine archive contained an unexpected entry.")
+
+        sources: dict[Path, Path] = {}
+        for target, source in aliases.items():
+            seen = {target}
+            while source in aliases:
+                if source in seen:
+                    raise ValueError("The engine archive contained a circular library alias.")
+                seen.add(source)
+                source = aliases[source]
+            if source not in members or not members[source].isfile():
+                raise ValueError("The engine archive library alias had no regular source file.")
+            sources[target] = source
+
+        def write_file(target: Path, member: tarfile.TarInfo) -> None:
             src = tf.extractfile(member)
             if src is None:
                 raise ValueError("The engine archive entry could not be read.")
@@ -756,8 +888,23 @@ def _safe_extract(archive: Path, dest: Path) -> None:
             with src, target.open("wb") as out:
                 shutil.copyfileobj(src, out)
 
+        runners = {}
+        for target, member in members.items():
+            if member.isdir():
+                target.mkdir(parents=True, exist_ok=True)
+            elif member.isfile():
+                if target.name == "llama-server":
+                    runners[target] = member
+                else:
+                    write_file(target, member)
+        for target, source in sources.items():
+            shutil.copyfile(source, target)
+        # Do not expose a runnable path until its dependencies are in place.
+        for target, member in runners.items():
+            write_file(target, member)
 
-def ensure_runtime(key: tuple | None = None) -> dict[str, Any]:
+
+def ensure_runtime(key: tuple | None = None, *, allow_download: bool = True) -> dict[str, Any]:
     """Download one pinned llama.cpp build once (the best one for this PC, or ``key``), plus its CUDA runtime."""
     if key is not None:
         if key not in _ASSETS:
@@ -776,6 +923,10 @@ def ensure_runtime(key: tuple | None = None) -> dict[str, Any]:
             return {**current, "downloaded": False}
         if not current["supported"]:
             raise ValueError(current["message"])
+    if not allow_download:
+        if key is None and current.get("cpu_binary"):
+            return {**current, "binary": current["cpu_binary"], "installed": True, "downloaded": False}
+        raise FileNotFoundError("The offline engine build is not installed.")
     name, digest = current["asset"], current["sha256"]
     target = _asset_dir(name)
     extra = _EXTRAS.get(_key_of(name) or ())  # type: ignore[arg-type]
@@ -787,12 +938,16 @@ def ensure_runtime(key: tuple | None = None) -> dict[str, Any]:
             _safe_extract(archive, target)
             archive.unlink(missing_ok=True)
     except Exception as exc:
+        if isinstance(exc, urllib.error.HTTPError) and exc.code in _RETRYABLE_HTTP:
+            exc = ValueError(
+                f"The engine download host is still busy (HTTP {exc.code}) after automatic retries. "
+                "Wait a minute, then try again. No API key is needed.")
         _JOBS["runtime"] = {"id": "runtime", "state": "error", "percent": 0, "error": str(exc)[:300]}
         if key is None and current.get("cpu_binary") and target != runtime_dir():
             # the GPU build could not be fetched (offline?): keep using the CPU build already here
             return {**current, "binary": current["cpu_binary"], "installed": True, "downloaded": False,
                     "message": f"The GPU engine could not be downloaded ({str(exc)[:120]}). Using the CPU engine."}
-        raise
+        raise exc
     binary = _find_binary(target)
     if binary is None:
         raise ValueError("The engine archive did not contain llama-server.")
@@ -815,11 +970,11 @@ def pull(model_id: str) -> dict[str, Any]:
     model = by_id(model_id)
     if model is None or not model.downloadable:
         raise ValueError("That model is not in the downloadable catalog.")
+    if _installed_path(model.id):
+        return {"id": model.id, "state": "done", "percent": 100}
     fit = assess(model, _hw(), free_gb=_free_gb(), installed=False)
     if not fit["can_download"]:
         raise ValueError(fit["reason"])
-    if _installed_path(model.id):
-        return {"id": model.id, "state": "done", "percent": 100}
     with _LOCK:
         job = _JOBS.get(model.id)
         if job and job.get("state") == "downloading":
@@ -828,14 +983,16 @@ def pull(model_id: str) -> dict[str, Any]:
 
     def run() -> None:
         dest = models_dir() / model.filename
-        url = f"https://huggingface.co/{model.repo}/resolve/main/{model.filename}"
+        url = f"https://huggingface.co/{model.repo}/resolve/main/{model.filename}?download=true"
         try:
-            _download(url, dest, expected=None, job=model.id)
-            if dest.read_bytes()[:4] != _MAGIC:
-                dest.unlink(missing_ok=True)
-                raise ValueError("The file is not a GGUF model.")
+            _download(url, dest, expected=None, job=model.id, gguf=True)
             _record(model.id, model.filename, label=model.label, family=model.family, source=model.repo)
             _JOBS[model.id] = {"id": model.id, "state": "done", "percent": 100, "error": None}
+        except urllib.error.HTTPError as exc:
+            message = ("The model download host is still busy (HTTP 429) after automatic retries. "
+                       "Wait a minute, then press Download to retry. "
+                       "No API key is needed.") if exc.code == 429 else str(exc)[:300]
+            _JOBS[model.id] = {"id": model.id, "state": "error", "percent": 0, "error": message}
         except Exception as exc:  # noqa: BLE001 - shown to the user
             _JOBS[model.id] = {"id": model.id, "state": "error", "percent": 0, "error": str(exc)[:300]}
 
@@ -926,7 +1083,8 @@ def delete(model_id: str) -> dict[str, Any]:
 
 
 def use(model_id: str) -> dict[str, Any]:
-    if _installed_path(model_id) is None:
+    path = _installed_path(model_id)
+    if path is None:
         raise ValueError("Download the model before switching to it.")
     model = by_id(model_id)
     hw = _hw()
@@ -937,7 +1095,8 @@ def use(model_id: str) -> dict[str, Any]:
     from mewlith import settings
 
     settings.update({"gguf_model": model_id})
-    stop()
+    if _PROC_MODEL != str(path):
+        stop()
     return {"id": model_id, "selected": True}
 
 
@@ -1192,7 +1351,7 @@ def _cause_of(why: str) -> str:
 
 
 def load_state() -> dict[str, Any]:
-    return dict(_LOAD)
+    return {k: v for k, v in _LOAD.items() if not k.startswith("_")}
 
 
 def _load_timeout() -> float:
@@ -1260,7 +1419,7 @@ def _start_once(binary: Path, model: Path, spec: dict[str, Any], attempt: str) -
             elapsed = time.monotonic() - started
             _LOAD["percent"] = min(95, int(100 * elapsed / max(4.0, size / 5e8 + 4)))
             try:
-                with urllib.request.urlopen(health, timeout=2) as response:  # nosec B310 - 127.0.0.1 checked above
+                with _local_open(health, timeout=2) as response:
                     if response.status == 200:
                         return url, ""
             except urllib.error.HTTPError as exc:
@@ -1369,7 +1528,7 @@ def _spec_for(step: dict[str, Any], tuned: dict[str, Any], model: Path, hw: dict
     return spec
 
 
-def ensure_running(model_id: str | None = None) -> str:
+def ensure_running(model_id: str | None = None, *, allow_download: bool = True) -> str:
     """Start llama-server for the selected model (or ``model_id``). Returns the OpenAI-compatible base URL.
 
     Engine builds are tried best first for this computer (offline_tune.plan: e.g. CUDA, then Vulkan, then the
@@ -1382,14 +1541,22 @@ def ensure_running(model_id: str | None = None) -> str:
     from mewlith.engine_fit import action_for
     from mewlith.offline_tune import BACKENDS, safe_spec, tune
 
+    def get_runtime(key: tuple | None = None) -> dict[str, Any]:
+        if not allow_download:
+            return ensure_runtime(key, allow_download=False)
+        return ensure_runtime(key) if key is not None else ensure_runtime()
+
     wanted = model_id or _selected()
     model = _installed_path(wanted or "")
     if model is None:
         raise ValueError("Choose a downloaded model in Settings > Offline AI first.")
     if _PROC is not None and _PROC.poll() is None and _PROC_PORT and _PROC_MODEL:
         if _PROC_MODEL == str(model) or (model_id is None and _LOAD.get("fallback_for") == str(model)):
+            _LOAD["load_seconds"] = 0.0  # already warm: this reply pays no load time
             return f"http://127.0.0.1:{_PROC_PORT}/v1"
+    _LOAD["_started_at"] = time.monotonic()
     stop()
+    _LOAD.pop("failure_code", None)
     hw = _hw()
     tuned = tune(hw)
     tuned["context"] = _context(hw)
@@ -1406,6 +1573,8 @@ def ensure_running(model_id: str | None = None) -> str:
         if other != wanted and path is not None and path.stat().st_size < size:
             smaller.append((other, path))
     smaller.sort(key=lambda entry: entry[1].stat().st_size)
+    if model_id is not None and not allow_download:
+        smaller.clear()
     fit_error = ""
     if not preflight["fits"]:
         fit_error = (
@@ -1420,11 +1589,11 @@ def ensure_running(model_id: str | None = None) -> str:
         smaller = [(other, path) for other, path in smaller
                    if fit_plan(cpu_fit, fallback_tune, path, hw, mem)["fits"]]
         if model_id is not None or not smaller:
-            _LOAD.update({"state": "error", "percent": 0, "fit": preflight})
+            _LOAD.update({"state": "error", "percent": 0, "fit": preflight, "failure_code": "model_too_large"})
             raise ValueError(f"{fit_error} Close other apps and try again, or choose a smaller model in Settings > Offline AI.")
         steps = [step for step in steps if not step["gpu"]]
     if not steps:
-        info = ensure_runtime()
+        get_runtime()
         steps = [{"backend": "cpu", "key": None, "gpu": False, "why": "only build"}]
     failures: list[str] = []
     causes: list[str] = []
@@ -1437,8 +1606,11 @@ def ensure_running(model_id: str | None = None) -> str:
         label = BACKENDS.get(step["backend"], step["backend"])
         _LOAD.update({"attempt": label, "percent": 0})
         try:
-            info = ensure_runtime(step["key"]) if step["key"] is not None else ensure_runtime()
+            info = get_runtime(step["key"])
         except Exception as exc:  # noqa: BLE001 - try the next build
+            if not allow_download and isinstance(exc, FileNotFoundError):
+                tried.append(label)
+                continue
             failures.append(f"{label}: could not get this build ({str(exc)[:120]})")
             tried.append(label)
             if step["gpu"]:
@@ -1475,10 +1647,15 @@ def ensure_running(model_id: str | None = None) -> str:
     if cpu_info is None:
         _remember_backend(hw, None, gpu_failed)
         _LOAD.update({"state": "error", "percent": 0})
-        todo = action_for(causes) if causes else "check your internet connection for the first download"
+        if not allow_download:
+            _LOAD["failure_code"] = next((c for c in causes if c != "unknown"),
+                                         "engine_startup" if failures else "engine_missing")
+        todo = action_for(causes) if causes else (
+            "install the offline engine from Settings > Offline AI"
+        )
         raise ValueError(
             f"The built-in engine could not start on this computer. Tried {'; '.join(failures) or 'nothing'}. "
-            f"What to do: {todo}, or add a free Gemini or Groq key in Settings > Providers as a backup. "
+            f"What to do: {todo}. "
             f"Engine log: {engine_log_path()}."
         )
     cpu_step = {"backend": "cpu", "key": None, "gpu": False}
@@ -1519,10 +1696,11 @@ def ensure_running(model_id: str | None = None) -> str:
         failures.append(f"{attempt}: {why}")
     _remember_backend(hw, None, gpu_failed)
     _LOAD.update({"state": "error", "percent": 0})
+    _LOAD["failure_code"] = next((c for c in causes if c != "unknown"), "crash")
     main = next((f for f in failures if f.startswith(("tuned", "safe"))), failures[-1] if failures else "")
     raise ValueError(
         f"The built-in engine could not load {_label(str(wanted))}: {main.split(': ', 1)[-1]}. "
-        f"What to do: {action_for(causes)}, or add a free Gemini or Groq key in Settings > Providers as a backup. "
+        f"What to do: {action_for(causes)}. "
         f"Tried {'; '.join(failures)}. Engine log: {engine_log_path()}."
     )
 
@@ -1532,8 +1710,10 @@ def _started(url: str, wanted: Any, which: str, step: dict[str, Any], label: str
     touch()
     _ensure_watcher()
     _remember_backend(hw, step["backend"], gpu_failed)
+    started_at = _LOAD.pop("_started_at", None)
     _LOAD.update({"state": "ready", "percent": 100, "note": note, "model": which,
-                  "backend": step["backend"], "backend_label": label})
+                  "backend": step["backend"], "backend_label": label,
+                  "load_seconds": round(time.monotonic() - started_at, 1) if started_at else 0.0})
     return url
 
 
@@ -1550,7 +1730,7 @@ def complete(messages: list[dict[str, Any]], *, max_tokens: int = 512, temperatu
                                      headers={"Content-Type": "application/json"}, method="POST")
     touch()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - 127.0.0.1 checked above
+        with _local_open(request, timeout=timeout) as response:
             data = json.loads(response.read().decode("utf-8") or "{}")
     except (urllib.error.URLError, OSError, TimeoutError, json.JSONDecodeError) as exc:
         raise ValueError(f"The built-in model did not answer: {exc}") from exc
@@ -1577,7 +1757,7 @@ def iter_chat(messages: list[dict[str, Any]], *, max_tokens: int = 1024, tempera
     begin_generation()
     touch()
     try:
-        with urllib.request.urlopen(request, timeout=timeout) as response:  # nosec B310 - 127.0.0.1 checked above
+        with _local_open(request, timeout=timeout) as response:
             _ACTIVE_RESP = response
             try:
                 while not generation_cancelled():
@@ -1610,7 +1790,7 @@ def tokens_per_second(data: dict[str, Any]) -> float | None:
     return None
 
 
-def test_model(model_id: str) -> dict[str, Any]:
+def test_model(model_id: str, *, diagnostic: bool = False) -> dict[str, Any]:
     """Load one downloaded model and ask it for a short reply. No network after the files exist.
 
     Testing does not change which model is in use (it used to save the tested model as the selection,
@@ -1620,7 +1800,17 @@ def test_model(model_id: str) -> dict[str, Any]:
         raise ValueError("That model is not downloaded yet.")
     started = time.monotonic()
     try:
-        url = ensure_running(model_id)
+        if diagnostic:
+            try:
+                url = ensure_running(model_id, allow_download=False)
+            except (OSError, ValueError) as exc:
+                from mewlith.offline_doctor import DoctorError, classify
+
+                code = classify(exc, phase="startup", engine_code=_LOAD.get("failure_code"))
+                raise DoctorError(code) from exc
+        else:
+            url = ensure_running(model_id)
+        loaded = time.monotonic()
         if _PROC_MODEL != str(_installed_path(model_id)):
             raise ValueError(_LOAD.get("note") or "That model would not load on this computer.")
         path = _installed_path(model_id)
@@ -1632,11 +1822,15 @@ def test_model(model_id: str) -> dict[str, Any]:
         request = urllib.request.Request(chat,
                                          data=json.dumps(body).encode(),
                                          headers={"Content-Type": "application/json"}, method="POST")
-        with urllib.request.urlopen(request, timeout=180) as response:  # nosec B310 - 127.0.0.1 checked above
+        with _local_open(request, timeout=180) as response:
             data = json.loads(response.read().decode("utf-8") or "{}")
     except ValueError:
         raise
     except (urllib.error.URLError, OSError, TimeoutError, json.JSONDecodeError) as exc:
+        if diagnostic:
+            from mewlith.offline_doctor import DoctorError, classify
+
+            raise DoctorError(classify(exc, phase="generation")) from exc
         raise ValueError(f"The model did not answer: {exc}") from exc
     choices = data.get("choices") or []
     message = (choices[0].get("message") or {}) if choices else {}
@@ -1644,6 +1838,7 @@ def test_model(model_id: str) -> dict[str, Any]:
     return {"ok": bool(reply), "model": model_id, "reply": reply[:150], "note": _LOAD.get("note") or "",
             "tokens_per_s": tokens_per_second(data),
             "seconds": round(time.monotonic() - started, 1), "engine": "llama.cpp",
+            "load_seconds": round(loaded - started, 1), "reply_seconds": round(time.monotonic() - loaded, 1),
             "backend": runtime_status().get("backend")}
 
 

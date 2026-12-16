@@ -21,6 +21,13 @@ New-Item -ItemType Directory -Force $stage, "$stage\Assets", "$stage\resources",
 $release = "apps/desktop/src-tauri/target/release"
 Copy-Item -LiteralPath "$release/$exeName" $stage
 Copy-Item scripts/install.ps1 "$stage\resources\install.ps1"   # same place Tauri's bundle puts it
+# Mewlith Doctor, same place Tauri's bundle puts it (tauri.conf.json bundle.resources). The MSIX manifest
+# can only start an .exe, so there is no second Start tile for the .cmd launcher; the files ship in the
+# package under resources\doctor (see docs/INSTALLED-FEATURES.md).
+New-Item -ItemType Directory -Force "$stage\resources\doctor" | Out-Null
+foreach ($f in @("Mewlith Doctor.cmd", "Mewlith Doctor.command", "Mewlith Doctor.sh", "mewlith-doctor.ps1", "mewlith-doctor.sh", "mewlith_doctor.py")) {
+  Copy-Item -LiteralPath "scripts/doctor/$f" "$stage\resources\doctor\$f"
+}
 # A Store update must be installable before its GitHub release is published.
 $pyver = $ver -replace '-beta\.', 'b'
 $wheel = "engine-wheel/mewlith-$pyver-py3-none-any.whl"
@@ -47,7 +54,7 @@ if ($LASTEXITCODE) { throw "makeappx pack failed (see the errors above: manifest
 $unpacked = Join-Path $env:RUNNER_TEMP "msix-unpacked"
 & "$bin\makeappx.exe" unpack /p $msix /d $unpacked /o | Out-Null
 if ($LASTEXITCODE) { throw "makeappx unpack failed" }
-foreach ($f in @($exeName, "AppxManifest.xml", "resources\install.ps1", "resources\mewlith-$pyver-py3-none-any.whl", "resources\mewlith-$pyver-py3-none-any.whl.sha256", "Assets\StoreLogo.png", "Assets\Square44x44Logo.png")) {
+foreach ($f in @($exeName, "AppxManifest.xml", "resources\install.ps1", "resources\doctor\Mewlith Doctor.cmd", "resources\doctor\mewlith_doctor.py", "resources\doctor\mewlith-doctor.ps1", "resources\mewlith-$pyver-py3-none-any.whl", "resources\mewlith-$pyver-py3-none-any.whl.sha256", "Assets\StoreLogo.png", "Assets\Square44x44Logo.png")) {
   if (-not (Test-Path (Join-Path $unpacked $f))) { throw "package is missing $f" }
 }
 $packagedWheel = Join-Path $unpacked "resources\mewlith-$pyver-py3-none-any.whl"

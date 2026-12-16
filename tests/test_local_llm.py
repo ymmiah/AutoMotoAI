@@ -103,6 +103,14 @@ def test_local_providers_off_until_turned_on(monkeypatch):
     assert o.url() == "http://127.0.0.1:9/v1" and o.public()["local"] is True
 
 
+@pytest.mark.parametrize("models", [[], [{"name": "qwen2.5:3b"}]])
+def test_offline_status_only_advertises_ollama_when_it_has_a_model(monkeypatch, models):
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
+    monkeypatch.setattr(local_llm, "ollama_status", lambda: {"running": True, "models": models})
+    rows = router.status()["providers"]
+    assert next(row["configured"] for row in rows if row["id"] == "ollama") is bool(models)
+
+
 def test_settings_model_turns_ollama_on():
     settings.update({"local_model": "qwen2.5:3b"})
     assert REGISTRY["ollama"].key() == "local" and REGISTRY["ollama"].model_for() == "qwen2.5:3b"
@@ -201,3 +209,104 @@ def test_api_local_panel_is_local_only():
     assert d["recommend"]["best"] and d["ollama"]["running"] is False and d["offline"] is False
     assert c.post("/api/local/pull", headers=H, json={"model": "bad name!"}).status_code == 400
     assert c.get("/api/local").status_code in (401, 403)
+
+def test_builtin_offline_model_does_not_try_implicit_ollama_first(monkeypatch):
+    from mewlith import gguf_runtime
+
+    monkeypatch.setattr(gguf_runtime, "ready", lambda: True)
+    monkeypatch.setattr(local_llm, "ollama_requested", lambda: False)
+    monkeypatch.setattr(local_llm, "offline", lambda: True)
+    args = {"need_vision": False, "task": "general"}
+    assert [p.id for p in router.plan_order(prefer=None, **args)] == ["local"]
+    assert [p.id for p in router.plan_order(prefer="ollama", **args)][:2] == ["ollama", "local"]
+
+
+def test_local_requests_ignore_the_system_proxy(monkeypatch):
+    # Issue 10: a local request picked up the system proxy and failed. The
+    # opener for local servers must carry an empty proxy map.
+    import urllib.request
+
+    seen = {}
+
+    class _Resp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return b'{"version": "0.0-test"}'
+
+    def fake_build_opener(*handlers):
+        seen["handlers"] = handlers
+
+        class _Opener:
+            def open(self, target, timeout=None):
+                seen["target"] = target
+                return _Resp()
+
+        return _Opener()
+
+    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
+    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
+    monkeypatch.setattr(urllib.request, "build_opener", fake_build_opener)
+    assert local_llm._get("/api/version") == {"version": "0.0-test"}
+    proxies = [h for h in seen["handlers"] if isinstance(h, urllib.request.ProxyHandler)]
+    assert proxies and proxies[0].proxies == {}
+
+
+def test_implicit_ollama_is_not_tried_when_it_is_not_running(monkeypatch):
+    # Offline on, no built-in model, Ollama never chosen and not running:
+    # it must not be treated as configured (issue 10).
+    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
+    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
+    monkeypatch.setattr(local_llm, "ollama_requested", lambda: False)
+    monkeypatch.setattr(local_llm, "ollama_status",
+                        lambda: {"running": False, "models": []})
+    assert router.plan_order(need_vision=False, prefer=None, task="general") == []
+    with pytest.raises(router.NoProviderError, match="no model is ready"):
+        router.ask_turn([{"role": "user", "content": "hi"}], [], known=set(),
+                        transport=lambda *a, **k: ("x", []))
+    # Running with a downloaded model: implicit Ollama is appropriate.
+    monkeypatch.setattr(local_llm, "ollama_status",
+                        lambda: {"running": True, "models": [{"name": "qwen2.5:3b"}]})
+    assert [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")] == ["ollama"]
+    # Explicitly asking for Ollama still tries it (the user chose it).
+    monkeypatch.setattr(local_llm, "ollama_status",
+                        lambda: {"running": False, "models": []})
+    assert [p.id for p in router.plan_order(need_vision=False, prefer="ollama", task="general")] == ["ollama"]
+
+
+def test_ollama_pull_retries_a_busy_registry(monkeypatch):
+    import io
+    import urllib.error
+
+    calls, waits = [], []
+
+    def fake_open(request, timeout=None):
+        calls.append(request.full_url)
+        if len(calls) == 1:
+            raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests",
+                                         {"Retry-After": "3"}, None)
+        return io.BytesIO(b'{"status": "success", "total": 10, "completed": 10}\n')
+
+    monkeypatch.setattr(local_llm, "_local_open", fake_open)
+    monkeypatch.setattr(local_llm, "_sleep", waits.append)
+    st = local_llm.pull("qwen2.5:0.5b", wait=True)
+    assert st["state"] == "done" and st["percent"] == 100
+    assert len(calls) == 2 and waits == [3.0]  # Retry-After honoured
+
+
+def test_ollama_pull_429_is_not_reported_as_not_running(monkeypatch):
+    import urllib.error
+
+    def fake_open(request, timeout=None):
+        raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
+
+    monkeypatch.setattr(local_llm, "_local_open", fake_open)
+    monkeypatch.setattr(local_llm, "_sleep", lambda s: None)
+    st = local_llm.pull("qwen2.5:0.5b", wait=True)
+    assert st["state"] == "error"
+    assert "429" in st["error"] and "isn't running" not in st["error"]
+    assert "No API key" in st["error"]

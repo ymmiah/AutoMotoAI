@@ -649,25 +649,48 @@ let recog = null;
 function dictate(btn) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   if (!SR) { ctx.toast("Voice typing is not available here. On Windows, press Win+H to dictate.", "warn"); return; }
-  if (recog) { recog.stop(); return; }
+  if (recog) { recog.__stop?.(); return; }
   const ta = $("#composerInput");
   const start = ta.value;
-  recog = new SR();
-  recog.interimResults = true; recog.continuous = false; recog.lang = navigator.language || "en-GB";
+  let session;
+  try { session = new SR(); }
+  catch { ctx.toast("Voice typing could not start. Check microphone permissions and try again.", "warn"); return; }
+  recog = session;
+  session.interimResults = true; session.continuous = false; session.lang = navigator.language || "en-GB";
   btn.classList.add("listening"); btn.setAttribute("aria-pressed", "true");
-  // The assistant orb listens along: it rises above the message box and pulses with your voice.
-  const session = recog;
-  orbSignal({ type: "listen-start", id: session, stop: () => session.stop() });
-  recog.onsoundstart = recog.onspeechstart = () => orbSignal({ type: "voice-pulse" });
-  recog.onresult = (e) => {
+  session.onsoundstart = session.onspeechstart = () => orbSignal({ type: "voice-pulse" });
+  session.onresult = (e) => {
     orbSignal({ type: "voice-pulse" });
     const said = [...e.results].map((r) => r[0].transcript).join("");
     ta.value = (start ? start.replace(/\s*$/, " ") : "") + said;
     ta.dispatchEvent(new Event("input", { bubbles: true }));
   };
-  recog.onerror = (e) => { if (e.error !== "aborted") ctx.toast(`Voice typing stopped: ${e.error}`, "warn"); };
-  recog.onend = () => { orbSignal({ type: "listen-end", id: session }); recog = null; btn.classList.remove("listening"); btn.setAttribute("aria-pressed", "false"); ta.focus(); };
-  recog.start();
+  const finish = () => {
+    if (recog !== session) return;
+    orbSignal({ type: "listen-end", id: session });
+    recog = null;
+    btn.classList.remove("listening");
+    btn.setAttribute("aria-pressed", "false");
+    if (ta.isConnected) ta.focus();
+  };
+  session.onerror = (e) => {
+    if (e.error !== "aborted") ctx.toast(`Voice typing stopped: ${e.error}`, "warn");
+    finish();
+  };
+  session.onend = finish;
+  // A recogniser that throws on stop(), or never fires onend after it, must not
+  // leave the microphone button stuck on: force the same finish shortly after.
+  session.__stop = () => {
+    try { session.stop(); } catch { finish(); return; }
+    setTimeout(finish, 600);
+  };
+  // The assistant orb listens along: it rises above the message box and pulses with your voice.
+  orbSignal({ type: "listen-start", id: session, stop: session.__stop });
+  try { session.start(); }
+  catch {
+    finish();
+    ctx.toast("Voice typing could not start. Check microphone permissions and try again.", "warn");
+  }
 }
 
 // ---------------------------------------------------------------- message actions

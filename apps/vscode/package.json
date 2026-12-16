@@ -114,6 +114,11 @@
         "category": "Mewlith"
       },
       {
+        "command": "mewlith.doctor",
+        "title": "Run Offline AI Doctor",
+        "category": "Mewlith"
+      },
+      {
         "command": "mewlith.status",
         "title": "Show connection status",
         "category": "Mewlith"
@@ -223,6 +228,7 @@
     "uuid": "^11.1.1",
     "minimatch": "^11.0.10",
     "glob": "^14.0.7",
-    "cross-spawn": "^7.1.2"
+    "cross-spawn": "^7.1.2",
+    "semver": "^7.8.6"
   }
 }

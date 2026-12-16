@@ -243,7 +243,6 @@ textarea.input { resize: vertical; min-height: 90px; font-family: var(--mono); f
 .composer.drag { border-color: var(--accent); border-style: dashed; }
 .composer textarea { width: 100%; border: 0; outline: none; resize: none; background: transparent; padding: 17px 18px 8px; max-height: 240px; min-height: 26px; line-height: 1.5; }
 .composer .bar { display: flex; align-items: center; gap: 6px; }
-.composer .bar .spacer { flex: 1; }
 .composer .hint { font-size: 12px; color: var(--faint); }
 .send { width: 36px; height: 36px; border-radius: 12px; border: 0; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; transition: transform .1s, filter .15s, opacity .15s; }
 .send:disabled { opacity: .35; cursor: not-allowed; }
@@ -930,3 +929,5 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
   .free-act .free-msg { grid-column: 1 / -1; }
   .free-act .free-msg:empty { display: none; }
 }
+
+#offlineInstall[hidden] { display: none; }

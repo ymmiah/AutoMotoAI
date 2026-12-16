@@ -3,6 +3,7 @@
 import io
 import json
 import sys
+import tarfile
 import zipfile
 from pathlib import Path
 
@@ -188,3 +189,234 @@ def test_recommendation_follows_the_graphics_card_and_memory():
     assert "RTX 5060" in view["why"]
     cpu_only = gguf_runtime.recommend({"ram_gb": 15.6, "gpu": None})
     assert "CPU" in cpu_only["why"]
+
+
+@pytest.mark.parametrize(
+    ("payload", "length", "error"),
+    [(b"GGUF" + b"\x00" * 60, 64, None),
+     (b"GGUF" + b"\x00" * 60, 128, "incomplete"),
+     (b"<html>" + b"x" * 58, 64, "not a usable GGUF")],
+)
+def test_model_download_checks_stream_before_publishing(tmp_path, monkeypatch, payload, length, error):
+    class Response(io.BytesIO):
+        headers = {"Content-Length": str(length)}
+
+    monkeypatch.setattr(gguf_runtime.urllib.request, "urlopen", lambda *args, **kwargs: Response(payload))
+
+    def no_full_read(self):
+        pytest.fail("Model verification must not load the whole file into memory.")
+
+    monkeypatch.setattr(Path, "read_bytes", no_full_read)
+    dest = tmp_path / "model.gguf"
+    gguf_runtime._JOBS["test"] = {"state": "downloading"}
+    kwargs = {"expected": None, "job": "test", "gguf": True}
+    if error:
+        with pytest.raises(ValueError, match=error):
+            gguf_runtime._download("https://huggingface.co/example/example/resolve/main/model.gguf", dest, **kwargs)
+        assert not dest.exists()
+    else:
+        gguf_runtime._download("https://huggingface.co/example/example/resolve/main/model.gguf", dest, **kwargs)
+        assert dest.stat().st_size == 64
+        assert gguf_runtime.jobs()["test"]["bytes"] == 64
+        assert gguf_runtime.jobs()["test"]["total_bytes"] == 64
+    assert not dest.with_suffix(".gguf.part").exists()
+
+
+def test_selecting_model_that_just_answered_keeps_engine_warm(tmp_path, monkeypatch):
+    loaded = tmp_path / "model.gguf"
+    monkeypatch.setattr(gguf_runtime, "_installed_path", lambda _: loaded)
+    monkeypatch.setattr(gguf_runtime, "_hw", lambda: {})
+    monkeypatch.setattr(gguf_runtime, "_PROC_MODEL", str(loaded))
+    changed = {}
+    monkeypatch.setattr(settings, "update", changed.update)
+    with monkeypatch.context() as patch:
+        patch.setattr(gguf_runtime, "stop", lambda: pytest.fail("Already loaded model was stopped."))
+        assert gguf_runtime.use("custom-model")["selected"]
+    assert changed == {"gguf_model": "custom-model"}
+
+
+def test_pinned_tar_library_aliases_become_ordinary_files(tmp_path):
+    archive = tmp_path / "engine.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        for name, target in [("libllama.so", "libllama.so.1"), ("libllama.so.1", "libllama.so.1.0.0")]:
+            alias = tarfile.TarInfo("build/" + name)
+            alias.type = tarfile.SYMTYPE
+            alias.linkname = target
+            tar.addfile(alias)
+        regular = tarfile.TarInfo("build/libllama.so.1.0.0")
+        regular.size = 3
+        tar.addfile(regular, io.BytesIO(b"lib"))
+    gguf_runtime._safe_extract(archive, tmp_path / "out")
+    result = tmp_path / "out/build/libllama.so"
+    assert result.is_file() and not result.is_symlink()
+    assert result.read_bytes() == b"lib"
+
+
+@pytest.mark.parametrize("target", ["../libllama.so.1", "libllama.so", "libmissing.so.1"])
+def test_tar_requires_a_same_directory_regular_library_source(tmp_path, target):
+    archive = tmp_path / "engine.tar.gz"
+    with tarfile.open(archive, "w:gz") as tar:
+        alias = tarfile.TarInfo("build/libllama.so")
+        alias.type = tarfile.SYMTYPE
+        alias.linkname = target
+        tar.addfile(alias)
+    with pytest.raises(ValueError, match="engine archive"):
+        gguf_runtime._safe_extract(archive, tmp_path / "out")
+    assert not any((tmp_path / "out").iterdir())
+
+
+def test_rate_limited_model_download_offers_a_retry_without_a_key(monkeypatch):
+    import urllib.error
+
+    monkeypatch.setattr(gguf_runtime, "_hw", lambda: {"ram_gb": 16})
+    monkeypatch.setattr(gguf_runtime, "_free_gb", lambda: 100)
+    monkeypatch.setattr(gguf_runtime.threading.Thread, "start", lambda thread: thread.run())
+
+    def rate_limited(url, *args, **kwargs):
+        assert url.endswith("?download=true")
+        raise urllib.error.HTTPError(url, 429, "Too Many Requests", {}, None)
+
+    monkeypatch.setattr(gguf_runtime, "_download", rate_limited)
+    gguf_runtime.pull("qwen2.5-0.5b")
+    job = gguf_runtime.jobs()["qwen2.5-0.5b"]
+    assert job["state"] == "error"
+    assert "retry" in job["error"] and "No API key" in job["error"]
+    assert gguf_runtime._installed_path("qwen2.5-0.5b") is None
+
+
+# -- download retries: a busy host (429/5xx) is retried, bounded, honestly reported --
+class _FakeResponse:
+    def __init__(self, data: bytes):
+        self._data = data
+        self.headers = {"Content-Length": str(len(data))}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    def read(self, _n=-1):
+        data, self._data = self._data, b""
+        return data
+
+
+def _http_error(url, code, headers=None):
+    import urllib.error
+
+    return urllib.error.HTTPError(url, code, "busy", headers or {}, None)
+
+
+def test_model_download_retries_429_honouring_retry_after(monkeypatch, tmp_path):
+    import urllib.request
+
+    url = "https://huggingface.co/example/model/resolve/main/model.gguf?download=true"
+    payload = b"GGUF" + b"\0" * 64
+    calls, waits, seen_jobs = [], [], []
+    gguf_runtime._JOBS["m"] = {"id": "m", "state": "downloading", "percent": 0, "error": None}
+
+    def fake_open(request, timeout=None):
+        calls.append(request.full_url)
+        if len(calls) == 1:
+            raise _http_error(url, 429, {"Retry-After": "7"})
+        return _FakeResponse(payload)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(gguf_runtime, "_sleep",
+                        lambda s: (waits.append(s), seen_jobs.append(dict(gguf_runtime._JOBS["m"]))))
+    dest = tmp_path / "model.gguf"
+    gguf_runtime._download(url, dest, expected=None, job="m", gguf=True)
+    assert dest.read_bytes() == payload
+    assert len(calls) == 2 and waits == [7.0]  # Retry-After honoured, not the default backoff
+    assert "429" in seen_jobs[0]["message"] and "attempt 2 of 4" in seen_jobs[0]["message"]
+    assert seen_jobs[0]["state"] == "downloading"  # waiting is not an error state
+
+
+def test_engine_download_retries_503_with_backoff(monkeypatch, tmp_path):
+    import hashlib
+    import urllib.request
+
+    name = "llama-b12360-bin-ubuntu-x64.tar.gz"
+    url = f"{gguf_runtime.RUNTIME_REPO}/{name}"
+    payload = b"engine-bytes"
+    calls, waits = [], []
+
+    def fake_open(request, timeout=None):
+        calls.append(request.full_url)
+        if len(calls) < 3:
+            raise _http_error(url, 503)
+        return _FakeResponse(payload)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(gguf_runtime, "_sleep", waits.append)
+    dest = tmp_path / name
+    gguf_runtime._download(url, dest, expected=hashlib.sha256(payload).hexdigest(), job="runtime")
+    assert dest.read_bytes() == payload
+    assert len(calls) == 3 and waits == [2.0, 4.0]  # exponential backoff when no Retry-After
+
+
+def test_download_gives_up_after_capped_attempts_and_leaves_nothing(monkeypatch, tmp_path):
+    import urllib.error
+    import urllib.request
+
+    url = "https://huggingface.co/example/model/resolve/main/model.gguf?download=true"
+    calls, waits = [], []
+
+    def fake_open(request, timeout=None):
+        calls.append(1)
+        raise _http_error(url, 429)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(gguf_runtime, "_sleep", waits.append)
+    dest = tmp_path / "model.gguf"
+    with pytest.raises(urllib.error.HTTPError):
+        gguf_runtime._download(url, dest, expected=None, job="m", gguf=True)
+    assert len(calls) == 4 and waits == [2.0, 4.0, 8.0]  # capped attempts, growing waits
+    assert not dest.exists() and not list(tmp_path.glob("*.part"))
+
+
+def test_long_retry_after_is_reported_not_slept_through(monkeypatch, tmp_path):
+    import urllib.request
+
+    url = "https://huggingface.co/example/model/resolve/main/model.gguf?download=true"
+    calls = []
+
+    def fake_open(request, timeout=None):
+        calls.append(1)
+        raise _http_error(url, 429, {"Retry-After": "3600"})
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(gguf_runtime, "_sleep", lambda s: pytest.fail("must not sleep"))
+    with pytest.raises(gguf_runtime.DownloadBusy) as err:
+        gguf_runtime._download(url, tmp_path / "model.gguf", expected=None, job="m", gguf=True)
+    assert len(calls) == 1
+    assert "60 minutes" in str(err.value) and "no API key" in str(err.value)
+
+
+def test_non_retryable_download_error_is_not_retried(monkeypatch, tmp_path):
+    import urllib.error
+    import urllib.request
+
+    url = "https://huggingface.co/example/model/resolve/main/model.gguf?download=true"
+    calls = []
+
+    def fake_open(request, timeout=None):
+        calls.append(1)
+        raise _http_error(url, 404)
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_open)
+    monkeypatch.setattr(gguf_runtime, "_sleep", lambda s: pytest.fail("must not sleep"))
+    with pytest.raises(urllib.error.HTTPError):
+        gguf_runtime._download(url, tmp_path / "model.gguf", expected=None, job="m", gguf=True)
+    assert len(calls) == 1
+
+
+def test_retry_after_http_date_is_parsed():
+    from datetime import datetime, timedelta, timezone
+    from email.utils import format_datetime
+
+    when = datetime.now(timezone.utc) + timedelta(seconds=30)
+    parsed = gguf_runtime._retry_after_s({"Retry-After": format_datetime(when)})
+    assert parsed is not None and 20 <= parsed <= 30
+    assert gguf_runtime._retry_after_s({"Retry-After": "soon"}) is None
+    assert gguf_runtime._retry_after_s({}) is None

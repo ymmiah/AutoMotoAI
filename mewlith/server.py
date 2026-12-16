@@ -310,7 +310,7 @@ app.include_router(director_storyboard.router)  # Director PR 3: storyboard scre
 
 # -- request guard: Host / Origin checks, rate limits, security headers ------------------
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
-EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/v1/chat/completions",
+EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/local/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/v1/chat/completions",
              "/api/visual/studio/preview", "/api/visual/studio/export",
              "/api/visual/studio/repair", "/api/visual/studio/ai-review",
              "/api/visual/studio/animation-preview",
@@ -1333,14 +1333,21 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
                 yield "data: " + json.dumps({"error": "The offline model returned no reply."}) + "\n\n"
                 return
             elapsed = max(time.monotonic() - started, 0.001)
-            tps = round(count / elapsed, 1)
+            # Split load from reply: a cold model can spend most of the wait
+            # loading, which used to drag the reported tokens/second down and
+            # read as "the model is slow" when it was only starting.
+            load_seconds = float(gguf_runtime.load_state().get("load_seconds") or 0.0)
+            reply_seconds = round(max(elapsed - load_seconds, 0.001), 1)
+            tps = round(count / max(elapsed - load_seconds, 0.001), 1)
             model = gguf_runtime.active_filename() or "builtin"
             convs.add_message(body.conversation_id, "assistant", full,
-                              {"provider": "local", "model": model, "mode": "chat", "tps": tps})
+                              {"provider": "local", "model": model, "mode": "chat", "tps": tps,
+                               "load_seconds": load_seconds, "reply_seconds": reply_seconds})
             if meter:
                 meter.add(elapsed, requests=1, tokens=max(count, 1), kind="chat", detail=f"local/{model}")
             yield "data: " + json.dumps({"done": True, "text": full, "tps": tps,
                                         "provider": "local", "model": model,
+                                        "load_seconds": load_seconds, "reply_seconds": reply_seconds,
                                         "notice": gguf_runtime.load_state().get("note") or ""}) + "\n\n"
             return
         try:
@@ -1522,6 +1529,17 @@ def local_ai_test(request: Request, body: dict[str, Any]) -> dict[str, Any]:
         return local_llm.test_ollama(model)
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
+
+
+@app.post("/api/local/doctor")
+def local_ai_doctor(request: Request) -> dict[str, Any]:
+    """Diagnose the selected built-in model without using cloud or downloading anything."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    if any(task.status in {"queued", "running", "waiting_approval"} for task in list(TASKS.tasks.values())):
+        return offline_doctor._failure("busy")
+    return offline_doctor.run()
 
 
 @app.post("/api/local/gguf/pull")

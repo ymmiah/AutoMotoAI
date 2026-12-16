@@ -47,6 +47,14 @@ if (-not (Test-Path $exe)) {
 "installed: $exe ($((Get-Item $exe).Length) bytes)"
 $res = Join-Path (Split-Path $exe) "resources\install.ps1"
 if (-not (Test-Path $res)) { throw "bundled installer script missing: $res" }
+foreach ($f in @("Mewlith Doctor.cmd", "mewlith_doctor.py", "mewlith-doctor.ps1")) {
+  $doctorFile = Join-Path (Split-Path $exe) "resources\doctor\$f"
+  if (-not (Test-Path $doctorFile)) { throw "bundled Mewlith Doctor file missing: $doctorFile" }
+}
+if ($Kind -eq "nsis") {
+  $doctorShortcut = Join-Path $env:APPDATA "Microsoft\Windows\Start Menu\Programs\$product\Mewlith Doctor.lnk"
+  if (-not (Test-Path $doctorShortcut)) { throw "Mewlith Doctor Start-menu shortcut missing: $doctorShortcut" }
+}
 
 # 2. launch on the sign-in screen
 $app = Start-Process $exe -PassThru
