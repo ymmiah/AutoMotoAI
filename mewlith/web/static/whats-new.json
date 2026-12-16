@@ -3,6 +3,40 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
+      "version": "5.7.1",
+      "title": "What's new in Mewlith 5.7.1",
+      "cards": [
+        {
+          "id": "composer-fixed",
+          "icon": "sparkle",
+          "title": "The microphone and Send buttons behave",
+          "body": "The buttons under the chat no longer sit on top of each other, even with a wide preview, the Workbench open or the screen zoomed in. A microphone that cannot start resets itself instead of getting stuck.",
+          "why": "You can always tap the button you meant."
+        },
+        {
+          "id": "offline-honest",
+          "icon": "shield",
+          "title": "Offline AI tells the truth",
+          "body": "If a model on your computer cannot load, Mewlith now says what went wrong and what to try next. No more fake done, and no being sent to get a cloud key when you asked for local AI.",
+          "why": "A clear answer you can act on, every time."
+        },
+        {
+          "id": "doctor-installed",
+          "icon": "shield",
+          "title": "Mewlith Doctor is in the installer",
+          "body": "The health check now comes with the app. On Windows it has its own Start menu entry, and VS Code gets a Run Offline AI Doctor command.",
+          "why": "One click to see what is wrong and how to fix it."
+        },
+        {
+          "id": "downloads-patient",
+          "icon": "chip",
+          "title": "Downloads wait out busy servers",
+          "body": "Model and engine downloads now retry patiently when a server asks them to slow down, and progress only says done after the file is checked. Setup links can be copied wherever they appear.",
+          "why": "Fewer failed downloads, clearer setup."
+        }
+      ]
+    },
+    {
       "version": "5.7.0",
       "title": "What's new in Mewlith 5.7.0",
       "cards": [

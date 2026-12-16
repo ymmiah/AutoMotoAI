@@ -13,7 +13,9 @@ Every command on this site has a **copy button** in the top-right corner of its 
 > wheel. 5.7.0 was published on 13 December 2026; the Store package follows the GitHub release and may lag
 > briefly. New in 5.7.0: Linux and macOS desktop apps with self-update, the Mewlith free router, easier AI
 > provider and Offline AI setup in Settings, multi-language voice recommendation cards in Make a video, no
-> more fake "done" answers, file cards in the chat, and Mewlith Doctor.
+> more fake "done" answers, file cards in the chat, and Mewlith Doctor. **Mewlith 5.7.1 is in
+> preparation** (composer and offline AI reliability fixes, Doctor in the installers); download
+> links stay on 5.7.0 until the 5.7.1 files exist.
 
 **👉 [Start here: pick your device](START.md)** has easy steps for a Windows PC, an Android phone or iPhone, a Mac,
 Linux or VS Code.
