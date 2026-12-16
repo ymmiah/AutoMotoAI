@@ -12,7 +12,7 @@
 # and your keys go into ~/.mewlith/.env (mode 600), never into this folder.
 set -euo pipefail
 
-VERSION="5.7.0"
+VERSION="5.7.1"
 REPO="ymmiah/AutoMotoAI"
 # pinned checksums of the wheels attached to the GitHub releases
 sha_for() {
@@ -24,6 +24,7 @@ sha_for() {
     5.6.0) echo "f95bad6d29346839382a4e770e539e800109bc3ab28d91b9c99b48f7f7dc633e" ;;  # stable (tag v5.6.0)
     5.6.1) echo "05c912fb57f3499d7a62c566e4c29f9937f93e09e09d2e47979b2b73d3301be3" ;;  # stable (tag v5.6.1)
     5.7.0) echo "35c23116a50ae827921f24588163fce4c1e11602e621763bbb9dd735f4420566" ;;  # stable (tag v5.7.0)
+    5.7.1) echo "062356730af7154c0931075902420d4a4a782aed0b132d9df8ff4f3f2dd1f0fa" ;;  # stable (tag v5.7.1)
     *) echo "" ;;
   esac
 }
