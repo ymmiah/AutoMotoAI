@@ -1030,6 +1030,7 @@ fn main() {
 mod tests {
     #[test]
     fn parses_headless_install_progress_lines() {
+        use super::parse_install_step;
         assert_eq!(parse_install_step("MEWLITH_STEP|35|Preparing Python environment..."), Some((35, "Preparing Python environment...".into())));
         assert_eq!(parse_install_step("MEWLITH_STEP|120|Done"), Some((100, "Done".into())));
         assert_eq!(parse_install_step("ordinary log line"), None);
