@@ -1012,3 +1012,33 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 .doctor-err-status { margin-top: 2px; }
 .doctor-err-status.ok { color: var(--ok); }
 .doctor-err-status.bad { color: var(--bad); }
+
+/* Flat, high-contrast action buttons for the Doctor view, link prompt, and error cards: no accent glow. */
+.doctor-page .btn.primary,
+.doctor-page .doctor-issue-acts .btn:not(.ghost),
+.ext-link-actions .btn.primary,
+.doctor-err-card .btn:not(.ghost) {
+  background: #F4F4F6; color: #0B0C10; border: 1px solid #F4F4F6;
+  box-shadow: none; filter: none; font-weight: 600;
+}
+.doctor-page .btn.primary:hover,
+.doctor-page .doctor-issue-acts .btn:not(.ghost):hover,
+.ext-link-actions .btn.primary:hover,
+.doctor-err-card .btn:not(.ghost):hover { background: #E2E3E8; border-color: #E2E3E8; filter: none; box-shadow: none; }
+.doctor-page .btn.primary:disabled,
+.doctor-page .btn.primary:disabled:hover { background: var(--panel2); color: var(--faint); border-color: var(--line); opacity: 1; }
+[data-theme="cloud"] .doctor-page .btn.primary,
+[data-theme="cloud"] .doctor-page .doctor-issue-acts .btn:not(.ghost),
+[data-theme="cloud"] .ext-link-actions .btn.primary,
+[data-theme="cloud"] .doctor-err-card .btn:not(.ghost) { background: #111216; color: #FFFFFF; border-color: #111216; }
+[data-theme="cloud"] .doctor-page .btn.primary:hover,
+[data-theme="cloud"] .doctor-page .doctor-issue-acts .btn:not(.ghost):hover,
+[data-theme="cloud"] .ext-link-actions .btn.primary:hover,
+[data-theme="cloud"] .doctor-err-card .btn:not(.ghost):hover { background: #2A2D35; border-color: #2A2D35; }
+[data-theme="cloud"] .doctor-page .btn.primary:disabled,
+[data-theme="cloud"] .doctor-page .btn.primary:disabled:hover { background: var(--panel2); color: var(--faint); border-color: var(--line); }
+.doctor-page .btn:focus-visible, .ext-link-modal .btn:focus-visible, .doctor-err-card .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Doctor sidebar counter: quiet neutral pill instead of the accent badge. */
+#doctorBadge.badge { background: var(--panel2); color: var(--dim); border: 1px solid var(--line2); font-weight: 600; box-shadow: none; }
+.nav a.active #doctorBadge.badge { background: var(--panel); }
