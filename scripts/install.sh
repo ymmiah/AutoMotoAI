@@ -97,6 +97,7 @@ while [ $# -gt 0 ]; do
     --venv) VENV="${2:?}"; shift 2 ;;
     --bin-dir) BIN_DIR="${2:?}"; shift 2 ;;
     --yes|-y) YES=1; shift ;;
+    --headless) HEADLESS=1; YES=1; shift ;;
     --update-desktop|--update-app) warn "This flag updates the engine only (the wheel is SHA-256 checked). On a Mac, download the new unsigned .dmg from the GitHub release to update the app (right-click → Open the first time). Linux has no desktop installer yet."; shift ;;
     --uninstall) ACTION="uninstall"; shift ;;
     --purge) PURGE=1; shift ;;
@@ -376,6 +377,9 @@ case ":$PATH:" in
   *) RUN="$BIN_DIR/mewlith"
      warn "$BIN_DIR is not on your PATH. Add it:  echo 'export PATH=\"$BIN_DIR:\$PATH\"' >> ~/.$(basename "${SHELL:-bash}")rc  (then open a new terminal)" ;;
 esac
+if [ "${HEADLESS:-0}" = "1" ]; then
+  printf 'MEWLITH_STEP|100|Mewlith engine is ready.\n'
+else
 cat <<DONE
 
 Done. Next:
@@ -384,3 +388,4 @@ Done. Next:
   3. $RUN serve           # opens the web app in your browser (http://127.0.0.1:8765)
 Guide: https://github.com/$REPO/blob/main/docs/INSTALL.md
 DONE
+fi

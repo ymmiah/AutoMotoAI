@@ -77,29 +77,29 @@ def recommend_provider(task_hint: str = "", *, has_image: bool = False,
 # ---------------------------------------------------------------------------
 # Retries: a busy model (429/5xx/timeout) gets a couple more tries before failover
 # ---------------------------------------------------------------------------
-MAX_WAIT_S = 8.0  # longest single wait; a longer Retry-After means "fail over now"
+MAX_WAIT_S = 3.0  # longest single wait; a longer Retry-After means "fail over now"
 _sleep = time.sleep  # tests replace this
 
 
 def retry_count() -> int:
     try:
-        return max(0, min(5, int(config.env("MEWLITH_RETRIES", "2") or 2)))
+        return max(0, min(5, int(config.env("MEWLITH_RETRIES", "1") or 1)))
     except ValueError:
-        return 2
+        return 1
 
 
 def retry_budget_s() -> float:
     try:
-        return max(0.0, float(config.env("MEWLITH_RETRY_BUDGET_S", "20") or 20))
+        return max(0.0, float(config.env("MEWLITH_RETRY_BUDGET_S", "8") or 8))
     except ValueError:
-        return 20.0
+        return 8.0
 
 
 def backoff_delay(attempt: int, retry_after: float | None = None) -> float:
     """Wait before retry ``attempt`` (1, 2, ...): Retry-After if given, else exponential + jitter."""
     if retry_after is not None:
         return min(max(retry_after, 0.0), MAX_WAIT_S)
-    base = 0.75 * (2 ** (attempt - 1))
+    base = 0.5 * (2 ** (attempt - 1))
     return min(base + random.uniform(0, base / 2), MAX_WAIT_S)  # nosec B311 - jitter, not security
 
 
@@ -108,8 +108,12 @@ class _Budget:
         self.left = retry_budget_s()
 
 
-def _call(fn: Callable[[], Any], budget: _Budget) -> Any:
-    """Run one provider call, retrying the same model on transient errors (with backoff)."""
+def _call(fn: Callable[[], Any], budget: _Budget, *, has_fallback: bool = False) -> Any:
+    """Run one provider call, retrying the same model on transient errors (with backoff).
+
+    When another provider is available as a fallback, 429 (rate-limit) and timeouts fail over
+    immediately (0 retries) instead of sleeping and making the user wait.
+    """
     tries = retry_count()
     attempt = 0
     while True:
@@ -120,6 +124,8 @@ def _call(fn: Callable[[], Any], budget: _Budget) -> Any:
             exc.attempts = attempt
             if not getattr(exc, "transient", False) or attempt > tries:
                 raise
+            if has_fallback and (exc.status == 429 or exc.status is None):
+                raise  # fail over immediately on rate limit or timeout when a backup provider exists
             if exc.retry_after is not None and exc.retry_after > MAX_WAIT_S:
                 raise  # the provider asked for a long pause: switch model/provider instead
             wait = backoff_delay(attempt, exc.retry_after)
@@ -324,7 +330,7 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
         from mewlith import ai_tasks
 
         return _free_router_shape(order + [p for p in sorted(configured, key=ai_tasks.picker_key) if p not in order],
-                                  pinned=len(order))
+                                  pinned=len(order), local_first=True)
 
     custom = any(_order_index(p.id) < 100 for p in configured)
     rec_pool = sorted(configured, key=lambda p: _rank(p, task))
@@ -332,22 +338,23 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if rec_pool and rec_pool[0] not in order and not custom:  # a saved provider order wins over the heuristic
         order.append(rec_pool[0])
     order += [p for p in by_priority if p not in order]
-    return _free_router_shape(order, pinned=pinned, saved_order=custom)
+    return _free_router_shape(order, pinned=pinned, saved_order=custom, local_first=False)
 
 
-def _free_router_shape(order: list[ProviderSpec], *, pinned: int, saved_order: bool = False) -> list[ProviderSpec]:
+def _free_router_shape(order: list[ProviderSpec], *, pinned: int, saved_order: bool = False,
+                       local_first: bool = False) -> list[ProviderSpec]:
     """Mewlith free router order and the paid guard.
 
-    When free providers were added under Free AI (Mewlith router): AI on this computer first, then those free
-    providers that still have room in their limits, then your other providers (a provider you picked yourself
-    stays first). A job that starts on a free or local provider never fails over into a paid one unless that
-    provider is marked 'allowed to use paid'."""
+    When online (offline is off), fast free cloud providers with headroom come before local AI so
+    online chat never stalls waiting for a local model to load. When offline or local_first is set,
+    local AI stays first. A provider explicitly picked by the user or saved in provider_order stays first.
+    A job that starts on a free or local provider never fails over into a paid one unless allowed."""
     from mewlith import free_router
 
     try:
-        if free_router.added() or not saved_order:  # no saved order: the recommended one (local first)
+        if free_router.added() or not saved_order:
             head, rest = order[:pinned], order[pinned:]
-            order = head + sorted(rest, key=free_router.tier_of)  # stable: keeps the order within each tier
+            order = head + sorted(rest, key=lambda s: free_router.tier_of(s, local_first=local_first))
         if order and (order[0].free_tier or order[0].local):
             allowed = free_router.paid_allowed()
             order = [p for p in order if p.free_tier or p.local or p.id in allowed]
@@ -436,7 +443,7 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
         for model in models:
             t0 = time.monotonic()
             try:
-                text = _call(lambda: transport(spec, msgs, model, spec.key(keys), **gen), budget)
+                text = _call(lambda: transport(spec, msgs, model, spec.key(keys), **gen), budget, has_fallback=len(order) > 1)
             except ProviderError as exc:
                 _count(spec, False, exc.status)
                 missing = _prov.model_missing(exc)
@@ -459,6 +466,94 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
             tried.append({"provider": spec.id, "model": model, "ok": True,
                           "ms": int((time.monotonic() - t0) * 1000), **_switch_note(tried, spec)})
             return Answer(text=text, provider=spec.id, model=model, task=task, tried=tried)
+    raise AllProvidersFailed(tried)
+
+
+
+def iter_ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, prefer: str | None = None,
+             task_hint: str | None = None, keys: dict[str, str] | None = None, system: str | None = None,
+             careful: bool = False, ai_task: str | None = "chat", **gen: Any):
+    """Stream text tokens from the best available AI, failing over cleanly before the first token.
+
+    Yields dicts:
+      - {"type": "token", "token": str, "provider": str, "model": str}
+      - {"type": "done", "answer": Answer}
+    """
+    if isinstance(messages, str):
+        messages = [{"role": "user", "content": messages}]
+    msgs = list(messages)
+    if system and not any(m.get("role") == "system" for m in msgs):
+        msgs.insert(0, {"role": "system", "content": system})
+
+    image = has_images(msgs)
+    need_vision = need_vision or image
+    if task_hint is None:
+        last_user = next((m for m in reversed(msgs) if m.get("role") == "user"), {})
+        c = last_user.get("content", "")
+        task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
+    task = "vision" if need_vision else classify_task(task_hint)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+
+    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
+                       local_first=_ai_tasks_local_first(ai_task))
+    if not order:
+        if need_vision and any(p.key(keys) for p in REGISTRY.values()):
+            raise NoProviderError("This needs a vision-capable AI, but none of your configured providers support images.")
+        raise NoProviderError(_no_provider_message())
+
+    tried: list[dict[str, Any]] = []
+    for spec in order:
+        if careful and need_vision:
+            role = "review"
+        elif need_vision:
+            role = "vision"
+        else:
+            role = "strong" if task == "code" else "text"
+        models = _with_model(spec.models(role), spec, first_model, prefer)
+        if not models:
+            tried.append({"provider": spec.id, "model": ", ".join(spec.all_models(role)[:4]), "ok": False,
+                          "status": 404, "missing": True, "ms": 0,
+                          "error": "every model returned 404 in the last hour - skipped"})
+            continue
+        _switch_gate(tried, spec)
+        for model in models:
+            t0 = time.monotonic()
+            parts: list[str] = []
+            try:
+                for chunk in _prov.iter_complete(spec, msgs, model, spec.key(keys), **gen):
+                    parts.append(chunk)
+                    yield {"type": "token", "token": chunk, "provider": spec.id, "model": model}
+            except ProviderError as exc:
+                _count(spec, False, exc.status)
+                missing = _prov.model_missing(exc)
+                if missing:
+                    _prov.mark_unavailable(spec.id, model)
+                tried.append({"provider": spec.id, "model": model, "ok": False, "status": exc.status,
+                              "missing": missing, "transient": bool(getattr(exc, "transient", False)),
+                              "attempts": getattr(exc, "attempts", 1), "error": str(exc).split(": ", 1)[-1][:200],
+                              "ms": int((time.monotonic() - t0) * 1000)})
+                if parts:
+                    raise AllProvidersFailed(tried) from exc
+                if _prov.key_rejected(exc) or exc.status == 429:
+                    break
+                continue
+            except Exception as exc:
+                tried.append({"provider": spec.id, "model": model, "ok": False, "status": None,
+                              "error": f"{exc.__class__.__name__}: {str(exc)[:160]}",
+                              "ms": int((time.monotonic() - t0) * 1000)})
+                if parts:
+                    raise AllProvidersFailed(tried) from exc
+                continue
+            text = "".join(parts).strip()
+            if not text:
+                tried.append({"provider": spec.id, "model": model, "ok": False, "status": None,
+                              "error": "empty response", "ms": int((time.monotonic() - t0) * 1000)})
+                continue
+            _count(spec, True)
+            tried.append({"provider": spec.id, "model": model, "ok": True,
+                          "ms": int((time.monotonic() - t0) * 1000), **_switch_note(tried, spec)})
+            yield {"type": "done", "answer": Answer(text=text, provider=spec.id, model=model, task=task, tried=tried)}
+            return
     raise AllProvidersFailed(tried)
 
 
@@ -547,7 +642,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                 t0 = time.monotonic()
                 try:
                     text, calls = _call(lambda: transport(spec, messages, model, spec.key(keys), tools=tools,
-                                                          native=native, **gen), budget)
+                                                          native=native, **gen), budget, has_fallback=len(order) > 1)
                 except ProviderError as exc:
                     _count(spec, False, exc.status)
                     retry_text = native and exc.status in (400, 404, 422) and False in modes and exc.status != 410

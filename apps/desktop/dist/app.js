@@ -63,7 +63,7 @@ function draw(fillForm = true) {
   }
   $("#replaceBtn").hidden = !run;
   const missing = !e && !info.engine_running;
-  $("#installBtn").hidden = !(missing || old) || !info.windows;
+  $("#installBtn").hidden = !(missing || old);
   $("#installBtn").textContent = old ? "Update the local engine" : "Install the local engine";
   $("#installHelp").hidden = !(missing || old);
   if (!info.windows) {
@@ -91,7 +91,7 @@ async function startLocal(replaceOld = false) {
     const text = errText(e);
     // the app refuses to open an engine from before the rename without saying so
     if (text.startsWith("OLD_ENGINE_RUNNING|")) { await refreshInfo(); $("#replaceBtn").hidden = false; note(text.slice(text.indexOf("|") + 1)); }
-    else if (text.startsWith("OLD_ENGINE_INSTALLED|")) { await refreshInfo(); $("#installBtn").hidden = !info.windows; $("#installBtn").textContent = "Update the local engine"; $("#installHelp").hidden = false; note(text.slice(text.indexOf("|") + 1)); }
+    else if (text.startsWith("OLD_ENGINE_INSTALLED|")) { await refreshInfo(); $("#installBtn").hidden = false; $("#installBtn").textContent = "Update the local engine"; $("#installHelp").hidden = true; note(text.slice(text.indexOf("|") + 1)); }
     else note(text);
   }
 }
@@ -139,13 +139,38 @@ async function main() {
     $("#showPassword").setAttribute("aria-label", show ? "Hide password" : "Show password");
     $("#showPassword").setAttribute("aria-pressed", String(show));
   });
+  const showEngineProgress = (pct, msg) => {
+    const box = $("#engineProgress");
+    if (!box) return;
+    box.hidden = false;
+    $("#epPct").textContent = Math.max(0, Math.min(100, Math.round(pct || 0))) + "%";
+    $("#epMsg").textContent = msg || "Updating Mewlith engine…";
+    $("#epBar").style.width = Math.max(0, Math.min(100, Math.round(pct || 0))) + "%";
+  };
+  if (window.__TAURI__?.event?.listen) {
+    window.__TAURI__.event.listen("engine-install-progress", (ev) => {
+      const p = ev && ev.payload ? ev.payload : {};
+      showEngineProgress(p.percent, p.message);
+    });
+  }
   $("#installBtn").addEventListener("click", async () => {
-    busy("Opening the engine installer…");
-    try { await invoke("install_engine"); installing = true; note(info.engine && info.engine.outdated
-      ? "PowerShell opened to update the engine. When it says it is done, click Start local mode."
-      : "PowerShell opened with the installer. Answer its questions; when it says it is done, click Start local mode.", true); }
-    catch (e) { note(errText(e)); }
-    finally { busy(""); }
+    note("");
+    installing = true;
+    showEngineProgress(5, info.engine && info.engine.outdated ? "Updating Mewlith engine…" : "Installing Mewlith engine…");
+    busy(info.engine && info.engine.outdated ? "Updating Mewlith engine…" : "Installing Mewlith engine…");
+    try {
+      await invoke("install_engine");
+      showEngineProgress(100, "Mewlith engine is ready. Starting local mode…");
+      busy("");
+      await refreshInfo();
+      await startLocal();
+    } catch (e) {
+      busy("");
+      const box = $("#engineProgress"); if (box) box.hidden = true;
+      note(errText(e));
+    } finally {
+      installing = false;
+    }
   });
   document.querySelectorAll("[data-link]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); invoke("open_link", { which: a.dataset.link }).catch((e) => note(errText(e))); }));
   if (params.get("note") === "signed-out") note("Signed out of this device.", true);

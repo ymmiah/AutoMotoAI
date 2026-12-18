@@ -194,7 +194,7 @@ REGISTRY: dict[str, ProviderSpec] = {
             env_keys=("NVIDIA_API_KEY", "NIM_API_KEY"),
             kind="openai_compat",
             base_url="https://integrate.api.nvidia.com/v1",
-            text_model="meta/llama-3.2-11b-vision-instruct",
+            text_model="meta/llama-3.3-70b-instruct",
             vision_model="meta/llama-3.2-11b-vision-instruct",
             strong_model=None,  # set NIM_STRONG_MODEL to opt in; free-tier availability varies
             supports_vision=True,
@@ -219,7 +219,7 @@ REGISTRY: dict[str, ProviderSpec] = {
             # From the public catalogue (GET https://integrate.api.nvidia.com/v1/models, Oct 2026);
             # widely available free chat models first. Unverified per key - 404s are skipped.
             fallbacks={
-                "text": ("openai/gpt-oss-20b", "deepseek-ai/deepseek-v4.1-flash", "mistralai/mistral-large-2-instruct",
+                "text": ("meta/llama-3.1-8b-instruct", "meta/llama-3.2-11b-vision-instruct", "openai/gpt-oss-20b", "deepseek-ai/deepseek-v4.1-flash", "mistralai/mistral-large-2-instruct",
                          "nvidia/nemotron-3-super-120b-a12b", "nvidia/llama-3.1-nemotron-70b-instruct",
                          "google/gemma-3-12b-it"),
                 "agent": ("nvidia/nemotron-3-super-120b-a12b", "openai/gpt-oss-20b", "deepseek-ai/deepseek-v4.1-flash",
@@ -265,9 +265,9 @@ REGISTRY: dict[str, ProviderSpec] = {
             env_keys=("GROQ_API_KEY",),
             kind="openai_compat",
             base_url="https://api.groq.com/openai/v1",
-            text_model="openai/gpt-oss-20b",
+            text_model="llama-3.1-8b-instant",
             vision_model="qwen/qwen3.8-27b",
-            strong_model="openai/gpt-oss-120b",
+            strong_model="llama-3.3-70b-versatile",
             supports_vision=True,
             supports_tools=True,
             supports_streaming=True,
@@ -278,15 +278,15 @@ REGISTRY: dict[str, ProviderSpec] = {
             model_env="GROQ_MODEL",
             vision_env="GROQ_VISION_MODEL",
             strong_env="GROQ_STRONG_MODEL",
-            agent_model="openai/gpt-oss-120b",
+            agent_model="llama-3.3-70b-versatile",
             agent_env="GROQ_AGENT_MODEL",
             signup_url="https://console.groq.com/keys",
             notes="Fastest free tier. Vision model is a Groq *preview* model.",
             # Ids from https://console.groq.com/docs/models (Oct 2026).
             fallbacks={
-                "text": ("llama-3.3-70b-versatile", "qwen/qwen3-32b", "llama-3.1-8b-instant"),
-                "strong": ("llama-3.3-70b-versatile", "moonshotai/kimi-k2-instruct"),
-                "agent": ("llama-3.3-70b-versatile", "qwen/qwen3-32b"),
+                "text": ("llama-3.3-70b-versatile", "openai/gpt-oss-20b", "qwen/qwen3-32b"),
+                "strong": ("openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct"),
+                "agent": ("openai/gpt-oss-120b", "qwen/qwen3-32b"),
                 "vision": ("meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3.6-27b"),
             },
         ),
@@ -478,9 +478,9 @@ REGISTRY.update({
             env_keys=("CEREBRAS_API_KEY",),
             kind="openai_compat",
             base_url="https://api.cerebras.ai/v1",
-            text_model="gpt-oss-120b",
+            text_model="llama3.1-8b",
             vision_model=None,
-            strong_model="gpt-oss-120b",
+            strong_model="llama-3.3-70b",
             supports_vision=False,
             supports_tools=True,
             supports_streaming=True,
@@ -495,7 +495,7 @@ REGISTRY.update({
             notes="Trial, not a permanent free tier: $5 of credits after adding a payment method, expiring after 30 days "
                   "(https://inference-docs.cerebras.ai/support/rate-limits). Very fast open models.",
             # Shared Inference catalogue (https://inference-docs.cerebras.ai/models/overview, Dec 2026).
-            fallbacks={"text": ("qwen-3.8-27b",), "agent": ("qwen-3.8-27b",)},
+            fallbacks={"text": ("llama-3.3-70b", "qwen-3.8-27b", "gpt-oss-120b"), "agent": ("llama-3.3-70b", "qwen-3.8-27b", "gpt-oss-120b")},
         ),
         ProviderSpec(
             id="sambanova",
@@ -503,9 +503,9 @@ REGISTRY.update({
             env_keys=("SAMBANOVA_API_KEY",),
             kind="openai_compat",
             base_url="https://api.sambanova.ai/v1",
-            text_model="gpt-oss-120b",
+            text_model="Meta-Llama-3.1-8B-Instruct",
             vision_model=None,
-            strong_model="gpt-oss-120b",
+            strong_model="Meta-Llama-3.3-70B-Instruct",
             supports_vision=False,
             supports_tools=True,
             supports_streaming=True,
@@ -517,7 +517,7 @@ REGISTRY.update({
             signup_url="https://cloud.sambanova.ai/apis",
             notes="Free tier when no payment method is linked (20 requests a day per model). Preview models for "
                   "evaluation only, not production (https://docs.sambanova.ai/docs/en/models/rate-limits).",
-            fallbacks={"text": ("gemma-4-31B-it",), "agent": ("gemma-4-31B-it",)},
+            fallbacks={"text": ("Meta-Llama-3.3-70B-Instruct", "gemma-4-31B-it", "gpt-oss-120b"), "agent": ("Meta-Llama-3.3-70B-Instruct", "gemma-4-31B-it", "gpt-oss-120b")},
         ),
         ProviderSpec(
             id="mistral",
@@ -710,43 +710,115 @@ def _classify(provider: str, exc: Exception) -> ProviderError:
 # ---------------------------------------------------------------------------
 # Transports
 # ---------------------------------------------------------------------------
+_CLIENT_LOCK = threading.Lock()
+_HTTP_CLIENTS: dict[tuple[str, str, bool], Any] = {}
+
+
+def _pooled_http(spec: ProviderSpec, base_url: str, timeout: float):
+    """Persistent keep-alive httpx.Client pooled per (provider, base_url, is_local)."""
+    try:
+        import httpx
+    except ImportError:
+        try:
+            import httpx2 as httpx
+        except ImportError:
+            return None
+
+    cache_key = (spec.id, base_url or "", bool(spec.local))
+    with _CLIENT_LOCK:
+        client = _HTTP_CLIENTS.get(cache_key)
+        if client is not None and not getattr(client, "is_closed", False):
+            return client
+        connect_t = 10.0 if not spec.local else 5.0
+        client = httpx.Client(
+            trust_env=not spec.local,
+            follow_redirects=not spec.local,
+            timeout=httpx.Timeout(connect=connect_t, read=max(timeout, 30.0), write=15.0, pool=10.0),
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        )
+        _HTTP_CLIENTS[cache_key] = client
+        return client
+
+
+def reset_http_pool() -> None:
+    """Close and clear pooled HTTP clients (for tests and shutdown)."""
+    with _CLIENT_LOCK:
+        for client in _HTTP_CLIENTS.values():
+            try:
+                client.close()
+            except Exception:
+                pass
+        _HTTP_CLIENTS.clear()
+
+
 def _timeout(spec: ProviderSpec, timeout: float) -> float:
-    """A model on a laptop CPU is slow: give local AI much longer (LOCAL_AI_TIMEOUT, default 600 s)."""
+    """First-token / request timeout. Local defaults to 30 s (override via LOCAL_AI_TIMEOUT)."""
     if not spec.local:
         return timeout
     try:
-        return max(float(timeout or 0), float(config.env("LOCAL_AI_TIMEOUT", "600")))
+        return max(float(timeout or 0), float(config.env("LOCAL_AI_TIMEOUT", "30")))
     except ValueError:
-        return 600.0
+        return 30.0
 
 
-def _openai_reply(spec: ProviderSpec, key: str, timeout: float, **kwargs: Any):
+def _extra_chat_body(spec: ProviderSpec, *, fast_chat: bool = False) -> dict[str, Any] | None:
+    """Provider-specific low-latency options (e.g. disable thinking on local Qwen3 or Gemini Flash)."""
+    if spec.local and spec.id == "local":
+        return {"chat_template_kwargs": {"enable_thinking": False}}
+    if fast_chat and spec.id == "gemini":
+        return {"extra_body": {"google": {"thinking_config": {"thinking_budget": 0}}}}
+    return None
+
+
+def _openai_client(spec: ProviderSpec, key: str, timeout: float):
     from openai import OpenAI
 
     base_url = spec.url()
-    sdk = {"api_key": key, "base_url": base_url, "timeout": _timeout(spec, timeout),
-           "max_retries": 0, "default_headers": spec.extra_headers or None}
-    if not spec.local:
-        return OpenAI(**sdk).chat.completions.create(**kwargs)
-    if not base_url:
-        # An empty base URL otherwise silently selects the SDK's cloud default.
+    if spec.local and not base_url:
         raise ProviderError(spec.id, "No offline engine address is available.")
-    import httpx
+    eff_timeout = _timeout(spec, timeout)
+    http = _pooled_http(spec, base_url or "", eff_timeout)
+    return OpenAI(
+        api_key=key,
+        base_url=base_url,
+        timeout=eff_timeout,
+        max_retries=0,
+        default_headers=spec.extra_headers or None,
+        http_client=http,
+    )
 
-    # System proxies must not receive local prompts or interfere with loopback.
-    with httpx.Client(trust_env=False, follow_redirects=False, timeout=_timeout(spec, timeout)) as http:
-        return OpenAI(**sdk, http_client=http).chat.completions.create(**kwargs)
+
+def _openai_reply(spec: ProviderSpec, key: str, timeout: float, **kwargs: Any):
+    client = _openai_client(spec, key, timeout)
+    if spec.local and spec.id == "local" and "extra_body" not in kwargs:
+        kwargs["extra_body"] = {"chat_template_kwargs": {"enable_thinking": False}}
+    return client.chat.completions.create(**kwargs)
+
+
+def _extract_message_text(message: Any) -> str:
+    """Read reply text from OpenAI-style message, falling back to reasoning_content if content is empty."""
+    if not message:
+        return ""
+    content = (getattr(message, "content", None) or "").strip()
+    if content:
+        return content
+    reasoning = (getattr(message, "reasoning_content", None) or "").strip()
+    return reasoning
 
 
 def _openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout) -> str:
+    extra: dict[str, Any] = {}
+    if spec.id == "gemini" and "flash" in (model or "").lower():
+        extra["extra_body"] = {"google": {"thinking_config": {"thinking_budget": 0}}}
     resp = _openai_reply(spec, key, timeout, model=model, messages=messages,
-                         temperature=temperature, max_tokens=max_tokens)
+                         temperature=temperature, max_tokens=max_tokens, **extra)
     choice = resp.choices[0] if resp.choices else None
-    text = (choice.message.content or "").strip() if choice and choice.message else ""
+    text = _extract_message_text(choice.message) if choice else ""
     if spec.local:
         from mewlith.local_llm import strip_thinking
 
-        text = strip_thinking(text)
+        stripped = strip_thinking(text)
+        text = stripped or text
     if not text:
         raise ProviderError(spec.id, "empty response", retryable=True)
     return text
@@ -779,7 +851,7 @@ def _to_anthropic(messages):
 def _anthropic(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout) -> str:
     import anthropic
 
-    client = anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0)
+    client = anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0, **({"http_client": _hc} if (_hc := _pooled_http(spec, "https://api.anthropic.com", timeout)) is not None else {}))
     system, msgs = _to_anthropic(messages)
     kwargs: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "temperature": temperature, "messages": msgs}
     if system:
@@ -926,6 +998,102 @@ def complete(spec: ProviderSpec, messages, model: str, key: str, *, temperature:
     except Exception as exc:  # SDK errors: rate limit, 5xx, auth, timeout, connection
         raise _classify(spec.id, exc) from None
 
+def _iter_openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout):
+    if spec.id == "local":
+        from mewlith import gguf_runtime, local_llm
+
+        if not (config.env("LOCAL_LLM_URL") or local_llm._setting("local_llm_url") or "").strip() and gguf_runtime.ready():
+            yield from gguf_runtime.iter_chat(messages, max_tokens=max_tokens, temperature=temperature,
+                                              timeout=_timeout(spec, timeout))
+            return
+    extra: dict[str, Any] = {}
+    if spec.id == "gemini" and "flash" in (model or "").lower():
+        extra["extra_body"] = {"google": {"thinking_config": {"thinking_budget": 0}}}
+    stream = _openai_reply(spec, key, timeout, model=model, messages=messages,
+                           temperature=temperature, max_tokens=max_tokens, stream=True, **extra)
+    yielded = False
+    reasoning_parts: list[str] = []
+    for chunk in stream:
+        choices = getattr(chunk, "choices", None) or []
+        if not choices:
+            continue
+        delta = getattr(choices[0], "delta", None)
+        if not delta:
+            continue
+        tok = getattr(delta, "content", None)
+        if isinstance(tok, str) and tok:
+            yielded = True
+            yield tok
+        else:
+            r = getattr(delta, "reasoning_content", None)
+            if isinstance(r, str) and r:
+                reasoning_parts.append(r)
+    if not yielded and reasoning_parts:
+        yield "".join(reasoning_parts).strip()
+
+
+def _iter_anthropic(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout):
+    import anthropic
+
+    client = anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0,
+                                 **({"http_client": _hc} if (_hc := _pooled_http(spec, "https://api.anthropic.com", timeout)) is not None else {}))
+    system, msgs = _to_anthropic(messages)
+    kwargs: dict[str, Any] = {"model": model, "max_tokens": max_tokens, "temperature": temperature, "messages": msgs}
+    if system:
+        kwargs["system"] = system
+    with client.messages.stream(**kwargs) as stream:
+        for text in stream.text_stream:
+            if text:
+                yield text
+
+
+def _iter_ollama(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout):
+    import json
+    import urllib.request
+
+    from mewlith import local_llm
+
+    body = _ollama_body(spec, messages, model, tools=None, temperature=temperature, max_tokens=max_tokens)
+    body["stream"] = True
+    req = urllib.request.Request(local_llm.ollama_url() + "/api/chat", data=json.dumps(body).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=_timeout(spec, timeout)) as r:  # noqa: S310  # nosec B310
+        for raw in r:
+            if not raw:
+                continue
+            try:
+                data = json.loads(raw.decode("utf-8", "replace"))
+            except ValueError:
+                continue
+            tok = (data.get("message") or {}).get("content")
+            if isinstance(tok, str) and tok:
+                yield tok
+
+
+STREAM_TRANSPORTS: dict[str, Callable[..., Any]] = {
+    "openai_compat": _iter_openai_compat,
+    "anthropic": _iter_anthropic,
+    "ollama": _iter_ollama,
+}
+
+
+def iter_complete(spec: ProviderSpec, messages, model: str, key: str, *, temperature: float | None = None,
+                  max_tokens: int | None = None, timeout: float | None = None):
+    """Stream text chunks from one provider. Raises ProviderError on failure."""
+    fn = STREAM_TRANSPORTS[spec.kind]
+    try:
+        yield from fn(
+            spec, messages, model, key,
+            temperature=config.temperature() if temperature is None else temperature,
+            max_tokens=config.max_tokens() if max_tokens is None else max_tokens,
+            timeout=config.timeout_s() if timeout is None else timeout,
+        )
+    except ProviderError:
+        raise
+    except Exception as exc:
+        raise _classify(spec.id, exc) from None
+
+
 
 # ---------------------------------------------------------------------------
 # Agent turns (tool calling)
@@ -959,7 +1127,7 @@ def _anthropic_turn(spec: ProviderSpec, messages, model, key, *, tools, native, 
 
     from mewlith import toolcalls as tc
 
-    client = anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0)
+    client = anthropic.Anthropic(api_key=key, timeout=timeout, max_retries=0, **({"http_client": _hc} if (_hc := _pooled_http(spec, "https://api.anthropic.com", timeout)) is not None else {}))
     if native and tools:
         system, msgs = tc.render_anthropic(messages, _to_anthropic)
     else:

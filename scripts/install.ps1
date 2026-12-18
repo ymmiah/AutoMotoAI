@@ -43,6 +43,7 @@ param(
     [switch]$SystemDeps,
     [switch]$AutoStart,
     [switch]$Yes,
+    [switch]$Headless,
     [switch]$Uninstall,
     [switch]$Purge,
     [switch]$CheckPythonDownload,
@@ -84,10 +85,20 @@ $OldDataDir = Join-Path $env:USERPROFILE ".automoto"
 if ($Full) { $Extras = "office,data" }
 if (-not $SourceDir) { $SourceDir = Split-Path -Parent $PSScriptRoot }
 
-function Say([string]$m) { Write-Host "==> $m" -ForegroundColor Green }
-function Warn([string]$m) { Write-Host "!!  $m" -ForegroundColor Yellow }
+function Say([string]$m) {
+    if ($Headless) { Write-Output "MEWLITH_LOG|$m" }
+    else { Write-Host "==> $m" -ForegroundColor Green }
+}
+function Step([int]$pct, [string]$m) {
+    if ($Headless) { Write-Output "MEWLITH_STEP|$pct|$m" }
+    else { Say $m }
+}
+function Warn([string]$m) {
+    if ($Headless) { Write-Output "MEWLITH_WARN|$m" }
+    else { Write-Host "!!  $m" -ForegroundColor Yellow }
+}
 function Confirm-Step([string]$q) {
-    if ($Yes) { return $true }
+    if ($Yes -or $Headless) { return $true }
     $a = Read-Host "$q [y/N]"
     return ($a -match '^(y|yes)$')
 }
@@ -435,9 +446,13 @@ if ($AutoStart) {
     Say "Mewlith now starts when you log on (Task Scheduler: '$TaskName'). Open it with: mewlith open"
 }
 
-Write-Host ""
-Write-Host "Done. Next (in a NEW PowerShell window):"
-Write-Host "  1. notepad `"$EnvFile`"     # paste a key, e.g. NVIDIA_API_KEY=nvapi-..."
-Write-Host "  2. mewlith status           # shows which AIs are ready"
-Write-Host "  3. mewlith serve            # opens the web app (http://127.0.0.1:8765)"
-Write-Host "Guide: https://github.com/$Repo/blob/main/docs/INSTALL.md"
+if ($Headless) {
+    Step 100 "Mewlith engine is ready."
+} else {
+    Write-Host ""
+    Write-Host "Done. Next (in a NEW PowerShell window):"
+    Write-Host "  1. notepad `"$EnvFile`"     # paste a key, e.g. NVIDIA_API_KEY=nvapi-..."
+    Write-Host "  2. mewlith status           # shows which AIs are ready"
+    Write-Host "  3. mewlith serve            # opens the web app (http://127.0.0.1:8765)"
+    Write-Host "Guide: https://github.com/$Repo/blob/main/docs/INSTALL.md"
+}

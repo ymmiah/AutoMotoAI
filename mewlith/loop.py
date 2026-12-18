@@ -298,7 +298,7 @@ class Agent:
         from mewlith import local_llm
 
         if (self.coding_budget is None and self.client not in ("routine", "eval")
-                and isinstance(goal, str) and (local_llm.offline() or prefer in {"local", "gguf", "ollama"})
+                and isinstance(goal, str) and (self.transport is None or local_llm.offline() or prefer in {"local", "gguf", "ollama"})
                 and re.fullmatch(
                     r"(?:(?:hi|hello|hey|hiya|greetings)(?:\s+there|\s+automoto)?"
                     r"|good\s+(?:morning|afternoon|evening)(?:\s+there|\s+automoto)?)"

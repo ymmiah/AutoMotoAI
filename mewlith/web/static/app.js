@@ -297,12 +297,15 @@ function engineProgress(p, closeAfterMs = 0) {
     host.className = "mwp-float";
     document.body.appendChild(host);
     progressCard = window.MewlithProgress.mount(host, { compact: true, onAction: (a) => {
-      if (a === "retry" && progressCard.retry) progressCard.retry();
-      else if (a === "cancel") api("/api/local/gguf/cancel", {}).catch(() => {});
+      if (a === "minimise" || a === "expand") return;
+      if (a === "retry" && progressCard.retry) { progressCard.setMinimised(false); progressCard.retry(); return; }
+      if (progressCard.onAction && progressCard.onAction(a) === true) return;
+      if (a === "cancel") api("/api/local/gguf/cancel", {}).catch(() => {});
       else { host.remove(); progressCard = null; }
     } });
   }
   progressCard.retry = p.onRetry || null;
+  progressCard.onAction = p.onAction || null;
   progressCard.set(p);
   if (closeAfterMs) progressTimer = setTimeout(() => { progressCard?.el.parentElement?.remove(); progressCard = null; }, closeAfterMs);
 }
@@ -1351,19 +1354,53 @@ async function streamTask(tid, el, convId) {
   activeCtx = ctx;
   orbSignal({ type: "run-start", el, label: $(".st-text", el)?.textContent });
   setBusy(true);
-  let since = 0, misses = 0, t;
-  while (true) {
-    try { t = await api(`/api/tasks/${tid}?since=${since}`); misses = 0; }
-    catch (e) {
-      if (e.status === 404 || ++misses > 8) { finishBot(el, "✗ Lost track of this run (the server may have restarted).", {}, { error: true }); break; }
-      await sleep(1200); continue;
+  let since = 0, misses = 0, t = null;
+  let sseFailed = false;
+  try {
+    const headers = { ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}) };
+    const resp = await fetch(`/api/tasks/${tid}/stream?since=${since}`, { credentials: "same-origin", headers });
+    if (resp.ok && resp.body) {
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const step = await reader.read();
+        if (step.done) break;
+        buf += dec.decode(step.value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() || "";
+        for (const part of parts) {
+          const line = part.split("\n").find((item) => item.startsWith("data:"));
+          if (!line) continue;
+          t = JSON.parse(line.slice(5).trim() || "{}");
+          for (const ev of t.events || []) renderEvent(ctx, ev);
+          if (typeof t.next === "number") since = t.next;
+          updateInfo(ctx, t.status);
+          if (!["running", "queued", "waiting_approval"].includes(t.status)) { reader.cancel().catch(() => {}); break; }
+        }
+        if (t && !["running", "queued", "waiting_approval"].includes(t.status)) break;
+        if (!el.isConnected && activeCtx !== ctx) { reader.cancel().catch(() => {}); return; }
+      }
+    } else {
+      sseFailed = true;
     }
-    for (const ev of t.events) renderEvent(ctx, ev);
-    since = t.next;
-    updateInfo(ctx, t.status);
-    if (!["running", "queued", "waiting_approval"].includes(t.status)) break;
-    if (!el.isConnected && activeCtx !== ctx) return; // user navigated away; openConv will resume
-    await sleep(t.status === "waiting_approval" ? 700 : 450);
+  } catch {
+    sseFailed = true;
+  }
+  if (sseFailed || !t || ["running", "queued", "waiting_approval"].includes(t.status)) {
+    while (true) {
+      try { t = await api(`/api/tasks/${tid}?since=${since}`); misses = 0; }
+      catch (e) {
+        if (e.status === 404 || ++misses > 8) { finishBot(el, "✗ Lost track of this run (the server may have restarted).", {}, { error: true }); break; }
+        await sleep(1200); continue;
+      }
+      for (const ev of t.events) renderEvent(ctx, ev);
+      since = t.next;
+      updateInfo(ctx, t.status);
+      if (!["running", "queued", "waiting_approval"].includes(t.status)) break;
+      if (!el.isConnected && activeCtx !== ctx) return;
+      await sleep(t.status === "waiting_approval" ? 700 : 450);
+    }
   }
   const r = t?.result || {};
   if (t) finishBot(el, r.text || (t.status === "cancelled" ? "Stopped." : "(no answer)"),
@@ -1569,14 +1606,9 @@ async function send() {
     setBusy(true); $(".st-text", el).textContent = "Writing…";
     orbSignal({ type: "run-start", el, label: "Writing…" });
     const ctrl = { cancelled: false, abort: null }; activeCtx = { el, tid: null, steps: [], switched: [], chat: ctrl };
-    const streamLocal = !!(state.settings?.offline || ["local", "gguf"].includes(prefer()) || state.settings?.gguf_model);
+    const wantLocal = !!(state.settings?.offline || ["local", "gguf"].includes(prefer()));
     try {
-      if (streamLocal) await streamLocalChat(conv, message, el, ctrl);
-      else {
-        const r = await api("/api/conversations/chat", { conversation_id: conv.id, message, keys: keys(), prefer: prefer(), client: "web" });
-        if (!ctrl.cancelled) { finishBot(el, r.text, { ...r, mode: "chat" }); if (r.actions?.length) renderActions(el, r.actions); }
-        const sw = (r.tried || []).find((t) => t.switch); if (sw && !ctrl.cancelled) toast(sw.switch);
-      }
+      await streamLocalChat(conv, message, el, ctrl, wantLocal);
     } catch (e) {
       if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); activeCtx = null; setBusy(false); return; }
       const tried = e.data?.tried?.map((t) => `${t.provider}: ${t.error || "failed"}`).join("\n");
@@ -1585,13 +1617,14 @@ async function send() {
     activeCtx = null; setBusy(false); loadConvs().then(renderTitle); refreshMe();
   }
 }
-async function streamLocalChat(conv, message, el, ctrl) {
+async function streamLocalChat(conv, message, el, ctrl, wantLocal = false) {
   const headers = { "Content-Type": "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) };
   const abort = new AbortController();
   ctrl.abort = abort;
+  const chosenPrefer = prefer() || (wantLocal ? "local" : null);
   const response = await fetch("/api/conversations/chat/stream", {
     method: "POST", credentials: "same-origin", headers, signal: abort.signal,
-    body: JSON.stringify({ conversation_id: conv.id, message, keys: keys(), prefer: prefer() || "local", client: "web" }),
+    body: JSON.stringify({ conversation_id: conv.id, message, keys: keys(), prefer: chosenPrefer, client: "web" }),
   });
   if (!response.ok || !response.body) {
     const data = await response.json().catch(() => ({}));
@@ -2991,34 +3024,71 @@ PAGES.settings = async () => {
   const beginPull = async (id) => {
     if (offlineSetupBusy) return;
     offlineSetupBusy = true;
-    $$("[data-gguf-pull], [data-gguf-use], [data-gguf-test], #offlineDoctor, #offlineInstall", box).forEach((b) => { b.disabled = true; });
+    const pullBtn = $(`[data-gguf-pull="${id}"]`, box);
+    if (pullBtn) pullBtn.disabled = true;
     const label = (g.models || []).find((m) => m.id === id)?.label || id;
     let testing = false;
+    let cancelled = false;
+    const onDlAction = (action) => {
+      if (action === "pause") {
+        api("/api/local/gguf/pull/pause", { id }).catch(() => {});
+        return true;
+      }
+      if (action === "resume") {
+        api("/api/local/gguf/pull/resume", { id }).catch(() => {});
+        return true;
+      }
+      if (action === "cancel") {
+        cancelled = true;
+        api("/api/local/gguf/pull/cancel", { id }).catch(() => {});
+        return true;
+      }
+      return false;
+    };
     try {
-      engineProgress({ state: "waiting", title: "Downloading " + label, line: "Connecting to the download server…" });
+      engineProgress({ state: "waiting", title: "Downloading " + label, line: "Connecting to the download server…",
+        buttons: ["minimise", "cancel"], onAction: onDlAction });
       let job = await api("/api/local/gguf/pull", { id });
       const deadline = Date.now() + 3_600_000;
+      let runtimeInstalled = Boolean(g.runtime?.installed);
       while (job?.state !== "done") {
+        if (cancelled || job?.state === "cancelled") {
+          engineProgress({ state: "latest", title: "Download cancelled", line: label + " download was cancelled.",
+            buttons: ["close"] }, 3000);
+          return;
+        }
         if (job?.state === "error") throw new Error(job.error || "Download failed.");
         if (Date.now() >= deadline) throw new Error("Still waiting for the download. Retry to check its progress.");
-        if (job?.total_bytes) {
+        if (job?.state === "paused") {
+          engineProgress({ state: "paused", title: label + " (paused)", percent: job.percent,
+            received: job.bytes, total: job.total_bytes, detail: job.message || "Paused.",
+            buttons: ["resume", "minimise", "cancel"], onAction: onDlAction });
+        } else if (job?.total_bytes) {
           engineProgress({ state: "downloading", title: "Downloading " + label, percent: job.percent,
-            received: job.bytes, total: job.total_bytes, buttons: [] });
+            received: job.bytes, total: job.total_bytes, speedBps: job.speed_bps, etaSec: job.eta_s,
+            detail: job.message || "", buttons: ["minimise", "pause", "cancel"], onAction: onDlAction });
         } else {
-          engineProgress({ state: "waiting", title: "Downloading " + label, line: downloadLine(job || {}) });
+          engineProgress({ state: "waiting", title: "Downloading " + label, line: downloadLine(job || {}),
+            buttons: ["minimise", "cancel"], onAction: onDlAction });
         }
-        await sleep(2000);
-        const next = await api("/api/local");
-        job = next.gguf?.jobs?.[id];
-        if (!job && (next.gguf?.models || []).some((m) => m.id === id && m.installed)) job = {state: "done"};
+        await sleep(1000);
+        const next = await api("/api/local/gguf/jobs");
+        runtimeInstalled = Boolean(next.runtime?.installed);
+        job = next.jobs?.[id];
+        if (!job && (next.installed || []).includes(id)) job = { state: "done" };
         if (!job) throw new Error("Lost download status. Refresh Offline AI and retry.");
+      }
+      if (!runtimeInstalled) {
+        engineProgress({ state: "waiting", title: "Preparing offline engine",
+          line: "Downloading the built-in llama.cpp engine for this computer (one-time setup)…",
+          buttons: ["minimise"] });
+        await api("/api/local/gguf/runtime/ensure", {});
       }
       testing = true;
       engineProgress({ state: "waiting", title: "Testing " + label,
-        line: "The engine is loading the model and checking for a short reply. The first run can take longer." });
+        line: "Loading the model and checking for a fast local reply…", buttons: ["minimise"] });
       const check = await api("/api/local/test", { model: id, engine: "gguf" });
       if (!check.ok) throw new Error(check.note || "This model did not return a reply.");
-      // Do not apply a selection after the user leaves this setup view.
       if (!box.isConnected || box.closest("[hidden]")) {
         engineProgress({ state: "latest", title: label + " passed its test", line: "Open Offline AI to choose Use." }, 5000);
         return;
@@ -3027,9 +3097,11 @@ PAGES.settings = async () => {
       engineProgress({ state: "latest", title: label + " is ready",
         line: `It answered locally${check.seconds != null ? " in " + check.seconds + " s" : ""} and is now selected.` }, 5000);
     } catch (err) {
-      engineProgress({ state: "error", title: testing ? "Model is not ready" : "Download could not finish",
-        error: err.message, detail: testing ? "The model is downloaded. Retry or try a smaller model." : "Retry or open the model page to download and import the GGUF file.",
-        onRetry: () => beginPull(id) });
+      if (!cancelled) {
+        engineProgress({ state: "error", title: testing ? "Model is not ready" : "Download could not finish",
+          error: err.message, detail: testing ? "The model is downloaded. Retry or try a smaller model." : "Progress is saved — press Retry to resume from where it stopped.",
+          onRetry: () => beginPull(id) });
+      }
     } finally {
       offlineSetupBusy = false;
       if (box.isConnected) await drawOffline();

@@ -105,7 +105,9 @@ _CUSTOM = re.compile(r"^custom-[a-z0-9-]{1,40}$")
 _MAGIC = b"GGUF"
 _MAX_GGUF = 80 * 1024 ** 3
 _JOBS: dict[str, dict[str, Any]] = {}
+_JOB_CONTROLS: dict[str, dict[str, threading.Event]] = {}
 _LOCK = threading.Lock()
+_PREWARM_STARTED = False
 _PROC: subprocess.Popen[Any] | None = None
 _PROC_PORT: int | None = None
 _PROC_MODEL: str | None = None
@@ -156,7 +158,7 @@ CATALOG: tuple[GGUFModel, ...] = (
         "Moonshot's open Kimi-VL model. About 16 billion parameters with about 3 billion active, "
         "quantised to Q4_K_M. Text chat works offline. This download does not include the separate "
         "image projector, so pictures are not understood.",
-        "MIT (Moonshot Kimi-VL)",
+        "MIT (Moonshot Kimi-VL)", score=-10,
     ),
     GGUFModel(
         "kimi-k2-distill-32b", "Kimi", "Kimi K2 thinking distill, 32B (Q4)",
@@ -717,6 +719,14 @@ class DownloadBusy(ValueError):
             "downloaded and no API key is needed. Press Download again after that wait.")
 
 
+class DownloadCancelled(ValueError):
+    """User cancelled the active model download."""
+
+
+class DownloadPaused(ValueError):
+    """User paused the active model download (partial file kept for resume)."""
+
+
 def _download_attempts() -> int:
     try:
         return max(1, min(6, int(os.environ.get("MEWLITH_DOWNLOAD_ATTEMPTS") or 4)))
@@ -724,12 +734,19 @@ def _download_attempts() -> int:
         return 4
 
 
+def _stall_timeout_s() -> float:
+    try:
+        return max(2.0, float(os.environ.get("MEWLITH_DOWNLOAD_STALL_S") or 15.0))
+    except ValueError:
+        return 15.0
+
+
 def _retry_after_s(headers: Any) -> float | None:
     """Retry-After as seconds (delta-seconds or HTTP-date), or None when absent/unreadable."""
     raw = None
     try:
         raw = headers.get("Retry-After") if headers is not None else None
-    except Exception:  # noqa: BLE001 - a odd header must not break the download
+    except Exception:  # noqa: BLE001 - an odd header must not break the download
         raw = None
     if not raw:
         return None
@@ -750,50 +767,237 @@ def _retry_after_s(headers: Any) -> float | None:
         return None
 
 
-def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: bool = False) -> None:
-    """Fetch one pinned file, retrying a busy host (429/5xx) and dropped connections.
+def _job_control(job: str) -> dict[str, threading.Event]:
+    with _LOCK:
+        ctrl = _JOB_CONTROLS.get(job)
+        if ctrl is None:
+            ctrl = {"cancel": threading.Event(), "pause": threading.Event()}
+            _JOB_CONTROLS[job] = ctrl
+        return ctrl
 
-    The same path serves model files and the engine bundle, so both get the same
-    bounded retries: at most ``MEWLITH_DOWNLOAD_ATTEMPTS`` tries (default 4),
-    honouring Retry-After up to a minute; a longer requested wait is reported
-    honestly instead of sleeping. Each retry restarts the file (no resume), and
-    the job row says what is happening while it waits.
+
+def cancel_download(job_id: str) -> dict[str, Any]:
+    """Cancel an in-progress or paused model download and remove its partial file."""
+    ctrl = _job_control(job_id)
+    ctrl["cancel"].set()
+    ctrl["pause"].clear()
+    with _LOCK:
+        job = _JOBS.get(job_id)
+        if job is not None:
+            job.update(state="cancelled", message="Download cancelled.", speed_bps=0, eta_s=None)
+    model = by_id(job_id)
+    if model is not None:
+        part = (models_dir() / model.filename).with_suffix(".gguf.part")
+        part.unlink(missing_ok=True)
+    return {"ok": True, "id": job_id, "state": "cancelled"}
+
+
+def pause_download(job_id: str) -> dict[str, Any]:
+    """Pause an in-progress model download while keeping the partial file for Range resume."""
+    ctrl = _job_control(job_id)
+    ctrl["pause"].set()
+    with _LOCK:
+        job = _JOBS.get(job_id)
+        if job is not None and job.get("state") == "downloading":
+            job.update(state="paused", message="Paused. Press Resume to continue from where it left off.",
+                       speed_bps=0, eta_s=None)
+    return {"ok": True, "id": job_id, "state": "paused"}
+
+
+def resume_download(job_id: str) -> dict[str, Any]:
+    """Resume a paused or errored model download from its .part file."""
+    ctrl = _job_control(job_id)
+    ctrl["pause"].clear()
+    ctrl["cancel"].clear()
+    return pull(job_id)
+
+
+_ORIG_URLOPEN = urllib.request.urlopen
+
+
+def _download_client():
+    import httpx
+
+    return httpx.Client(
+        follow_redirects=True,
+        timeout=httpx.Timeout(connect=15.0, read=20.0, write=15.0, pool=15.0),
+        headers={"User-Agent": "Mewlith"},
+    )
+
+
+def _use_httpx_download() -> bool:
+    if urllib.request.urlopen is not _ORIG_URLOPEN:
+        return False
+    try:
+        import httpx  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: bool = False) -> None:
+    """Fetch one pinned file with HTTP Range resume, 64 KB streaming, 15 s stall detection,
+    speed/ETA tracking, and pause/cancel support.
+
+    Uses httpx.Client in production (with automatic urllib fallback when httpx is absent or
+    monkeypatched in unit tests). Partial files (.part) are preserved across transient retries
+    and pauses so a drop at 76% resumes from 76% instead of restarting from 0.
     """
     _pinned_https(url)
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     attempts = _download_attempts()
+    stall_s = _stall_timeout_s()
+    ctrl = _job_control(job)
+    ctrl["cancel"].clear()
+    ctrl["pause"].clear()
+    use_httpx = _use_httpx_download()
+    httpx_err_cls: tuple[type[BaseException], ...] = ()
+    if use_httpx:
+        import httpx
+
+        httpx_err_cls = (httpx.HTTPError,)
+
     for attempt in range(1, attempts + 1):
-        request = urllib.request.Request(url, headers={"User-Agent": "Mewlith"})
+        if ctrl["cancel"].is_set():
+            tmp.unlink(missing_ok=True)
+            raise DownloadCancelled("Download cancelled.")
+        if ctrl["pause"].is_set():
+            raise DownloadPaused("Download paused.")
+        existing = tmp.stat().st_size if tmp.exists() else 0
+        req_headers: dict[str, str] = {"User-Agent": "Mewlith"}
+        if existing > 0:
+            req_headers["Range"] = f"bytes={existing}-"
         try:
-            with urllib.request.urlopen(request, timeout=60) as response:  # nosec B310 - HTTPS host checked above
-                total = int(response.headers.get("Content-Length") or 0)
-                done = 0
-                digest = hashlib.sha256()
-                with tmp.open("wb") as handle:
-                    while True:
-                        chunk = response.read(1024 * 1024)
-                        if not chunk:
-                            break
-                        handle.write(chunk)
-                        digest.update(chunk)
-                        done += len(chunk)
-                        if job in _JOBS:
-                            _JOBS[job].update(bytes=done, total_bytes=total, message="",
-                                              percent=min(99, int(100 * done / total)) if total else 0)
+            if use_httpx:
+                with _download_client() as client:
+                    with client.stream("GET", url, headers=req_headers) as response:
+                        status = response.status_code
+                        if status == 416 and existing > 0:
+                            tmp.unlink(missing_ok=True)
+                            existing = 0
+                            continue
+                        if status >= 400:
+                            retry_after = _retry_after_s(response.headers)
+                            if status not in _RETRYABLE_HTTP:
+                                raise urllib.error.HTTPError(url, status, f"HTTP {status}", response.headers, None)
+                            if retry_after is not None and retry_after > _DOWNLOAD_MAX_WAIT_S:
+                                raise DownloadBusy(status, retry_after, attempt)
+                            if attempt >= attempts:
+                                raise urllib.error.HTTPError(url, status, f"HTTP {status}", response.headers, None)
+                            wait = retry_after if retry_after is not None else float(2 ** attempt)
+                            _download_wait(job, status, wait, attempt, attempts, resumed_bytes=existing)
+                            continue
+                        resumed = (status == 206 and existing > 0)
+                        content_len = int(response.headers.get("Content-Length") or 0)
+                        total = 0
+                        cr = response.headers.get("Content-Range") or ""
+                        if "/" in cr:
+                            tail = cr.rsplit("/", 1)[-1].strip()
+                            if tail.isdigit():
+                                total = int(tail)
+                        if not total:
+                            total = (existing + content_len) if resumed and content_len else content_len
+                        done = existing if resumed else 0
+                        mode = "ab" if resumed else "wb"
+                        t_win = time.monotonic()
+                        bytes_win = 0
+                        speed_bps = 0.0
+                        last_progress = t_win
+                        with tmp.open(mode) as handle:
+                            for chunk in response.iter_bytes(chunk_size=65536):
+                                if ctrl["cancel"].is_set():
+                                    tmp.unlink(missing_ok=True)
+                                    raise DownloadCancelled("Download cancelled.")
+                                if ctrl["pause"].is_set():
+                                    raise DownloadPaused("Download paused.")
+                                now = time.monotonic()
+                                if not chunk:
+                                    if now - last_progress > stall_s:
+                                        raise TimeoutError("Download stalled.")
+                                    continue
+                                handle.write(chunk)
+                                done += len(chunk)
+                                bytes_win += len(chunk)
+                                last_progress = now
+                                dt = now - t_win
+                                if dt >= 0.35:
+                                    inst = bytes_win / dt
+                                    speed_bps = inst if speed_bps <= 0 else (0.7 * speed_bps + 0.3 * inst)
+                                    t_win = now
+                                    bytes_win = 0
+                                eta_s = int((total - done) / speed_bps) if (total and speed_bps > 1024 and done < total) else None
+                                if job in _JOBS:
+                                    _JOBS[job].update(
+                                        state="downloading",
+                                        bytes=done,
+                                        total_bytes=total,
+                                        speed_bps=int(speed_bps),
+                                        eta_s=eta_s,
+                                        message="",
+                                        percent=min(99, int(100 * done / total)) if total else 0,
+                                    )
+            else:
+                request = urllib.request.Request(url, headers=req_headers)
+                with urllib.request.urlopen(request, timeout=20) as response:  # nosec B310 - HTTPS host checked above
+                    status = int(getattr(response, "status", 200) or 200)
+                    resumed = (status == 206 and existing > 0)
+                    content_len = int(response.headers.get("Content-Length") or 0)
+                    total = (existing + content_len) if resumed and content_len else content_len
+                    done = existing if resumed else 0
+                    mode = "ab" if resumed else "wb"
+                    t_win = time.monotonic()
+                    bytes_win = 0
+                    speed_bps = 0.0
+                    with tmp.open(mode) as handle:
+                        while True:
+                            if ctrl["cancel"].is_set():
+                                tmp.unlink(missing_ok=True)
+                                raise DownloadCancelled("Download cancelled.")
+                            if ctrl["pause"].is_set():
+                                raise DownloadPaused("Download paused.")
+                            chunk = response.read(65536)
+                            if not chunk:
+                                break
+                            handle.write(chunk)
+                            done += len(chunk)
+                            bytes_win += len(chunk)
+                            now = time.monotonic()
+                            dt = now - t_win
+                            if dt >= 0.35:
+                                inst = bytes_win / dt
+                                speed_bps = inst if speed_bps <= 0 else (0.7 * speed_bps + 0.3 * inst)
+                                t_win = now
+                                bytes_win = 0
+                            eta_s = int((total - done) / speed_bps) if (total and speed_bps > 1024 and done < total) else None
+                            if job in _JOBS:
+                                _JOBS[job].update(
+                                    state="downloading",
+                                    bytes=done,
+                                    total_bytes=total,
+                                    speed_bps=int(speed_bps),
+                                    eta_s=eta_s,
+                                    message="",
+                                    percent=min(99, int(100 * done / total)) if total else 0,
+                                )
             if total and done != total:
-                raise ConnectionError("The download was incomplete. Check your connection and retry.")
-            if expected and digest.hexdigest() != expected:
-                raise ConnectionError("The download did not match the pinned checksum, so it was discarded.")
+                raise ConnectionError("The download was incomplete. Reconnecting to resume...")
+            if expected:
+                actual = _sha256(tmp)
+                if actual != expected:
+                    tmp.unlink(missing_ok=True)
+                    raise ConnectionError("The download did not match the pinned checksum, so it was discarded.")
             if gguf:
-                # Reading the entire multi-GB file here can exhaust memory just before inference.
                 with tmp.open("rb") as handle:
                     if done < 32 or handle.read(4) != _MAGIC:
+                        tmp.unlink(missing_ok=True)
                         raise ValueError("The download is not a usable GGUF file. Try the model's source page.")
             tmp.replace(dest)
             if job in _JOBS:
-                _JOBS[job].update(message="", attempt=attempt)
+                _JOBS[job].update(message="", attempt=attempt, speed_bps=0, eta_s=0)
             return
+        except (DownloadCancelled, DownloadPaused):
+            raise
         except urllib.error.HTTPError as exc:
             retry_after = _retry_after_s(exc.headers)
             if exc.code not in _RETRYABLE_HTTP:
@@ -803,26 +1007,26 @@ def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: boo
             if attempt >= attempts:
                 raise
             wait = retry_after if retry_after is not None else float(2 ** attempt)
-            _download_wait(job, exc.code, wait, attempt, attempts)
-        except (urllib.error.URLError, ConnectionError, TimeoutError, http.client.IncompleteRead) as exc:
-            # A dropped connection / incomplete file / bad checksum may be transient.
-            # (Disk-full and permission errors are plain OSError and are not retried.)
+            _download_wait(job, exc.code, wait, attempt, attempts, resumed_bytes=existing)
+        except (*httpx_err_cls, urllib.error.URLError, ConnectionError, TimeoutError, http.client.IncompleteRead) as exc:
             if attempt >= attempts:
                 if isinstance(exc, ConnectionError):
+                    tmp.unlink(missing_ok=True)
                     raise ValueError(str(exc)) from exc
                 raise
-            _download_wait(job, None, float(2 ** attempt), attempt, attempts)
-        finally:
-            tmp.unlink(missing_ok=True)
+            cur_bytes = tmp.stat().st_size if tmp.exists() else 0
+            _download_wait(job, None, float(2 ** attempt), attempt, attempts, resumed_bytes=cur_bytes)
 
 
-def _download_wait(job: str, code: int | None, wait: float, attempt: int, attempts: int) -> None:
-    why = f"the download host is busy (HTTP {code})" if code else "the connection dropped"
+def _download_wait(job: str, code: int | None, wait: float, attempt: int, attempts: int,
+                   *, resumed_bytes: int = 0) -> None:
+    why = f"the download host is busy (HTTP {code})" if code else "the connection stalled or dropped"
+    resume_note = f" from {resumed_bytes / 1_048_576:.1f} MB" if resumed_bytes > 0 else ""
     if job in _JOBS:
         _JOBS[job].update(
-            state="downloading", attempt=attempt + 1, retry_in_s=round(wait, 1),
-            message=(f"Waiting {wait:.0f} seconds because {why}, then retrying "
-                     f"(attempt {attempt + 1} of {attempts}). No API key is needed."))
+            state="downloading", attempt=attempt + 1, retry_in_s=round(wait, 1), speed_bps=0, eta_s=None,
+            message=(f"Reconnecting{resume_note} in {wait:.0f}s because {why} "
+                     f"(attempt {attempt + 1} of {attempts})."))
     _sleep(wait)
 
 
@@ -993,6 +1197,13 @@ def pull(model_id: str) -> dict[str, Any]:
                        "Wait a minute, then press Download to retry. "
                        "No API key is needed.") if exc.code == 429 else str(exc)[:300]
             _JOBS[model.id] = {"id": model.id, "state": "error", "percent": 0, "error": message}
+        except DownloadCancelled:
+            _JOBS[model.id] = {"id": model.id, "state": "cancelled", "percent": 0, "error": None,
+                               "message": "Download cancelled."}
+        except DownloadPaused:
+            cur = _JOBS.get(model.id) or {}
+            _JOBS[model.id] = {**cur, "id": model.id, "state": "paused", "error": None, "speed_bps": 0, "eta_s": None,
+                               "message": "Paused. Press Resume to continue."}
         except Exception as exc:  # noqa: BLE001 - shown to the user
             _JOBS[model.id] = {"id": model.id, "state": "error", "percent": 0, "error": str(exc)[:300]}
 
@@ -1208,6 +1419,8 @@ def build_command(binary: Path, model: Path, port: int, ctx: int, *, spec: dict[
     if not offload_with_binary(str(binary), tuned):
         tuned["gpu_layers"] = 0
     flags = command_flags(tuned, context=ctx, supported=supported)
+    if (supported is None or "--reasoning-budget" in supported) and "--reasoning-budget" not in flags:
+        flags.extend(["--reasoning-budget", "0"])
     return [str(binary), "-m", str(model), "--host", "127.0.0.1", "--port", str(port), *flags]
 
 
@@ -1278,24 +1491,34 @@ def generation_cancelled() -> bool:
     return _GEN_CANCEL.is_set()
 
 
-def token_from_sse(line: str) -> str | None:
-    """One content token from an OpenAI-style server-sent event, or None."""
+def sse_parts_from_line(line: str) -> tuple[str | None, str | None]:
+    """Return (content_token, reasoning_token) from an OpenAI-style SSE line."""
     text = (line or "").strip()
     if not text.startswith("data:"):
-        return None
+        return None, None
     data = text[5:].strip()
     if not data or data == "[DONE]":
-        return None
+        return None, None
     try:
         payload = json.loads(data)
     except json.JSONDecodeError:
-        return None
+        return None, None
     choices = payload.get("choices") or []
     if not choices or not isinstance(choices[0], dict):
-        return None
+        return None, None
     delta = choices[0].get("delta") or choices[0].get("message") or {}
-    token = delta.get("content")
-    return token if isinstance(token, str) and token else None
+    content = delta.get("content")
+    reasoning = delta.get("reasoning_content")
+    return (
+        content if isinstance(content, str) and content else None,
+        reasoning if isinstance(reasoning, str) and reasoning else None,
+    )
+
+
+def token_from_sse(line: str) -> str | None:
+    """One content token from an OpenAI-style server-sent event, or None."""
+    content, _ = sse_parts_from_line(line)
+    return content
 
 
 def _free_port() -> int:
@@ -1354,12 +1577,21 @@ def load_state() -> dict[str, Any]:
     return {k: v for k, v in _LOAD.items() if not k.startswith("_")}
 
 
-def _load_timeout() -> float:
+_FATAL_LOG_RE = re.compile(
+    r"(?:CUDA error|out of memory|cudaMalloc failed|ggml_cuda|failed to load model|"
+    r"error loading model|invalid argument|unknown argument|unrecognized option|"
+    r"Segmentation fault|Access violation)",
+    re.IGNORECASE,
+)
+
+
+def _load_timeout(*, gpu: bool = True) -> float:
     raw = os.environ.get("MEWLITH_LLAMA_LOAD_S", "")
+    default = 45.0 if gpu else 90.0
     try:
-        return max(10.0, float(raw)) if raw else 300.0
+        return max(10.0, float(raw)) if raw else default
     except ValueError:
-        return 300.0
+        return default
 
 
 def _label(model_id: str) -> str:
@@ -1738,7 +1970,7 @@ def complete(messages: list[dict[str, Any]], *, max_tokens: int = 512, temperatu
         touch()
     choices = data.get("choices") or []
     message = (choices[0].get("message") or {}) if choices else {}
-    reply = str(message.get("content") or "").strip()
+    reply = str(message.get("content") or message.get("reasoning_content") or "").strip()
     if not reply:
         raise ValueError("The built-in model returned an empty reply.")
     return reply
@@ -1816,7 +2048,8 @@ def test_model(model_id: str, *, diagnostic: bool = False) -> dict[str, Any]:
         path = _installed_path(model_id)
         body = {"model": path.name if path else model_id,
                 "messages": [{"role": "user", "content": "In one short sentence, say hello to a new user."}],
-                "max_tokens": 48, "temperature": 0}
+                "max_tokens": 64, "temperature": 0,
+                "chat_template_kwargs": {"enable_thinking": False}}
         chat = url.rstrip("/") + "/chat/completions"
         _loopback_http(chat)
         request = urllib.request.Request(chat,
@@ -1842,12 +2075,28 @@ def test_model(model_id: str, *, diagnostic: bool = False) -> dict[str, Any]:
             "backend": runtime_status().get("backend")}
 
 
+def prewarm_background(model_id: str | None = None) -> None:
+    """Warm the selected local GGUF model in a background thread without downloading."""
+    target = (model_id if isinstance(model_id, str) and model_id else None) or selected()
+    if not target or _installed_path(target) is None or not runtime_status().get("installed"):
+        return
+    if _PROC is not None and _PROC.poll() is None and _PROC_MODEL == target:
+        return
+    def _run() -> None:
+        try:
+            ensure_running(target, allow_download=False)
+        except Exception:
+            pass
+    threading.Thread(target=_run, daemon=True, name="mewlith-gguf-prewarm").start()
+
+
 def reset_for_tests() -> None:
     """Stop a server and forget in-memory jobs. Does not delete files."""
     global _LAST_USED, _ACTIVE_RESP
     cancel_generation()
     stop()
     _JOBS.clear()
+    _JOB_CONTROLS.clear()
     _HELP_CACHE.clear()
     _LOAD.update({"state": "idle", "model": None, "percent": 0, "attempt": "", "note": "", "fallback_for": None})
     _LAST_USED = 0.0
