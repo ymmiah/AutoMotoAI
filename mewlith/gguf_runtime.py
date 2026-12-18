@@ -907,7 +907,7 @@ def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: boo
                         with tmp.open(mode) as handle:
                             for chunk in response.iter_bytes(chunk_size=65536):
                                 if ctrl["cancel"].is_set():
-                                    tmp.unlink(missing_ok=True)
+                                    # Unlink only after the .part handle is closed (Windows locks open files).
                                     raise DownloadCancelled("Download cancelled.")
                                 if ctrl["pause"].is_set():
                                     raise DownloadPaused("Download paused.")
@@ -952,7 +952,7 @@ def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: boo
                     with tmp.open(mode) as handle:
                         while True:
                             if ctrl["cancel"].is_set():
-                                tmp.unlink(missing_ok=True)
+                                # Unlink only after the .part handle is closed (Windows locks open files).
                                 raise DownloadCancelled("Download cancelled.")
                             if ctrl["pause"].is_set():
                                 raise DownloadPaused("Download paused.")
@@ -989,14 +989,20 @@ def _download(url: str, dest: Path, *, expected: str | None, job: str, gguf: boo
                     raise ConnectionError("The download did not match the pinned checksum, so it was discarded.")
             if gguf:
                 with tmp.open("rb") as handle:
-                    if done < 32 or handle.read(4) != _MAGIC:
-                        tmp.unlink(missing_ok=True)
-                        raise ValueError("The download is not a usable GGUF file. Try the model's source page.")
+                    bad_magic = done < 32 or handle.read(4) != _MAGIC
+                if bad_magic:
+                    # Windows cannot delete a file that is still open, so unlink after closing it.
+                    tmp.unlink(missing_ok=True)
+                    raise ValueError("The download is not a usable GGUF file. Try the model's source page.")
             tmp.replace(dest)
             if job in _JOBS:
                 _JOBS[job].update(message="", attempt=attempt, speed_bps=0, eta_s=0)
             return
-        except (DownloadCancelled, DownloadPaused):
+        except DownloadCancelled:
+            # The streaming handles are closed by now, so the partial file can be removed on Windows too.
+            tmp.unlink(missing_ok=True)
+            raise
+        except DownloadPaused:
             raise
         except urllib.error.HTTPError as exc:
             retry_after = _retry_after_s(exc.headers)

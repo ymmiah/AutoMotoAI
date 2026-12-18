@@ -59,7 +59,8 @@ def test_frontend_external_link_permission_prompt_and_doctor_nav():
     assert "function openExternalWithPrompt" in app_js
     assert "mewlith_allowed_external_origins" in app_js
     assert 'invoke("open_external_url"' in app_js
-    assert "Open in default browser" in app_js
+    assert "Open in browser" in app_js
+    assert 'id="extAlways"' in app_js and 'type="checkbox" id="extAlways"' in app_js
     assert "PAGES.doctor =" in app_js
     assert "function renderDoctorErrorCard" in app_js
 
@@ -183,8 +184,9 @@ def test_router_all_providers_failed_structured_classification(tried, expected_c
 def test_uninstall_sh_zero_trace_and_shared_dependency_safeguard(tmp_path):
     script = ROOT / "scripts/uninstall.sh"
     assert script.is_file()
-    mode = script.stat().st_mode
-    assert mode & stat.S_IXUSR, "scripts/uninstall.sh must be executable"
+    # Check the mode git stores, not the local checkout (Windows has no exec bit).
+    tracked = subprocess.check_output(["git", "ls-files", "-s", "--", "scripts/uninstall.sh"], cwd=ROOT, text=True)
+    assert tracked.startswith("100755 "), "scripts/uninstall.sh must be executable"
 
     fake_home = tmp_path / "home"
     for rel in (

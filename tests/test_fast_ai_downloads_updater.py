@@ -190,7 +190,10 @@ def test_install_scripts_support_headless_and_shell_is_executable():
     assert "MEWLITH_STEP|" in ps1
     assert "--headless" in sh
     assert "MEWLITH_STEP|100|" in sh
-    assert bool(sh_path.stat().st_mode & stat.S_IXUSR), "scripts/install.sh must be executable"
+    # Check the mode git stores, not the local checkout (Windows has no exec bit).
+    import subprocess
+    tracked = subprocess.check_output(["git", "ls-files", "-s", "--", "scripts/install.sh"], cwd=root, text=True)
+    assert tracked.startswith("100755 "), "scripts/install.sh must be executable"
 
 
 def test_desktop_main_rs_runs_updater_headless_without_console():

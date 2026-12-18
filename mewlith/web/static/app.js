@@ -255,16 +255,19 @@ function openExternalWithPrompt(rawUrl, { label = "" } = {}) {
     const href = u.href;
     openModal(`
       <div class="ext-link-modal">
-        <div class="ext-link-head"><span class="ext-link-ico" data-icon="globe"></span><div><h3>Open external website?</h3><p class="muted small">Mewlith will open this link in your computer's default browser (Brave, Chrome, Edge, Firefox, or Safari).</p></div></div>
-        <div class="ext-link-host"><b>${esc(host)}</b>${label ? `<span class="muted small"> · ${esc(label)}</span>` : ""}</div>
-        <div class="ext-link-url-row">
-          <code class="ext-link-url">${esc(href)}</code>
-          <button type="button" class="btn sm" id="extCopyBtn"><span data-icon="copy"></span>Copy URL</button>
+        <div class="ext-link-head">
+          <span class="ext-link-mark" aria-hidden="true"><svg viewBox="0 0 110 110" width="18" height="18" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></span>
+          <div class="ext-link-titles"><h3>Open external website?</h3><p class="ext-link-host"><span data-icon="external" aria-hidden="true"></span><span>${esc(host)}</span>${label ? `<span class="ext-link-label">${esc(label)}</span>` : ""}</p></div>
         </div>
-        <div class="row ext-link-actions">
+        <p class="ext-link-note">Mewlith will open this link in your default browser (Brave, Chrome, Edge, Firefox, or Safari).</p>
+        <div class="ext-link-url-row">
+          <code class="ext-link-url" title="${esc(href)}">${esc(href)}</code>
+          <button type="button" class="ext-link-copy" id="extCopyBtn" aria-label="Copy URL" title="Copy URL"><span data-icon="copy"></span><span>Copy</span></button>
+        </div>
+        <label class="ext-link-remember"><input type="checkbox" id="extAlways"><span>Always allow <b>${esc(host)}</b> without asking</span></label>
+        <div class="ext-link-actions">
           <button type="button" class="btn" id="extCancel">Cancel</button>
-          <button type="button" class="btn" id="extAlways">Always allow ${esc(host)}</button>
-          <button type="button" class="btn primary" id="extOpen">Open in default browser</button>
+          <button type="button" class="btn primary" id="extOpen"><span data-icon="external"></span>Open in browser</button>
         </div>
       </div>
     `, {
@@ -273,12 +276,8 @@ function openExternalWithPrompt(rawUrl, { label = "" } = {}) {
       onMount: (m, close) => {
         $("#extCopyBtn", m).onclick = (ev) => { ev.stopPropagation(); copyText(href, ev.currentTarget); };
         $("#extCancel", m).onclick = () => { close(); resolve(false); };
-        $("#extAlways", m).onclick = async () => {
-          allowExternalOrigin(u.origin);
-          close();
-          resolve(await launchExternalUrl(href));
-        };
         $("#extOpen", m).onclick = async () => {
+          if ($("#extAlways", m)?.checked) allowExternalOrigin(u.origin);
           close();
           resolve(await launchExternalUrl(href));
         };
@@ -1726,11 +1725,11 @@ function renderDoctorErrorCard(el, errorInfo, fallbackMessage) {
   const diagText = info.diagnostics || `Code: ${info.code || "unknown"}\nCause: ${info.cause || fallbackMessage || ""}\nDetail: ${info.detail || ""}`;
   ans.innerHTML = `
     <div class="doctor-err-card" data-error-code="${esc(info.code || "unknown")}">
-      <div class="doctor-err-head"><span data-icon="alert"></span><b>${esc(info.title || "Error")}</b><span class="pill bad">${esc(info.code || "error")}</span></div>
+      <div class="doctor-err-head"><span class="doctor-dot" data-state="bad" aria-hidden="true"></span><b>${esc(info.title || "Error")}</b><code class="doctor-err-code">${esc(info.code || "error")}</code></div>
       <p class="doctor-err-cause">${esc(info.cause || fallbackMessage || "")}</p>
       ${info.detail && info.detail !== info.cause ? `<details class="doctor-err-details"><summary>Diagnostic details</summary><pre>${esc(info.detail)}</pre></details>` : ""}
       <div class="doctor-err-actions">
-        <button type="button" class="btn primary sm" data-err-fix="${esc(info.fix_id || "")}"><span data-icon="shield"></span>Fix with Doctor${info.fix_label ? `: ${esc(info.fix_label)}` : ""}</button>
+        <button type="button" class="btn sm" data-err-fix="${esc(info.fix_id || "")}"><span data-icon="shield"></span>${info.fix_label ? `Fix: ${esc(info.fix_label)}` : "Fix with Doctor"}</button>
         <button type="button" class="btn sm" data-err-copy="1"><span data-icon="copy"></span>Copy diagnostics</button>
         <a class="btn ghost sm" href="#/doctor">Open Doctor</a>
       </div>
@@ -1854,29 +1853,34 @@ PAGES.doctor = async function renderDoctor() {
   $("#pageTitle").textContent = "Mewlith Doctor";
   const view = $("#view");
   view.innerHTML = `
-    <div class="page doctor-page">
-      <div class="doctor-hero">
-        <div>
+    <div class="page"><div class="page-inner doctor-page">
+      <header class="doctor-head">
+        <div class="doctor-head-text">
           <h2>Mewlith Doctor</h2>
-          <p class="muted">Full-system diagnostics and 1-click self-healing for your offline engine, GGUF models, downloads, ports, settings, and online AI providers.</p>
+          <p class="lead">Checks your offline engine, GGUF models, downloads, ports, settings, and online AI providers, and fixes what it can in one click.</p>
+          <p class="doctor-summary" id="doctorStatusBar" role="status" aria-live="polite">
+            <span class="doctor-dot" id="doctorOverallDot" data-state="scan" aria-hidden="true"></span>
+            <b id="doctorOverallPill">Checking</b>
+            <span class="doctor-summary-sep" aria-hidden="true">·</span>
+            <span id="doctorSummaryText">Checking local engine, models, downloads, processes, settings, online providers, and disk space…</span>
+          </p>
         </div>
-        <div class="doctor-hero-acts">
-          <button type="button" class="btn" id="doctorRunScan"><span data-icon="refresh"></span>Run Full Check</button>
-          <button type="button" class="btn primary" id="doctorFixAll" disabled><span data-icon="shield"></span>Fix All Issues</button>
-          <button type="button" class="btn" id="doctorCopyReport"><span data-icon="copy"></span>Copy diagnostic report</button>
+        <div class="doctor-head-acts">
+          <button type="button" class="btn sm" id="doctorRunScan"><span data-icon="refresh"></span>Run check</button>
+          <button type="button" class="btn sm" id="doctorCopyReport"><span data-icon="copy"></span>Copy report</button>
+          <button type="button" class="btn sm primary" id="doctorFixAll" disabled><span data-icon="shield"></span>Fix all</button>
         </div>
-      </div>
-      <div id="doctorBanner" class="doctor-banner" hidden></div>
-      <div id="doctorStatusBar" class="doctor-status-bar">
-        <span class="pill" id="doctorOverallPill">Scanning…</span>
-        <span class="muted small" id="doctorSummaryText">Checking local engine, models, downloads, processes, settings, online providers, and disk space…</span>
-      </div>
-      <div class="doctor-grid" id="doctorGrid"></div>
-      <section class="doctor-issues-wrap" id="doctorIssuesWrap">
-        <h3>Detected Issues &amp; 1-Click Fixes</h3>
-        <div id="doctorIssuesList" class="doctor-issues-list"><p class="muted">Running diagnostics…</p></div>
+      </header>
+      <div id="doctorBanner" class="doctor-banner" role="status" hidden></div>
+      <section class="doctor-panel" aria-labelledby="doctorChecksTitle">
+        <h3 id="doctorChecksTitle">System checks</h3>
+        <div class="doctor-list" id="doctorGrid" role="list"><p class="doctor-empty muted">Running diagnostics…</p></div>
       </section>
-    </div>
+      <section class="doctor-panel" id="doctorIssuesWrap" aria-labelledby="doctorIssuesTitle">
+        <h3 id="doctorIssuesTitle">Issues and fixes</h3>
+        <div id="doctorIssuesList" class="doctor-list" role="list"><p class="doctor-empty muted">Running diagnostics…</p></div>
+      </section>
+    </div></div>
   `;
   hydrateIcons(view);
 
@@ -1898,8 +1902,9 @@ PAGES.doctor = async function renderDoctor() {
       critical: { cls: "bad", label: "Action Required" },
     };
     const st = statusMap[data.status] || statusMap.warning;
-    pill.className = `pill ${st.cls}`;
     pill.textContent = st.label;
+    const dot = $("#doctorOverallDot", view);
+    if (dot) dot.dataset.state = st.cls;
     sumText.textContent = data.summary || "";
     fixAllBtn.disabled = !(data.auto_fixable_count > 0);
 
@@ -1912,36 +1917,34 @@ PAGES.doctor = async function renderDoctor() {
 
     const cardStatus = { ok: ["ok", "Healthy"], warning: ["warn", "Warning"], critical: ["bad", "Issue"] };
     grid.innerHTML = (data.checks || []).map((c) => {
-      const [cls, lbl] = cardStatus[c.status] || ["", c.status];
+      const [cls, lbl] = cardStatus[c.status] || ["scan", c.status];
       return `
-        <div class="doctor-card doctor-card-${esc(c.status)}">
-          <div class="doctor-card-head"><b>${esc(c.label)}</b><span class="pill ${cls}">${esc(lbl)}</span></div>
-          <p class="small muted">${esc(c.summary)}</p>
+        <div class="doctor-row doctor-check doctor-check-${esc(c.status)}" role="listitem" data-check="${esc(c.category || "")}">
+          <span class="doctor-dot" data-state="${esc(cls)}" aria-hidden="true"></span>
+          <div class="doctor-row-main"><b class="doctor-row-title">${esc(c.label)}</b><p class="doctor-row-detail">${esc(c.summary)}</p></div>
+          <span class="doctor-row-state" data-state="${esc(cls)}">${esc(lbl)}</span>
         </div>
       `;
-    }).join("");
+    }).join("") || `<p class="doctor-empty muted">No checks reported.</p>`;
 
     const issues = data.issues || [];
     if (!issues.length) {
-      list.innerHTML = `<div class="doctor-all-good"><span data-icon="check"></span><div><b>Everything looks healthy!</b><p class="muted small">No engine, model, download, routing, or system issues were found.</p></div></div>`;
+      list.innerHTML = `<div class="doctor-row doctor-all-good" role="listitem"><span class="doctor-dot" data-state="ok" aria-hidden="true"></span><div class="doctor-row-main"><b class="doctor-row-title">No issues found</b><p class="doctor-row-detail">Engine, models, downloads, routing, and system checks all passed.</p></div></div>`;
       hydrateIcons(list);
       return;
     }
     list.innerHTML = issues.map((iss) => `
-      <div class="doctor-issue doctor-issue-${esc(iss.severity)}" data-issue-id="${esc(iss.id)}">
-        <div class="doctor-issue-body">
-          <div class="doctor-issue-head">
-            <span class="pill ${iss.severity === "critical" ? "bad" : "warn"}">${esc(iss.severity.toUpperCase())}</span>
-            <b>${esc(iss.title)}</b>
-            <code class="small">${esc(iss.code)}</code>
-          </div>
-          <p class="small">${esc(iss.cause)}</p>
-          ${iss.detail && iss.detail !== iss.cause ? `<p class="small muted">${esc(iss.detail)}</p>` : ""}
+      <div class="doctor-row doctor-issue doctor-issue-${esc(iss.severity)}" role="listitem" data-issue-id="${esc(iss.id)}">
+        <span class="doctor-dot" data-state="${iss.severity === "critical" ? "bad" : "warn"}" aria-hidden="true"></span>
+        <div class="doctor-row-main">
+          <div class="doctor-issue-head"><b class="doctor-row-title">${esc(iss.title)}</b><span class="doctor-row-state" data-state="${iss.severity === "critical" ? "bad" : "warn"}">${esc(iss.severity === "critical" ? "Issue" : "Warning")}</span><code class="doctor-row-meta">${esc(iss.code)}</code></div>
+          <p class="doctor-row-detail">${esc(iss.cause)}</p>
+          ${iss.detail && iss.detail !== iss.cause ? `<p class="doctor-row-detail doctor-row-sub">${esc(iss.detail)}</p>` : ""}
         </div>
         <div class="doctor-issue-acts">
           ${iss.auto_fixable && iss.fix_id
-            ? `<button type="button" class="btn primary sm" data-fix-id="${esc(iss.fix_id)}"><span data-icon="shield"></span>Fix Now</button>`
-            : `<a class="btn sm" href="#/settings">Open Settings</a>`}
+            ? `<button type="button" class="btn sm" data-fix-id="${esc(iss.fix_id)}" title="${esc(iss.fix_label || "Fix")}">Fix</button>`
+            : `<a class="btn sm ghost" href="#/settings">Open Settings</a>`}
         </div>
       </div>
     `).join("");
@@ -1973,13 +1976,13 @@ PAGES.doctor = async function renderDoctor() {
       const res = await api("/api/doctor/fix", payload);
       const msgs = (res.applied || []).map((a) => a.action);
       banner.className = `doctor-banner ${res.ok ? "ok" : "warn"}`;
-      banner.textContent = msgs.length ? `✓ ${msgs.join(" · ")}` : "No changes were needed.";
+      banner.textContent = msgs.length ? msgs.join(" · ") : "No changes were needed.";
       if (res.scan) renderScan(res.scan);
       else await runScan(true);
       toast(res.ok ? "Mewlith Doctor completed repairs." : "Some fixes could not be applied.", res.ok ? "ok" : "warn");
     } catch (err) {
       banner.className = "doctor-banner bad";
-      banner.textContent = `✗ Auto-fix failed: ${err.message}`;
+      banner.textContent = `Auto-fix failed: ${err.message}`;
       toast(err.message, "bad");
     } finally {
       if (triggerBtn) triggerBtn.disabled = false;
