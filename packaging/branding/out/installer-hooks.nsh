@@ -145,38 +145,41 @@ VIAddVersionKey "Comments" "Build. Automate. Evolve."
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
-  ; Zero-trace uninstall: stop Mewlith & llama-server, remove Mewlith app/engine/cache folders,
-  ; shortcuts, PATH entries, and Mewlith registry keys. Never touch user data or shared tools silently.
+  ; Zero-trace uninstall: stop Mewlith & llama-server, remove shortcuts and Mewlith registry keys.
+  ; In silent (/S) mode (used by auto-updates and CI), preserve the separate Python engine venv & WebView2 session.
+  ; In interactive uninstall, remove all Mewlith folders, caches, scheduled tasks, and PATH entries,
+  ; and ask permission before removing personal data (.mewlith) or any shared tools recorded in install-manifest.json.
   Push $R0
   Push $R1
   nsExec::Exec 'taskkill /F /IM "Mewlith.exe"'
   Pop $R0
   nsExec::Exec 'taskkill /F /IM "llama-server.exe"'
   Pop $R0
+  ; Remove Start Menu & Desktop shortcuts
+  Delete "$DESKTOP\Mewlith.lnk"
+  Delete "$SMPROGRAMS\Mewlith\Mewlith.lnk"
+  Delete "$SMPROGRAMS\Mewlith\Mewlith Doctor.lnk"
+  RMDir "$SMPROGRAMS\Mewlith"
+  ; Remove Mewlith Windows registry keys
+  DeleteRegKey HKCU "Software\Mewlith"
+  DeleteRegKey HKCU "Software\AutoMotoAI"
+  DeleteRegKey HKCU "Software\Classes\mewlith"
+  ; Skip destructive engine/cache/user-data cleanup during silent (/S) upgrades
+  IfSilent skip_user_data_prompt
   nsExec::Exec `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -like '*\mewlith\venv\*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
   Pop $R0
   nsExec::Exec 'schtasks /End /TN "Mewlith"'
   Pop $R0
   nsExec::Exec 'schtasks /Delete /TN "Mewlith" /F'
   Pop $R0
-  ; Remove Start Menu & Desktop shortcuts
-  Delete "$DESKTOP\Mewlith.lnk"
-  Delete "$SMPROGRAMS\Mewlith\Mewlith.lnk"
-  Delete "$SMPROGRAMS\Mewlith\Mewlith Doctor.lnk"
-  RMDir "$SMPROGRAMS\Mewlith"
   ; Remove Mewlith exclusive directories & WebView2 cache
   RMDir /r "$LOCALAPPDATA\mewlith"
   RMDir /r "$LOCALAPPDATA\com.ymmiah.mewlith"
   RMDir /r "$APPDATA\Mewlith"
-  ; Remove Mewlith Windows registry keys
-  DeleteRegKey HKCU "Software\Mewlith"
-  DeleteRegKey HKCU "Software\AutoMotoAI"
-  DeleteRegKey HKCU "Software\Classes\mewlith"
   ; Remove Mewlith bin entry from HKCU Environment Path
-  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "$$p=[Environment]::GetEnvironmentVariable('Path','User'); if($$p){$$n=($$p -split ';' | Where-Object { $$_ -and $$_ -notmatch '(?i)\\mewlith(\\bin)?$' }) -join ';'; [Environment]::SetEnvironmentVariable('Path',$$n,'User')}"`
+  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "$$p=[Environment]::GetEnvironmentVariable('Path','User'); if($$p){$$n=($$p -split ';' | Where-Object { $$_ -and $$_ -notmatch '(?i)\\mewlith(\\bin)?$$' }) -join ';'; [Environment]::SetEnvironmentVariable('Path',$$n,'User')}"`
   Pop $R0
-  ; Ask before removing personal user data & downloaded models in %USERPROFILE%\.mewlith (skipped in silent /S mode)
-  IfSilent skip_user_data_prompt
+  ; Ask before removing personal user data & downloaded models in %USERPROFILE%\.mewlith
   IfFileExists "$PROFILE\.mewlith\*.*" 0 skip_user_data_prompt
     MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also remove your personal Mewlith data, settings, and downloaded offline models in $PROFILE\.mewlith?$\r$\n$\r$\nChoose No to keep your chats and models." IDYES remove_user_data IDNO skip_user_data_prompt
   remove_user_data:
