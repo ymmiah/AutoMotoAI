@@ -155,6 +155,8 @@ if [ -z "$PY" ]; then
   exit 1
 fi
 say "Using $("$PY" -V 2>&1) at $PY"
+SHARED_PREEXISTING="python3"
+SHARED_INSTALLED=""
 
 # ---- 2. optional system tools (LibreOffice, poppler, 7-Zip, PHP) -----------------------------------
 if [ "$SYSTEM_DEPS" = 1 ]; then
@@ -173,7 +175,18 @@ if [ "$SYSTEM_DEPS" = 1 ]; then
     warn "Unknown package manager - install LibreOffice, poppler (pdftotext), 7-Zip and PHP yourself (all optional)."
   else
     echo "  $CMD"
-    if confirm "Run this to install the optional Office/PDF/archive/PHP tools?"; then sh -c "$CMD"; else warn "Skipped system tools."; fi
+    if confirm "Run this to install the optional Office/PDF/archive/PHP tools?"; then
+      _had_lo=0; _had_pdf=0; _had_7z=0; _had_php=0
+      command -v soffice >/dev/null 2>&1 && _had_lo=1 && SHARED_PREEXISTING="$SHARED_PREEXISTING libreoffice"
+      command -v pdftotext >/dev/null 2>&1 && _had_pdf=1 && SHARED_PREEXISTING="$SHARED_PREEXISTING poppler"
+      (command -v 7z >/dev/null 2>&1 || command -v 7zz >/dev/null 2>&1) && _had_7z=1 && SHARED_PREEXISTING="$SHARED_PREEXISTING 7zip"
+      command -v php >/dev/null 2>&1 && _had_php=1 && SHARED_PREEXISTING="$SHARED_PREEXISTING php"
+      sh -c "$CMD"
+      [ "$_had_lo" = 0 ] && command -v soffice >/dev/null 2>&1 && SHARED_INSTALLED="$SHARED_INSTALLED libreoffice"
+      [ "$_had_pdf" = 0 ] && command -v pdftotext >/dev/null 2>&1 && SHARED_INSTALLED="$SHARED_INSTALLED poppler"
+      [ "$_had_7z" = 0 ] && (command -v 7z >/dev/null 2>&1 || command -v 7zz >/dev/null 2>&1) && SHARED_INSTALLED="$SHARED_INSTALLED 7zip"
+      [ "$_had_php" = 0 ] && command -v php >/dev/null 2>&1 && SHARED_INSTALLED="$SHARED_INSTALLED php"
+    else warn "Skipped system tools."; fi
   fi
 fi
 
@@ -296,7 +309,33 @@ WRAP
 chmod 755 "$BIN_DIR/mewlith"
 
 # ---- 6. settings file for keys -----------------------------------------------------------------------
-mkdir -p "$DATA_DIR"; chmod 700 "$DATA_DIR" 2>/dev/null || true
+
+# Record shared system tools installed by Mewlith vs pre-existing so uninstall asks before touching shared tools.
+mkdir -p "$DATA_DIR"
+"$VPY" - "$DATA_DIR/install-manifest.json" "$VERSION" "$SHARED_INSTALLED" "$SHARED_PREEXISTING" <<'PYMANIFEST'
+import json, pathlib, sys, time
+p, ver, inst_raw, pre_raw = pathlib.Path(sys.argv[1]), sys.argv[2], sys.argv[3].split(), sys.argv[4].split()
+prior = []
+if p.is_file():
+    try:
+        prior = json.loads(p.read_text(encoding="utf-8")).get("shared_tools_installed_by_mewlith") or []
+    except Exception:
+        prior = []
+seen = {x.get("id") for x in prior if isinstance(x, dict)}
+for name in inst_raw:
+    if name and name not in seen:
+        prior.append({"id": name, "name": name, "manager": "system"})
+        seen.add(name)
+data = {
+    "schema_version": 1,
+    "installed_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+    "mewlith_version": ver,
+    "shared_tools_installed_by_mewlith": prior,
+    "shared_tools_preexisting": sorted(set(x for x in pre_raw if x)),
+}
+p.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
+PYMANIFEST
+chmod 700 "$DATA_DIR" 2>/dev/null || true
 if [ ! -f "$DATA_DIR/.env" ]; then
   umask 077
   cat > "$DATA_DIR/.env" <<'ENV'

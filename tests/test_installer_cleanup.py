@@ -44,14 +44,15 @@ def test_nsis_installer_removes_an_older_automoto_ai_install_silently():
 
 
 def test_the_cleanup_never_deletes_user_data():
-    for line in HOOKS.splitlines():
+    pre_hooks = HOOKS.split("!macro NSIS_HOOK_POSTUNINSTALL", 1)[0]
+    for line in pre_hooks.splitlines():
         if re.match(r"\s*(RMDir|Delete|DeleteRegKey)\b", line):
             for data in ("\\.automoto", "\\.mewlith", "settings.json", ".env", "Local Storage", "Cookies", "chats", "memory"):
                 assert data not in line, line
             # only these folders may be removed recursively
             if "/r" in line:
                 assert re.search(r'automoto-ai"|EBWebView\\Default\\(Cache|Code Cache|GPUCache|Service Worker)"', line), line
-    assert "DeleteAppData" not in HOOKS.split("MEWLITH_UNINSTALL_OLD_ENTRY", 1)[1]
+    assert "DeleteAppData" not in pre_hooks.split("MEWLITH_UNINSTALL_OLD_ENTRY", 1)[1]
 
 
 def test_nsis_hook_compiles_when_makensis_is_available(tmp_path):

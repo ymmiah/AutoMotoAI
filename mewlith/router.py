@@ -214,6 +214,39 @@ class AllProvidersFailed(RuntimeError):
         super().__init__("All AI providers failed.\n" + "\n".join(f"- {h}" for h in self.hints)
                          + (f"\n(details: {detail})" if detail else ""))
 
+    def structured(self) -> dict[str, Any]:
+        """Classify provider failures into a structured, actionable Doctor error payload."""
+        from mewlith import offline_doctor
+
+        errs = " ".join(str(t.get("error", "")) for t in self.tried if not t.get("ok")).lower()
+        code = "all_providers_failed"
+        if not self.tried:
+            code = "no_online_keys"
+        elif any(k in errs for k in ("401", "403", "unauthorized", "invalid api key", "invalid_api_key")):
+            code = "online_auth_failed"
+        elif any(k in errs for k in ("429", "rate limit", "rate_limit", "quota")):
+            code = "online_rate_limited"
+        elif "kimi-vl" in errs or "vision" in errs and "local" in errs:
+            code = "vision_only_model"
+        elif "model_missing" in errs or "no offline model" in errs:
+            code = "model_missing"
+        elif "engine_missing" in errs or "llama-server" in errs:
+            code = "engine_missing"
+        elif any(k in errs for k in ("timeout", "timed out")):
+            code = "reply_timeout"
+        elif any(k in errs for k in ("connection", "dns", "unreachable", "name or service not known")):
+            code = "online_unreachable"
+        detail = "; ".join(
+            f"{t.get('provider', '?')}/{t.get('model', '?')}: {t.get('error', '?')}"
+            for t in self.tried if not t.get("ok")
+        )
+        return offline_doctor.structured_error(
+            code,
+            detail=detail or str(self),
+            context={"tried_count": len(self.tried)},
+        )
+
+
 
 class FailoverPaused(AllProvidersFailed):
     """Automatic switching is off (Settings > AI providers > Free AI): stop and ask before the next provider."""

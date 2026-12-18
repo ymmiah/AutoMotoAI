@@ -254,7 +254,10 @@ if ($CheckPythonDownload) {
     return
 }
 
+$SharedInstalled = New-Object System.Collections.ArrayList
+$SharedPreexisting = New-Object System.Collections.ArrayList
 $Py = Find-Python
+if ($Py) { [void]$SharedPreexisting.Add("python") }
 if (-not $Py) {
     Warn "Mewlith's local engine needs Python 3.11 or newer, and this PC doesn't have it yet."
     Write-Host "  Mewlith can install Python $($PythonInstaller.Version) from python.org for you: just for your user,"
@@ -267,6 +270,7 @@ if (-not $Py) {
                          "Include_doc=0", "Include_tcltk=0", "Shortcuts=0", "AssociateFiles=0")
             $proc = Start-Process -FilePath $file -ArgumentList $argList -Wait -PassThru
             if ($proc.ExitCode -ne 0) { throw "The Python installer stopped with code $($proc.ExitCode)" }
+            [void]$SharedInstalled.Add(@{ id = "python-$($PythonInstaller.Version)"; name = "Python $($PythonInstaller.Version)"; manager = "python.org"; uninstall_hint = "Uninstall Python $($PythonInstaller.Version) from Installed Apps" })
         } finally {
             Remove-Item -Recurse -Force (Split-Path -Parent $file) -ErrorAction SilentlyContinue
         }
@@ -290,8 +294,19 @@ if ($SystemDeps) {
         Write-Host ("  winget install -e --id " + ($ids -join ", "))
         if (Confirm-Step "Install these optional Office/PDF/archive/PHP tools with winget?") {
             foreach ($id in $ids) {
+                $hadTool = $false
+                try {
+                    $chk = winget list -e --id $id 2>$null
+                    if ($LASTEXITCODE -eq 0 -and ($chk -join "`n") -match [regex]::Escape($id)) { $hadTool = $true }
+                } catch { $hadTool = $false }
+                if ($hadTool) {
+                    [void]$SharedPreexisting.Add($id)
+                    continue
+                }
                 winget install -e --id $id --accept-package-agreements --accept-source-agreements
-                if ($LASTEXITCODE -ne 0) { Warn "winget couldn't install $id (maybe already installed) - continuing" }
+                if ($LASTEXITCODE -eq 0) {
+                    [void]$SharedInstalled.Add(@{ id = $id; name = $id; manager = "winget"; uninstall_cmd = "winget uninstall -e --id $id" })
+                } else { Warn "winget couldn't install $id (maybe already installed) - continuing" }
             }
         } else { Warn "Skipped optional tools." }
     }
@@ -408,6 +423,34 @@ $env:Path = "$BinDir;$env:Path"
 
 # ---- 6. settings file for keys ---------------------------------------------------------------------------
 New-Item -ItemType Directory -Force -Path $DataDir | Out-Null
+
+# Record shared system dependencies installed by Mewlith vs pre-existing so uninstall asks permission before removing shared tools.
+$ManifestPath = Join-Path $AppDir "install-manifest.json"
+$PriorInstalled = @()
+if (Test-Path $ManifestPath) {
+    try {
+        $OldM = Get-Content -Raw -Path $ManifestPath | ConvertFrom-Json
+        if ($OldM.shared_tools_installed_by_mewlith) { $PriorInstalled = @($OldM.shared_tools_installed_by_mewlith) }
+    } catch { $PriorInstalled = @() }
+}
+$MergedInstalled = @($PriorInstalled)
+foreach ($item in $SharedInstalled) {
+    if (-not ($MergedInstalled | Where-Object { $_.id -eq $item.id })) { $MergedInstalled += $item }
+}
+$ManifestObj = @{
+    schema_version = 1
+    installed_at = (Get-Date).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ssZ")
+    mewlith_version = $Version
+    shared_tools_installed_by_mewlith = @($MergedInstalled)
+    shared_tools_preexisting = @($SharedPreexisting | Select-Object -Unique)
+}
+try {
+    New-Item -ItemType Directory -Force -Path $AppDir | Out-Null
+    $ManifestJson = $ManifestObj | ConvertTo-Json -Depth 5
+    [IO.File]::WriteAllText($ManifestPath, $ManifestJson, [System.Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText((Join-Path $DataDir "install-manifest.json"), $ManifestJson, [System.Text.UTF8Encoding]::new($false))
+} catch { Write-Verbose "Could not write install-manifest.json: $($_.Exception.Message)" }
+
 $EnvFile = Join-Path $DataDir ".env"
 if (-not (Test-Path $EnvFile)) {
     $Template = @(

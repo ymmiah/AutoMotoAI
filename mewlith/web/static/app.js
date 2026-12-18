@@ -206,6 +206,98 @@ function publicLink(value, label) {
 }
 installCopyButtons(document.body);
 
+// ---------------------------------------------------------------- external browser permission dialog
+const EXT_ALLOW_KEY = "mewlith_allowed_external_origins";
+function getAllowedExternalOrigins() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(EXT_ALLOW_KEY) || "[]");
+    return Array.isArray(arr) ? new Set(arr.filter((s) => typeof s === "string")) : new Set();
+  } catch { return new Set(); }
+}
+function allowExternalOrigin(origin) {
+  try {
+    const set = getAllowedExternalOrigins();
+    set.add(origin);
+    localStorage.setItem(EXT_ALLOW_KEY, JSON.stringify([...set]));
+  } catch { /* storage unavailable */ }
+}
+async function launchExternalUrl(url) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke === "function") {
+    try {
+      await invoke("open_external_url", { url });
+      return true;
+    } catch (err) {
+      toast(`Could not open default browser: ${err?.message || err}. Copy the link instead.`, "bad", { copy: true });
+      return false;
+    }
+  }
+  const win = window.open(url, "_blank", "noopener,noreferrer");
+  if (!win) toast("Pop-up blocked by browser. Copy the link to open it.", "warn", { copy: true });
+  return !!win;
+}
+function isExternalHttpUrl(raw) {
+  try {
+    const u = new URL(raw, location.href);
+    if (!["http:", "https:"].includes(u.protocol)) return null;
+    if (u.origin === location.origin) return null;
+    if ((u.hostname === "127.0.0.1" || u.hostname === "localhost") && u.port === location.port) return null;
+    return u;
+  } catch { return null; }
+}
+function openExternalWithPrompt(rawUrl, { label = "" } = {}) {
+  const u = isExternalHttpUrl(rawUrl);
+  if (!u) return Promise.resolve(false);
+  const allowed = getAllowedExternalOrigins();
+  if (allowed.has(u.origin)) return launchExternalUrl(u.href);
+  return new Promise((resolve) => {
+    const host = u.hostname;
+    const href = u.href;
+    openModal(`
+      <div class="ext-link-modal">
+        <div class="ext-link-head"><span class="ext-link-ico" data-icon="globe"></span><div><h3>Open external website?</h3><p class="muted small">Mewlith will open this link in your computer's default browser (Brave, Chrome, Edge, Firefox, or Safari).</p></div></div>
+        <div class="ext-link-host"><b>${esc(host)}</b>${label ? `<span class="muted small"> · ${esc(label)}</span>` : ""}</div>
+        <div class="ext-link-url-row">
+          <code class="ext-link-url">${esc(href)}</code>
+          <button type="button" class="btn sm" id="extCopyBtn"><span data-icon="copy"></span>Copy URL</button>
+        </div>
+        <div class="row ext-link-actions">
+          <button type="button" class="btn" id="extCancel">Cancel</button>
+          <button type="button" class="btn" id="extAlways">Always allow ${esc(host)}</button>
+          <button type="button" class="btn primary" id="extOpen">Open in default browser</button>
+        </div>
+      </div>
+    `, {
+      label: "Open external website",
+      onDismiss: () => resolve(false),
+      onMount: (m, close) => {
+        $("#extCopyBtn", m).onclick = (ev) => { ev.stopPropagation(); copyText(href, ev.currentTarget); };
+        $("#extCancel", m).onclick = () => { close(); resolve(false); };
+        $("#extAlways", m).onclick = async () => {
+          allowExternalOrigin(u.origin);
+          close();
+          resolve(await launchExternalUrl(href));
+        };
+        $("#extOpen", m).onclick = async () => {
+          close();
+          resolve(await launchExternalUrl(href));
+        };
+      },
+    });
+  });
+}
+window.__mewlithOpenExternal = openExternalWithPrompt;
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target?.closest?.("a[href]");
+  if (!a || a.hasAttribute("download") || a.dataset.noExtPrompt === "1") return;
+  const u = isExternalHttpUrl(a.getAttribute("href"));
+  if (!u) return;
+  e.preventDefault();
+  openExternalWithPrompt(u.href, { label: (a.textContent || "").trim().slice(0, 60) });
+});
+
+
 // ---------------------------------------------------------------- theme
 // Theme names are midnight | cloud | violet | system. dataset.theme always holds
 // the resolved name (midnight/cloud/violet); "system" is stored, never applied.
@@ -555,7 +647,7 @@ $("#modeSeg").addEventListener("keydown", (e) => {
 
 
 // ---------------------------------------------------------------- 5.6.2 UI refresh helpers
-const RAIL_FOR = { new: "new", c: "new", tasks: "tasks", files: "files", memory: "memory", routines: "routines", settings: "settings",
+const RAIL_FOR = { new: "new", c: "new", tasks: "tasks", files: "files", memory: "memory", routines: "routines", doctor: "doctor", settings: "settings",
   documents: "studios", research: "studios", spreadsheets: "studios", visual: "studios", developer: "studios", storyboard: "studios", help: "more" };
 function syncRail(pg) {
   const want = RAIL_FOR[pg] || (PAGES[pg] ? "" : "new");
@@ -1611,12 +1703,66 @@ async function send() {
       await streamLocalChat(conv, message, el, ctrl, wantLocal);
     } catch (e) {
       if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); activeCtx = null; setBusy(false); return; }
-      const tried = e.data?.tried?.map((t) => `${t.provider}: ${t.error || "failed"}`).join("\n");
-      finishBot(el, `✗ ${e.message}${tried ? "\n\n```text\n" + tried + "\n```" : ""}`, {}, { error: true });
+      if (e.errorInfo || e.data?.error_info) { renderDoctorErrorCard(el, e.errorInfo || e.data.error_info, e.message); }
+      else { const tried = e.data?.tried?.map((t) => `${t.provider}: ${t.error || "failed"}`).join("\n"); renderDoctorErrorCard(el, { code: "all_providers_failed", title: "AI request failed", cause: e.message, detail: tried || e.message, fix_id: "repair_settings", fix_label: "Run Mewlith Doctor" }, e.message); }
     }
     activeCtx = null; setBusy(false); loadConvs().then(renderTitle); refreshMe();
   }
 }
+
+function renderDoctorErrorCard(el, errorInfo, fallbackMessage) {
+  const info = errorInfo || {
+    code: "all_providers_failed",
+    title: "AI request failed",
+    cause: fallbackMessage || "Could not complete this request.",
+    detail: fallbackMessage || "",
+    fix_id: "repair_settings",
+    fix_label: "Open Mewlith Doctor",
+    diagnostics: fallbackMessage || "",
+  };
+  finishBot(el, "", {}, { error: true });
+  const ans = $(".answer", el);
+  if (!ans) return;
+  const diagText = info.diagnostics || `Code: ${info.code || "unknown"}\nCause: ${info.cause || fallbackMessage || ""}\nDetail: ${info.detail || ""}`;
+  ans.innerHTML = `
+    <div class="doctor-err-card" data-error-code="${esc(info.code || "unknown")}">
+      <div class="doctor-err-head"><span data-icon="alert"></span><b>${esc(info.title || "Error")}</b><span class="pill bad">${esc(info.code || "error")}</span></div>
+      <p class="doctor-err-cause">${esc(info.cause || fallbackMessage || "")}</p>
+      ${info.detail && info.detail !== info.cause ? `<details class="doctor-err-details"><summary>Diagnostic details</summary><pre>${esc(info.detail)}</pre></details>` : ""}
+      <div class="doctor-err-actions">
+        <button type="button" class="btn primary sm" data-err-fix="${esc(info.fix_id || "")}"><span data-icon="shield"></span>Fix with Doctor${info.fix_label ? `: ${esc(info.fix_label)}` : ""}</button>
+        <button type="button" class="btn sm" data-err-copy="1"><span data-icon="copy"></span>Copy diagnostics</button>
+        <a class="btn ghost sm" href="#/doctor">Open Doctor</a>
+      </div>
+      <div class="doctor-err-status muted small" hidden></div>
+    </div>
+  `;
+  hydrateIcons(ans);
+  const copyBtn = $('[data-err-copy="1"]', ans);
+  if (copyBtn) copyBtn.onclick = () => copyText(diagText, copyBtn);
+  const fixBtn = $('[data-err-fix]', ans);
+  if (fixBtn) fixBtn.onclick = async () => {
+    const fid = fixBtn.dataset.errFix;
+    const st = $(".doctor-err-status", ans);
+    if (!fid) { location.hash = "#/doctor"; return; }
+    fixBtn.disabled = true;
+    st.hidden = false;
+    st.textContent = "Mewlith Doctor is applying the fix…";
+    try {
+      const res = await api("/api/doctor/fix", { fix_id: fid });
+      const msg = (res.applied || []).map((a) => a.action).join(" ") || "Fix applied.";
+      st.textContent = `✓ ${msg} You can resend your message now.`;
+      st.className = "doctor-err-status small ok";
+      toast("Mewlith Doctor fixed the issue.", "ok");
+    } catch (err) {
+      st.textContent = `Could not auto-fix: ${err.message}`;
+      st.className = "doctor-err-status small bad";
+    } finally {
+      fixBtn.disabled = false;
+    }
+  };
+}
+
 async function streamLocalChat(conv, message, el, ctrl, wantLocal = false) {
   const headers = { "Content-Type": "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) };
   const abort = new AbortController();
@@ -1649,7 +1795,7 @@ async function streamLocalChat(conv, message, el, ctrl, wantLocal = false) {
         if (ans) ans.textContent = text;
       }
       if (data.tps) $(".st-text", el).textContent = `${data.tps} tokens/sec`;
-      if (data.error) throw new Error(data.error);
+      if (data.error) { const err = new Error(data.error); err.errorInfo = data.error_info || null; err.data = data; throw err; }
       if (data.cancelled) { finishBot(el, text || "Stopped.", { mode: "chat" }); return; }
       if (data.done) meta = data;
     }
@@ -1702,6 +1848,154 @@ const statusPill = (s) => `<span class="pill ${esc(s)}">${esc(String(s).replace(
 // The badge says why ("Best tested", "Best offline") so it never contradicts the Recommended setup card.
 const recPill = (p) => p && p.recommended ? `<span class="pill rec" title="${esc(p.recommended_why || "")}">${esc((String(p.recommended_why || "").split(":")[0] || "Recommended").slice(0, 24))}</span>` : "";
 const PAGES = {};
+
+// ---------------------------------------------------------------- Mewlith Doctor (dedicated full-authority panel)
+PAGES.doctor = async function renderDoctor() {
+  $("#pageTitle").textContent = "Mewlith Doctor";
+  const view = $("#view");
+  view.innerHTML = `
+    <div class="page doctor-page">
+      <div class="doctor-hero">
+        <div>
+          <h2>Mewlith Doctor</h2>
+          <p class="muted">Full-system diagnostics and 1-click self-healing for your offline engine, GGUF models, downloads, ports, settings, and online AI providers.</p>
+        </div>
+        <div class="doctor-hero-acts">
+          <button type="button" class="btn" id="doctorRunScan"><span data-icon="refresh"></span>Run Full Check</button>
+          <button type="button" class="btn primary" id="doctorFixAll" disabled><span data-icon="shield"></span>Fix All Issues</button>
+          <button type="button" class="btn" id="doctorCopyReport"><span data-icon="copy"></span>Copy diagnostic report</button>
+        </div>
+      </div>
+      <div id="doctorBanner" class="doctor-banner" hidden></div>
+      <div id="doctorStatusBar" class="doctor-status-bar">
+        <span class="pill" id="doctorOverallPill">Scanning…</span>
+        <span class="muted small" id="doctorSummaryText">Checking local engine, models, downloads, processes, settings, online providers, and disk space…</span>
+      </div>
+      <div class="doctor-grid" id="doctorGrid"></div>
+      <section class="doctor-issues-wrap" id="doctorIssuesWrap">
+        <h3>Detected Issues &amp; 1-Click Fixes</h3>
+        <div id="doctorIssuesList" class="doctor-issues-list"><p class="muted">Running diagnostics…</p></div>
+      </section>
+    </div>
+  `;
+  hydrateIcons(view);
+
+  let lastScan = null;
+  const pill = $("#doctorOverallPill", view);
+  const sumText = $("#doctorSummaryText", view);
+  const grid = $("#doctorGrid", view);
+  const list = $("#doctorIssuesList", view);
+  const fixAllBtn = $("#doctorFixAll", view);
+  const scanBtn = $("#doctorRunScan", view);
+  const copyBtn = $("#doctorCopyReport", view);
+  const banner = $("#doctorBanner", view);
+
+  function renderScan(data) {
+    lastScan = data;
+    const statusMap = {
+      healthy: { cls: "ok", label: "All Systems Healthy" },
+      warning: { cls: "warn", label: "Needs Attention" },
+      critical: { cls: "bad", label: "Action Required" },
+    };
+    const st = statusMap[data.status] || statusMap.warning;
+    pill.className = `pill ${st.cls}`;
+    pill.textContent = st.label;
+    sumText.textContent = data.summary || "";
+    fixAllBtn.disabled = !(data.auto_fixable_count > 0);
+
+    // Update sidebar badge
+    const badge = $("#doctorBadge");
+    if (badge) {
+      if (data.issue_count > 0) { badge.textContent = String(data.issue_count); badge.hidden = false; }
+      else { badge.hidden = true; }
+    }
+
+    const cardStatus = { ok: ["ok", "Healthy"], warning: ["warn", "Warning"], critical: ["bad", "Issue"] };
+    grid.innerHTML = (data.checks || []).map((c) => {
+      const [cls, lbl] = cardStatus[c.status] || ["", c.status];
+      return `
+        <div class="doctor-card doctor-card-${esc(c.status)}">
+          <div class="doctor-card-head"><b>${esc(c.label)}</b><span class="pill ${cls}">${esc(lbl)}</span></div>
+          <p class="small muted">${esc(c.summary)}</p>
+        </div>
+      `;
+    }).join("");
+
+    const issues = data.issues || [];
+    if (!issues.length) {
+      list.innerHTML = `<div class="doctor-all-good"><span data-icon="check"></span><div><b>Everything looks healthy!</b><p class="muted small">No engine, model, download, routing, or system issues were found.</p></div></div>`;
+      hydrateIcons(list);
+      return;
+    }
+    list.innerHTML = issues.map((iss) => `
+      <div class="doctor-issue doctor-issue-${esc(iss.severity)}" data-issue-id="${esc(iss.id)}">
+        <div class="doctor-issue-body">
+          <div class="doctor-issue-head">
+            <span class="pill ${iss.severity === "critical" ? "bad" : "warn"}">${esc(iss.severity.toUpperCase())}</span>
+            <b>${esc(iss.title)}</b>
+            <code class="small">${esc(iss.code)}</code>
+          </div>
+          <p class="small">${esc(iss.cause)}</p>
+          ${iss.detail && iss.detail !== iss.cause ? `<p class="small muted">${esc(iss.detail)}</p>` : ""}
+        </div>
+        <div class="doctor-issue-acts">
+          ${iss.auto_fixable && iss.fix_id
+            ? `<button type="button" class="btn primary sm" data-fix-id="${esc(iss.fix_id)}"><span data-icon="shield"></span>Fix Now</button>`
+            : `<a class="btn sm" href="#/settings">Open Settings</a>`}
+        </div>
+      </div>
+    `).join("");
+    hydrateIcons(list);
+    $$("[data-fix-id]", list).forEach((btn) => {
+      btn.onclick = () => runFix({ fix_id: btn.dataset.fixId }, btn);
+    });
+  }
+
+  async function runScan(quick = true) {
+    scanBtn.disabled = true;
+    try {
+      const data = await api("/api/doctor/scan", { quick });
+      renderScan(data);
+    } catch (err) {
+      toast(`Doctor scan failed: ${err.message}`, "bad");
+    } finally {
+      scanBtn.disabled = false;
+    }
+  }
+
+  async function runFix(payload, triggerBtn) {
+    if (triggerBtn) triggerBtn.disabled = true;
+    fixAllBtn.disabled = true;
+    banner.hidden = false;
+    banner.className = "doctor-banner";
+    banner.textContent = "Mewlith Doctor is repairing detected issues and re-verifying…";
+    try {
+      const res = await api("/api/doctor/fix", payload);
+      const msgs = (res.applied || []).map((a) => a.action);
+      banner.className = `doctor-banner ${res.ok ? "ok" : "warn"}`;
+      banner.textContent = msgs.length ? `✓ ${msgs.join(" · ")}` : "No changes were needed.";
+      if (res.scan) renderScan(res.scan);
+      else await runScan(true);
+      toast(res.ok ? "Mewlith Doctor completed repairs." : "Some fixes could not be applied.", res.ok ? "ok" : "warn");
+    } catch (err) {
+      banner.className = "doctor-banner bad";
+      banner.textContent = `✗ Auto-fix failed: ${err.message}`;
+      toast(err.message, "bad");
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  scanBtn.onclick = () => runScan(false);
+  fixAllBtn.onclick = () => runFix({ fix_all: true }, fixAllBtn);
+  copyBtn.onclick = () => {
+    const txt = lastScan?.report_text || "Mewlith Doctor report unavailable.";
+    copyText(txt, copyBtn);
+  };
+
+  await runScan(true);
+};
+
 
 // ---------------------------------------------------------------- hosted mode: usage meter, account, admin
 const fmtMin = (m) => m == null ? "∞" : m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.max(0, Math.round(m * 10) / 10)} min`;
@@ -3209,6 +3503,7 @@ const COMMANDS = [
   { t: "Routines", i: "clock", run: () => (location.hash = "#/routines") },
   { t: "Skills", i: "book", run: () => (location.hash = "#/skills") },
   { t: "Tools", i: "wrench", run: () => (location.hash = "#/tools") },
+  { t: "Mewlith Doctor", i: "shield", run: () => (location.hash = "#/doctor") },
   { t: "Settings", i: "settings", run: () => (location.hash = "#/settings") },
   { t: "Theme: midnight", i: "moon", run: async () => { applyTheme("midnight"); if (await saveSetting({ theme: "midnight" })) cacheTheme("midnight"); } },
   { t: "Theme: cloud", i: "sun", run: async () => { applyTheme("cloud"); if (await saveSetting({ theme: "cloud" })) cacheTheme("cloud"); } },

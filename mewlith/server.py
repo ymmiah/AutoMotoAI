@@ -628,7 +628,7 @@ def _run_chat(messages, *, prefer, need_vision, keys, client, desktop: bool, met
     except AllProvidersFailed as exc:
         if meter:
             meter.add(time.monotonic() - t0, requests=1, kind="chat", detail="failed")
-        return JSONResponse(status_code=502, content={"error": str(exc), "tried": exc.tried})  # type: ignore[return-value]
+        return JSONResponse(status_code=502, content={"error": str(exc), "tried": exc.tried, "error_info": exc.structured()})  # type: ignore[return-value]
     if meter:
         chars = sum(len(m["content"]) if isinstance(m.get("content"), str) else 2000 for m in msgs) + len(ans.text)
         meter.add(time.monotonic() - t0, requests=1, tokens=chars // 4, kind="chat", detail=f"{ans.provider}/{ans.model}")
@@ -831,6 +831,50 @@ def doctor_run(body: RecommendIn, request: Request) -> dict[str, Any]:
     from mewlith import doctor
 
     return doctor.run(body.keys or None, only=(body.only or None))
+
+class DoctorFixIn(BaseModel):
+    fix_id: str | None = Field(None, max_length=80)
+    issue_id: str | None = Field(None, max_length=80)
+    fix_all: bool = False
+
+
+class DoctorScanIn(BaseModel):
+    quick: bool = True
+
+
+@app.get("/api/doctor/scan")
+def doctor_scan_get(request: Request, quick: bool = True) -> dict[str, Any]:
+    """Full-system Mewlith Doctor health scan across engine, models, downloads, processes, settings, online AI, and disk."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    return offline_doctor.full_scan(quick=quick)
+
+
+@app.post("/api/doctor/scan")
+def doctor_scan_post(request: Request, body: DoctorScanIn | None = None) -> dict[str, Any]:
+    """Full-system Mewlith Doctor health scan (POST variant)."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    return offline_doctor.full_scan(quick=True if body is None else body.quick)
+
+
+@app.post("/api/doctor/fix")
+def doctor_fix(body: DoctorFixIn, request: Request) -> dict[str, Any]:
+    """Full-authority Mewlith Doctor 1-click auto-fix for a specific issue or all detected issues."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    fix_id = body.fix_id
+    if not fix_id and body.issue_id:
+        scan = offline_doctor.full_scan(quick=True)
+        for iss in scan.get("issues", []):
+            if iss.get("id") == body.issue_id or iss.get("code") == body.issue_id:
+                fix_id = iss.get("fix_id")
+                break
+    return offline_doctor.apply_fix(fix_id=fix_id, fix_all=body.fix_all)
+
 
 
 class AIModelsIn(BaseModel):
@@ -1415,15 +1459,17 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
                     elif ev["type"] == "done":
                         ans = ev["answer"]
         except NoProviderError as exc:
-            yield "data: " + json.dumps({"error": str(exc)}) + "\n\n"
+            from mewlith import offline_doctor
+            yield "data: " + json.dumps({"error": str(exc), "error_info": offline_doctor.structured_error("no_online_keys", detail=str(exc))}) + "\n\n"
             return
         except AllProvidersFailed as exc:
             if meter:
                 meter.add(time.monotonic() - started, requests=1, kind="chat", detail="failed")
-            yield "data: " + json.dumps({"error": str(exc), "tried": exc.tried}) + "\n\n"
+            yield "data: " + json.dumps({"error": str(exc), "tried": exc.tried, "error_info": exc.structured()}) + "\n\n"
             return
         if ans is None:
-            yield "data: " + json.dumps({"error": "The model did not answer."}) + "\n\n"
+            from mewlith import offline_doctor
+            yield "data: " + json.dumps({"error": "The model did not answer.", "error_info": offline_doctor.structured_error("empty_reply")}) + "\n\n"
             return
         if meter:
             chars = sum(len(m["content"]) if isinstance(m.get("content"), str) else 2000 for m in msgs) + len(ans.text)

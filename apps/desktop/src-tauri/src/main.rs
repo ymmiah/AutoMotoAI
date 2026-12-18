@@ -83,6 +83,70 @@ fn same_origin(a: &Url, b: &Url) -> bool {
     a.origin() == b.origin()
 }
 
+
+/// Validate that a URL is safe to hand to the OS default browser (only http, https, or mailto).
+fn validate_external_url(raw: &str) -> Result<Url, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Empty URL.".into());
+    }
+    let parsed = Url::parse(trimmed).map_err(|e| format!("Invalid URL: {e}"))?;
+    match parsed.scheme() {
+        "https" | "http" | "mailto" => Ok(parsed),
+        other => Err(format!("Blocked unsupported URL scheme: {other}")),
+    }
+}
+
+/// Open a validated external URL in the system default browser using tauri-plugin-opener,
+/// falling back to the native OS launcher if the plugin returns an error.
+fn open_url_in_default_browser(app: &AppHandle, raw: &str) -> Result<(), String> {
+    let parsed = validate_external_url(raw)?;
+    let url_str = parsed.as_str();
+    if app.opener().open_url(url_str, None::<&str>).is_ok() {
+        return Ok(());
+    }
+    // Fallback to OS default browser launcher (never swallow errors).
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // On Windows, cmd /c start "" <url> invokes ShellExecute with the system default browser
+        // (Brave, Chrome, Edge, Firefox, etc.) without flashing a console window.
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", url_str])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not open default browser: {e}"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(url_str)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not open default browser: {e}"))
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(url_str)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not open default browser: {e}"))
+    }
+}
+
+/// Spawn opening an external URL off the WebView2 COM callback thread so Windows never blocks or silently drops it.
+fn spawn_open_url(app: &AppHandle, url: String) {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(err) = open_url_in_default_browser(&handle, &url) {
+            eprintln!("mewlith: failed to open external URL {url}: {err}");
+        }
+    });
+}
+
 /// Where the window may go. Everything else opens in the normal web browser.
 fn navigation_allowed(app: &AppHandle, u: &Url) -> bool {
     if u.scheme() == "mewlith" && u.host_str() == Some("switch-mode") {
@@ -104,7 +168,7 @@ fn navigation_allowed(app: &AppHandle, u: &Url) -> bool {
         return true;
     }
     if matches!(u.scheme(), "https" | "http" | "mailto") {
-        let _ = app.opener().open_url(u.as_str(), None::<&str>);
+        spawn_open_url(app, u.as_str().to_string());
     }
     false
 }
@@ -452,7 +516,17 @@ fn chrome_action(app: AppHandle, action: String) -> Result<(), String> {
 fn open_link(app: AppHandle, webview: tauri::Webview, which: String) -> Result<(), String> {
     check_caller(&webview)?;
     let url = LINKS.iter().find(|(k, _)| *k == which).map(|(_, u)| *u).ok_or("unknown link")?;
-    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    open_url_in_default_browser(&app, url)
+}
+
+/// Open an external http/https/mailto URL in the system default browser (called after user permission prompt).
+#[tauri::command]
+async fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
+    let parsed = validate_external_url(&url)?;
+    let target = parsed.as_str().to_string();
+    tauri::async_runtime::spawn_blocking(move || open_url_in_default_browser(&app, &target))
+        .await
+        .map_err(|e| format!("Browser launcher task failed: {e}"))?
 }
 
 // -- updates (signed; verified by the updater plugin with the public key in tauri.conf.json) ---------------
@@ -908,7 +982,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         "store" | "releases" => {
             if let Some((_, url)) = LINKS.iter().find(|(k, _)| *k == id) {
-                let _ = app.opener().open_url(*url, None::<&str>);
+                spawn_open_url(app, (*url).to_string());
             }
         }
         "about" => {
@@ -947,7 +1021,7 @@ fn main() {
             local_child: Mutex::new(None),
             launch_token: random_token(),
         })
-        .invoke_handler(tauri::generate_handler![app_info, sign_in, open_account, sign_out, start_local, install_engine, open_link, chrome_action, update_action])
+        .invoke_handler(tauri::generate_handler![app_info, sign_in, open_account, sign_out, start_local, install_engine, open_link, open_external_url, chrome_action, update_action])
         .setup(move |app| {
             // AutoMoto-era folders (com.ymmiah.automoto) -> com.ymmiah.mewlith, before any window/WebView exists
             migrate::migrate_app_dirs(app.handle());
@@ -974,7 +1048,7 @@ fn main() {
                 .on_new_window(move |u, _features| {
                     // links with target=_blank (guide, chat links) open in the normal browser
                     if matches!(u.scheme(), "https" | "http" | "mailto") {
-                        let _ = newwin.opener().open_url(u.as_str(), None::<&str>);
+                        spawn_open_url(&newwin, u.as_str().to_string());
                     }
                     tauri::webview::NewWindowResponse::Deny
                 });
@@ -1034,6 +1108,17 @@ mod tests {
         assert_eq!(parse_install_step("MEWLITH_STEP|35|Preparing Python environment..."), Some((35, "Preparing Python environment...".into())));
         assert_eq!(parse_install_step("MEWLITH_STEP|120|Done"), Some((100, "Done".into())));
         assert_eq!(parse_install_step("ordinary log line"), None);
+    }
+    #[test]
+    fn validates_external_urls() {
+        use super::validate_external_url;
+        assert!(validate_external_url("https://console.groq.com/keys").is_ok());
+        assert!(validate_external_url("http://example.com").is_ok());
+        assert!(validate_external_url("mailto:hi@example.com").is_ok());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("file:///C:/Windows/win.ini").is_err());
+        assert!(validate_external_url("data:text/html,hi").is_err());
+        assert!(validate_external_url("").is_err());
     }
     #[test]
     fn engine_version_follows_the_app() {

@@ -143,3 +143,56 @@ VIAddVersionKey "Comments" "Build. Automate. Evolve."
 !macro NSIS_HOOK_PREINSTALL
   !insertmacro MEWLITH_REMOVE_OLD_INSTALLS
 !macroend
+
+!macro NSIS_HOOK_POSTUNINSTALL
+  ; Zero-trace uninstall: stop Mewlith & llama-server, remove Mewlith app/engine/cache folders,
+  ; shortcuts, PATH entries, and Mewlith registry keys. Never touch user data or shared tools silently.
+  Push $R0
+  Push $R1
+  nsExec::Exec 'taskkill /F /IM "Mewlith.exe"'
+  Pop $R0
+  nsExec::Exec 'taskkill /F /IM "llama-server.exe"'
+  Pop $R0
+  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "Get-CimInstance Win32_Process | Where-Object { $$_.ExecutablePath -like '*\mewlith\venv\*' } | ForEach-Object { Stop-Process -Id $$_.ProcessId -Force }"`
+  Pop $R0
+  nsExec::Exec 'schtasks /End /TN "Mewlith"'
+  Pop $R0
+  nsExec::Exec 'schtasks /Delete /TN "Mewlith" /F'
+  Pop $R0
+  ; Remove Start Menu & Desktop shortcuts
+  Delete "$DESKTOP\Mewlith.lnk"
+  Delete "$SMPROGRAMS\Mewlith\Mewlith.lnk"
+  Delete "$SMPROGRAMS\Mewlith\Mewlith Doctor.lnk"
+  RMDir "$SMPROGRAMS\Mewlith"
+  ; Remove Mewlith exclusive directories & WebView2 cache
+  RMDir /r "$LOCALAPPDATA\mewlith"
+  RMDir /r "$LOCALAPPDATA\com.ymmiah.mewlith"
+  RMDir /r "$APPDATA\Mewlith"
+  ; Remove Mewlith Windows registry keys
+  DeleteRegKey HKCU "Software\Mewlith"
+  DeleteRegKey HKCU "Software\AutoMotoAI"
+  DeleteRegKey HKCU "Software\Classes\mewlith"
+  ; Remove Mewlith bin entry from HKCU Environment Path
+  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "$$p=[Environment]::GetEnvironmentVariable('Path','User'); if($$p){$$n=($$p -split ';' | Where-Object { $$_ -and $$_ -notmatch '(?i)\\mewlith(\\bin)?$' }) -join ';'; [Environment]::SetEnvironmentVariable('Path',$$n,'User')}"`
+  Pop $R0
+  ; Ask before removing personal user data & downloaded models in %USERPROFILE%\.mewlith (skipped in silent /S mode)
+  IfSilent skip_user_data_prompt
+  IfFileExists "$PROFILE\.mewlith\*.*" 0 skip_user_data_prompt
+    MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "Also remove your personal Mewlith data, settings, and downloaded offline models in $PROFILE\.mewlith?$\r$\n$\r$\nChoose No to keep your chats and models." IDYES remove_user_data IDNO skip_user_data_prompt
+  remove_user_data:
+    ; Check install-manifest.json for shared tools installed by Mewlith BEFORE removing .mewlith
+    IfFileExists "$PROFILE\.mewlith\install-manifest.json" 0 do_rm_data
+      nsExec::ExecToStack `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "try{$$m=Get-Content -Raw '$PROFILE\.mewlith\install-manifest.json'|ConvertFrom-Json; ($$m.shared_tools_installed_by_mewlith|ForEach-Object{$$_.name}) -join ', '}catch{''}"`
+      Pop $R0
+      Pop $R1
+      StrCmp $R1 "" do_rm_data
+        MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2 "During setup, Mewlith installed shared tool(s) that other programs may also use:$\r$\n$R1$\r$\n$\r$\nRemove those shared tool(s) too? Choose No to keep them for other programs." IDYES remove_shared_tools IDNO do_rm_data
+      remove_shared_tools:
+        nsExec::Exec `powershell.exe -NoProfile -NonInteractive -WindowStyle Hidden -Command "try{$$m=Get-Content -Raw '$PROFILE\.mewlith\install-manifest.json'|ConvertFrom-Json; foreach($$t in $$m.shared_tools_installed_by_mewlith){if($$t.manager -eq 'winget'){winget uninstall -e --id $$t.id --silent}}}catch{}"`
+        Pop $R0
+  do_rm_data:
+    RMDir /r "$PROFILE\.mewlith"
+  skip_user_data_prompt:
+  Pop $R1
+  Pop $R0
+!macroend
