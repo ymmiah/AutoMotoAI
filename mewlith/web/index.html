@@ -134,6 +134,7 @@
     <a class="rail-btn" href="#/files" data-rail="files" aria-label="Library" title="Library (files)" data-icon="library"></a>
     <a class="rail-btn" href="#/memory" data-rail="memory" aria-label="Memory" title="Memory" data-icon="brain"></a>
     <a class="rail-btn" href="#/routines" data-rail="routines" aria-label="Routines" title="Routines" data-icon="clock"></a>
+    <a class="rail-btn" href="#/doctor" data-rail="doctor" aria-label="Mewlith Doctor" title="Mewlith Doctor — scan and 1-click fix issues" data-icon="shield"></a>
     <span class="rail-gap"></span>
     <button type="button" class="rail-btn" data-rail="more" data-rail-menu="more" aria-label="More" title="More" aria-haspopup="menu" aria-expanded="false" data-icon="more"></button>
     <a class="rail-btn" href="#/settings" data-rail="settings" aria-label="Open settings" title="Settings" data-icon="settings"></a>
@@ -164,6 +165,7 @@
         <button class="icon-btn only-mobile" id="closeSide" aria-label="Close sidebar" data-icon="x"></button>
       </span>
       <div class="am-dd brand-dd" role="menu" id="brandMenu" aria-label="Workspace" hidden>
+        <a role="menuitem" href="#/doctor"><span data-icon="shield"></span>Mewlith Doctor</a>
         <a role="menuitem" href="#/settings"><span data-icon="settings"></span>Settings</a>
         <a role="menuitem" href="mewlith://switch-mode" id="brandSwitch" hidden><span data-icon="monitor"></span>Switch Local / Server</a>
         <a role="menuitem" href="#/help"><span data-icon="info"></span>Help &amp; guide</a>
@@ -208,6 +210,7 @@
     </div>
     <div class="side-dock">
     <nav class="nav nav-foot" aria-label="App">
+      <a href="#/doctor" id="doctorNavLink" data-page="doctor" title="Scan and 1-click fix engine, model, download, settings, and provider issues."><span data-icon="shield"></span>Doctor<span class="badge" id="doctorBadge" hidden></span></a>
       <a href="#/settings" data-page="settings" title="Assistant, offline models, appearance, folders and providers."><span data-icon="settings"></span>Settings</a>
       <a href="#/help" id="helpLink" data-page="help" title="Plain-language guide to every setting, studio and tool. F1."><span data-icon="info"></span>Help</a>
     </nav>

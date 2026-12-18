@@ -243,12 +243,12 @@ def test_offline_mode_uses_only_ai_on_this_computer(kc, monkeypatch):
     assert order[0] == "local" and "groq" in order
 
 
-def test_default_order_puts_ai_on_this_computer_first(kc, monkeypatch):
-    """No saved order: the recommended one, AI on this computer first (matches Settings > Recommended setup)."""
+def test_default_order_puts_online_ahead_of_local_when_online(kc, monkeypatch):
+    """When Offline mode is off and online providers are configured, online comes first so chat never stalls on local."""
     from mewlith import local_llm
 
     monkeypatch.setattr(local_llm, "enabled", lambda pid=None, *a, **k: pid == "local")
     monkeypatch.setenv("GROQ_API_KEY", "gsk_test_1234567890")
     settings.update({"offline": False, "provider_order": []})
     order = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")]
-    assert order[0] == "local" and "groq" in order
+    assert order[0] == "groq" and "local" in order

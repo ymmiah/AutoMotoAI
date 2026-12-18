@@ -40,6 +40,16 @@ class Task:
     cancel: threading.Event = field(default_factory=threading.Event)
     _answers: dict[str, bool] = field(default_factory=dict)
     _cv: threading.Condition = field(default_factory=threading.Condition)
+    _ev_cv: threading.Condition = field(default_factory=threading.Condition)
+
+    def push_event(self, ev: dict[str, Any]) -> None:
+        with self._ev_cv:
+            self.events.append(ev)
+            self._ev_cv.notify_all()
+
+    def notify_status(self) -> None:
+        with self._ev_cv:
+            self._ev_cv.notify_all()
 
     def summary(self) -> dict[str, Any]:
         return {"id": self.id, "title": self.title, "source": self.source, "status": self.status,
@@ -83,6 +93,7 @@ class TaskManager:
                 task.pending = {"id": call["id"], "name": call["name"], "args": mask_args(call["args"]),
                                 "reason": decision.reason, "level": decision.level}
                 task.status = "waiting_approval"
+                task.notify_status()
                 timeout = min(APPROVAL_TIMEOUT_S, coding_budget.remaining()) if coding_budget else APPROVAL_TIMEOUT_S
                 ok = task._cv.wait_for(lambda: call["id"] in task._answers or task.cancel.is_set(),
                                        timeout=timeout)
@@ -97,7 +108,7 @@ class TaskManager:
                 coding_budget.start()
             try:
                 agent = self.agent_factory(**(agent_kwargs or {}))
-                res = agent.run(messages, approver=approver, on_event=task.events.append, keys=keys,
+                res = agent.run(messages, approver=approver, on_event=task.push_event, keys=keys,
                                 prefer=prefer, max_steps=max_steps, cancel=task.cancel)
                 task.result = res.as_dict()
                 task.status = "cancelled" if res.stopped == "cancelled" else (
@@ -114,6 +125,7 @@ class TaskManager:
                     except Exception:
                         pass
                 task.finished = time.time()
+                task.notify_status()
 
         # the run keeps the caller's context (hosted mode: the user's tenant -> their own sandbox and memory)
         ctx = contextvars.copy_context()

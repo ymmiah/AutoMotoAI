@@ -129,3 +129,8 @@ html[data-chrome="custom"] .am-chrome { display: flex; }
 .am-appmenu [role="separator"] { height: 1px; margin: 4px 8px; background: var(--line); }
 
 html[data-chrome="custom"] body { padding-top: var(--chrome-h); }
+
+.engine-progress { margin: 10px 0 12px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line, rgba(255,255,255,.12)); background: rgba(255,255,255,.04); }
+.ep-head { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; margin-bottom: 6px; font-variant-numeric: tabular-nums; }
+.ep-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,.1); overflow: hidden; }
+.ep-bar { height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff7a3d, #ffb36b); transition: width .25s ease; }

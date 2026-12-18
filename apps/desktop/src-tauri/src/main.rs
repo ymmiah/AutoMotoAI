@@ -22,7 +22,7 @@ use std::sync::Mutex;
 
 use serde_json::{json, Value};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
+use tauri::{AppHandle, Emitter, Manager, RunEvent, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
 use tauri_plugin_opener::OpenerExt;
 use url::Url;
@@ -83,6 +83,70 @@ fn same_origin(a: &Url, b: &Url) -> bool {
     a.origin() == b.origin()
 }
 
+
+/// Validate that a URL is safe to hand to the OS default browser (only http, https, or mailto).
+fn validate_external_url(raw: &str) -> Result<Url, String> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err("Empty URL.".into());
+    }
+    let parsed = Url::parse(trimmed).map_err(|e| format!("Invalid URL: {e}"))?;
+    match parsed.scheme() {
+        "https" | "http" | "mailto" => Ok(parsed),
+        other => Err(format!("Blocked unsupported URL scheme: {other}")),
+    }
+}
+
+/// Open a validated external URL in the system default browser using tauri-plugin-opener,
+/// falling back to the native OS launcher if the plugin returns an error.
+fn open_url_in_default_browser(app: &AppHandle, raw: &str) -> Result<(), String> {
+    let parsed = validate_external_url(raw)?;
+    let url_str = parsed.as_str();
+    if app.opener().open_url(url_str, None::<&str>).is_ok() {
+        return Ok(());
+    }
+    // Fallback to OS default browser launcher (never swallow errors).
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        // On Windows, cmd /c start "" <url> invokes ShellExecute with the system default browser
+        // (Brave, Chrome, Edge, Firefox, etc.) without flashing a console window.
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", url_str])
+            .creation_flags(CREATE_NO_WINDOW)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not open default browser: {e}"))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(url_str)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not open default browser: {e}"))
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(url_str)
+            .spawn()
+            .map(|_| ())
+            .map_err(|e| format!("Could not open default browser: {e}"))
+    }
+}
+
+/// Spawn opening an external URL off the WebView2 COM callback thread so Windows never blocks or silently drops it.
+fn spawn_open_url(app: &AppHandle, url: String) {
+    let handle = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(err) = open_url_in_default_browser(&handle, &url) {
+            eprintln!("mewlith: failed to open external URL {url}: {err}");
+        }
+    });
+}
+
 /// Where the window may go. Everything else opens in the normal web browser.
 fn navigation_allowed(app: &AppHandle, u: &Url) -> bool {
     if u.scheme() == "mewlith" && u.host_str() == Some("switch-mode") {
@@ -104,7 +168,7 @@ fn navigation_allowed(app: &AppHandle, u: &Url) -> bool {
         return true;
     }
     if matches!(u.scheme(), "https" | "http" | "mailto") {
-        let _ = app.opener().open_url(u.as_str(), None::<&str>);
+        spawn_open_url(app, u.as_str().to_string());
     }
     false
 }
@@ -283,7 +347,7 @@ async fn start_local_inner(app: &AppHandle, replace_old: bool) -> Result<Option<
         let Some((python, how)) = local::find_engine() else { return Ok(None) };
         if local::installed_is_stale(&python, how, &engine_version(env!("CARGO_PKG_VERSION"))) {
             return Err(format!(
-                "{OLD_ENGINE_INSTALLED}The engine installed on this PC ({}) is older than this app (before the rename it showed the old AutoMoto AI look, and it lacks the new features). Click \"Update the local engine\", wait for PowerShell to finish, then start local mode again.",
+                "{OLD_ENGINE_INSTALLED}The engine installed on this PC ({}) is older than this app. Click \"Update the local engine\" to upgrade it automatically inside Mewlith.",
                 local::installed_version(&python).unwrap_or_else(|| "old".into())
             ));
         }
@@ -304,22 +368,40 @@ async fn start_local_inner(app: &AppHandle, replace_old: bool) -> Result<Option<
     Ok(Some(url))
 }
 
+/// Parse structured headless installer output lines ("MEWLITH_STEP|<pct>|<message>").
+fn parse_install_step(line: &str) -> Option<(u8, String)> {
+    let rest = line.trim().strip_prefix("MEWLITH_STEP|")?;
+    let (pct_s, msg) = rest.split_once('|')?;
+    let pct = pct_s.trim().parse::<u8>().ok()?.min(100);
+    let text = msg.trim();
+    if text.is_empty() { return None; }
+    Some((pct, text.to_string()))
+}
+
 #[tauri::command]
-fn install_engine(app: AppHandle, webview: tauri::Webview) -> Result<Value, String> {
+async fn install_engine(app: AppHandle, webview: tauri::Webview) -> Result<Value, String> {
     check_caller(&webview)?;
+    // Stop any running local engine first so files are not locked during an in-place upgrade.
+    if local::port_busy() {
+        let _ = local::stop_listener().await;
+    }
+    let engine_ver = engine_version(env!("CARGO_PKG_VERSION"));
+    let log_path = app.path().app_log_dir().ok().map(|d| {
+        let _ = std::fs::create_dir_all(&d);
+        d.join("engine-install.log")
+    });
+
     #[cfg(windows)]
-    {
+    let mut command = {
         use std::os::windows::process::CommandExt;
         let script = app
             .path()
             .resolve("resources/install.ps1", tauri::path::BaseDirectory::Resource)
             .map_err(|e| e.to_string())?;
-        // The Store package carries the exact engine for this app, independent of GitHub releases.
-        let engine_ver = engine_version(env!("CARGO_PKG_VERSION"));
-        let mut command = std::process::Command::new("powershell.exe");
-        command.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-NoExit", "-File"])
+        let mut cmd = std::process::Command::new("powershell.exe");
+        cmd.args(["-NoProfile", "-ExecutionPolicy", "Bypass", "-File"])
             .arg(script)
-            .args(["-Version", &engine_ver]);
+            .args(["-Version", &engine_ver, "-Yes", "-Headless"]);
         let wheel = app.path()
             .resolve(format!("resources/mewlith-{engine_ver}-py3-none-any.whl"), tauri::path::BaseDirectory::Resource)
             .map_err(|e| e.to_string())?;
@@ -333,18 +415,79 @@ fn install_engine(app: AppHandle, webview: tauri::Webview) -> Result<Value, Stri
             if checksum.len() != 64 || !checksum.chars().all(|c| c.is_ascii_hexdigit()) {
                 return Err("The bundled engine checksum is invalid. Repair the app from the Microsoft Store.".into());
             }
-            command.arg("-Wheel").arg(wheel).arg("-Sha256").arg(checksum);
+            cmd.arg("-Wheel").arg(wheel).arg("-Sha256").arg(checksum);
         }
-        command.creation_flags(0x0000_0010) // CREATE_NEW_CONSOLE
-            .spawn()
-            .map_err(|e| format!("Couldn't open PowerShell: {e}"))?;
-        Ok(json!({"started": true}))
-    }
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW - never show a console window
+        cmd
+    };
+
     #[cfg(not(windows))]
-    {
-        let _ = app;
-        Ok(json!({"started": false, "command": "bash scripts/install.sh"}))
-    }
+    let mut command = {
+        let script = app
+            .path()
+            .resolve("resources/install.sh", tauri::path::BaseDirectory::Resource)
+            .map_err(|e| e.to_string())?;
+        let mut cmd = std::process::Command::new("bash");
+        cmd.arg(script).args(["--version", &engine_ver, "--yes", "--headless"]);
+        cmd
+    };
+
+    let _ = app.emit("engine-install-progress", json!({"percent": 5, "message": "Preparing Mewlith engine update…"}));
+    let app_clone = app.clone();
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<(), String> {
+        use std::io::{BufRead, BufReader, Write};
+        use std::process::Stdio;
+        command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        let mut child = command.spawn().map_err(|e| format!("Could not start the engine updater: {e}"))?;
+        let mut log_file = log_path.as_ref().and_then(|p| std::fs::File::create(p).ok());
+        let stdout = child.stdout.take();
+        let stderr = child.stderr.take();
+        let err_handle = std::thread::spawn(move || -> Vec<String> {
+            let mut lines = Vec::new();
+            if let Some(s) = stderr {
+                for l in BufReader::new(s).lines().map_while(Result::ok) {
+                    lines.push(l);
+                }
+            }
+            lines
+        });
+        let mut pct: u8 = 10;
+        if let Some(s) = stdout {
+            for line in BufReader::new(s).lines().map_while(Result::ok) {
+                if let Some(f) = log_file.as_mut() {
+                    let _ = writeln!(f, "{line}");
+                }
+                if let Some((p, msg)) = parse_install_step(&line) {
+                    pct = p;
+                    let _ = app_clone.emit("engine-install-progress", json!({"percent": pct, "message": msg}));
+                } else if let Some(msg) = line.trim().strip_prefix("MEWLITH_LOG|") {
+                    pct = (pct + 8).min(92);
+                    let _ = app_clone.emit("engine-install-progress", json!({"percent": pct, "message": msg.trim()}));
+                }
+            }
+        }
+        let err_lines = err_handle.join().unwrap_or_default();
+        if let Some(f) = log_file.as_mut() {
+            for l in &err_lines {
+                let _ = writeln!(f, "[stderr] {l}");
+            }
+        }
+        let status = child.wait().map_err(|e| format!("Engine updater interrupted: {e}"))?;
+        if status.success() {
+            let _ = app_clone.emit("engine-install-progress", json!({"percent": 100, "message": "Mewlith engine is ready."}));
+            let _ = app_clone.emit("engine-install-done", json!({"ok": true}));
+            Ok(())
+        } else {
+            let tail = err_lines.last().cloned().unwrap_or_else(|| format!("exit code {:?}", status.code()));
+            let _ = app_clone.emit("engine-install-error", json!({"error": tail}));
+            Err(format!("Engine update did not finish ({tail})."))
+        }
+    })
+    .await
+    .map_err(|e| format!("Engine updater task failed: {e}"))?;
+
+    result?;
+    Ok(json!({"started": true, "installed": true}))
 }
 
 /// The engine release that matches this app: "5.6.0-beta.1" -> "5.6.0b1" (PEP 440), "5.6.0" -> "5.6.0".
@@ -373,7 +516,17 @@ fn chrome_action(app: AppHandle, action: String) -> Result<(), String> {
 fn open_link(app: AppHandle, webview: tauri::Webview, which: String) -> Result<(), String> {
     check_caller(&webview)?;
     let url = LINKS.iter().find(|(k, _)| *k == which).map(|(_, u)| *u).ok_or("unknown link")?;
-    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+    open_url_in_default_browser(&app, url)
+}
+
+/// Open an external http/https/mailto URL in the system default browser (called after user permission prompt).
+#[tauri::command]
+async fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
+    let parsed = validate_external_url(&url)?;
+    let target = parsed.as_str().to_string();
+    tauri::async_runtime::spawn_blocking(move || open_url_in_default_browser(&app, &target))
+        .await
+        .map_err(|e| format!("Browser launcher task failed: {e}"))?
 }
 
 // -- updates (signed; verified by the updater plugin with the public key in tauri.conf.json) ---------------
@@ -829,7 +982,7 @@ fn on_menu(app: &AppHandle, id: &str) {
         }
         "store" | "releases" => {
             if let Some((_, url)) = LINKS.iter().find(|(k, _)| *k == id) {
-                let _ = app.opener().open_url(*url, None::<&str>);
+                spawn_open_url(app, (*url).to_string());
             }
         }
         "about" => {
@@ -868,7 +1021,7 @@ fn main() {
             local_child: Mutex::new(None),
             launch_token: random_token(),
         })
-        .invoke_handler(tauri::generate_handler![app_info, sign_in, open_account, sign_out, start_local, install_engine, open_link, chrome_action, update_action])
+        .invoke_handler(tauri::generate_handler![app_info, sign_in, open_account, sign_out, start_local, install_engine, open_link, open_external_url, chrome_action, update_action])
         .setup(move |app| {
             // AutoMoto-era folders (com.ymmiah.automoto) -> com.ymmiah.mewlith, before any window/WebView exists
             migrate::migrate_app_dirs(app.handle());
@@ -895,7 +1048,7 @@ fn main() {
                 .on_new_window(move |u, _features| {
                     // links with target=_blank (guide, chat links) open in the normal browser
                     if matches!(u.scheme(), "https" | "http" | "mailto") {
-                        let _ = newwin.opener().open_url(u.as_str(), None::<&str>);
+                        spawn_open_url(&newwin, u.as_str().to_string());
                     }
                     tauri::webview::NewWindowResponse::Deny
                 });
@@ -949,6 +1102,24 @@ fn main() {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn parses_headless_install_progress_lines() {
+        use super::parse_install_step;
+        assert_eq!(parse_install_step("MEWLITH_STEP|35|Preparing Python environment..."), Some((35, "Preparing Python environment...".into())));
+        assert_eq!(parse_install_step("MEWLITH_STEP|120|Done"), Some((100, "Done".into())));
+        assert_eq!(parse_install_step("ordinary log line"), None);
+    }
+    #[test]
+    fn validates_external_urls() {
+        use super::validate_external_url;
+        assert!(validate_external_url("https://console.groq.com/keys").is_ok());
+        assert!(validate_external_url("http://example.com").is_ok());
+        assert!(validate_external_url("mailto:hi@example.com").is_ok());
+        assert!(validate_external_url("javascript:alert(1)").is_err());
+        assert!(validate_external_url("file:///C:/Windows/win.ini").is_err());
+        assert!(validate_external_url("data:text/html,hi").is_err());
+        assert!(validate_external_url("").is_err());
+    }
     #[test]
     fn engine_version_follows_the_app() {
         assert_eq!(super::engine_version("5.6.0-beta.1"), "5.6.0b1");

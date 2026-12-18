@@ -35,6 +35,8 @@ _lock = threading.Lock()
 _minute: dict[str, deque] = {}
 _EVENTS: deque = deque(maxlen=50)
 _session_keys: dict[str, str] = {}  # only when no OS keychain exists and the person chose this session only
+_CATALOG_CACHE: tuple[Path, int, dict[str, Any]] | None = None
+_USAGE_CACHE: tuple[str, str, int, dict[str, Any]] | None = None
 
 
 class FreeError(ValueError):
@@ -42,7 +44,16 @@ class FreeError(ValueError):
 
 
 def catalog() -> dict[str, Any]:
-    return json.loads(CATALOG.read_text(encoding="utf-8"))
+    global _CATALOG_CACHE
+    try:
+        mtime = CATALOG.stat().st_mtime_ns
+    except OSError:
+        mtime = 0
+    if _CATALOG_CACHE is not None and _CATALOG_CACHE[0] == CATALOG and _CATALOG_CACHE[1] == mtime:
+        return _CATALOG_CACHE[2]
+    data = json.loads(CATALOG.read_text(encoding="utf-8"))
+    _CATALOG_CACHE = (CATALOG, mtime, data)
+    return data
 
 
 def entry(pid: str) -> dict[str, Any] | None:
@@ -191,11 +202,23 @@ def _day() -> str:
 
 
 def _load_usage() -> dict[str, Any]:
+    global _USAGE_CACHE
+    day = _day()
+    f = _usage_file()
     try:
-        u = json.loads(_usage_file().read_text(encoding="utf-8"))
-        return u if isinstance(u, dict) and u.get("day") == _day() else {"day": _day(), "providers": {}}
+        mtime = f.stat().st_mtime_ns
+    except OSError:
+        return {"day": day, "providers": {}}
+    key = str(f)
+    if _USAGE_CACHE is not None and _USAGE_CACHE[0] == key and _USAGE_CACHE[1] == day and _USAGE_CACHE[2] == mtime:
+        return _USAGE_CACHE[3]
+    try:
+        u = json.loads(f.read_text(encoding="utf-8"))
+        res = u if isinstance(u, dict) and u.get("day") == day else {"day": day, "providers": {}}
     except (OSError, ValueError):
-        return {"day": _day(), "providers": {}}
+        res = {"day": day, "providers": {}}
+    _USAGE_CACHE = (key, day, mtime, res)
+    return res
 
 
 def record(pid: str, ok: bool, status: int | None = None) -> None:
@@ -220,6 +243,8 @@ def record(pid: str, ok: bool, status: int | None = None) -> None:
             f = _usage_file()
             f.parent.mkdir(parents=True, exist_ok=True)
             f.write_text(json.dumps(u), encoding="utf-8")
+            global _USAGE_CACHE
+            _USAGE_CACHE = (str(f), u.get("day") or _day(), f.stat().st_mtime_ns, u)
         except OSError:
             pass
 
@@ -295,11 +320,22 @@ def check_token(given: str) -> bool:
 
 
 # -- ordering ----------------------------------------------------------------------------------------
-def tier_of(spec: Any) -> int:
-    """0 = on this computer, 1 = a free provider you added here (with headroom), 2 = your other providers."""
+def tier_of(spec: Any, *, local_first: bool = False) -> int:
+    """Provider tier for automatic ordering.
+
+    When offline mode or explicit local_first is active: local (0) -> free cloud with headroom (1) -> others (2).
+    When online (offline is off) and online providers are configured: fast free cloud with headroom (0) ->
+    other online providers (1) -> local/custom fallback (2), so online chat never stalls waiting on local models.
+    """
+    from mewlith import local_llm
+
+    if local_first or local_llm.offline():
+        if spec.local or spec.id == "custom":
+            return 0
+        return 1 if spec.id in added() and headroom(spec.id) else 2
     if spec.local or spec.id == "custom":
-        return 0
-    return 1 if spec.id in added() and headroom(spec.id) else 2
+        return 2
+    return 0 if spec.id in added() and headroom(spec.id) else 1
 
 
 def view() -> dict[str, Any]:

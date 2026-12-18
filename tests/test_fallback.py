@@ -131,9 +131,9 @@ def test_503_is_retried_with_backoff_then_next_gemini_model(monkeypatch, fast_re
     log = []
     busy = ProviderError("gemini", "InternalServerError: Error code: 503", status=503)
     ans = router.ask("hello", transport=scripted({("gemini", first): busy}, log))
-    assert log == [("gemini", first)] * 3 + [("gemini", second)]
-    assert ans.model == second and ans.tried[0]["attempts"] == 3
-    assert len(fast_retries) == 2 and fast_retries[0] < fast_retries[1] <= router.MAX_WAIT_S  # exponential
+    assert log == [("gemini", first)] * 2 + [("gemini", second)]
+    assert ans.model == second and ans.tried[0]["attempts"] == 2
+    assert len(fast_retries) == 1 and 0 < fast_retries[0] <= router.MAX_WAIT_S
     assert not providers.is_unavailable("gemini", first)  # busy is not "missing"
 
 
@@ -159,7 +159,7 @@ def test_retry_after_is_honoured_and_long_waits_fail_over(monkeypatch, fast_retr
         return "ok"
 
     ans = router.ask("hello", prefer="gemini", transport=t)
-    assert fast_retries == [1.5]  # Retry-After used as-is; a 60 s Retry-After is not waited for
+    assert fast_retries == []  # 429 fails over immediately when another model/provider is available
     assert ans.provider == "nim"  # 429 = rate-limited key: next provider
 
 
@@ -205,7 +205,7 @@ def test_yasins_case_gemini_503_and_nim_404(monkeypatch):
     with pytest.raises(router.AllProvidersFailed) as ei:
         router.ask("hello", transport=scripted(rules, log))
     msg = str(ei.value)
-    assert "503 = provider busy" in msg and "retried 2 times" in msg
+    assert "503 = provider busy" in msg and "retried 1 time" in msg
     assert "model not available to this key (404)" in msg
     assert {m for p, m in log if p == "gemini"} >= set(GEM.all_models("text")[:2])  # other Gemini models tried
     assert {m for p, m in log if p == "nim"} == set(NIM.all_models("text"))
@@ -234,12 +234,12 @@ def test_agent_503_retries_same_model(monkeypatch, fast_retries):
 
     def t(spec, messages, model, key, *, tools, native, **_):
         n["c"] += 1
-        if n["c"] < 3:
+        if n["c"] < 2:
             raise ProviderError("nim", "503", status=503)
         return "done", []
 
     turn = router.ask_turn([{"role": "user", "content": "hi"}], [], known=set(), transport=t)
-    assert turn.model == NIM.agent_models()[0] and len(fast_retries) == 2
+    assert turn.model == NIM.agent_models()[0] and len(fast_retries) == 1
 
 
 # -- doctor --------------------------------------------------------------------------------

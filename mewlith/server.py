@@ -628,7 +628,7 @@ def _run_chat(messages, *, prefer, need_vision, keys, client, desktop: bool, met
     except AllProvidersFailed as exc:
         if meter:
             meter.add(time.monotonic() - t0, requests=1, kind="chat", detail="failed")
-        return JSONResponse(status_code=502, content={"error": str(exc), "tried": exc.tried})  # type: ignore[return-value]
+        return JSONResponse(status_code=502, content={"error": str(exc), "tried": exc.tried, "error_info": exc.structured()})  # type: ignore[return-value]
     if meter:
         chars = sum(len(m["content"]) if isinstance(m.get("content"), str) else 2000 for m in msgs) + len(ans.text)
         meter.add(time.monotonic() - t0, requests=1, tokens=chars // 4, kind="chat", detail=f"{ans.provider}/{ans.model}")
@@ -831,6 +831,50 @@ def doctor_run(body: RecommendIn, request: Request) -> dict[str, Any]:
     from mewlith import doctor
 
     return doctor.run(body.keys or None, only=(body.only or None))
+
+class DoctorFixIn(BaseModel):
+    fix_id: str | None = Field(None, max_length=80)
+    issue_id: str | None = Field(None, max_length=80)
+    fix_all: bool = False
+
+
+class DoctorScanIn(BaseModel):
+    quick: bool = True
+
+
+@app.get("/api/doctor/scan")
+def doctor_scan_get(request: Request, quick: bool = True) -> dict[str, Any]:
+    """Full-system Mewlith Doctor health scan across engine, models, downloads, processes, settings, online AI, and disk."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    return offline_doctor.full_scan(quick=quick)
+
+
+@app.post("/api/doctor/scan")
+def doctor_scan_post(request: Request, body: DoctorScanIn | None = None) -> dict[str, Any]:
+    """Full-system Mewlith Doctor health scan (POST variant)."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    return offline_doctor.full_scan(quick=True if body is None else body.quick)
+
+
+@app.post("/api/doctor/fix")
+def doctor_fix(body: DoctorFixIn, request: Request) -> dict[str, Any]:
+    """Full-authority Mewlith Doctor 1-click auto-fix for a specific issue or all detected issues."""
+    _authorise(request, local_only=True)
+    from mewlith import offline_doctor
+
+    fix_id = body.fix_id
+    if not fix_id and body.issue_id:
+        scan = offline_doctor.full_scan(quick=True)
+        for iss in scan.get("issues", []):
+            if iss.get("id") == body.issue_id or iss.get("code") == body.issue_id:
+                fix_id = iss.get("fix_id")
+                break
+    return offline_doctor.apply_fix(fix_id=fix_id, fix_all=body.fix_all)
+
 
 
 class AIModelsIn(BaseModel):
@@ -1182,6 +1226,40 @@ def task_get(task_id: str, request: Request, since: int = 0) -> dict[str, Any]:
     return {**t.summary(), "events": events, "next": max(0, since) + len(events)}
 
 
+@app.get("/api/tasks/{task_id}/stream")
+def task_stream(task_id: str, request: Request, since: int = 0):
+    """Real-time SSE stream of task events and status updates (zero polling delay)."""
+    import json
+
+    from fastapi.responses import StreamingResponse
+
+    _authorise(request)
+    t = TASKS.get(task_id, _owner(request))
+    if not t:
+        raise HTTPException(404, "no such task")
+
+    def gen():
+        idx = max(0, since)
+        while True:
+            with t._ev_cv:
+                if idx >= len(t.events) and t.status in ("queued", "running", "waiting_approval"):
+                    t._ev_cv.wait(timeout=15.0)
+                batch = list(t.events[idx:])
+                idx += len(batch)
+                status = t.status
+                summary = t.summary()
+            if batch or status not in ("queued", "running", "waiting_approval"):
+                payload = {**summary, "events": batch, "next": idx}
+                yield "data: " + json.dumps(payload) + "\n\n"
+            else:
+                yield ": keepalive\n\n"
+            if status not in ("queued", "running", "waiting_approval"):
+                return
+
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @app.post("/api/tasks/{task_id}/approve")
 def task_approve(task_id: str, body: ApproveIn, request: Request) -> dict[str, Any]:
     _authorise(request)
@@ -1350,23 +1428,59 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
                                         "load_seconds": load_seconds, "reply_seconds": reply_seconds,
                                         "notice": gguf_runtime.load_state().get("note") or ""}) + "\n\n"
             return
+        from mewlith import router as _router
+        from mewlith.router import iter_ask
+
+        msgs = [m for m in history if m.get("role") in ("user", "assistant")]
+        if msgs and msgs[-1].get("role") == "user":
+            from mewlith import automemory
+
+            try:
+                automemory.learn(Memory(), automemory.user_text(msgs[-1].get("content")), source="chat")
+            except Exception:
+                pass
+        started = time.monotonic()
+        ans = None
         try:
-            res = _run_chat(history, prefer=body.prefer, need_vision=False, keys=None if meter else body.keys,
-                            client=body.client, desktop=desktop, meter=meter)
-        except HTTPException as exc:
-            if exc.status_code != 400:
-                raise
-            yield "data: " + json.dumps({"error": str(exc.detail)}) + "\n\n"
+            if ask is not _router.ask:
+                ans = ask(msgs, need_vision=False, prefer=body.prefer,
+                          keys=None if meter else body.keys,
+                          system=system_prompt(desktop=desktop, client=body.client))
+                if ans.text:
+                    yield "data: " + json.dumps({"token": ans.text, "provider": ans.provider,
+                                                 "model": ans.model}) + "\n\n"
+            else:
+                for ev in iter_ask(msgs, need_vision=False, prefer=body.prefer,
+                                   keys=None if meter else body.keys,
+                                   system=system_prompt(desktop=desktop, client=body.client)):
+                    if ev["type"] == "token":
+                        yield "data: " + json.dumps({"token": ev["token"], "provider": ev["provider"],
+                                                     "model": ev["model"]}) + "\n\n"
+                    elif ev["type"] == "done":
+                        ans = ev["answer"]
+        except NoProviderError as exc:
+            from mewlith import offline_doctor
+            yield "data: " + json.dumps({"error": str(exc), "error_info": offline_doctor.structured_error("no_online_keys", detail=str(exc))}) + "\n\n"
             return
-        if isinstance(res, JSONResponse):
-            payload = json.loads(res.body)
-            yield "data: " + json.dumps({"error": payload.get("error") or "The model did not answer."}) + "\n\n"
+        except AllProvidersFailed as exc:
+            if meter:
+                meter.add(time.monotonic() - started, requests=1, kind="chat", detail="failed")
+            yield "data: " + json.dumps({"error": str(exc), "tried": exc.tried, "error_info": exc.structured()}) + "\n\n"
             return
-        convs.add_message(body.conversation_id, "assistant", res["text"],
-                          {"provider": res["provider"], "model": res["model"], "tried": res["tried"], "mode": "chat",
-                           "actions": res.get("actions", [])})
-        yield "data: " + json.dumps({"done": True, "text": res["text"], "provider": res["provider"],
-                                    "model": res["model"], "tps": None, "actions": res.get("actions", [])}) + "\n\n"
+        if ans is None:
+            from mewlith import offline_doctor
+            yield "data: " + json.dumps({"error": "The model did not answer.", "error_info": offline_doctor.structured_error("empty_reply")}) + "\n\n"
+            return
+        if meter:
+            chars = sum(len(m["content"]) if isinstance(m.get("content"), str) else 2000 for m in msgs) + len(ans.text)
+            meter.add(time.monotonic() - started, requests=1, tokens=chars // 4, kind="chat",
+                      detail=f"{ans.provider}/{ans.model}")
+        text, actions = split_actions(ans.text) if desktop else (ans.text, [])
+        convs.add_message(body.conversation_id, "assistant", text,
+                          {"provider": ans.provider, "model": ans.model, "tried": ans.tried, "mode": "chat",
+                           "actions": actions})
+        yield "data: " + json.dumps({"done": True, "text": text, "provider": ans.provider,
+                                    "model": ans.model, "tried": ans.tried, "tps": None, "actions": actions}) + "\n\n"
 
     return StreamingResponse(gen(), media_type="text/event-stream")
 
@@ -1459,7 +1573,12 @@ def disclaimer_accept(body: dict[str, Any], request: Request) -> dict[str, Any]:
 def settings_put(body: dict[str, Any], request: Request) -> dict[str, Any]:
     _authorise(request, local_only=True)
     try:
-        return {**settings_mod.update(body), "effective_approval_mode": policy.mode()}
+        updated = settings_mod.update(body)
+        if body.get("offline") is True or body.get("gguf_model"):
+            from mewlith import gguf_runtime
+
+            gguf_runtime.prewarm_background()
+        return {**updated, "effective_approval_mode": policy.mode()}
     except settings_mod.SettingsError as exc:
         raise HTTPException(400, str(exc)) from None
 
@@ -1554,6 +1673,58 @@ def local_gguf_pull(body: dict[str, Any], request: Request) -> dict[str, Any]:
         raise HTTPException(400, str(exc)) from None
 
 
+@app.get("/api/local/gguf/jobs")
+def local_gguf_jobs(request: Request) -> dict[str, Any]:
+    """Lightweight download & engine load progress (zero Ollama or hardware probes)."""
+    _authorise(request, local_only=True)
+    from mewlith import gguf_runtime
+
+    return {"jobs": gguf_runtime.jobs(), "load": gguf_runtime.load_state(),
+            "installed": gguf_runtime.installed_ids(), "runtime": gguf_runtime.runtime_status()}
+
+
+@app.post("/api/local/gguf/pull/cancel")
+def local_gguf_pull_cancel(body: dict[str, Any], request: Request) -> dict[str, Any]:
+    """Cancel an active or paused model download and remove its partial file."""
+    _authorise(request, local_only=True)
+    from mewlith import gguf_runtime
+
+    return gguf_runtime.cancel_download(str(body.get("model") or body.get("id") or ""))
+
+
+@app.post("/api/local/gguf/pull/pause")
+def local_gguf_pull_pause(body: dict[str, Any], request: Request) -> dict[str, Any]:
+    """Pause an active model download while preserving its partial file for Range resume."""
+    _authorise(request, local_only=True)
+    from mewlith import gguf_runtime
+
+    return gguf_runtime.pause_download(str(body.get("model") or body.get("id") or ""))
+
+
+@app.post("/api/local/gguf/pull/resume")
+def local_gguf_pull_resume(body: dict[str, Any], request: Request) -> dict[str, Any]:
+    """Resume a paused or interrupted model download from its partial file."""
+    _authorise(request, local_only=True)
+    from mewlith import gguf_runtime
+
+    try:
+        return gguf_runtime.resume_download(str(body.get("model") or body.get("id") or ""))
+    except ValueError as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
+@app.post("/api/local/gguf/runtime/ensure")
+def local_gguf_runtime_ensure(request: Request) -> dict[str, Any]:
+    """Download/verify the built-in llama.cpp runtime binary as its own visible setup step."""
+    _authorise(request, local_only=True)
+    from mewlith import gguf_runtime
+
+    try:
+        return gguf_runtime.ensure_runtime()
+    except (ValueError, OSError) as exc:
+        raise HTTPException(400, str(exc)) from None
+
+
 @app.post("/api/local/gguf/cancel")
 def local_gguf_cancel(request: Request) -> dict[str, Any]:
     """Stop the current built-in generation. The loaded model stays in memory."""
@@ -1570,7 +1741,9 @@ def local_gguf_use(body: dict[str, Any], request: Request) -> dict[str, Any]:
     from mewlith import gguf_runtime
 
     try:
-        return gguf_runtime.use(str(body.get("model") or body.get("id") or ""))
+        res = gguf_runtime.use(str(body.get("model") or body.get("id") or ""))
+        gguf_runtime.prewarm_background(res.get("id"))
+        return res
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
 
@@ -2342,6 +2515,41 @@ def check_port(host: str, port: int) -> None:
                              f"`mewlith serve --port {port + 1}`.") from None
 
 
+def session_file() -> Path:
+    from mewlith import home
+
+    return home.home() / "session.json"
+
+
+def write_session_file(url: str, port: int) -> None:
+    """Let local clients (VS Code extension, ``mewlith open``) find this server and its token.
+    The file is readable by this user only (0600 on macOS/Linux; the user profile ACL on Windows)."""
+    import json
+    import os
+
+    p = session_file()
+    data = json.dumps({"url": url, "port": port, "token": SESSION_TOKEN, "pid": os.getpid(), "version": __version__})
+    fd = os.open(str(p), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(data)
+    try:
+        os.chmod(p, 0o600)
+    except OSError:  # pragma: no cover
+        pass
+
+
+
+def remove_session_file() -> None:
+    import json
+
+    p = session_file()
+    try:
+        if json.loads(p.read_text(encoding="utf-8")).get("token") == SESSION_TOKEN:
+            p.unlink()
+    except (OSError, ValueError):
+        pass
+
+
 def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -> None:
     import threading
     import webbrowser
@@ -2400,37 +2608,3 @@ def run_hosted(host: str, port: int) -> None:
     fwd = config.env("MEWLITH_FORWARDED_ALLOW_IPS", "127.0.0.1") or "127.0.0.1"
     uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False, proxy_headers=True,
                 forwarded_allow_ips=fwd)
-
-
-def session_file() -> Path:
-    from mewlith import home
-
-    return home.home() / "session.json"
-
-
-def write_session_file(url: str, port: int) -> None:
-    """Let local clients (VS Code extension, ``mewlith open``) find this server and its token.
-    The file is readable by this user only (0600 on macOS/Linux; the user profile ACL on Windows)."""
-    import json
-    import os
-
-    p = session_file()
-    data = json.dumps({"url": url, "port": port, "token": SESSION_TOKEN, "pid": os.getpid(), "version": __version__})
-    fd = os.open(str(p), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(data)
-    try:
-        os.chmod(p, 0o600)
-    except OSError:  # pragma: no cover
-        pass
-
-
-def remove_session_file() -> None:
-    import json
-
-    p = session_file()
-    try:
-        if json.loads(p.read_text(encoding="utf-8")).get("token") == SESSION_TOKEN:
-            p.unlink()
-    except (OSError, ValueError):
-        pass

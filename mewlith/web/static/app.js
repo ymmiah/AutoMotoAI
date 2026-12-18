@@ -206,6 +206,97 @@ function publicLink(value, label) {
 }
 installCopyButtons(document.body);
 
+// ---------------------------------------------------------------- external browser permission dialog
+const EXT_ALLOW_KEY = "mewlith_allowed_external_origins";
+function getAllowedExternalOrigins() {
+  try {
+    const arr = JSON.parse(localStorage.getItem(EXT_ALLOW_KEY) || "[]");
+    return Array.isArray(arr) ? new Set(arr.filter((s) => typeof s === "string")) : new Set();
+  } catch { return new Set(); }
+}
+function allowExternalOrigin(origin) {
+  try {
+    const set = getAllowedExternalOrigins();
+    set.add(origin);
+    localStorage.setItem(EXT_ALLOW_KEY, JSON.stringify([...set]));
+  } catch { /* storage unavailable */ }
+}
+async function launchExternalUrl(url) {
+  const invoke = window.__TAURI__?.core?.invoke;
+  if (typeof invoke === "function") {
+    try {
+      await invoke("open_external_url", { url });
+      return true;
+    } catch (err) {
+      toast(`Could not open default browser: ${err?.message || err}. Copy the link instead.`, "bad", { copy: true });
+      return false;
+    }
+  }
+  const win = window.open(url, "_blank", "noopener,noreferrer");
+  if (!win) toast("Pop-up blocked by browser. Copy the link to open it.", "warn", { copy: true });
+  return !!win;
+}
+function isExternalHttpUrl(raw) {
+  try {
+    const u = new URL(raw, location.href);
+    if (!["http:", "https:"].includes(u.protocol)) return null;
+    if (u.origin === location.origin) return null;
+    if ((u.hostname === "127.0.0.1" || u.hostname === "localhost") && u.port === location.port) return null;
+    return u;
+  } catch { return null; }
+}
+function openExternalWithPrompt(rawUrl, { label = "" } = {}) {
+  const u = isExternalHttpUrl(rawUrl);
+  if (!u) return Promise.resolve(false);
+  const allowed = getAllowedExternalOrigins();
+  if (allowed.has(u.origin)) return launchExternalUrl(u.href);
+  return new Promise((resolve) => {
+    const host = u.hostname;
+    const href = u.href;
+    openModal(`
+      <div class="ext-link-modal">
+        <div class="ext-link-head">
+          <span class="ext-link-mark" aria-hidden="true"><svg viewBox="0 0 110 110" width="18" height="18" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></span>
+          <div class="ext-link-titles"><h3>Open external website?</h3><p class="ext-link-host"><span data-icon="external" aria-hidden="true"></span><span>${esc(host)}</span>${label ? `<span class="ext-link-label">${esc(label)}</span>` : ""}</p></div>
+        </div>
+        <p class="ext-link-note">Mewlith will open this link in your default browser (Brave, Chrome, Edge, Firefox, or Safari).</p>
+        <div class="ext-link-url-row">
+          <code class="ext-link-url" title="${esc(href)}">${esc(href)}</code>
+          <button type="button" class="ext-link-copy" id="extCopyBtn" aria-label="Copy URL" title="Copy URL"><span data-icon="copy"></span><span>Copy</span></button>
+        </div>
+        <label class="ext-link-remember"><input type="checkbox" id="extAlways"><span>Always allow <b>${esc(host)}</b> without asking</span></label>
+        <div class="ext-link-actions">
+          <button type="button" class="btn" id="extCancel">Cancel</button>
+          <button type="button" class="btn primary" id="extOpen"><span data-icon="external"></span>Open in browser</button>
+        </div>
+      </div>
+    `, {
+      label: "Open external website",
+      onDismiss: () => resolve(false),
+      onMount: (m, close) => {
+        $("#extCopyBtn", m).onclick = (ev) => { ev.stopPropagation(); copyText(href, ev.currentTarget); };
+        $("#extCancel", m).onclick = () => { close(); resolve(false); };
+        $("#extOpen", m).onclick = async () => {
+          if ($("#extAlways", m)?.checked) allowExternalOrigin(u.origin);
+          close();
+          resolve(await launchExternalUrl(href));
+        };
+      },
+    });
+  });
+}
+window.__mewlithOpenExternal = openExternalWithPrompt;
+document.addEventListener("click", (e) => {
+  if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  const a = e.target?.closest?.("a[href]");
+  if (!a || a.hasAttribute("download") || a.dataset.noExtPrompt === "1") return;
+  const u = isExternalHttpUrl(a.getAttribute("href"));
+  if (!u) return;
+  e.preventDefault();
+  openExternalWithPrompt(u.href, { label: (a.textContent || "").trim().slice(0, 60) });
+});
+
+
 // ---------------------------------------------------------------- theme
 // Theme names are midnight | cloud | violet | system. dataset.theme always holds
 // the resolved name (midnight/cloud/violet); "system" is stored, never applied.
@@ -297,12 +388,15 @@ function engineProgress(p, closeAfterMs = 0) {
     host.className = "mwp-float";
     document.body.appendChild(host);
     progressCard = window.MewlithProgress.mount(host, { compact: true, onAction: (a) => {
-      if (a === "retry" && progressCard.retry) progressCard.retry();
-      else if (a === "cancel") api("/api/local/gguf/cancel", {}).catch(() => {});
+      if (a === "minimise" || a === "expand") return;
+      if (a === "retry" && progressCard.retry) { progressCard.setMinimised(false); progressCard.retry(); return; }
+      if (progressCard.onAction && progressCard.onAction(a) === true) return;
+      if (a === "cancel") api("/api/local/gguf/cancel", {}).catch(() => {});
       else { host.remove(); progressCard = null; }
     } });
   }
   progressCard.retry = p.onRetry || null;
+  progressCard.onAction = p.onAction || null;
   progressCard.set(p);
   if (closeAfterMs) progressTimer = setTimeout(() => { progressCard?.el.parentElement?.remove(); progressCard = null; }, closeAfterMs);
 }
@@ -552,7 +646,7 @@ $("#modeSeg").addEventListener("keydown", (e) => {
 
 
 // ---------------------------------------------------------------- 5.6.2 UI refresh helpers
-const RAIL_FOR = { new: "new", c: "new", tasks: "tasks", files: "files", memory: "memory", routines: "routines", settings: "settings",
+const RAIL_FOR = { new: "new", c: "new", tasks: "tasks", files: "files", memory: "memory", routines: "routines", doctor: "doctor", settings: "settings",
   documents: "studios", research: "studios", spreadsheets: "studios", visual: "studios", developer: "studios", storyboard: "studios", help: "more" };
 function syncRail(pg) {
   const want = RAIL_FOR[pg] || (PAGES[pg] ? "" : "new");
@@ -1351,19 +1445,53 @@ async function streamTask(tid, el, convId) {
   activeCtx = ctx;
   orbSignal({ type: "run-start", el, label: $(".st-text", el)?.textContent });
   setBusy(true);
-  let since = 0, misses = 0, t;
-  while (true) {
-    try { t = await api(`/api/tasks/${tid}?since=${since}`); misses = 0; }
-    catch (e) {
-      if (e.status === 404 || ++misses > 8) { finishBot(el, "✗ Lost track of this run (the server may have restarted).", {}, { error: true }); break; }
-      await sleep(1200); continue;
+  let since = 0, misses = 0, t = null;
+  let sseFailed = false;
+  try {
+    const headers = { ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}) };
+    const resp = await fetch(`/api/tasks/${tid}/stream?since=${since}`, { credentials: "same-origin", headers });
+    if (resp.ok && resp.body) {
+      const reader = resp.body.getReader();
+      const dec = new TextDecoder();
+      let buf = "";
+      while (true) {
+        const step = await reader.read();
+        if (step.done) break;
+        buf += dec.decode(step.value, { stream: true });
+        const parts = buf.split("\n\n");
+        buf = parts.pop() || "";
+        for (const part of parts) {
+          const line = part.split("\n").find((item) => item.startsWith("data:"));
+          if (!line) continue;
+          t = JSON.parse(line.slice(5).trim() || "{}");
+          for (const ev of t.events || []) renderEvent(ctx, ev);
+          if (typeof t.next === "number") since = t.next;
+          updateInfo(ctx, t.status);
+          if (!["running", "queued", "waiting_approval"].includes(t.status)) { reader.cancel().catch(() => {}); break; }
+        }
+        if (t && !["running", "queued", "waiting_approval"].includes(t.status)) break;
+        if (!el.isConnected && activeCtx !== ctx) { reader.cancel().catch(() => {}); return; }
+      }
+    } else {
+      sseFailed = true;
     }
-    for (const ev of t.events) renderEvent(ctx, ev);
-    since = t.next;
-    updateInfo(ctx, t.status);
-    if (!["running", "queued", "waiting_approval"].includes(t.status)) break;
-    if (!el.isConnected && activeCtx !== ctx) return; // user navigated away; openConv will resume
-    await sleep(t.status === "waiting_approval" ? 700 : 450);
+  } catch {
+    sseFailed = true;
+  }
+  if (sseFailed || !t || ["running", "queued", "waiting_approval"].includes(t.status)) {
+    while (true) {
+      try { t = await api(`/api/tasks/${tid}?since=${since}`); misses = 0; }
+      catch (e) {
+        if (e.status === 404 || ++misses > 8) { finishBot(el, "✗ Lost track of this run (the server may have restarted).", {}, { error: true }); break; }
+        await sleep(1200); continue;
+      }
+      for (const ev of t.events) renderEvent(ctx, ev);
+      since = t.next;
+      updateInfo(ctx, t.status);
+      if (!["running", "queued", "waiting_approval"].includes(t.status)) break;
+      if (!el.isConnected && activeCtx !== ctx) return;
+      await sleep(t.status === "waiting_approval" ? 700 : 450);
+    }
   }
   const r = t?.result || {};
   if (t) finishBot(el, r.text || (t.status === "cancelled" ? "Stopped." : "(no answer)"),
@@ -1569,29 +1697,79 @@ async function send() {
     setBusy(true); $(".st-text", el).textContent = "Writing…";
     orbSignal({ type: "run-start", el, label: "Writing…" });
     const ctrl = { cancelled: false, abort: null }; activeCtx = { el, tid: null, steps: [], switched: [], chat: ctrl };
-    const streamLocal = !!(state.settings?.offline || ["local", "gguf"].includes(prefer()) || state.settings?.gguf_model);
+    const wantLocal = !!(state.settings?.offline || ["local", "gguf"].includes(prefer()));
     try {
-      if (streamLocal) await streamLocalChat(conv, message, el, ctrl);
-      else {
-        const r = await api("/api/conversations/chat", { conversation_id: conv.id, message, keys: keys(), prefer: prefer(), client: "web" });
-        if (!ctrl.cancelled) { finishBot(el, r.text, { ...r, mode: "chat" }); if (r.actions?.length) renderActions(el, r.actions); }
-        const sw = (r.tried || []).find((t) => t.switch); if (sw && !ctrl.cancelled) toast(sw.switch);
-      }
+      await streamLocalChat(conv, message, el, ctrl, wantLocal);
     } catch (e) {
       if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); activeCtx = null; setBusy(false); return; }
-      const tried = e.data?.tried?.map((t) => `${t.provider}: ${t.error || "failed"}`).join("\n");
-      finishBot(el, `✗ ${e.message}${tried ? "\n\n```text\n" + tried + "\n```" : ""}`, {}, { error: true });
+      if (e.errorInfo || e.data?.error_info) { renderDoctorErrorCard(el, e.errorInfo || e.data.error_info, e.message); }
+      else { const tried = e.data?.tried?.map((t) => `${t.provider}: ${t.error || "failed"}`).join("\n"); renderDoctorErrorCard(el, { code: "all_providers_failed", title: "AI request failed", cause: e.message, detail: tried || e.message, fix_id: "repair_settings", fix_label: "Run Mewlith Doctor" }, e.message); }
     }
     activeCtx = null; setBusy(false); loadConvs().then(renderTitle); refreshMe();
   }
 }
-async function streamLocalChat(conv, message, el, ctrl) {
+
+function renderDoctorErrorCard(el, errorInfo, fallbackMessage) {
+  const info = errorInfo || {
+    code: "all_providers_failed",
+    title: "AI request failed",
+    cause: fallbackMessage || "Could not complete this request.",
+    detail: fallbackMessage || "",
+    fix_id: "repair_settings",
+    fix_label: "Open Mewlith Doctor",
+    diagnostics: fallbackMessage || "",
+  };
+  finishBot(el, "", {}, { error: true });
+  const ans = $(".answer", el);
+  if (!ans) return;
+  const diagText = info.diagnostics || `Code: ${info.code || "unknown"}\nCause: ${info.cause || fallbackMessage || ""}\nDetail: ${info.detail || ""}`;
+  ans.innerHTML = `
+    <div class="doctor-err-card" data-error-code="${esc(info.code || "unknown")}">
+      <div class="doctor-err-head"><span class="doctor-dot" data-state="bad" aria-hidden="true"></span><b>${esc(info.title || "Error")}</b><code class="doctor-err-code">${esc(info.code || "error")}</code></div>
+      <p class="doctor-err-cause">${esc(info.cause || fallbackMessage || "")}</p>
+      ${info.detail && info.detail !== info.cause ? `<details class="doctor-err-details"><summary>Diagnostic details</summary><pre>${esc(info.detail)}</pre></details>` : ""}
+      <div class="doctor-err-actions">
+        <button type="button" class="btn sm" data-err-fix="${esc(info.fix_id || "")}"><span data-icon="shield"></span>${info.fix_label ? `Fix: ${esc(info.fix_label)}` : "Fix with Doctor"}</button>
+        <button type="button" class="btn sm" data-err-copy="1"><span data-icon="copy"></span>Copy diagnostics</button>
+        <a class="btn ghost sm" href="#/doctor">Open Doctor</a>
+      </div>
+      <div class="doctor-err-status muted small" hidden></div>
+    </div>
+  `;
+  hydrateIcons(ans);
+  const copyBtn = $('[data-err-copy="1"]', ans);
+  if (copyBtn) copyBtn.onclick = () => copyText(diagText, copyBtn);
+  const fixBtn = $('[data-err-fix]', ans);
+  if (fixBtn) fixBtn.onclick = async () => {
+    const fid = fixBtn.dataset.errFix;
+    const st = $(".doctor-err-status", ans);
+    if (!fid) { location.hash = "#/doctor"; return; }
+    fixBtn.disabled = true;
+    st.hidden = false;
+    st.textContent = "Mewlith Doctor is applying the fix…";
+    try {
+      const res = await api("/api/doctor/fix", { fix_id: fid });
+      const msg = (res.applied || []).map((a) => a.action).join(" ") || "Fix applied.";
+      st.textContent = `✓ ${msg} You can resend your message now.`;
+      st.className = "doctor-err-status small ok";
+      toast("Mewlith Doctor fixed the issue.", "ok");
+    } catch (err) {
+      st.textContent = `Could not auto-fix: ${err.message}`;
+      st.className = "doctor-err-status small bad";
+    } finally {
+      fixBtn.disabled = false;
+    }
+  };
+}
+
+async function streamLocalChat(conv, message, el, ctrl, wantLocal = false) {
   const headers = { "Content-Type": "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) };
   const abort = new AbortController();
   ctrl.abort = abort;
+  const chosenPrefer = prefer() || (wantLocal ? "local" : null);
   const response = await fetch("/api/conversations/chat/stream", {
     method: "POST", credentials: "same-origin", headers, signal: abort.signal,
-    body: JSON.stringify({ conversation_id: conv.id, message, keys: keys(), prefer: prefer() || "local", client: "web" }),
+    body: JSON.stringify({ conversation_id: conv.id, message, keys: keys(), prefer: chosenPrefer, client: "web" }),
   });
   if (!response.ok || !response.body) {
     const data = await response.json().catch(() => ({}));
@@ -1616,7 +1794,7 @@ async function streamLocalChat(conv, message, el, ctrl) {
         if (ans) ans.textContent = text;
       }
       if (data.tps) $(".st-text", el).textContent = `${data.tps} tokens/sec`;
-      if (data.error) throw new Error(data.error);
+      if (data.error) { const err = new Error(data.error); err.errorInfo = data.error_info || null; err.data = data; throw err; }
       if (data.cancelled) { finishBot(el, text || "Stopped.", { mode: "chat" }); return; }
       if (data.done) meta = data;
     }
@@ -1669,6 +1847,158 @@ const statusPill = (s) => `<span class="pill ${esc(s)}">${esc(String(s).replace(
 // The badge says why ("Best tested", "Best offline") so it never contradicts the Recommended setup card.
 const recPill = (p) => p && p.recommended ? `<span class="pill rec" title="${esc(p.recommended_why || "")}">${esc((String(p.recommended_why || "").split(":")[0] || "Recommended").slice(0, 24))}</span>` : "";
 const PAGES = {};
+
+// ---------------------------------------------------------------- Mewlith Doctor (dedicated full-authority panel)
+PAGES.doctor = async function renderDoctor() {
+  $("#pageTitle").textContent = "Mewlith Doctor";
+  const view = $("#view");
+  view.innerHTML = `
+    <div class="page"><div class="page-inner doctor-page">
+      <header class="doctor-head">
+        <div class="doctor-head-text">
+          <h2>Mewlith Doctor</h2>
+          <p class="lead">Checks your offline engine, GGUF models, downloads, ports, settings, and online AI providers, and fixes what it can in one click.</p>
+          <p class="doctor-summary" id="doctorStatusBar" role="status" aria-live="polite">
+            <span class="doctor-dot" id="doctorOverallDot" data-state="scan" aria-hidden="true"></span>
+            <b id="doctorOverallPill">Checking</b>
+            <span class="doctor-summary-sep" aria-hidden="true">·</span>
+            <span id="doctorSummaryText">Checking local engine, models, downloads, processes, settings, online providers, and disk space…</span>
+          </p>
+        </div>
+        <div class="doctor-head-acts">
+          <button type="button" class="btn sm" id="doctorRunScan"><span data-icon="refresh"></span>Run check</button>
+          <button type="button" class="btn sm" id="doctorCopyReport"><span data-icon="copy"></span>Copy report</button>
+          <button type="button" class="btn sm primary" id="doctorFixAll" disabled><span data-icon="shield"></span>Fix all</button>
+        </div>
+      </header>
+      <div id="doctorBanner" class="doctor-banner" role="status" hidden></div>
+      <section class="doctor-panel" aria-labelledby="doctorChecksTitle">
+        <h3 id="doctorChecksTitle">System checks</h3>
+        <div class="doctor-list" id="doctorGrid" role="list"><p class="doctor-empty muted">Running diagnostics…</p></div>
+      </section>
+      <section class="doctor-panel" id="doctorIssuesWrap" aria-labelledby="doctorIssuesTitle">
+        <h3 id="doctorIssuesTitle">Issues and fixes</h3>
+        <div id="doctorIssuesList" class="doctor-list" role="list"><p class="doctor-empty muted">Running diagnostics…</p></div>
+      </section>
+    </div></div>
+  `;
+  hydrateIcons(view);
+
+  let lastScan = null;
+  const pill = $("#doctorOverallPill", view);
+  const sumText = $("#doctorSummaryText", view);
+  const grid = $("#doctorGrid", view);
+  const list = $("#doctorIssuesList", view);
+  const fixAllBtn = $("#doctorFixAll", view);
+  const scanBtn = $("#doctorRunScan", view);
+  const copyBtn = $("#doctorCopyReport", view);
+  const banner = $("#doctorBanner", view);
+
+  function renderScan(data) {
+    lastScan = data;
+    const statusMap = {
+      healthy: { cls: "ok", label: "All Systems Healthy" },
+      warning: { cls: "warn", label: "Needs Attention" },
+      critical: { cls: "bad", label: "Action Required" },
+    };
+    const st = statusMap[data.status] || statusMap.warning;
+    pill.textContent = st.label;
+    const dot = $("#doctorOverallDot", view);
+    if (dot) dot.dataset.state = st.cls;
+    sumText.textContent = data.summary || "";
+    fixAllBtn.disabled = !(data.auto_fixable_count > 0);
+
+    // Update sidebar badge
+    const badge = $("#doctorBadge");
+    if (badge) {
+      if (data.issue_count > 0) { badge.textContent = String(data.issue_count); badge.hidden = false; }
+      else { badge.hidden = true; }
+    }
+
+    const cardStatus = { ok: ["ok", "Healthy"], warning: ["warn", "Warning"], critical: ["bad", "Issue"] };
+    grid.innerHTML = (data.checks || []).map((c) => {
+      const [cls, lbl] = cardStatus[c.status] || ["scan", c.status];
+      return `
+        <div class="doctor-row doctor-check doctor-check-${esc(c.status)}" role="listitem" data-check="${esc(c.category || "")}">
+          <span class="doctor-dot" data-state="${esc(cls)}" aria-hidden="true"></span>
+          <div class="doctor-row-main"><b class="doctor-row-title">${esc(c.label)}</b><p class="doctor-row-detail">${esc(c.summary)}</p></div>
+          <span class="doctor-row-state" data-state="${esc(cls)}">${esc(lbl)}</span>
+        </div>
+      `;
+    }).join("") || `<p class="doctor-empty muted">No checks reported.</p>`;
+
+    const issues = data.issues || [];
+    if (!issues.length) {
+      list.innerHTML = `<div class="doctor-row doctor-all-good" role="listitem"><span class="doctor-dot" data-state="ok" aria-hidden="true"></span><div class="doctor-row-main"><b class="doctor-row-title">No issues found</b><p class="doctor-row-detail">Engine, models, downloads, routing, and system checks all passed.</p></div></div>`;
+      hydrateIcons(list);
+      return;
+    }
+    list.innerHTML = issues.map((iss) => `
+      <div class="doctor-row doctor-issue doctor-issue-${esc(iss.severity)}" role="listitem" data-issue-id="${esc(iss.id)}">
+        <span class="doctor-dot" data-state="${iss.severity === "critical" ? "bad" : "warn"}" aria-hidden="true"></span>
+        <div class="doctor-row-main">
+          <div class="doctor-issue-head"><b class="doctor-row-title">${esc(iss.title)}</b><span class="doctor-row-state" data-state="${iss.severity === "critical" ? "bad" : "warn"}">${esc(iss.severity === "critical" ? "Issue" : "Warning")}</span><code class="doctor-row-meta">${esc(iss.code)}</code></div>
+          <p class="doctor-row-detail">${esc(iss.cause)}</p>
+          ${iss.detail && iss.detail !== iss.cause ? `<p class="doctor-row-detail doctor-row-sub">${esc(iss.detail)}</p>` : ""}
+        </div>
+        <div class="doctor-issue-acts">
+          ${iss.auto_fixable && iss.fix_id
+            ? `<button type="button" class="btn sm" data-fix-id="${esc(iss.fix_id)}" title="${esc(iss.fix_label || "Fix")}">Fix</button>`
+            : `<a class="btn sm ghost" href="#/settings">Open Settings</a>`}
+        </div>
+      </div>
+    `).join("");
+    hydrateIcons(list);
+    $$("[data-fix-id]", list).forEach((btn) => {
+      btn.onclick = () => runFix({ fix_id: btn.dataset.fixId }, btn);
+    });
+  }
+
+  async function runScan(quick = true) {
+    scanBtn.disabled = true;
+    try {
+      const data = await api("/api/doctor/scan", { quick });
+      renderScan(data);
+    } catch (err) {
+      toast(`Doctor scan failed: ${err.message}`, "bad");
+    } finally {
+      scanBtn.disabled = false;
+    }
+  }
+
+  async function runFix(payload, triggerBtn) {
+    if (triggerBtn) triggerBtn.disabled = true;
+    fixAllBtn.disabled = true;
+    banner.hidden = false;
+    banner.className = "doctor-banner";
+    banner.textContent = "Mewlith Doctor is repairing detected issues and re-verifying…";
+    try {
+      const res = await api("/api/doctor/fix", payload);
+      const msgs = (res.applied || []).map((a) => a.action);
+      banner.className = `doctor-banner ${res.ok ? "ok" : "warn"}`;
+      banner.textContent = msgs.length ? msgs.join(" · ") : "No changes were needed.";
+      if (res.scan) renderScan(res.scan);
+      else await runScan(true);
+      toast(res.ok ? "Mewlith Doctor completed repairs." : "Some fixes could not be applied.", res.ok ? "ok" : "warn");
+    } catch (err) {
+      banner.className = "doctor-banner bad";
+      banner.textContent = `Auto-fix failed: ${err.message}`;
+      toast(err.message, "bad");
+    } finally {
+      if (triggerBtn) triggerBtn.disabled = false;
+    }
+  }
+
+  scanBtn.onclick = () => runScan(false);
+  fixAllBtn.onclick = () => runFix({ fix_all: true }, fixAllBtn);
+  copyBtn.onclick = () => {
+    const txt = lastScan?.report_text || "Mewlith Doctor report unavailable.";
+    copyText(txt, copyBtn);
+  };
+
+  await runScan(true);
+};
+
 
 // ---------------------------------------------------------------- hosted mode: usage meter, account, admin
 const fmtMin = (m) => m == null ? "∞" : m >= 60 ? `${Math.floor(m / 60)}h ${Math.round(m % 60)}m` : `${Math.max(0, Math.round(m * 10) / 10)} min`;
@@ -2991,34 +3321,71 @@ PAGES.settings = async () => {
   const beginPull = async (id) => {
     if (offlineSetupBusy) return;
     offlineSetupBusy = true;
-    $$("[data-gguf-pull], [data-gguf-use], [data-gguf-test], #offlineDoctor, #offlineInstall", box).forEach((b) => { b.disabled = true; });
+    const pullBtn = $(`[data-gguf-pull="${id}"]`, box);
+    if (pullBtn) pullBtn.disabled = true;
     const label = (g.models || []).find((m) => m.id === id)?.label || id;
     let testing = false;
+    let cancelled = false;
+    const onDlAction = (action) => {
+      if (action === "pause") {
+        api("/api/local/gguf/pull/pause", { id }).catch(() => {});
+        return true;
+      }
+      if (action === "resume") {
+        api("/api/local/gguf/pull/resume", { id }).catch(() => {});
+        return true;
+      }
+      if (action === "cancel") {
+        cancelled = true;
+        api("/api/local/gguf/pull/cancel", { id }).catch(() => {});
+        return true;
+      }
+      return false;
+    };
     try {
-      engineProgress({ state: "waiting", title: "Downloading " + label, line: "Connecting to the download server…" });
+      engineProgress({ state: "waiting", title: "Downloading " + label, line: "Connecting to the download server…",
+        buttons: ["minimise", "cancel"], onAction: onDlAction });
       let job = await api("/api/local/gguf/pull", { id });
       const deadline = Date.now() + 3_600_000;
+      let runtimeInstalled = Boolean(g.runtime?.installed);
       while (job?.state !== "done") {
+        if (cancelled || job?.state === "cancelled") {
+          engineProgress({ state: "latest", title: "Download cancelled", line: label + " download was cancelled.",
+            buttons: ["close"] }, 3000);
+          return;
+        }
         if (job?.state === "error") throw new Error(job.error || "Download failed.");
         if (Date.now() >= deadline) throw new Error("Still waiting for the download. Retry to check its progress.");
-        if (job?.total_bytes) {
+        if (job?.state === "paused") {
+          engineProgress({ state: "paused", title: label + " (paused)", percent: job.percent,
+            received: job.bytes, total: job.total_bytes, detail: job.message || "Paused.",
+            buttons: ["resume", "minimise", "cancel"], onAction: onDlAction });
+        } else if (job?.total_bytes) {
           engineProgress({ state: "downloading", title: "Downloading " + label, percent: job.percent,
-            received: job.bytes, total: job.total_bytes, buttons: [] });
+            received: job.bytes, total: job.total_bytes, speedBps: job.speed_bps, etaSec: job.eta_s,
+            detail: job.message || "", buttons: ["minimise", "pause", "cancel"], onAction: onDlAction });
         } else {
-          engineProgress({ state: "waiting", title: "Downloading " + label, line: downloadLine(job || {}) });
+          engineProgress({ state: "waiting", title: "Downloading " + label, line: downloadLine(job || {}),
+            buttons: ["minimise", "cancel"], onAction: onDlAction });
         }
-        await sleep(2000);
-        const next = await api("/api/local");
-        job = next.gguf?.jobs?.[id];
-        if (!job && (next.gguf?.models || []).some((m) => m.id === id && m.installed)) job = {state: "done"};
+        await sleep(1000);
+        const next = await api("/api/local/gguf/jobs");
+        runtimeInstalled = Boolean(next.runtime?.installed);
+        job = next.jobs?.[id];
+        if (!job && (next.installed || []).includes(id)) job = { state: "done" };
         if (!job) throw new Error("Lost download status. Refresh Offline AI and retry.");
+      }
+      if (!runtimeInstalled) {
+        engineProgress({ state: "waiting", title: "Preparing offline engine",
+          line: "Downloading the built-in llama.cpp engine for this computer (one-time setup)…",
+          buttons: ["minimise"] });
+        await api("/api/local/gguf/runtime/ensure", {});
       }
       testing = true;
       engineProgress({ state: "waiting", title: "Testing " + label,
-        line: "The engine is loading the model and checking for a short reply. The first run can take longer." });
+        line: "Loading the model and checking for a fast local reply…", buttons: ["minimise"] });
       const check = await api("/api/local/test", { model: id, engine: "gguf" });
       if (!check.ok) throw new Error(check.note || "This model did not return a reply.");
-      // Do not apply a selection after the user leaves this setup view.
       if (!box.isConnected || box.closest("[hidden]")) {
         engineProgress({ state: "latest", title: label + " passed its test", line: "Open Offline AI to choose Use." }, 5000);
         return;
@@ -3027,9 +3394,11 @@ PAGES.settings = async () => {
       engineProgress({ state: "latest", title: label + " is ready",
         line: `It answered locally${check.seconds != null ? " in " + check.seconds + " s" : ""} and is now selected.` }, 5000);
     } catch (err) {
-      engineProgress({ state: "error", title: testing ? "Model is not ready" : "Download could not finish",
-        error: err.message, detail: testing ? "The model is downloaded. Retry or try a smaller model." : "Retry or open the model page to download and import the GGUF file.",
-        onRetry: () => beginPull(id) });
+      if (!cancelled) {
+        engineProgress({ state: "error", title: testing ? "Model is not ready" : "Download could not finish",
+          error: err.message, detail: testing ? "The model is downloaded. Retry or try a smaller model." : "Progress is saved — press Retry to resume from where it stopped.",
+          onRetry: () => beginPull(id) });
+      }
     } finally {
       offlineSetupBusy = false;
       if (box.isConnected) await drawOffline();
@@ -3137,6 +3506,7 @@ const COMMANDS = [
   { t: "Routines", i: "clock", run: () => (location.hash = "#/routines") },
   { t: "Skills", i: "book", run: () => (location.hash = "#/skills") },
   { t: "Tools", i: "wrench", run: () => (location.hash = "#/tools") },
+  { t: "Mewlith Doctor", i: "shield", run: () => (location.hash = "#/doctor") },
   { t: "Settings", i: "settings", run: () => (location.hash = "#/settings") },
   { t: "Theme: midnight", i: "moon", run: async () => { applyTheme("midnight"); if (await saveSetting({ theme: "midnight" })) cacheTheme("midnight"); } },
   { t: "Theme: cloud", i: "sun", run: async () => { applyTheme("cloud"); if (await saveSetting({ theme: "cloud" })) cacheTheme("cloud"); } },

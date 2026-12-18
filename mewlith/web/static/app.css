@@ -931,3 +931,114 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 }
 
 #offlineInstall[hidden] { display: none; }
+
+/* External browser permission dialog: native Mewlith sheet, hairline borders, no glow. */
+.modal-box:has(.ext-link-modal) { width: min(460px, 100%); border-radius: 12px; }
+.ext-link-modal { display: flex; flex-direction: column; gap: 12px; }
+.ext-link-head { display: flex; gap: 10px; align-items: flex-start; }
+.ext-link-mark { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; margin-top: 1px; border: 1px solid var(--line2); border-radius: 7px; background: var(--bg2); color: var(--logo-mark); flex: none; }
+.ext-link-titles { min-width: 0; }
+.ext-link-head h3 { margin: 0 0 2px; font-size: 16px; letter-spacing: -.01em; }
+.ext-link-host { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; color: var(--dim); min-width: 0; }
+.ext-link-host [data-icon] { display: inline-flex; color: var(--faint); }
+.ext-link-host [data-icon] svg { width: 13px; height: 13px; }
+.ext-link-host > span:nth-child(2) { color: var(--text); font-weight: 600; }
+.ext-link-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ext-link-label::before { content: "· "; color: var(--faint); }
+.ext-link-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--dim); }
+.ext-link-url-row { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px; background: var(--code); overflow: hidden; }
+.ext-link-url { flex: 1; min-width: 0; padding: 7px 10px; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; user-select: all; }
+.ext-link-copy { display: inline-flex; align-items: center; gap: 5px; padding: 0 10px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--dim); font: inherit; font-size: 12px; cursor: pointer; }
+.ext-link-copy:hover { background: var(--hover); color: var(--text); }
+.ext-link-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ext-link-copy svg { width: 13px; height: 13px; }
+.ext-link-remember { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--dim); cursor: pointer; }
+.ext-link-remember b { color: var(--text); font-weight: 600; }
+.ext-link-remember input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); flex: none; }
+.modal-box .ext-link-actions { display: flex; justify-content: flex-end; gap: 8px; margin: 2px -18px -18px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--bg2); }
+
+/* Mewlith Doctor: engineered diagnostic checklist with hairline dividers and status dots. */
+.doctor-page { display: flex; flex-direction: column; gap: 16px; }
+.doctor-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px 24px; flex-wrap: wrap; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.doctor-head-text { flex: 1 1 360px; min-width: 0; }
+.doctor-head h2 { margin: 0 0 4px; letter-spacing: -.02em; }
+.doctor-head .lead { margin: 0 0 10px; max-width: 64ch; font-size: 13.5px; }
+.doctor-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0; font-size: 13px; color: var(--dim); }
+.doctor-summary b { color: var(--text); font-weight: 600; }
+.doctor-summary-sep { color: var(--faint); }
+.doctor-head-acts { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 2px; }
+.doctor-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none; display: inline-block; }
+.doctor-dot[data-state="ok"] { background: var(--ok); }
+.doctor-dot[data-state="warn"] { background: var(--warn); }
+.doctor-dot[data-state="bad"] { background: var(--bad); }
+.doctor-dot[data-state="scan"] { background: transparent; box-shadow: inset 0 0 0 1.5px var(--faint); }
+.doctor-banner { margin: 0; padding: 2px 0 2px 12px; border-left: 2px solid var(--line2); font-size: 13px; color: var(--dim); }
+.doctor-banner.ok { border-left-color: var(--ok); color: var(--text); }
+.doctor-banner.warn { border-left-color: var(--warn); color: var(--text); }
+.doctor-banner.bad { border-left-color: var(--bad); color: var(--text); }
+.doctor-panel { border: 1px solid var(--line); border-radius: 10px; background: var(--panel); overflow: hidden; }
+.doctor-panel h3 { margin: 0; padding: 9px 14px; font-size: 11.5px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); border-bottom: 1px solid var(--line); background: var(--bg2); }
+.doctor-list { display: flex; flex-direction: column; }
+.doctor-empty { margin: 0; padding: 12px 14px; font-size: 13px; }
+.doctor-row { display: grid; grid-template-columns: 8px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; }
+.doctor-row + .doctor-row { border-top: 1px solid var(--line); }
+.doctor-row-main { min-width: 0; }
+.doctor-row-title { font-weight: 600; font-size: 13.5px; color: var(--text); }
+.doctor-row-detail { margin: 1px 0 0; color: var(--dim); font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.doctor-row-sub { color: var(--faint); font-family: var(--mono); font-size: 11.5px; }
+.doctor-row-state { font-size: 12px; color: var(--dim); white-space: nowrap; }
+.doctor-row-state[data-state="warn"] { color: var(--warn); }
+.doctor-row-state[data-state="bad"] { color: var(--bad); }
+.doctor-row-meta { font-family: var(--mono); font-size: 11px; color: var(--faint); background: none; padding: 0; }
+.doctor-issue { align-items: start; }
+.doctor-issue > .doctor-dot { margin-top: 6px; }
+.doctor-issue-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.doctor-issue-acts { display: flex; gap: 6px; align-items: center; justify-content: flex-end; }
+.doctor-all-good .doctor-row-title { font-weight: 600; }
+@media (max-width: 640px) {
+  .doctor-issue { grid-template-columns: 8px minmax(0, 1fr); }
+  .doctor-issue-acts { grid-column: 2; justify-content: flex-start; }
+  .modal-box .ext-link-actions .btn { flex: 1; justify-content: center; }
+}
+
+/* Structured error card in Chat & Assistant */
+.doctor-err-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); box-shadow: inset 2px 0 0 var(--bad); }
+.doctor-err-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.doctor-err-code { font-family: var(--mono); font-size: 11px; color: var(--faint); background: none; padding: 0; }
+.doctor-err-cause { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.doctor-err-details summary { cursor: pointer; color: var(--dim); font-size: 12.5px; }
+.doctor-err-details pre { margin: 6px 0 0; padding: 8px 10px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; max-height: 180px; overflow: auto; background: var(--code); border: 1px solid var(--line); border-radius: 8px; }
+.doctor-err-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 2px; }
+.doctor-err-status { margin-top: 2px; }
+.doctor-err-status.ok { color: var(--ok); }
+.doctor-err-status.bad { color: var(--bad); }
+
+/* Flat, high-contrast action buttons for the Doctor view, link prompt, and error cards: no accent glow. */
+.doctor-page .btn.primary,
+.doctor-page .doctor-issue-acts .btn:not(.ghost),
+.ext-link-actions .btn.primary,
+.doctor-err-card .btn:not(.ghost) {
+  background: #F4F4F6; color: #0B0C10; border: 1px solid #F4F4F6;
+  box-shadow: none; filter: none; font-weight: 600;
+}
+.doctor-page .btn.primary:hover,
+.doctor-page .doctor-issue-acts .btn:not(.ghost):hover,
+.ext-link-actions .btn.primary:hover,
+.doctor-err-card .btn:not(.ghost):hover { background: #E2E3E8; border-color: #E2E3E8; filter: none; box-shadow: none; }
+.doctor-page .btn.primary:disabled,
+.doctor-page .btn.primary:disabled:hover { background: var(--panel2); color: var(--faint); border-color: var(--line); opacity: 1; }
+[data-theme="cloud"] .doctor-page .btn.primary,
+[data-theme="cloud"] .doctor-page .doctor-issue-acts .btn:not(.ghost),
+[data-theme="cloud"] .ext-link-actions .btn.primary,
+[data-theme="cloud"] .doctor-err-card .btn:not(.ghost) { background: #111216; color: #FFFFFF; border-color: #111216; }
+[data-theme="cloud"] .doctor-page .btn.primary:hover,
+[data-theme="cloud"] .doctor-page .doctor-issue-acts .btn:not(.ghost):hover,
+[data-theme="cloud"] .ext-link-actions .btn.primary:hover,
+[data-theme="cloud"] .doctor-err-card .btn:not(.ghost):hover { background: #2A2D35; border-color: #2A2D35; }
+[data-theme="cloud"] .doctor-page .btn.primary:disabled,
+[data-theme="cloud"] .doctor-page .btn.primary:disabled:hover { background: var(--panel2); color: var(--faint); border-color: var(--line); }
+.doctor-page .btn:focus-visible, .ext-link-modal .btn:focus-visible, .doctor-err-card .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Doctor sidebar counter: quiet neutral pill instead of the accent badge. */
+#doctorBadge.badge { background: var(--panel2); color: var(--dim); border: 1px solid var(--line2); font-weight: 600; box-shadow: none; }
+.nav a.active #doctorBadge.badge { background: var(--panel); }

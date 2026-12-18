@@ -28,6 +28,7 @@
     "longDescription": "AutoMoto, the AI agent by Mewlith, does the work: it researches, writes Word/Excel/PowerPoint files, works on archives and data, and asks before risky steps. Sign in to your Mewlith account to see the same chats and files on every device, or use Local mode on this PC.",
     "resources": {
       "../../../scripts/install.ps1": "resources/install.ps1",
+      "../../../scripts/install.sh": "resources/install.sh",
       "../../../scripts/doctor/Mewlith Doctor.cmd": "resources/doctor/Mewlith Doctor.cmd",
       "../../../scripts/doctor/Mewlith Doctor.command": "resources/doctor/Mewlith Doctor.command",
       "../../../scripts/doctor/Mewlith Doctor.sh": "resources/doctor/Mewlith Doctor.sh",

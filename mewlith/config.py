@@ -146,9 +146,9 @@ def agent_max_tokens() -> int:
 
 def timeout_s() -> float:
     try:
-        return float(env("AI_TIMEOUT", "45"))
+        return float(env("AI_TIMEOUT", "30"))
     except ValueError:
-        return 45.0
+        return 30.0
 
 
 def desktop_enabled() -> bool:

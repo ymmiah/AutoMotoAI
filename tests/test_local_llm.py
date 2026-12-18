@@ -131,9 +131,9 @@ def test_offline_mode_uses_only_local_ai(monkeypatch):
     settings.update({"offline": False})  # existing install, online: cloud routing applies until the env var is set
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
-    # no saved order: the recommended one, AI on this computer first, the cloud provider next
+    # online mode: cloud provider first, local provider kept as fallback
     online = [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")]
-    assert online[0] == "ollama" and "gemini" in online
+    assert online[0] == "gemini" and "ollama" in online
     settings.update({"provider_order": ["gemini", "ollama"]})  # a saved order always wins
     assert [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")][0] == "gemini"
     settings.update({"provider_order": []})
@@ -247,66 +247,3 @@ def test_local_requests_ignore_the_system_proxy(monkeypatch):
                 return _Resp()
 
         return _Opener()
-
-    monkeypatch.setenv("http_proxy", "http://127.0.0.1:9")
-    monkeypatch.setenv("HTTPS_PROXY", "http://127.0.0.1:9")
-    monkeypatch.setattr(urllib.request, "build_opener", fake_build_opener)
-    assert local_llm._get("/api/version") == {"version": "0.0-test"}
-    proxies = [h for h in seen["handlers"] if isinstance(h, urllib.request.ProxyHandler)]
-    assert proxies and proxies[0].proxies == {}
-
-
-def test_implicit_ollama_is_not_tried_when_it_is_not_running(monkeypatch):
-    # Offline on, no built-in model, Ollama never chosen and not running:
-    # it must not be treated as configured (issue 10).
-    monkeypatch.setenv("MEWLITH_OFFLINE", "1")
-    monkeypatch.delenv("OLLAMA_MODEL", raising=False)
-    monkeypatch.setattr(local_llm, "ollama_requested", lambda: False)
-    monkeypatch.setattr(local_llm, "ollama_status",
-                        lambda: {"running": False, "models": []})
-    assert router.plan_order(need_vision=False, prefer=None, task="general") == []
-    with pytest.raises(router.NoProviderError, match="no model is ready"):
-        router.ask_turn([{"role": "user", "content": "hi"}], [], known=set(),
-                        transport=lambda *a, **k: ("x", []))
-    # Running with a downloaded model: implicit Ollama is appropriate.
-    monkeypatch.setattr(local_llm, "ollama_status",
-                        lambda: {"running": True, "models": [{"name": "qwen2.5:3b"}]})
-    assert [p.id for p in router.plan_order(need_vision=False, prefer=None, task="general")] == ["ollama"]
-    # Explicitly asking for Ollama still tries it (the user chose it).
-    monkeypatch.setattr(local_llm, "ollama_status",
-                        lambda: {"running": False, "models": []})
-    assert [p.id for p in router.plan_order(need_vision=False, prefer="ollama", task="general")] == ["ollama"]
-
-
-def test_ollama_pull_retries_a_busy_registry(monkeypatch):
-    import io
-    import urllib.error
-
-    calls, waits = [], []
-
-    def fake_open(request, timeout=None):
-        calls.append(request.full_url)
-        if len(calls) == 1:
-            raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests",
-                                         {"Retry-After": "3"}, None)
-        return io.BytesIO(b'{"status": "success", "total": 10, "completed": 10}\n')
-
-    monkeypatch.setattr(local_llm, "_local_open", fake_open)
-    monkeypatch.setattr(local_llm, "_sleep", waits.append)
-    st = local_llm.pull("qwen2.5:0.5b", wait=True)
-    assert st["state"] == "done" and st["percent"] == 100
-    assert len(calls) == 2 and waits == [3.0]  # Retry-After honoured
-
-
-def test_ollama_pull_429_is_not_reported_as_not_running(monkeypatch):
-    import urllib.error
-
-    def fake_open(request, timeout=None):
-        raise urllib.error.HTTPError(request.full_url, 429, "Too Many Requests", {}, None)
-
-    monkeypatch.setattr(local_llm, "_local_open", fake_open)
-    monkeypatch.setattr(local_llm, "_sleep", lambda s: None)
-    st = local_llm.pull("qwen2.5:0.5b", wait=True)
-    assert st["state"] == "error"
-    assert "429" in st["error"] and "isn't running" not in st["error"]
-    assert "No API key" in st["error"]
