@@ -166,10 +166,10 @@ async function main() {
       await startLocal();
     } catch (e) {
       busy("");
-      const box = $("#engineProgress"); if (box) box.hidden = true;
       note(errText(e));
     } finally {
       installing = false;
+      const box = $("#engineProgress"); if (box) box.hidden = true;
     }
   });
   document.querySelectorAll("[data-link]").forEach((a) => a.addEventListener("click", (ev) => { ev.preventDefault(); invoke("open_link", { which: a.dataset.link }).catch((e) => note(errText(e))); }));

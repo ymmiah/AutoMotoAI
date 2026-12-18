@@ -2560,3 +2560,5 @@ def run_hosted(host: str, port: int) -> None:
     if config.env("MEWLITH_NET_ALLOW_CIDRS"):
         print("WARNING: MEWLITH_NET_ALLOW_CIDRS is set - hosted users can reach those private networks.", flush=True)
     fwd = config.env("MEWLITH_FORWARDED_ALLOW_IPS", "127.0.0.1") or "127.0.0.1"
+    uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False, proxy_headers=True,
+                forwarded_allow_ips=fwd)
