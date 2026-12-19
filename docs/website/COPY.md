@@ -217,43 +217,43 @@ Paste [privacy.md](privacy.md), [terms.md](terms.md) and [licence-and-contact.md
 In Netlify site settings, turn off the HUD badge and toolbar, so `/.netlify/scripts/hud` isn't added to public pages.
 
 
-## 7. Update for Mewlith 5.7.1 (16 December 2026)
+## 7. Update for Mewlith 5.7.2 (19 December 2026)
 
 mewlith.com is hosted on Netlify and its source is not in this repository, so this section is the ready-to-paste
-update. Every URL and SHA-256 below comes from the published [v5.7.1 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.1)
-and its `SHA256SUMS.txt` (checked 16 December 2026).
+update. Every URL and SHA-256 below comes from the published [v5.7.2 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.2)
+and its `SHA256SUMS.txt` (checked 19 December 2026).
 
 ### 7.1 `/assets/js/config.js`
 
 Replace the `downloads` object. The site's download dialog supports **one file per system**, so macOS points at the
 Apple Silicon `.dmg` and Linux at the x64 AppImage; the other Mac and Linux files are in the table in 7.3.
-The old Windows **beta** block (5.6.2 Beta 1) is removed: 5.7.1 is stable and newer than every beta.
+The old Windows **beta** block (5.6.2 Beta 1) is removed: 5.7.2 is stable and newer than every beta.
 
 ```js
   downloads: {
     windows: {
-      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-Setup-5.7.1-Windows-x64.exe",
+      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-Setup-5.7.2-Windows-x64.exe",
       store: "https://apps.microsoft.com/detail/9N9J7FLSSFG8",
       status: "stable",
-      version: "5.7.1",
+      version: "5.7.2",
       file: "installer for Windows 10 and 11 (.exe)",
-      sha256: "10e16aa534dcf9e814297fd0a0c11164cade91d027249b87bd0a07f9b7e4c5b7"
+      sha256: "9c705de60a11e22d6b1a220c511dbf1040a13c61523efdfd1f4beb610b501704"
     },
     macos: {
-      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-macOS-arm64.dmg",
+      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-macOS-arm64.dmg",
       store: "",
       status: "stable",
-      version: "5.7.1",
-      file: "Mac app for Apple Silicon (.dmg). Intel Macs: Mewlith-5.7.1-macOS-x64.dmg, see all files below",
-      sha256: "4afbc3cbeaccbbc75fe9252655b0bbd22ec2623199b408483532d7403a55c35d"
+      version: "5.7.2",
+      file: "Mac app for Apple Silicon (.dmg). Intel Macs: Mewlith-5.7.2-macOS-x64.dmg, see all files below",
+      sha256: "31708c4ab977d1d6acc2c11ebbea60292fc5d49e36d532c4b695ed7581bebd74"
     },
     linux: {
-      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-x86_64.AppImage",
+      url: "https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-x86_64.AppImage",
       store: "",
       status: "stable",
-      version: "5.7.1",
+      version: "5.7.2",
       file: "Linux app for x64 (AppImage). .deb, .rpm and Arm64 files are in all files below",
-      sha256: "c4c86a0d6e19b2534db805256eb61513a8281adf859344ead48885c48ac47e8d"
+      sha256: "37714033c3b54a2f984c4b57bcec7ff4bc28a0c44e0c325f29c70bd9aff0f72a"
     },
     android: { url: "", store: "", status: "soon", file: "app for Android", sha256: "" },
     ios:     { url: "", store: "", status: "soon", file: "app for iPhone and iPad", sha256: "" }
@@ -263,43 +263,43 @@ The old Windows **beta** block (5.6.2 Beta 1) is removed: 5.7.1 is stable and ne
 Check after deploying (each should print `200`):
 
 ```bash
-curl -sIL -o /dev/null -w "%{http_code}\n" https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-Setup-5.7.1-Windows-x64.exe
-curl -sIL -o /dev/null -w "%{http_code}\n" https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-macOS-arm64.dmg
-curl -sIL -o /dev/null -w "%{http_code}\n" https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-x86_64.AppImage
+curl -sIL -o /dev/null -w "%{http_code}\n" https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-Setup-5.7.2-Windows-x64.exe
+curl -sIL -o /dev/null -w "%{http_code}\n" https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-macOS-arm64.dmg
+curl -sIL -o /dev/null -w "%{http_code}\n" https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-x86_64.AppImage
 ```
 
 ### 7.2 Text on the pages
 
 | Where | Now | Replace with |
 |---|---|---|
-| Home, "What's new" banner | *5.6.2 Beta 1 is out: see what's new* | *Mewlith 5.7.1 is out: see what's new* |
-| Home, What's new heading | *Beta · Mewlith 5.6.2 Beta 1 · test release · 2 December 2026* and *The newest version is a test release… Version 5.6.1 is the stable release most people should use.* | *Mewlith 5.7.1 · stable release · 16 December 2026* and *The newest version is the stable release for Windows, Mac and Linux.* |
-| Download page intro | *Version 5.6.1 is the stable release. Pick your system…* | *Version 5.7.1 is the stable release. Pick your system, or let us find it for you. We'll always ask before anything downloads.* |
+| Home, "What's new" banner | *5.6.2 Beta 1 is out: see what's new* | *Mewlith 5.7.2 is out: see what's new* |
+| Home, What's new heading | *Beta · Mewlith 5.6.2 Beta 1 · test release · 2 December 2026* and *The newest version is a test release… Version 5.6.1 is the stable release most people should use.* | *Mewlith 5.7.2 · stable release · 19 December 2026* and *The newest version is the stable release for Windows, Mac and Linux.* |
+| Download page intro | *Version 5.6.1 is the stable release. Pick your system…* | *Version 5.7.2 is the stable release. Pick your system, or let us find it for you. We'll always ask before anything downloads.* |
 | Download page, "Test release" block | *Want the newest features first? Mewlith 5.6.2 Beta 1 …* | Remove the block, or replace with *All versions and release notes are on [GitHub Releases](https://github.com/ymmiah/AutoMotoAI/releases).* |
-| Download page meta description | *Download the Mewlith beta for Windows…* | *Download Mewlith 5.7.1 for Windows, Mac or Linux, or build it from source.* |
-| Files heading | *Mewlith 5.6.1 · Stable · recommended · Released 1 December 2026* | *Mewlith 5.7.1 · Stable · recommended · Released 16 December 2026* |
+| Download page meta description | *Download the Mewlith beta for Windows…* | *Download Mewlith 5.7.2 for Windows, Mac or Linux, or build it from source.* |
+| Files heading | *Mewlith 5.6.1 · Stable · recommended · Released 1 December 2026* | *Mewlith 5.7.2 · Stable · recommended · Released 19 December 2026* |
 
-The 5.7.1 cards are in `mewlith/web/static/whats-new.json`
-in this repository (block `5.7.1`): composer and offline AI reliability fixes, Doctor in the installers,
-copyable model/API-key links, Z.ai free Flash defaults.
+The 5.7.2 cards are in `mewlith/web/static/whats-new.json`
+in this repository (block `5.7.2`): faster replies and resumable downloads, quiet in-app engine updates,
+stronger Mewlith Doctor and clearer errors, safer external links and clean uninstall.
 
-### 7.3 "All files and checksums" table for 5.7.1
+### 7.3 "All files and checksums" table for 5.7.2
 
 | File | What it is | Size | SHA-256 |
 |---|---|---|---|
-| [`Mewlith-Setup-5.7.1-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-Setup-5.7.1-Windows-x64.exe) | Windows installer (.exe). Double-click to install, just for you. No admin rights needed. | 8.3 MB | `10e16aa534dcf9e814297fd0a0c11164cade91d027249b87bd0a07f9b7e4c5b7` |
-| [`Mewlith-5.7.1-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Windows-x64.msi) | Windows installer (.msi). For IT teams and company PCs. | 9.6 MB | `9196a15b79fb1253d9f843d4c98fb6ad74176c72bd5fe8db684fbfd518dfc0a4` |
-| [`Mewlith-5.7.1-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-macOS-arm64.dmg) | Mac app for Apple Silicon (M1 or newer). | 8.6 MB | `4afbc3cbeaccbbc75fe9252655b0bbd22ec2623199b408483532d7403a55c35d` |
-| [`Mewlith-5.7.1-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-macOS-x64.dmg) | Mac app for Intel Macs. | 8.8 MB | `ea25f190b59be4b959a8f871859c9a8c3459fe001f784563c0994690d7e8cca9` |
-| [`Mewlith-5.7.1-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-x86_64.AppImage) | Linux app for x64, any distro. Updates itself. | 87.4 MB | `c4c86a0d6e19b2534db805256eb61513a8281adf859344ead48885c48ac47e8d` |
-| [`Mewlith-5.7.1-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-aarch64.AppImage) | Linux app for Arm64, any distro. Updates itself. | 85.4 MB | `53cb423930682c9f07c5cf0423e8e2db7232084c4f793a737df673932518c267` |
-| [`Mewlith-5.7.1-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-amd64.deb) | Linux package for Ubuntu, Debian and Mint (x64). | 8.9 MB | `700b34d950ee01835ca4e7c444cbd5b9ac740ab154324b2d0fa93b08073a5ff4` |
-| [`Mewlith-5.7.1-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-arm64.deb) | Linux package for Ubuntu, Debian and Mint (Arm64). | 8.8 MB | `e70a3654c55c8b279952a5e40f75cc976774e09a3cf3288d660be7fe1e208ac7` |
-| [`Mewlith-5.7.1-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-x86_64.rpm) | Linux package for Fedora, RHEL and openSUSE (x64). | 8.9 MB | `ed7abd01e3b60d9a6fc5b18d5a682b4445f82b5bfef8679c8208536b176083b6` |
-| [`Mewlith-5.7.1-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-Linux-aarch64.rpm) | Linux package for Fedora, RHEL and openSUSE (Arm64). | 8.8 MB | `4089d32d45a3709df077c2ed2de4448abd0eb542bdba3239d846f0fabec8b9c7` |
-| [`Mewlith-5.7.1-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/Mewlith-5.7.1-VSCode.vsix) | VS Code extension. In VS Code: Extensions, then the … menu, then Install from VSIX. | 56 KB | `5d9740810c50d27061eaf4f09c2322a17dad7d764abde3b6efb58ae8f4473a77` |
-| [`mewlith-5.7.1-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/mewlith-5.7.1-py3-none-any.whl) | Python package for Python 3.11 or newer on any system. | 5.8 MB | `062356730af7154c0931075902420d4a4a782aed0b132d9df8ff4f3f2dd1f0fa` |
-| [`mewlith-5.7.1.tar.gz`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.1/mewlith-5.7.1.tar.gz) | The same Python package as source code. | 6.0 MB | `77665500ef0d39bee09da7731b1300b055ad6d1648ef7cefc2988521a11b5e2f` |
+| [`Mewlith-Setup-5.7.2-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-Setup-5.7.2-Windows-x64.exe) | Windows installer (.exe). Double-click to install, just for you. No admin rights needed. | 8.5 MB | `9c705de60a11e22d6b1a220c511dbf1040a13c61523efdfd1f4beb610b501704` |
+| [`Mewlith-5.7.2-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Windows-x64.msi) | Windows installer (.msi). For IT teams and company PCs. | 9.8 MB | `9fc3c069c662d076539716eb409358cbd18fd1d86d8c1877daaec7f8a353b9ec` |
+| [`Mewlith-5.7.2-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-macOS-arm64.dmg) | Mac app for Apple Silicon (M1 or newer). | 9.2 MB | `31708c4ab977d1d6acc2c11ebbea60292fc5d49e36d532c4b695ed7581bebd74` |
+| [`Mewlith-5.7.2-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-macOS-x64.dmg) | Mac app for Intel Macs. | 9.4 MB | `d8c49016dcff2914057969d36be50a4f6faa7812508605dda4b41e25625dc4aa` |
+| [`Mewlith-5.7.2-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-x86_64.AppImage) | Linux app for x64, any distro. Updates itself. | 88.0 MB | `37714033c3b54a2f984c4b57bcec7ff4bc28a0c44e0c325f29c70bd9aff0f72a` |
+| [`Mewlith-5.7.2-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-aarch64.AppImage) | Linux app for Arm64, any distro. Updates itself. | 86.0 MB | `9de3516c5984320cb42666a8695749145f87859a795673125a69b6827fc8d7df` |
+| [`Mewlith-5.7.2-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-amd64.deb) | Linux package for Ubuntu, Debian and Mint (x64). | 9.5 MB | `a2a912c444a137249882aec4589f4f91bb735c009c0c45c926846b9f3a59ad4e` |
+| [`Mewlith-5.7.2-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-arm64.deb) | Linux package for Ubuntu, Debian and Mint (Arm64). | 9.4 MB | `1980eb7e9474251ae3c785f8aca09324e8ffd8fea124ca7fff3fe48986be1bed` |
+| [`Mewlith-5.7.2-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-x86_64.rpm) | Linux package for Fedora, RHEL and openSUSE (x64). | 9.6 MB | `c3574fdc39e63d24adf3999e366c72de7213a6ee42c342f87c873bb707283814` |
+| [`Mewlith-5.7.2-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-Linux-aarch64.rpm) | Linux package for Fedora, RHEL and openSUSE (Arm64). | 9.4 MB | `9a8587f7f9d38c2e2119bb351c0daf9934d9ad0b39879650d84d53d61931fea7` |
+| [`Mewlith-5.7.2-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/Mewlith-5.7.2-VSCode.vsix) | VS Code extension. In VS Code: Extensions, then the … menu, then Install from VSIX. | 56 KB | `2cc90b97aa414f3959f29e0a40332f37b4d59892f586b81a08da4baaa85d888a` |
+| [`mewlith-5.7.2-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/mewlith-5.7.2-py3-none-any.whl) | Python package for Python 3.11 or newer on any system. | 5.9 MB | `78230ae41886a99ff5bdca94591f1c61994e05402fbe08b1b83d17e07db59fad` |
+| [`mewlith-5.7.2.tar.gz`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.2/mewlith-5.7.2.tar.gz) | The same Python package as source code. | 6.1 MB | `8effea4732b38450eb0847c1dde830da79f04cda7b5c6f2f710b8f51dc5a44f3` |
 
 Also on the release: `SHA256SUMS.txt`, `latest.json` and the updater `.sig` files. People don't need those.
 
@@ -310,21 +310,21 @@ Also on the release: `SHA256SUMS.txt`, `latest.json` and the updater `.sig` file
   downloaded*, choose **Keep**.
 - **Mac:** the `.dmg` is not signed or notarised by Apple. Open it, drag Mewlith into Applications, then the first time
   **right-click** (or Control-click) Mewlith and choose **Open**, then **Open** again. Or use **System Settings →
-  Privacy & Security → Open Anyway**. A Mac that has 5.6.2 or older must download 5.7.1 once; from 5.7.0 the app updates itself.
+  Privacy & Security → Open Anyway**. A Mac that has 5.6.2 or older must download 5.7.2 once; from 5.7.0 the app updates itself.
 - **Linux:** AppImage, any distro (make it executable, then run it). `.deb` for Ubuntu, Debian and Mint. `.rpm` for Fedora
   and openSUSE. Only the AppImage updates itself; for `.deb` and `.rpm`, download the newer file and install it the same way.
 
 ```bash
-chmod +x Mewlith-5.7.1-Linux-x86_64.AppImage
-./Mewlith-5.7.1-Linux-x86_64.AppImage
+chmod +x Mewlith-5.7.2-Linux-x86_64.AppImage
+./Mewlith-5.7.2-Linux-x86_64.AppImage
 ```
 
 ```bash
-sudo apt install ./Mewlith-5.7.1-Linux-amd64.deb
+sudo apt install ./Mewlith-5.7.2-Linux-amd64.deb
 ```
 
 ```bash
-sudo dnf install ./Mewlith-5.7.1-Linux-x86_64.rpm
+sudo dnf install ./Mewlith-5.7.2-Linux-x86_64.rpm
 ```
 
 Every command box on the site should keep its **Copy** button, as the docs site and the app do.

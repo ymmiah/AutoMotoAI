@@ -4,7 +4,7 @@ Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO
 
 ## 5.7.2 — Microsoft Store 10.1.3 compliance, fast AI streaming, headless updater and Doctor
 
-Patch release after 5.7.1. Covers pull request #208 plus Microsoft Store listing compliance for all OS channels (Windows Store MSIX, Windows installers, macOS, Linux, Android, iOS, PyPI and VS Code).
+Patch release after 5.7.1, built 19 December 2026 (tag v5.7.2). Covers pull requests #208, #209, #210, #211 and #212 plus Microsoft Store listing compliance for all OS channels (Windows Store MSIX, Windows installers, macOS, Linux, Android, iOS, PyPI and VS Code). The install scripts now install 5.7.2 by default, pinned to the wheel hash from the v5.7.2 SHA256SUMS.txt.
 
 - **Microsoft Store Policy 10.1.3 compliance.** Removed third-party product titles (`Word`, `Excel`, `PowerPoint`) from `packaging/msstore/listing.md` Search Terms, replaced them with 7 generic policy-safe terms, refreshed the Store What's new text for 5.7.2, and added regression tests in `tests/test_msstore_listing.py`.
 - **Faster AI streaming & resumable downloads (#208).** Improved online and offline AI streaming responsiveness, added resumable downloads, and moved in-app local engine updates to a headless flow without disruptive console windows.
