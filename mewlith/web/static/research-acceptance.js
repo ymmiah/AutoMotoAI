@@ -1,4 +1,5 @@
 /* Research Studio V7: private acceptance audit and non-destructive recovery. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchAcceptance({host,api,toast}){
   host.innerHTML=[
     '<section class="rsa-shell" aria-labelledby="rsaTitle">',
@@ -154,7 +155,7 @@ export function mountResearchAcceptance({host,api,toast}){
     if(!audited||!current||JSON.stringify(current)!==audited.serial||!el('rsaConsent').checked){
       status('Re-audit this exact selection and authorise its backup first.',true);return;
     }
-    if(!window.confirm('Make a new private, create-only research recovery archive? No original document is changed. This is not a remote backup or publication.'))return;
+    if(!await mwConfirm('Make a new private, create-only research recovery archive? No original document is changed. This is not a remote backup or publication.'))return;
     busy=true;el('rsaSnapshot').disabled=true;
     try{
       const result=await api('/api/research/studio/acceptance/snapshot',{
@@ -192,7 +193,7 @@ export function mountResearchAcceptance({host,api,toast}){
     if(!verified||el('rsaSaved').value!==verified.path){
       status('Verify this exact saved archive before staging.',true);return;
     }
-    if(!window.confirm('Stage verified source copies in a separate private recovery folder? Original uploads, projects and documents will NOT be replaced.'))return;
+    if(!await mwConfirm('Stage verified source copies in a separate private recovery folder? Original uploads, projects and documents will NOT be replaced.'))return;
     el('rsaStage').disabled=true;
     try{
       const result=await api('/api/research/studio/acceptance/stage',{

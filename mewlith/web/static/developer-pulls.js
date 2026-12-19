@@ -6,6 +6,7 @@
    it only reaches the page through textContent, links must be https, and nothing is ever run.
    Nothing is stored in the browser; the engine keeps the token and never sends it here. */
 import {ring} from "./developer-beginner.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const BASE="/api/developer/studio/remote/review";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=el("button","btn "+(cls||""),text);b.type="button";if(fn)b.onclick=fn;return b;};
@@ -196,7 +197,7 @@ export function mountDeveloperPulls({api,host,getProject,status,openTool}){
     const t=title.trim();
     const lines=["Ask for a review on "+site()+"?","",(draft?"Draft ":"")+kind()+": "+pv.branch+" → "+base+" ("+pv.repo+")","","Title: "+t,"","Description:",body.length>600?body.slice(0,600)+"…":body,"",
       "Only this is sent. Nothing is merged."];
-    if(!window.confirm(lines.join("\n")))return;
+    if(!await mwConfirm(lines.join("\n")))return;
     await act(async()=>{
       const r=await api(BASE+"/open",{project:project(),branch:pv.branch,base,title:t,body,draft,action_sha256:pv.action_sha256,confirmed:true});
       if(r.ok){result=r;fallback=null;say(r.message);pv=null;await load();}

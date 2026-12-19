@@ -97,7 +97,19 @@ let browser;
     const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark', reducedMotion: 'reduce', ...(name === 'phone' ? { hasTouch: true, isMobile: true } : {}) });
     await mock(ctx);
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
-    const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+    const dialogs = [];
+    await page.addInitScript(() => {
+      window.__mwDialogs = [];
+      new MutationObserver(() => {
+        const d = document.querySelector('.mw-dialog');
+        if (d && !d.dataset.seen) {
+          d.dataset.seen = '1';
+          window.__mwDialogs.push(d.textContent);
+          d.querySelector('.mw-btn--primary, .mw-btn--danger')?.click();
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    const syncDialogs = async () => { dialogs.length = 0; dialogs.push(...await page.evaluate(() => window.__mwDialogs || [])); };
     const launch = await (await fetch(`${base}/api/session/launch`, { method: 'POST', headers: H, body: '{}' })).json().catch(() => null);
     await page.goto(launch?.url || `${base}/?launch=${token}`);
     await page.locator('.nav [data-page="developer"]').waitFor({ state: 'attached' });
@@ -118,6 +130,7 @@ let browser;
       await page.locator('.dsv-form input').first().fill('Fix the counter');
       await page.locator('.dsv .btn', { hasText: /^Ask for a review$/ }).click();
       await page.locator('.dss-fallback').waitFor();
+      await syncDialogs();
       assert.match(dialogs.at(-1), /Draft pull request: feature → main/); assert.match(dialogs.at(-1), /Title: Fix the counter/); assert.match(dialogs.at(-1), /Nothing is merged/);
       assert.equal(sent.title, 'Fix the counter'); assert.equal(sent.draft, true); assert.equal(sent.confirmed, true);
       assert.match(await page.locator('.dss-steps').textContent(), /Start-Process/);

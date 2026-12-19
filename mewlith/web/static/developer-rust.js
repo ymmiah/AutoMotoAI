@@ -1,4 +1,5 @@
 /* V19 Rust: multi-crate Cargo checks and one shared Agent review boundary. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperRust({api,host,getProject,status}) {
   const base="/api/developer/studio/rust",root=host.querySelector("#dsRustRoot");
   root.innerHTML=
@@ -109,7 +110,7 @@ export function mountDeveloperRust({api,host,getProject,status}) {
   async function run(){
     const p=project(),data=snapshot,tool=selected(),task=el("dsRsTask").value;
     if(!p||!data||!tool||busy||!getProject()?.trusted||!ready())return;
-    if(!window.confirm("Approve UNSANDBOXED "+tool.name+" task "+task+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+tool.name+" task "+task+"? "+
       "Cargo builds and tests may execute project/dependency code, read files, write sources or "+
       "access the network. We use an isolated temporary Cargo output and offline settings, "+
       "but this is NOT OS/network isolation. No automatic release, install, deployment or rollback."))return;

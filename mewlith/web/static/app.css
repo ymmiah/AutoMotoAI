@@ -257,7 +257,7 @@ textarea.input { resize: vertical; min-height: 90px; font-family: var(--mono); f
 
 /* empty state */
 .hero { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; text-align: left; padding: 28px 24px 18px; animation: fadeIn .35s var(--ease); width: min(100%, 880px); margin: 0 auto; }
-.hero .logo { width: 56px; height: 56px; border-radius: 16px; font-size: 26px; margin-bottom: 14px; box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 40%, transparent); }
+.hero .logo { width: 56px; height: 56px; border-radius: 16px; font-size: 26px; margin-bottom: 14px;  }
 .hero h2 { font-size: var(--font-size-2xl); margin: 0 0 6px; letter-spacing: -.01em; }
 .hero p { color: var(--dim); margin: 0 0 22px; max-width: 560px; }
 .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; max-width: 760px; width: 100%; }
@@ -475,7 +475,7 @@ a.btn { text-decoration: none; }
 .idea-filters button:hover { color:var(--text); background:var(--panel); }
 .idea-filters button[aria-pressed="true"] { background:var(--panel2); border-color:var(--line2); color:var(--text); }
 .hero .chips { max-width:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.hero .chip { position:relative; min-height:94px; padding:17px; background:linear-gradient(120deg,var(--panel),var(--bg2)); border-radius:14px; gap:13px; }
+.hero .chip { position:relative; min-height:94px; padding:17px; background:var(--panel); border-radius:14px; gap:13px; }
 .hero .chip>.svg { width:32px; height:32px; padding:7px; border:1px solid var(--line2); border-radius:9px; background:var(--bg2); }
 .hero .chip b { font-size:13px; font-weight:550; }
 .hero .chip small { font-size:11px; line-height:1.5; margin-top:5px; }

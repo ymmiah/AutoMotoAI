@@ -137,7 +137,19 @@ let browser; const errors = [];
     git('reset', '-q', '--hard', startHead);
     const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark', reducedMotion: 'reduce', ...(name === 'phone' ? { hasTouch: true, isMobile: true } : {}) });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(name + ': ' + e.message));
-    const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+    const dialogs = [];
+    await page.addInitScript(() => {
+      window.__mwDialogs = [];
+      new MutationObserver(() => {
+        const d = document.querySelector('.mw-dialog');
+        if (d && !d.dataset.seen) {
+          d.dataset.seen = '1';
+          window.__mwDialogs.push(d.textContent);
+          d.querySelector('.mw-btn--primary, .mw-btn--danger')?.click();
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    const syncDialogs = async () => { dialogs.length = 0; dialogs.push(...await page.evaluate(() => window.__mwDialogs || [])); };
     const seen = { agent: [], approve: [] }, mode = { refuse: false, shares: [] };
     await stubAssistant(page, seen); await stubShare(page, mode, H);
     const launch = await (await fetch(`${base}/api/session/launch`, { method: 'POST', headers: H, body: '{}' })).json().catch(() => null);
@@ -173,6 +185,7 @@ let browser; const errors = [];
     assert.equal(seen.agent.length, 0, 'the plan cannot silently run the coding agent');
     await page.locator('.dsx-plan-actions .primary').last().click();
     await page.locator('#dsxThread .dsw-ask').waitFor({ timeout: 15000 });
+    await syncDialogs();
     assert.ok(dialogs.some(d => /task/i.test(d) || d.length > 0), 'the existing task confirmation still asks');
     assert.match(seen.agent[0].task || seen.agent[0].prompt || JSON.stringify(seen.agent[0]), /Find the error/);
     assert.equal(await page.locator('#dsxThread .dsx-msg.user').last().innerText(), 'Fix the error');

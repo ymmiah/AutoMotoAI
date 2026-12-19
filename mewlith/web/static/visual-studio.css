@@ -1,5 +1,5 @@
 /* Visual Studio — responsive, build-free design canvas and property inspector */
-.vs-page { max-width: none !important; width: 100%; }
+.page-inner.vs-page { max-width: none; width: 100%; }
 .vs-studio { display: grid; gap: 14px; padding-bottom: 30px; }
 .vs-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .vs-toolbar .btn { display: inline-flex; align-items: center; gap: 7px; }
@@ -60,7 +60,7 @@
 }
 
 /* Visual Studio v2: compact layer stack, drag-resize controls and GIF scene timeline. */
-.vs-layer-heading { margin:22px 0 8px !important; display:flex;align-items:baseline;justify-content:space-between;gap:7px; }
+.vs-studio .vs-layer-heading { margin:22px 0 8px; display:flex;align-items:baseline;justify-content:space-between;gap:7px; }
 .vs-small {font-size:11px;color:var(--dim);font-weight:400;}
 .vs-layers { display:grid;gap:5px;max-height:320px;overflow:auto;scrollbar-width:thin; }
 .vs-layer { border:1px solid var(--line);background:var(--bg2);border-radius:10px;padding:5px;display:flex;gap:4px;align-items:center;min-width:0; }

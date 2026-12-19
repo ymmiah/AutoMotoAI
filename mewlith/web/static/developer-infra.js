@@ -2,6 +2,7 @@
    files and never deploys. An optional double-check runs one offline validator on a copy of one
    file after a confirmation. */
 import {ring} from "./developer-beginner.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const SEV={problem:["Problem","bad"],warning:["Worth fixing","warn"],tip:["Tip","info"]};
 
@@ -58,7 +59,7 @@ export function mountDeveloperInfra({api,host,getProject}){
   async function validate(f,t,button,result){
     const project=getProject()?.project;if(!project)return;
     if(!getProject()?.trusted){result.replaceChildren(el("p","dsq-note t-warn","Allow changes for this project first (the switch at the top). The check still won't change your files."));return;}
-    if(!window.confirm("Run "+t.label+" on a copy of "+f.path+"?\n\nCommand: "+t.command_preview.replace("<file>",f.path.split("/").pop())+"\n\nIt works on a temporary copy, offline, with no cloud logins visible. Nothing is deployed. The tool itself is not sandboxed."))return;
+    if(!await mwConfirm("Run "+t.label+" on a copy of "+f.path+"?\n\nCommand: "+t.command_preview.replace("<file>",f.path.split("/").pop())+"\n\nIt works on a temporary copy, offline, with no cloud logins visible. Nothing is deployed. The tool itself is not sandboxed."))return;
     button.disabled=true;result.replaceChildren(el("p","dsb-hint","Checking…"));
     try{
       const d=await api("/api/developer/studio/infra/validate",{project,path:f.path,validator:t.name,

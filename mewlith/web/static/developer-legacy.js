@@ -1,4 +1,5 @@
 /* V32: Fortran COBOL Ada Pascal Assembly and Visual Basic evidence. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperLegacy({api,host,getProject,status}){
   const root=host.querySelector("#dsLegacyRoot");
   const base="/api/developer/studio/legacy";
@@ -95,7 +96,7 @@ export function mountDeveloperLegacy({api,host,getProject,status}){
   async function compile(){
     const p=project(),snapshot=data,task=el("dsLegacyTask").value,selected=tool();
     if(!p||!snapshot||!selected||busy||!allowed())return;
-    if(!window.confirm("Approve UNSANDBOXED fixed "+task+" with "+selected.name+
+    if(!await mwConfirm("Approve UNSANDBOXED fixed "+task+" with "+selected.name+
       "? Compilers can access files and network with your privileges. "+
       "This action only compiles a copied sample; it never executes the result, installs or deploys."))return;
     const id=++seq;busy=true;controls();notice("Compiling approved copied sample.");

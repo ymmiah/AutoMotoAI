@@ -1,0 +1,106 @@
+/* Mewlith UI kit (MEW-01): Button, Dialog, Banner/Toast, Toolbar, CopyButton.
+   Native Mewlith design only: flat controls, 1px hairline borders, high
+   contrast in every theme, no decorative gradients and no glowing shadows.
+   Colours come from tokens.css, which maps onto the active theme. */
+
+/* ---- Button ---- */
+.mw-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  min-height: 38px; padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  background: var(--surface); color: var(--ink);
+  font: inherit; font-size: var(--mw-font-size); font-weight: 600; line-height: 1.3;
+  cursor: pointer; text-decoration: none;
+}
+.mw-btn:hover { background: var(--surface-hover); }
+.mw-btn:active { transform: translateY(1px); }
+.mw-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.mw-btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.mw-btn--primary { background: var(--ink); color: var(--bg); border-color: var(--ink); font-weight: 700; }
+.mw-btn--primary:hover { background: var(--ink); filter: brightness(1.12); }
+.mw-btn--ghost { background: transparent; border-color: transparent; color: var(--ink-muted); }
+.mw-btn--ghost:hover { background: var(--surface-hover); color: var(--ink); }
+.mw-btn--danger { background: var(--surface); color: var(--err); border-color: var(--err); }
+.mw-btn--danger:hover { background: var(--surface-hover); }
+.mw-btn--sm { min-height: 30px; padding: var(--space-1) var(--space-3); font-size: 13px; border-radius: var(--radius-sm); }
+
+/* ---- Dialog ---- */
+.mw-overlay {
+  position: fixed; inset: 0; z-index: 200; display: grid; place-items: center;
+  padding: var(--space-4); background: rgb(0 0 0 / .48);
+}
+.mw-dialog {
+  width: min(480px, 100%); max-height: calc(100dvh - 32px); overflow: auto;
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  padding: var(--space-5); font-size: var(--mw-font-size); line-height: var(--mw-line);
+}
+.mw-dialog__title { margin: 0 0 var(--space-3); font-size: var(--mw-font-size-lg); font-weight: 700; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mw-dialog__body { margin: 0 0 var(--space-4); color: var(--ink-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
+.mw-dialog__body:empty { display: none; }
+.mw-dialog__input {
+  width: 100%; box-sizing: border-box; min-height: 40px; margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3); border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md); background: var(--bg2); color: var(--ink);
+  font: inherit; font-size: var(--mw-font-size);
+}
+.mw-dialog__input:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 1px; }
+.mw-dialog__actions { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
+
+/* ---- Banner / Toast ---- */
+.mw-toast-host {
+  position: fixed; right: var(--space-4); bottom: var(--space-4); z-index: 210;
+  display: flex; flex-direction: column; gap: var(--space-2); max-width: min(380px, calc(100vw - 32px));
+}
+.mw-toast {
+  display: flex; align-items: flex-start; gap: var(--space-3);
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4); font-size: var(--mw-font-size); line-height: var(--mw-line);
+}
+.mw-toast__dot { flex: none; width: 9px; height: 9px; border-radius: 50%; margin-top: 7px; background: var(--ok); }
+.mw-toast--warn .mw-toast__dot { background: var(--warn); }
+.mw-toast--bad .mw-toast__dot { background: var(--err); }
+.mw-toast--info .mw-toast__dot { background: var(--info); }
+.mw-toast__msg { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.mw-banner {
+  display: flex; align-items: flex-start; gap: var(--space-3);
+  background: var(--surface); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-4); font-size: var(--mw-font-size); line-height: var(--mw-line);
+}
+
+/* ---- Toolbar (max 5 primary actions, the rest in overflow) ---- */
+.mw-toolbar { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.mw-toolbar__overflow { position: relative; }
+.mw-menu {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 60; min-width: 200px;
+  display: flex; flex-direction: column; padding: var(--space-1);
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-md);
+}
+.mw-menu[hidden] { display: none; }
+.mw-menu__item {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; box-sizing: border-box;
+  padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm);
+  background: transparent; color: var(--ink); font: inherit; font-size: var(--mw-font-size);
+  text-align: left; cursor: pointer;
+}
+.mw-menu__item:hover, .mw-menu__item:focus-visible { background: var(--surface-hover); outline: none; }
+.mw-menu__item--danger { color: var(--err); }
+
+/* ---- CopyButton ---- */
+.mw-copy-btn { min-height: 32px; padding: var(--space-1) var(--space-3); font-size: 13px; }
+.mw-copy-btn[data-copy-state="copied"] { color: var(--ok); border-color: var(--ok); }
+.mw-copy-btn[data-copy-state="failed"] { color: var(--err); border-color: var(--err); }
+
+@media (pointer: coarse) {
+  .mw-btn { min-height: 44px; }
+  .mw-copy-btn { min-height: 40px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mw-btn:active { transform: none; }
+}
+@media (forced-colors: active) {
+  .mw-btn, .mw-dialog, .mw-toast, .mw-banner, .mw-menu { border: 1px solid ButtonText; }
+  .mw-btn--primary { forced-color-adjust: none; background: ButtonText; color: ButtonFace; }
+}

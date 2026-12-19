@@ -1,5 +1,6 @@
 /* Research Studio V6: source-pinned, reviewed cross-studio hand-offs.
    Untrusted research text is displayed only through textContent. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchHandoffs({host,api,toast}){
   host.innerHTML=[
     '<section class="rsh-shell" aria-labelledby="rshTitle">',
@@ -138,7 +139,7 @@ export function mountResearchHandoffs({host,api,toast}){
     if(!preview||!el('rshConsent').checked||JSON.stringify(choice())!==preview.signature){
       status('Preview this exact selection and confirm source checks before saving.',true);return;
     }
-    if(!window.confirm('Create a separate private draft and SHA-256 audit? The output is review-only; no code will run or report be published.'))return;
+    if(!await mwConfirm('Create a separate private draft and SHA-256 audit? The output is review-only; no code will run or report be published.'))return;
     busy=true;el('rshSave').disabled=true;
     try{
       const saved=await api('/api/research/studio/handoff/save',{

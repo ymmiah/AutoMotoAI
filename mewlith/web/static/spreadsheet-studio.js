@@ -10,6 +10,7 @@ import {mountBusinessWorkflows} from "./business-workflows.js";
 import {mountSpreadsheetRelease} from "./spreadsheet-release.js";
 import {mountSpreadsheetAI} from "./spreadsheet-ai-studio.js";
 
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export async function mountSpreadsheetStudio({api,page,uploadFile}){
   const html='<div class="ss-shell">'+
     '<div class="ss-tabs" role="tablist" aria-label="Workspace mode">'+
@@ -497,8 +498,8 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
   }
   el("ssBookName").oninput=()=>{syncName();status("Unsaved workbook name change.");};
   el("ssBookName").onchange=()=>recordWorkbookChange();
-  el("ssNew").onclick=()=>{
-    if(!window.confirm("Create a new empty workspace? Unsaved edits in this view will be lost."))return;
+  el("ssNew").onclick=async()=>{
+    if(!await mwConfirm("Create a new empty workspace? Unsaved edits in this view will be lost."))return;
     openBook(blankBook());status("New unsaved workbook.");
   };
   el("ssAddSheet").onclick=()=>{
@@ -509,9 +510,9 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     renderSheets();syncSheetControls();renderGrid();recordWorkbookChange();recalculate();
     status("New worksheet created; save to keep it.");
   };
-  el("ssRenameSheet").onclick=()=>{
+  el("ssRenameSheet").onclick=async()=>{
     const old=book.sheets[activeSheet].name;
-    const name=window.prompt("New worksheet name",old);
+    const name=await mwPrompt("New worksheet name",old);
     if(name===null)return;
     const value=name.trim();
     if(!value||value.length>31||/[\[\]:*?/\\]/.test(value)||
@@ -573,7 +574,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
   el("ssLoad").onclick=async()=>{
     const path=el("ssSavedBooks").value;
     if(!path){status("Select a saved workbook.",true);return;}
-    if(!window.confirm("Open the saved workbook? Unsaved edits in this view will be lost."))return;
+    if(!await mwConfirm("Open the saved workbook? Unsaved edits in this view will be lost."))return;
     try{
       const data=await api("/api/spreadsheets/load?path="+encodeURIComponent(path));
       openBook(data.workbook);status("Loaded private workbook. Editing will not overwrite the saved copy.");
@@ -670,7 +671,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
   el("ssInvoiceLoad").onclick=async()=>{
     const path=el("ssSavedInvoices").value;
     if(!path){status("Choose a saved invoice.",true);return;}
-    if(!window.confirm("Open this invoice draft? Current unsaved invoice edits will be lost."))return;
+    if(!await mwConfirm("Open this invoice draft? Current unsaved invoice edits will be lost."))return;
     try{
       const result=await api("/api/spreadsheets/invoice/load?path="+encodeURIComponent(path));
       updateInvoiceInputs(result.invoice);

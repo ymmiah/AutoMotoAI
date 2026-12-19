@@ -1,7 +1,7 @@
 /* V5 financial intelligence: accessible, responsive, honest actual/planned dashboard. */
 .fi-shell{display:grid;gap:16px;min-width:0;padding:4px 0 20px}
 .fi-hero{display:flex;gap:22px;justify-content:space-between;align-items:center;flex-wrap:wrap;
- background:linear-gradient(128deg,var(--panel),var(--panel2));border:1px solid var(--line);
+ background:var(--panel);border:1px solid var(--line);
  border-radius:15px;padding:24px}
 .fi-hero h3{margin:5px 0 7px;font-size:21px;letter-spacing:-.02em}
 .fi-hero p{max-width:640px;margin:0;color:var(--dim);font-size:12px;line-height:1.6}

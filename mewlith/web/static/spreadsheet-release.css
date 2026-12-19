@@ -1,7 +1,7 @@
 /* V8 release assurance: responsive, text-first recovery forms. */
 .sr-shell{display:grid;gap:16px;min-width:0;padding:4px 0 20px}
 .sr-hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;
- background:linear-gradient(130deg,var(--panel),var(--panel2));border:1px solid var(--line);border-radius:15px;padding:22px}
+ background:var(--panel);border:1px solid var(--line);border-radius:15px;padding:22px}
 .sr-kicker{font-size:10px;letter-spacing:.1em;font-weight:800;color:var(--dim)}
 .sr-hero h3{margin:5px 0 8px;font-size:21px}
 .sr-hero p{max-width:670px;margin:0;color:var(--dim);font-size:12px;line-height:1.6}

@@ -1,4 +1,5 @@
 /* Mewlith Developer Studio V30: BEAM language provenance and approved tools. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperBeam({api,host,getProject,status}){
   const root=host.querySelector("#dsBeamRoot");
   const base="/api/developer/studio/beam";
@@ -118,7 +119,7 @@ export function mountDeveloperBeam({api,host,getProject,status}){
       "? External BEAM programs, even fixed fixtures, can access host files and the network. "+
       "There is no OS isolation and implicit dependency fetching cannot be excluded. "+
       "Use independently reviewed local source only; this does not authorise publishing or deployment.";
-    if(!window.confirm(risk))return;
+    if(!await mwConfirm(risk))return;
     const id=++seq;busy=true;controls();info("Executing approved local BEAM fixture.");
     try{
       const result=await api(base+"/run",{

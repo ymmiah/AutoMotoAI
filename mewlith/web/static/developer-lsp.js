@@ -1,4 +1,5 @@
 /* Developer Studio V6: manually approved local LSP service and inert results. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperLSP({api,host,getProject,editor,status}) {
   const BASE="/api/developer/studio/lsp";
   const root=host.querySelector("#dsLspRoot");
@@ -98,7 +99,7 @@ export function mountDeveloperLSP({api,host,getProject,editor,status}) {
     const project=getProject();
     const language=select.value;
     if(!project?.trusted||!language||busy||session)return;
-    if(!window.confirm("Start the installed "+language+" language server for this trusted project? The server is an external program that can read project files. It is not an operating-system sandbox. Continue?"))return;
+    if(!await mwConfirm("Start the installed "+language+" language server for this trusted project? The server is an external program that can read project files. It is not an operating-system sandbox. Continue?"))return;
     busy=true;controls();
     message("Initialising installed language server…");
     try{
@@ -125,7 +126,7 @@ export function mountDeveloperLSP({api,host,getProject,editor,status}) {
       path:snapshot.path,text:snapshot.text,method,
       line:snapshot.position.line,character:snapshot.position.character};
     if(method==="textDocument/rename"){
-      const name=window.prompt("New symbol name for an unsaved, review-only rename proposal:");
+      const name=await mwPrompt("New symbol name for an unsaved, review-only rename proposal:");
       if(!name)return;
       payload.new_name=name;
     }

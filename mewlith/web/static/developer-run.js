@@ -1,6 +1,7 @@
 /* Developer Studio V41 + V44: real run and test results, and a live local preview.
    Nothing runs until you approve one exact command. Apps listen on 127.0.0.1 only,
    and every run has a Stop button. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const STATE={
   starting:["Starting…","b-no"],running:["Running","b-acc"],passed:["Passed","b-ok"],failed:["Failed","b-bad"],
@@ -69,7 +70,7 @@ export function mountDeveloperRun({api,host,getProject,status,onTestResult}){
     if(!r.available){say(r.missing+" is not installed on this computer.",true);return false;}
     const what=r.kind==="app"?"Start this app":"Run these tests";
     const where=r.kind==="app"?"\n\nIt runs on this computer only, at 127.0.0.1. Nobody else on your network can open it.":"";
-    if(!confirmed&&!window.confirm(what+" in "+p.name+"?\n\n"+r.command+where+"\n\nYou can stop it at any time."))return false;
+    if(!confirmed&&!await mwConfirm(what+" in "+p.name+"?\n\n"+r.command+where+"\n\nYou can stop it at any time."))return false;
     try{
       const run=await api(BASE+"/start",{project:p.project,recipe:r.id,command_sha256:r.command_sha256,approved:true});
       track(run);draw();

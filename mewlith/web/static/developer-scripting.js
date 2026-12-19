@@ -1,4 +1,5 @@
 /* Developer Studio V27 — Ruby/Lua/Perl/Groovy evidence and approved tools. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperScripting({api,host,getProject,status}){
   const root=host.querySelector("#dsScriptingRoot");
   const base="/api/developer/studio/scripting";
@@ -124,7 +125,7 @@ export function mountDeveloperScripting({api,host,getProject,status}){
   async function run(){
     const p=project(),snapshot=data,task=el("dsScriptingTask").value,exe=tool(),selected=source();
     if(!p||!snapshot||!exe||busy||!allowed())return;
-    if(!window.confirm("Approve UNSANDBOXED "+task+" with "+exe.name+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" with "+exe.name+"? "+
       "Tests, package checkers and even some syntax/formatter tools can run project code, "+
       "read local secrets, access the network or change files outside the temporary copy. "+
       "Only fixed commands are offered. No general scripts or production deployment is approved."))return;

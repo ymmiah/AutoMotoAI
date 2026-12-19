@@ -1,4 +1,5 @@
 /* Developer Studio V17: Python projects, uv, ty, Ruff and consented venv tests. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperPython({api,host,getProject,status}) {
   const base="/api/developer/studio/python",root=host.querySelector("#dsPythonRoot");
   root.innerHTML=
@@ -113,7 +114,7 @@ export function mountDeveloperPython({api,host,getProject,status}) {
   async function run(){
     const p=project(),tool=chosen(),task=el("dsPyTask").value,meta=snapshot;
     if(!p||!tool||!meta||busy||!getProject()?.trusted||!taskReady())return;
-    if(!window.confirm("Approve real UNSANDBOXED "+tool.name+" execution for "+task+"? "+
+    if(!await mwConfirm("Approve real UNSANDBOXED "+tool.name+" execution for "+task+"? "+
       "Project tooling and tests may run untrusted code, access files/network and modify the project. "+
       "No OS/network sandbox, installation, recovery, Agent deployment or release approval is provided."))return;
     const id=++sequence;busy=true;controls();message("Running approved tool with bounded time and output.");

@@ -35,6 +35,36 @@ let browser;
   }
   browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', reducedMotion: 'reduce' });
+  // MEW-01: confirm/prompt are in-page ui-kit dialogs now, not native.
+  const mwDialogClick = (accept = true) => {
+    const started = Date.now();
+    const tick = async () => {
+      try {
+        const sel = accept
+          ? '.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger'
+          : '.mw-dialog__actions .mw-btn:not(.mw-btn--primary):not(.mw-btn--danger)';
+        const btn = page.locator(sel).first();
+        if (await btn.count()) { await btn.click({ timeout: 1000 }); return; }
+      } catch { /* dialog not there yet */ }
+      if (Date.now() - started < 10000) setTimeout(tick, 50);
+    };
+    setTimeout(tick, 10);
+  };
+  const acceptMwDialog = () => mwDialogClick(true);
+  const dismissMwDialog = () => mwDialogClick(false);
+  const acceptMwPrompt = (text) => {
+    const started = Date.now(); let handled = 0;
+    const tick = async () => {
+      try {
+        const input = page.locator('.mw-dialog__input').first();
+        if (await input.count()) { await input.fill(text); }
+        const btn = page.locator('.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger').first();
+        if (await btn.count()) { await btn.click({ timeout: 1000 }); handled++; if (handled >= 2) return; }
+      } catch { /* dialog not there yet */ }
+      if (Date.now() - started < 10000) setTimeout(tick, 50);
+    };
+    setTimeout(tick, 10);
+  };
   // Phase 4.1: starter templates load from the server, so choosing one is
   // asynchronous. Wait for the Studio's completion signal instead of racing it.
   const chooseVisualTemplate = async id => {
@@ -138,7 +168,7 @@ let browser;
   assert.equal(wordBytes.subarray(0,2).toString('ascii'),'PK');
   // Reopen the native Markdown draft to verify its source was not flattened.
   await page.locator('#daSource').fill('Temporary unsaved text');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#daLibrary [data-da-open="'+savedDraft+'"]').click();
   await page.waitForFunction(()=>document.querySelector('#daSource')?.value.includes('Original body wording for review.'));
   assert.equal(await page.locator('#daName').inputValue(),'Document smoke report');
@@ -196,7 +226,7 @@ let browser;
   // server-side real DOCX preflight, without altering imported originals.
   await page.locator('#daPublication summary').click();
   await page.locator('#daTemplate').selectOption('academic-report');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#daApplyTemplate').click();
   assert.match(await page.locator('#daSource').inputValue(),/## Methodology/);
   await page.locator('#daUndo').click();
@@ -263,7 +293,7 @@ let browser;
   await page.locator('#daSource').fill('Temporary unsaved modifications.');
   const loadingRecovery=page.waitForResponse(r=>r.url().includes('/api/documents/recovery/load')&&
     r.request().method()==='GET');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('[data-recovery-load="'+checkpointId+'"]').click();
   const restoredResponse=await loadingRecovery;
   assert.equal(restoredResponse.status(),200,await restoredResponse.text());
@@ -281,7 +311,7 @@ let browser;
   assert.match(await page.locator('#daRecoveryStatus').innerText(),/Automatic recovery is off/);
   const deletingRecovery=page.waitForResponse(r=>r.url().includes('/api/documents/recovery/')&&
     r.request().method()==='DELETE');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('[data-recovery-delete="'+checkpointId+'"]').click();
   const deletion=await deletingRecovery;
   assert.equal(deletion.status(),200,await deletion.text());
@@ -289,7 +319,7 @@ let browser;
   await page.screenshot({path:path.join(output,'document-assistant-v7-recovery-acceptance.png')});
   // Restoring intentionally marks the new editor state unsaved. Accept the
   // standard "leave unsaved changes" confirmation before importing the file.
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#daImportFile').setInputFiles({
     name:'review-import.docx',
     mimeType:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -307,7 +337,7 @@ let browser;
   await page.locator('#daRichParagraph').selectOption('2');
   await page.locator('#daRichStyle').selectOption('Heading 3');
   const editingCopy=page.waitForResponse(r=>r.url().includes('/api/documents/docx/revise')&&r.request().method()==='POST');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#daRichSave').click();
   const updatedWord=await editingCopy;
   assert.equal(updatedWord.status(),200,await updatedWord.text());
@@ -358,7 +388,7 @@ let browser;
   await page.screenshot({path:path.join(output,'document-assistant-v6-offline-research.png')});
   await page.locator('#daFind').fill('Original body wording');
   await page.locator('#daReplaceWith').fill('Reviewed and approved wording');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   const revision=page.waitForResponse(r=>r.url().includes('/api/documents/replace-copy')&&r.request().method()==='POST');
   await page.locator('#daReplaceCopy').click();
   const revisedDocument=await revision;
@@ -411,7 +441,7 @@ let browser;
   assert.equal(await page.locator('#daSource').inputValue(),originalAIText,
     'review must not automatically change document content');
   assert.equal(await page.locator('#daAIApply').isVisible(),true);
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#daAIApply').click();
   assert.match(await page.locator('#daSource').inputValue(),/^This sentence has an error\./);
   assert.match(await page.locator('#daSource').inputValue(),/The source remains unchanged/);
@@ -715,7 +745,7 @@ let browser;
   await page.locator('#wfPurpose').selectOption('cash_reconciliation_review');
   await page.locator('#wfNote').fill('Check quotation totals against the separate manual cash ledger, without posting entries.');
   await page.locator('#wfCreateConfirm').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   const creatingWorkflow=page.waitForResponse(r=>
     r.url().includes('/api/spreadsheets/workflows/create')&&r.request().method()==='POST');
   await page.locator('#wfCreate').click();
@@ -731,7 +761,7 @@ let browser;
   assert.equal(await page.locator('#wfApprove').isDisabled(),false);
   await page.locator('#wfReason').fill('I verified the saved evidence and acknowledge the review only.');
   await page.locator('#wfDecisionConfirm').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   const approvingWorkflow=page.waitForResponse(r=>
     r.url().includes('/api/spreadsheets/workflows/decide')&&r.request().method()==='POST');
   await page.locator('#wfApprove').click();
@@ -767,7 +797,7 @@ let browser;
   assert.equal(releaseReadiness.status(),200);
   assert.equal((await releaseReadiness.json()).release_ready,false);
 
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   const creatingV8=page.waitForResponse(r=>
     r.url().includes('/api/spreadsheets/release/create')&&r.request().method()==='POST');
   await page.locator('#srCreate').click();
@@ -795,7 +825,7 @@ let browser;
   await page.waitForFunction(()=>document.querySelector('#srStatus')?.textContent?.includes('RESTORE COPIES'));
   await page.locator('#srAcknowledgement').fill('RESTORE COPIES');
   await page.locator('#srNoOverwrite').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   const restoringV8=page.waitForResponse(r=>
     r.url().includes('/api/spreadsheets/release/restore')&&r.request().method()==='POST');
   await page.locator('#srRestore').click();
@@ -1005,11 +1035,10 @@ let browser;
   await page.unroute('**/api/visual/studio/ai-review');
   // v7: choose independent objects, distribute, align and group via the
   // actual editor, not a duplicated test-only geometry implementation.
-  const acceptV7CanvasReset=dialog=>dialog.accept();
-  page.on('dialog',acceptV7CanvasReset);
+  acceptMwDialog();
   await chooseVisualTemplate('workflow');
+  acceptMwDialog();
   await chooseVisualTemplate('blank');
-  page.off('dialog',acceptV7CanvasReset);
   for (const [x, y] of [[140,120],[340,250],[550,400]]) {
     await page.locator('#vsAddIcon').click();
     await page.locator('#vsProperties [data-key="x"]').fill(String(x));
@@ -1053,11 +1082,10 @@ let browser;
   assert.match(await page.locator('#vsSelectedCount').innerText(), /0 layers selected/);
   // v8: save and reopen a genuinely multi-page editable project. In all-page
   // PDF/PPTX mode, every canvas must be rendered, not just the current one.
-  const acceptDocumentChanges=dialog=>dialog.accept();
-  page.on('dialog',acceptDocumentChanges);
+  acceptMwDialog();
   await chooseVisualTemplate('workflow');
+  acceptMwDialog();
   await chooseVisualTemplate('blank');
-  page.off('dialog',acceptDocumentChanges);
   await page.locator('#vsAddText').click();
   await page.locator('#vsProperties [data-key="text"]').fill('First page');
   await page.locator('#vsProperties [data-key="text"]').press('Tab');
@@ -1077,7 +1105,7 @@ let browser;
   assert.equal(await page.locator('#vsPageTabs [data-page-index]').count(),3);
   await page.locator('#vsPageUp').click();
   assert.match(await page.locator('#vsPageCount').innerText(),/1 \/ 3/);
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#vsPageDelete').click();
   // The duplicate was removed; original pages and their exact text remain.
   assert.equal(await page.locator('#vsPageTabs [data-page-index]').count(),2);
@@ -1135,7 +1163,7 @@ let browser;
   assert.equal((await kitLoading).status(),200);
   assert.equal(await page.locator('#vsBrandName').inputValue(),'QA visual identity');
   await page.locator('#vsBrandHeading').fill('30');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   const kitChecking=page.waitForResponse(r=>r.url().includes('/api/visual/studio/document/validate')&&
     r.request().method()==='POST');
   await page.locator('#vsBrandApplyAll').click();
@@ -1154,7 +1182,7 @@ let browser;
   await page.screenshot({path:path.join(output,'visual-studio-v9-brand-kits.png')});
   // Confirm the saved kit is only a reusable style reference; deleting it
   // must never remove any existing draft or its underlying artwork.
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   const deletingKit=page.waitForResponse(r=>r.url().includes('/api/visual/studio/brand-kits/delete')&&
     r.request().method()==='POST');
   await page.locator('#vsBrandDelete').click();
@@ -1192,7 +1220,7 @@ let browser;
   const researchPath=(await savedResearch.json()).path;
   assert.ok(researchPath.endsWith('.research.json'));
   await page.waitForFunction(p=>document.querySelector('#rsProjects')?.value===p,researchPath);
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rsOpen').click();
   await page.waitForFunction(()=>document.querySelector('#rsStatus')?.textContent?.includes('Historical project loaded'));
   assert.equal(await page.locator('#rsSourceStates .rs-current').count(),1);
@@ -1243,7 +1271,7 @@ let browser;
   await page.locator('#rdResults').getByRole('button',{name:'Save verified metadata'}).click();
   assert.match(await page.locator('#rdStatus').innerText(),/acknowledgement/);
   await page.locator('#rdConfirmSave').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rdResults').getByRole('button',{name:'Save verified metadata'}).click();
   await page.waitForFunction(()=>document.querySelector('#rdSaved .rd-record')?.textContent?.includes('Journal of Test Engineering'));
   assert.equal(v2SavedMeta,true);
@@ -1255,7 +1283,7 @@ let browser;
   await page.locator('#rdCaptureForm button').click();
   assert.match(await page.locator('#rdStatus').innerText(),/Explicitly authorise/);
   await page.locator('#rdConfirmCapture').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rdCaptureForm button').click();
   await page.waitForFunction(()=>document.querySelector('#rdStatus')?.textContent?.includes('Webpage text captured'));
   await page.screenshot({path:path.join(output,'research-studio-v2-scholar-source-discovery.png')});
@@ -1338,7 +1366,7 @@ let browser;
   await page.locator('#rcSave').click();
   assert.match(await page.locator('#rcStatus').innerText(),/Acknowledge/);
   await page.locator('#rcConfirm').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   const v3Saving=page.waitForResponse(r=>
     r.url().includes('/api/research/studio/compare/save')&&r.request().method()==='POST');
   await page.locator('#rcSave').click();
@@ -1450,7 +1478,7 @@ let browser;
   await page.locator('#rpSaveDraft').click();
   assert.match(await page.locator('#rpStatus').innerText(),/Confirm source-to-DOI/);
   await page.locator('#rpConfirm').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rpSaveDraft').click();
   await page.waitForFunction(()=>document.querySelector('#rpOutput')?.textContent?.
     includes('fixture-report.document.json'));
@@ -1531,7 +1559,7 @@ let browser;
   await page.locator('#raiGenerate').click();
   assert.match(await page.locator('#raiStatus').innerText(),/Explicitly consent/);
   await page.locator('#raiConsent').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#raiGenerate').click();
   await page.waitForFunction(()=>document.querySelectorAll('#raiPoints .rai-point').length===1);
   assert.equal(v5Generated,true);
@@ -1544,7 +1572,7 @@ let browser;
   await page.locator('[data-rai-decision="P1"]').selectOption('retain_for_review');
   await page.locator('[data-rai-note="P1"]').fill(
     'This claim is retained only for further manual examination of the original study.');
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#raiSaveReview').click();
   await page.waitForFunction(()=>document.querySelector('#raiStatus')?.textContent?.
     includes('Saved 1 human review'));
@@ -1622,7 +1650,7 @@ let browser;
   assert.equal(await page.locator('#rshEvidence img').count(),0,
     'Untrusted source HTML must never render as DOM markup');
   await page.locator('#rshConsent').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rshSave').click();
   await page.waitForFunction(()=>document.querySelector('#rshStatus')?.
     textContent?.includes('Audited hand-off created'));
@@ -1711,7 +1739,7 @@ let browser;
   assert.match(await page.locator('#rsaNotice').count()+'',/0/,
     'No untrusted source should produce a separate notice element');
   await page.locator('#rsaConsent').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rsaSnapshot').click();
   await page.waitForFunction(()=>document.querySelector('#rsaStatus')?.textContent?.
     includes('Recovery copy created'));
@@ -1720,7 +1748,7 @@ let browser;
   assert.equal(await page.locator('#rsaStage').isDisabled(),true);
   await page.locator('#rsaVerify').click();
   await page.waitForFunction(()=>document.querySelector('#rsaStage')?.disabled===false);
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rsaStage').click();
   await page.waitForFunction(()=>document.querySelector('#rsaStatus')?.textContent?.
     includes('staged in isolation'));
@@ -1771,7 +1799,7 @@ let browser;
   await page.locator('#rspPassword').fill('v8-test-recovery-long-passphrase');
   await page.locator('#rspConfirm').fill('v8-test-recovery-long-passphrase');
   await page.locator('#rspConsent').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rspEncrypt').click();
   await page.waitForFunction(()=>document.querySelector('#rspStatus')?.textContent?.
     includes('Encrypted recovery created'));
@@ -1791,7 +1819,7 @@ let browser;
   assert.equal(await page.locator('#rspFileList img').count(),0,
     'Untrusted imported source paths must never become HTML markup');
   await page.locator('#rspStageConsent').check();
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#rspStage').click();
   await page.waitForFunction(()=>document.querySelector('#rspStatus')?.textContent?.
     includes('safely staged in isolation'));
@@ -1862,7 +1890,7 @@ let browser;
     document.querySelector('#dsDetectedTools')?.textContent?.includes('Unavailable on the host PATH'));
   assert.deepEqual(readFileSync(path.join(devProject,'main.ts')),devBefore,'V5 inspection never writes files');
   await page.screenshot({path:path.join(output,'developer-studio-v5-language-intelligence.png')});
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsTrust').click();
   await page.waitForFunction(() => document.querySelector('#dsTrustState')?.textContent?.includes('Trusted'));
   assert.equal(await page.locator('#dsSourceText').getAttribute('readonly'),null);
@@ -1901,7 +1929,7 @@ let browser;
   });
   await page.locator('#dsLspRefresh').click();
   await page.locator('#dsLspSelect').selectOption('typescript');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsLspStart').click();
   await page.waitForFunction(() => document.querySelector('#dsLspStatus')?.textContent?.includes('server ready'));
   await page.locator('[data-lsp="textDocument/hover"]').click();
@@ -2001,13 +2029,13 @@ let browser;
   await page.locator('#dsAdapterInspect').click();
   await page.waitForFunction(()=>document.querySelector('#dsAdapterSha')?.value?.length===64);
   assert.equal(await page.locator('#dsAdapterRegister').isEnabled(),true);
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsAdapterRegister').click();
   await page.waitForFunction(()=>document.querySelector('#dsAdapterSelected')?.options?.length===2);
   assert.equal(v8Registrations,1);
   assert.equal(v8Runs,0,'Installed adapter registration does not launch a process');
   await page.locator('#dsAdapterSelected').selectOption('external-python-test');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsAdapterRun').click();
   await page.waitForFunction(()=>document.querySelector('#dsAdapterOutput')?.textContent?.includes('trusted fixture output'));
   assert.equal(v8Runs,1);
@@ -2016,11 +2044,11 @@ let browser;
   await page.locator('#dsAdapterId').fill('external-dap-probe');
   await page.locator('#dsAdapterLabel').fill('External debug adapter');
   await page.locator('#dsAdapterCategory').selectOption('debugger');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsAdapterRegister').click();
   await page.waitForFunction(()=>document.querySelector('#dsAdapterSelected')?.options?.length===3);
   await page.locator('#dsAdapterSelected').selectOption('external-dap-probe');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsAdapterRun').click();
   await page.waitForFunction(()=>document.querySelector('#dsAdapterOutput')?.textContent?.includes('initialized_only'));
   assert.equal(v8DAP,1);
@@ -2112,10 +2140,10 @@ let browser;
   await page.locator('#dsBibFormat').click();
   await page.waitForFunction(()=>document.querySelector('.ds-bib-preview')?.value?.includes('Doe, J.'));
   assert.equal(v10Lookups,0,'Local reference preview must not call Crossref');
-  page.once('dialog',d=>d.dismiss());
+  dismissMwDialog();
   await page.locator('#dsBibVerify').click();
   assert.equal(v10Lookups,0,'Cancelling the registry prompt cannot send a DOI');
-  page.once('dialog',d=>d.accept());
+  acceptMwDialog();
   await page.locator('#dsBibVerify').click();
   await page.waitForFunction(()=>document.querySelector('#dsBibResults')?.textContent?.includes('Registry <img'));
   assert.equal(v10Lookups,1);
@@ -2180,10 +2208,10 @@ let browser;
   await page.waitForFunction(()=>document.querySelector('#dsTexBuildEngine')?.options.length>=2);
   await page.locator('#dsTexBuildEngine').selectOption('tectonic');
   assert.equal(await page.locator('#dsTexBuildRun').isEnabled(),true);
-  page.once('dialog',dialog=>dialog.dismiss());
+  dismissMwDialog();
   await page.locator('#dsTexBuildRun').click();
   assert.equal(v11Starts,0,'Cancelling external execution must not start TeX');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsTexBuildRun').click();
   await page.waitForFunction(()=>document.querySelector('#dsTexBuildStatus')?.textContent?.includes('PDF build succeeded'));
   assert.equal(v11Starts,1);
@@ -2274,10 +2302,10 @@ let browser;
   assert.equal(v12Previews,1);
   assert.equal(await page.locator('#dsManResult script').count(),0,
     'V12 evidence must display inertly, never execute source markup');
-  page.once('dialog',dialog=>dialog.dismiss());
+  dismissMwDialog();
   await page.locator('#dsManDownload').click();
   assert.equal(v12Exports,0,'Cancelled publication review must not export a ZIP');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsManDownload').click();
   await page.waitForFunction(()=>document.querySelector('#dsManStatus')?.textContent?.includes('ZIP exported'));
   assert.equal(v12Exports,1);
@@ -2309,17 +2337,17 @@ let browser;
   await page.locator('#dsJsTask').selectOption('node_test');
   await page.locator('#dsJsFile').fill('v13-task.test.cjs');
   assert.equal(await page.locator('#dsJsRun').isEnabled(),true);
-  page.once('dialog',dialog=>dialog.dismiss());
+  dismissMwDialog();
   await page.locator('#dsJsRun').click();
   assert.match(await page.locator('#dsJsStatus').innerText(),/Project inspected/,
     'Cancelled V13 execution must not run the Node test');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsJsRun').click();
   await page.waitForFunction(()=>document.querySelector('#dsJsStatus')?.textContent?.includes('Task completed'));
   assert.match(await page.locator('#dsJsSummary').innerText(),/v13 genuine Node smoke/);
   assert.deepEqual(readFileSync(path.join(devProject,'v13-task.test.cjs')),v13TestOriginal);
   await page.locator('#dsJsTask').selectOption('tool_version');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsJsRun').click();
   await page.waitForFunction(()=>document.querySelector('#dsJsSummary')?.textContent?.includes('Reported version: v'));
   assert.match(await page.locator('#dsJsSummary').innerText(),/Reported version: v\d+/);
@@ -2400,10 +2428,10 @@ let browser;
   await page.locator('#dsDataRun').click();
   await page.waitForFunction(()=>document.querySelector('#dsDataOutput')?.textContent?.includes('A real item'));
   await page.locator('#dsDataMigration').fill('ALTER TABLE products ADD COLUMN reviewed INTEGER');
-  page.once('dialog',dialog=>dialog.dismiss());
+  dismissMwDialog();
   await page.locator('#dsDataPreview').click();
   assert.equal(await page.locator('#dsDataOutput').innerText().then(t=>t.includes('migration_applied')),false);
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsDataPreview').click();
   await page.waitForFunction(()=>document.querySelector('#dsDataOutput')?.textContent?.includes('"rollback_verified": true'));
   assert.equal(await page.locator('#dsDataOutput').innerText().then(t=>t.includes('"migration_applied": false')),true);
@@ -2416,7 +2444,7 @@ let browser;
   await page.waitForFunction(()=>document.querySelector('#dsDataOutput')?.textContent?.includes('"allowed": false'));
   assert.equal(await page.locator('#studioAgentSend').isDisabled(),true);
   await page.locator('#studioAgentMessage').fill('Review the V15 SQLite migration and rollout risks.');
-  page.once('dialog',dialog=>dialog.dismiss());
+  dismissMwDialog();
   await page.locator('#studioAgentSend').click();
   assert.match(await page.locator('#studioAgentResult').innerText(),/confirm|shared|review/i);
   await page.screenshot({path:path.join(output,'developer-studio-v15-sql-agent-bridge.png')});
@@ -3010,7 +3038,7 @@ let browser;
 
   await replaceDeveloperSource('export const title = "edited";\n');
   assert.equal(await page.locator('#dsSaveFile').isEnabled(),true);
-  page.once('dialog',dialog=>dialog.dismiss());
+  dismissMwDialog();
   await page.locator('#newChat').click();
   assert.equal(await page.evaluate(() => location.hash), '#/developer', 'dirty edits must not be discarded on navigation');
   assert.match(await page.locator('#dsSourceText').inputValue(),/edited/);
@@ -3024,7 +3052,7 @@ let browser;
   }));
   assert.equal(await page.locator('#dsHighlighted').isVisible(),true,JSON.stringify(previewState));
   await page.locator('#dsModeEdit').click();
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsSaveFile').click();
   await page.waitForFunction(() => /Saved:|Save blocked:|Save failed:/.test(document.querySelector('#dsStatus')?.textContent||''));
   assert.match(await page.locator('#dsStatus').innerText(),/Saved:/,'V2 safe save status');
@@ -3034,12 +3062,12 @@ let browser;
   await page.locator('.ds-tab-select', {hasText:'main.ts'}).click();
   await replaceDeveloperSource('export const title = "unsaved";\n');
   writeFileSync(path.join(devProject,'main.ts'),'export const title = "externally edited";\n');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsSaveFile').click();
   await page.waitForFunction(() => document.querySelector('#dsStatus')?.textContent?.includes('Save blocked:'));
   assert.match(readFileSync(path.join(devProject,'main.ts'),'utf8'),/externally edited/);
   assert.match(await page.locator('#dsSourceText').inputValue(),/unsaved/);
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsReloadFile').click();
   await page.waitForFunction(() => document.querySelector('#dsSourceText')?.value?.includes('externally edited'));
   await page.screenshot({path:path.join(output,'developer-studio-v2-safe-editor.png')});
@@ -3066,31 +3094,26 @@ let browser;
   assert.match(await page.locator('#dsDiffPreview').innerText(),/Saved source/);
   assert.match(await page.locator('#dsDiffPreview').innerText(),/v3 recovery/);
   await page.locator('#dsModeEdit').click();
-  const acceptRecovery=dialog=>dialog.accept();
-  page.on('dialog',acceptRecovery);
+  acceptMwDialog();
   await page.locator('#dsRecover').click();
   await page.waitForFunction(() => document.querySelector('#dsStatus')?.textContent?.includes('Recovered an unsaved working copy'));
-  page.off('dialog',acceptRecovery);
   assert.deepEqual(readFileSync(path.join(devProject,'main.ts')),savedSource);
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsReloadFile').click();
   await page.waitForFunction(() => document.querySelector('#dsSaveFile')?.disabled===true);
-  const withFilename=dialog=>dialog.type()==='prompt'?dialog.accept('generated.txt'):dialog.accept();
-  page.on('dialog',withFilename);
+  acceptMwPrompt('generated.txt');
   await page.locator('#dsCreate').click();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.ds-file-name')).some(n=>n.textContent==='generated.txt'));
   assert.equal(readFileSync(path.join(devProject,'generated.txt')).length,0);
-  page.off('dialog',withFilename);
   await page.locator('.ds-entry',{hasText:'generated.txt'}).click();
   await page.waitForFunction(() => document.querySelector('#dsFilename')?.textContent==='generated.txt');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsTrash').click();
   await page.waitForFunction(() => !Array.from(document.querySelectorAll('.ds-file-name')).some(n=>n.textContent==='generated.txt'));
   assert.equal(existsSync(path.join(devProject,'generated.txt')),false);
-  page.on('dialog',withFilename);
+  acceptMwPrompt('generated.txt');
   await page.locator('#dsRestore').click();
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.ds-file-name')).some(n=>n.textContent==='generated.txt'));
-  page.off('dialog',withFilename);
   assert.equal(readFileSync(path.join(devProject,'generated.txt')).length,0);
   await page.screenshot({path:path.join(output,'developer-studio-v3-safe-lifecycle.png')});
 
@@ -3111,12 +3134,12 @@ let browser;
   assert.match(await page.locator('#dsReplacePreview').innerText(),/reviewed/);
   assert.deepEqual(readFileSync(path.join(devProject,'main.ts')),v4Before,
     'Search-and-replace preview must never write source');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsReplaceApply').click();
   await page.waitForFunction(() => document.querySelector('#dsSourceText')?.value?.includes('reviewed'));
   assert.deepEqual(readFileSync(path.join(devProject,'main.ts')),v4Before,
     'Loading a proposed replacement must create unsaved text only');
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsSaveFile').click();
   await page.waitForFunction(() => document.querySelector('#dsStatus')?.textContent?.includes('Saved:'));
   assert.match(readFileSync(path.join(devProject,'main.ts'),'utf8'),/reviewed/);
@@ -3131,7 +3154,7 @@ let browser;
   await page.keyboard.press('ArrowRight');
   assert.equal(await page.locator('#dsPanelHandle').getAttribute('aria-valuenow'),'37');
 
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsRemember').check();
   const navSaved=await page.evaluate(()=>
     JSON.parse(localStorage.getItem('mewlith.developer.navigation.v4')||'null'));
@@ -3156,7 +3179,7 @@ let browser;
   await page.reload();
   await page.locator('#dsRestoreSession').waitFor();
   assert.equal(await page.locator('#dsRemember').isChecked(),true);
-  page.once('dialog',dialog=>dialog.accept());
+  acceptMwDialog();
   await page.locator('#dsRestoreSession').click();
   await page.waitForFunction(() =>
     document.querySelector('#dsStatus')?.textContent?.includes('Session navigation restored'));

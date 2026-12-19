@@ -42,7 +42,12 @@ async function openAccount(page, compact) {
   await ctx.addInitScript(() => { try { if (window.top === window && !sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); sessionStorage.setItem('mewlith_keys', JSON.stringify({ github: 'ghp_old', gitlab: 'glpat-old', openai: 'sk-keep' })); } } catch { /* sandboxed frames have no storage */ } });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  page.on('dialog', d => d.accept());
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const btn = document.querySelector('.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger');
+      if (btn) btn.click();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  });
   const bodies = []; page.on('response', async r => { if (r.url().includes('/account/')) bodies.push(await r.text().catch(() => '')); });
   await page.goto(`${base}/?launch=${token}`);
   await page.locator('.hero h2').waitFor();

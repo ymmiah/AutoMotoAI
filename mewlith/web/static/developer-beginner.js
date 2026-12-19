@@ -1,6 +1,7 @@
 /* Beginner-friendly faces for Run my app and Checkpoints (Git): guided steps, with a small
    health ring beside the test result. They sit on top of the same approval-gated runner and
    project-confined Git; the original expert panels stay available under "Advanced details". */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=el("button","btn "+(cls||""),text);b.type="button";if(fn)b.onclick=fn;return b;};
 const CHANGE={modified:"edited",added:"new",untracked:"new",deleted:"removed",renamed:"renamed",copied:"copied","type changed":"edited",conflict:"needs a decision"};
@@ -59,7 +60,7 @@ function identityInputs(){
 }
 async function confirmSave(git,files,message,ident){
   const n=files.length;
-  if(!window.confirm("Save a checkpoint of "+n+" file"+(n===1?"":"s")+"?\n\n“"+message+"”\n\nIt stays on this computer. Nothing is uploaded."))return null;
+  if(!await mwConfirm("Save a checkpoint of "+n+" file"+(n===1?"":"s")+"?\n\n“"+message+"”\n\nIt stays on this computer. Nothing is uploaded."))return null;
   return git.saveCheckpoint(message,ident);
 }
 function gitFacts(g){
@@ -113,7 +114,7 @@ function gitGuided(box,git){
     const g=git.getState();const f=gitFacts(g);list.replaceChildren();
     if(!f.s?.repository){
       const b=el("div");b.append(el("p","dsb-hint","Checkpoints let you save versions and go back if something breaks."));
-      if(f.s&&f.s.repository===false){const x=btn("Turn on checkpoints","primary",()=>{if(window.confirm("Turn on checkpoints for this project? Nothing is uploaded."))git.init();});x.disabled=!g.trusted;b.append(x);}
+      if(f.s&&f.s.repository===false){const x=btn("Turn on checkpoints","primary",async()=>{if(await mwConfirm("Turn on checkpoints for this project? Nothing is uploaded."))git.init();});x.disabled=!g.trusted;b.append(x);}
       list.append(step(1,"Turn on checkpoints","now",b));return;
     }
     let n=1;

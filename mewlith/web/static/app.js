@@ -1,3 +1,4 @@
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 // Mewlith GUI - vanilla ES module, no build step, no CDN.
 import { icon, hydrateIcons, TOOL_ICONS } from "./icons.js";
 import { copyButton, copyText as copyToClipboard, flash as flashCopied, installCopyButtons } from "./copy.js";
@@ -123,31 +124,12 @@ function openModal(html, { onMount, onDismiss, label = "Dialog" } = {}) {
   ($("input, textarea, select, button.primary", m) || $("button", m))?.focus();
   return close;
 }
+// MEW-01: confirm/prompt go through the shared ui-kit dialog, never native.
 function confirmDialog(text, { ok = "Delete", danger = true } = {}) {
-  return new Promise((res) => {
-    openModal(`<h3>${esc(text)}</h3><div class="row"><button class="btn" data-a="no">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" data-a="yes">${esc(ok)}</button></div>`, {
-      label: text,
-      onDismiss: () => res(false),
-      onMount: (m, close) => {
-        $('[data-a="no"]', m).onclick = () => { close(); res(false); };
-        $('[data-a="yes"]', m).onclick = () => { res(true); close(); };
-        $('[data-a="yes"]', m).focus();
-      },
-    });
-  });
+  return mwConfirm(text, { ok, danger });
 }
 function promptDialog(title, value = "", { ok = "Save" } = {}) {
-  return new Promise((res) => {
-    openModal(`<h3>${esc(title)}</h3><form><input class="input" name="v" value="${esc(value)}" aria-label="${esc(title)}" maxlength="120"><div class="row"><button type="button" class="btn" data-a="no">Cancel</button><button class="btn primary">${esc(ok)}</button></div></form>`, {
-      label: title,
-      onDismiss: () => res(null),
-      onMount: (m, close) => {
-        const inp = $("input", m); inp.select();
-        $('[data-a="no"]', m).onclick = () => { close(); res(null); };
-        $("form", m).onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); res(v || null); close(); };
-      },
-    });
-  });
+  return mwPrompt(title, value, { ok });
 }
 function timeAgo(ts) {
   const s = Date.now() / 1000 - ts;
@@ -618,11 +600,11 @@ document.addEventListener("keydown", (e) => {
 });
 $("#newChat").onclick = () => newChat();
 let developerLeaveApproved = false;
-function newChat() {
+async function newChat() {
   // Reject navigation before changing the URL. Reverting a hashchange after
   // source edits can race another render and detach the live editor.
   if (state.route.startsWith("#/developer") && typeof window.__mewlithDevConfirmLeave === "function") {
-    if (!window.__mewlithDevConfirmLeave()) return;
+    if (!await window.__mewlithDevConfirmLeave()) return;
     // Avoid showing the same confirmation a second time in renderRoute.
     developerLeaveApproved = true;
   }
@@ -834,7 +816,7 @@ async function renderRoute() {
   const destination=location.hash||"#/new";
   if(state.route.startsWith("#/developer") && !destination.startsWith("#/developer")
      && typeof window.__mewlithDevConfirmLeave==="function"
-     && !developerLeaveApproved && !window.__mewlithDevConfirmLeave()){
+     && !developerLeaveApproved && !await window.__mewlithDevConfirmLeave()){
     history.replaceState(null,"",state.route||"#/developer");
     return;
   }
@@ -2224,7 +2206,7 @@ PAGES.memory = async () => {
       : `<div class="card muted">${facts.length ? "No facts match." : "Nothing remembered yet. Add a fact above or tell the agent \"remember that…\"."}</div>`;
     $$("[data-edit]").forEach((b) => b.onclick = async () => {
       const cur = facts.find((x) => String(x.id) === b.dataset.edit); if (!cur) return;
-      const v = prompt("Edit this fact", cur.text);
+      const v = await mwPrompt("Edit this fact", cur.text);
       if (v == null || !v.trim() || v.trim() === cur.text) return;
       try { await api(`/api/memory/${cur.id}`, { text: v.trim() }, "PUT"); toast("Updated"); load(); } catch (err) { toast(err.message, "bad"); }
     });

@@ -1,7 +1,7 @@
 /* Mewlith V7 — privacy-first evidence review & audit. */
 .wf-shell{display:grid;gap:15px;min-width:0;padding:4px 0 20px}
 .wf-hero{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;
-  padding:23px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(120deg,var(--panel),var(--panel2))}
+  padding:23px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}
 .wf-overline{font-size:10px;color:var(--dim);font-weight:800;letter-spacing:.1em}
 .wf-hero h3{font-size:21px;margin:6px 0 8px}
 .wf-hero p{font-size:12px;color:var(--dim);max-width:680px;line-height:1.6;margin:0}

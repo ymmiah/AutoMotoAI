@@ -2,7 +2,7 @@
 .rp-shell{display:grid;gap:15px;min-width:0}
 .rp-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;
  flex-wrap:wrap;padding:21px;border-radius:15px;border:1px solid var(--line);
- background:linear-gradient(130deg,var(--panel),var(--panel2))}
+ background:var(--panel)}
 .rp-eyebrow{font-size:10px;letter-spacing:.11em;font-weight:800;color:var(--dim)}
 .rp-hero h3{font-size:20px;letter-spacing:-.02em;margin:6px 0 8px}
 .rp-hero p{font-size:12px;line-height:1.65;color:var(--dim);margin:0;max-width:700px}

@@ -71,7 +71,19 @@ let browser;
   for (const [name, vp, compact] of [['desktop', { width: 1280, height: 800 }, false], ['tablet', { width: 820, height: 1180 }, true], ['phone', { width: 390, height: 844 }, true]]) {
     const ctx = await browser.newContext({ viewport: vp, colorScheme: 'dark', reducedMotion: 'reduce', ...(name === 'phone' ? { hasTouch: true, isMobile: true } : {}) });
     const page = await ctx.newPage(); page.on('pageerror', e => errors.push(e.message));
-    const dialogs = []; page.on('dialog', d => { dialogs.push(d.message()); d.accept(); });
+    const dialogs = [];
+    await page.addInitScript(() => {
+      window.__mwDialogs = [];
+      new MutationObserver(() => {
+        const d = document.querySelector('.mw-dialog');
+        if (d && !d.dataset.seen) {
+          d.dataset.seen = '1';
+          window.__mwDialogs.push(d.textContent);
+          d.querySelector('.mw-btn--primary, .mw-btn--danger')?.click();
+        }
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    });
+    const syncDialogs = async () => { dialogs.length = 0; dialogs.push(...await page.evaluate(() => window.__mwDialogs || [])); };
     const launch = await (await fetch(`${base}/api/session/launch`, { method: 'POST', headers: H, body: '{}' })).json().catch(() => null);
     await page.goto(launch?.url || `${base}/?launch=${token}`);
     await page.locator('.nav [data-page="developer"]').waitFor({ state: 'attached' });
@@ -100,6 +112,7 @@ let browser;
       assert.equal(readFileSync(path.join(proj, 'web/src/App.tsx'), 'utf8'), appBefore, 'preview changes nothing');
       await page.locator('.dsp .btn', { hasText: /^Rename$/ }).click();
       await page.locator('.dsp .dsp-result b', { hasText: 'Renamed loadUsers to fetchUsers' }).waitFor();
+      await syncDialogs();
       assert.match(dialogs.at(-1), /Rename loadUsers to fetchUsers\?/); assert.match(dialogs.at(-1), /web\/src\/App\.tsx \(2\)/);
       const after = readFileSync(path.join(proj, 'web/src/App.tsx'), 'utf8');
       assert.match(after, /import \{ fetchUsers \}/); assert.match(after, /\/\/ loadUsers in a comment/);

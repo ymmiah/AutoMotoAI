@@ -1,6 +1,7 @@
 /* Developer Studio V2: source tabs, Unicode editor, inert highlight preview and safe saves.
  * No CDN, compiler, shell or AI invocation. Auto-save is opt-in for this session.
  */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{}}) {
   const BASE="/api/developer/studio";
   const isCompact=()=>window.matchMedia("(max-width: 900px)").matches;
@@ -97,13 +98,13 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
   async function recoverCopy(){
     const tab=current(),where=project();
     if(!tab||!where?.trusted)return;
-    if(tab.dirty&&!window.confirm("Discard current unsaved changes to load a recovery copy?"))return;
+    if(tab.dirty&&!await mwConfirm("Discard current unsaved changes to load a recovery copy?"))return;
     try{
       const params=new URLSearchParams({project:where.project,path:tab.path});
       const result=await api(BASE+"/snapshots?"+params);
       const latest=result.items?.[0];
       if(!latest){status("No private recovery snapshots found for this file.");return;}
-      if(!window.confirm("Load the latest private recovery snapshot as an unsaved working copy? The disk file will not be overwritten."))return;
+      if(!await mwConfirm("Load the latest private recovery snapshot as an unsaved working copy? The disk file will not be overwritten."))return;
       const data=await api(BASE+"/recovery?"+new URLSearchParams({
         project:where.project,path:tab.path,snapshot_id:latest.snapshot_id
       }));
@@ -252,7 +253,7 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
     const tab=current(),where=project();
     if(!tab||!where||!canSave(tab))return;
     if(tab.newline==="mixed"){status("Choose LF, CRLF or CR before saving a file with mixed line endings.",true);return;}
-    if(interactive && !window.confirm("Save changes to "+tab.path+"? The file will be replaced only if its disk SHA-256 is unchanged."))return;
+    if(interactive && !await mwConfirm("Save changes to "+tab.path+"? The file will be replaced only if its disk SHA-256 is unchanged."))return;
     const text=el("dsSourceText").value;
     const oldSha=tab.sha256;
     tab.saving=true;update();
@@ -277,14 +278,14 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
   async function reload(requested=null){
     const tab=current(),where=project();
     if(!tab||!where)return;
-    if(tab.dirty && !window.confirm("Discard unsaved changes to "+tab.path+" and reload from disk?"))return;
+    if(tab.dirty && !await mwConfirm("Discard unsaved changes to "+tab.path+" and reload from disk?"))return;
     const path=tab.path,encoding=requested||(tab.encoding==="cp1252"?"cp1252":"auto");
     // Keep the current tab until the replacement is fully decoded and validated.
     await openFile(path,encoding,true);
   }
-  function closeTab(path){
+  async function closeTab(path){
     const tab=tabs.get(path);if(!tab)return;
-    if(tab.dirty && !window.confirm("Discard unsaved changes to "+path+"?"))return;
+    if(tab.dirty && !await mwConfirm("Discard unsaved changes to "+path+"?"))return;
     monacoAdapter?.remove(path);
     tabs.delete(path);
     if(active===path){active=null;activate([...tabs.keys()].at(-1)||null);}
@@ -363,8 +364,8 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
   el("dsDiff").onclick=()=>showDiff();
   el("dsSnapshot").onclick=()=>storeRecovery();
   el("dsRecover").onclick=()=>recoverCopy();
-  el("dsRecoveryAuto").onchange=event=>{
-    if(event.target.checked&&!window.confirm("Enable private local recovery snapshots every 8 seconds while a source file has unsaved edits? Copies remain on this computer until discarded.")){
+  el("dsRecoveryAuto").onchange=async event=>{
+    if(event.target.checked&&!await mwConfirm("Enable private local recovery snapshots every 8 seconds while a source file has unsaved edits? Copies remain on this computer until discarded.")){
       event.target.checked=false;return;
     }
     if(event.target.checked&&!project()?.trusted){event.target.checked=false;return;}
@@ -386,9 +387,9 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
       status("Save or discard unsaved edits before changing file encoding.",true);return;}
     reload(event.target.value);
   };
-  el("dsAutosave").onchange=event=>{
+  el("dsAutosave").onchange=async event=>{
     if(event.target.checked){
-      if(!window.confirm("Enable auto-save for this session? Changes to trusted source files will be saved automatically after 1.8 seconds, with disk conflict protection.")){
+      if(!await mwConfirm("Enable auto-save for this session? Changes to trusted source files will be saved automatically after 1.8 seconds, with disk conflict protection.")){
         event.target.checked=false;return;
       }
       if(!project()?.trusted){event.target.checked=false;status("Trust the project to enable auto-save.",true);return;}
@@ -404,8 +405,8 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
     }
   };
   window.addEventListener("beforeunload",onBeforeUnload);
-  const leaveGate=()=>![...tabs.values()].some(tab=>tab.dirty) ||
-    window.confirm("You have unsaved source changes. Leave Developer Studio and discard them?");
+  const leaveGate=async()=>![...tabs.values()].some(tab=>tab.dirty) ||
+    await mwConfirm("You have unsaved source changes. Leave Developer Studio and discard them?");
   window.__mewlithDevConfirmLeave=leaveGate;
   const cleanup=()=>{
     if(host.isConnected)return;
@@ -499,9 +500,9 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
     openPaths:()=>[...tabs.keys()].slice(0,10),
     revealLocation,
     applyProposal,
-    reset(){
+    async reset(){
       if([...tabs.values()].some(t=>t.dirty) &&
-         !window.confirm("Discard all unsaved source edits when changing project?"))return false;
+         !await mwConfirm("Discard all unsaved source edits when changing project?"))return false;
       seq++; // Invalidate source fetches started for the previously open project.
       clearTimer();clearRecoveryTimer();
       auto=false;recoveryAuto=false;lastRecoveryKey="";

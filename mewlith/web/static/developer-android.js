@@ -1,4 +1,5 @@
 /* Developer Studio V23 — Kotlin/JVM, Android Gradle, SDK and emulator evidence. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperAndroid({api,host,getProject,status}) {
   const root=host.querySelector("#dsAndroidRoot");
   const base="/api/developer/studio/android";
@@ -118,7 +119,7 @@ export function mountDeveloperAndroid({api,host,getProject,status}) {
   async function run(){
     const p=project(),data=state,tool=selected(),task=el("dsAndroidTask").value;
     if(!p||!data||!tool||busy||!getProject()?.trusted||!admissible())return;
-    if(!window.confirm("Approve UNSANDBOXED "+task+" using "+tool.name+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" using "+tool.name+"? "+
       "Gradle scripts, plugins and tests can read/write your local files and access the "+
       "network as you. An offline flag and private project copy are not an OS sandbox. "+
       "This does not authorise APK deployment, emulator launch, device access or publication."))return;

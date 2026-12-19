@@ -4,6 +4,7 @@
    the trusted project and a confirmation, and Keep / Undo use the review checkpoint API. */
 import {mountWorkspace,approvalCard} from "./developer-workspace.js";
 import {taskPlanCard} from "./developer-task-plan.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const BRAND=document.querySelector('meta[name="mewlith-brand-short"]')?.content||"AutoMoto";
 const VIEW_KEY="mewlith.developer.view";
 const CHAT_KEY="mewlith.developer.chat.";
@@ -418,7 +419,7 @@ export function mountDeveloperSimple({api,host,workbench,runner,git,editor,share
   $("dsxRunTests").addEventListener("click",()=>void realRun("test"));
   $("dsxRunApp").addEventListener("click",()=>void realRun("app"));
   $("dsxStop").addEventListener("click",async()=>{
-    if(!window.confirm("Stop the current "+BRAND+" task?"))return;
+    if(!await mwConfirm("Stop the current "+BRAND+" task?"))return;
     try{await workbench.cancelTask();}catch(err){status("Stop failed: "+err.message,true);}
   });
 
@@ -484,7 +485,7 @@ export function mountDeveloperSimple({api,host,workbench,runner,git,editor,share
         steps.join("\n")+"\nFollow the user's actual request; report evidence and respect every approval prompt.";
     }
     if(attached.length)note+="\n\n"+attached.map(a=>"Attached file "+a.name+":\n```\n"+a.text+"\n```").join("\n\n");
-    if(!window.confirm("Run one "+BRAND+" coding task in this project? The assistant may read, edit and test files. "+
+    if(!await mwConfirm("Run one "+BRAND+" coding task in this project? The assistant may read, edit and test files. "+
       "Risky steps still ask you first, and you can keep or undo every change afterwards."))return false;
     let checkpoint=null,checkpointError=null;
     try{checkpoint=(await api(BASE+"/review/start",{project:p.project})).checkpoint;}
@@ -654,7 +655,7 @@ export function mountDeveloperSimple({api,host,workbench,runner,git,editor,share
   }
   async function undoTurn(t){
     if(t.resolved)return;
-    if(!window.confirm("Undo every change from this task? Edited and deleted files go back to how they were, and new files are removed."))return;
+    if(!await mwConfirm("Undo every change from this task? Edited and deleted files go back to how they were, and new files are removed."))return;
     try{
       const r=await api(BASE+"/review/undo",{project:t.project,checkpoint:t.checkpoint,confirmed:true});
       resolveTurn(t,"↺ Changes undone · "+r.restored.length+" restored, "+r.removed.length+" removed"+(r.skipped.length?", "+r.skipped.length+" left in place":"")+".");
@@ -669,7 +670,7 @@ export function mountDeveloperSimple({api,host,workbench,runner,git,editor,share
   }
   async function undoFile(t,path){
     if(t.resolved)return;
-    if(!window.confirm("Undo changes to "+path+"? This file goes back to how it was, or a new file is removed."))return;
+    if(!await mwConfirm("Undo changes to "+path+"? This file goes back to how it was, or a new file is removed."))return;
     try{
       await api(BASE+"/review/undo",{project:t.project,checkpoint:t.checkpoint,confirmed:true,paths:[path]});
       t.fileDecisions=t.fileDecisions||{};
@@ -956,8 +957,8 @@ export function mountDeveloperSimple({api,host,workbench,runner,git,editor,share
     while(json.length>CHAT_BYTES&&data.length>2){data.shift();json=JSON.stringify(data);}
     try{localStorage.setItem(key,json);}catch(_){ /* quota */ }
   }
-  function clearChat(){
-    if(history.length&&!window.confirm("Clear this project's studio chat? File changes are not undone."))return;
+  async function clearChat(){
+    if(history.length&&!await mwConfirm("Clear this project's studio chat? File changes are not undone."))return;
     thread.replaceChildren();history=[];turn=null;closeReview();
     const key=chatKey();if(key)localStorage.removeItem(key);
     refresh();

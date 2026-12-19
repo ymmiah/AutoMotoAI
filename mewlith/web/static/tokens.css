@@ -1,0 +1,34 @@
+/* Mewlith design tokens (MEW-01).
+   Canonical names for new UI. Colour values are NOT redefined here: every
+   token maps onto the existing theme variables in app.css, so Midnight,
+   Cloud and Electric Violet (and a custom accent) keep working through the
+   central theme system. No per-studio theme code. */
+:root {
+  /* Surfaces and ink, mapped from the active theme */
+  --surface: var(--panel);
+  --surface-2: var(--panel2);
+  --surface-hover: var(--hover);
+  --border: var(--line);
+  --border-strong: var(--line2);
+  --ink: var(--text);
+  --ink-muted: var(--dim);
+  --ink-faint: var(--faint);
+  /* Semantic status: text and dots only, never neon fills.
+     --ok and --warn already come from the theme; --err aliases --bad. */
+  --err: var(--bad);
+  /* 4px spacing scale */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  /* Shape and type: readable sizes by default */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --mw-font-size: 15px;
+  --mw-font-size-lg: 17px;
+  --mw-line: 1.55;
+}

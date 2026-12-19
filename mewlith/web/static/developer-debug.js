@@ -1,5 +1,6 @@
 /* V42: step-by-step debugger (Python with debugpy, C/C++/Rust with GDB or LLDB), a crash explainer
    and a Python speed check. Nothing runs until the user presses Start and confirms. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const BASE="/api/developer/studio/debug";
 const WORDS={running:["Running…","info"],stopped:["Paused","warn"],exited:["Finished","ok"],terminated:["Finished","ok"],
@@ -121,7 +122,7 @@ export function mountDeveloperDebug({api,host,getProject}){
     const project=getProject()?.project;const t=target();const d=debuggerFor(t);
     if(!restart&&(!project||!t||!d))return;
     if(!getProject()?.trusted){$("dsDebugStatus").textContent="Allow changes for this project first (the switch at the top). Debugging runs your program.";return;}
-    if(!window.confirm((restart?"Restart":"Run")+" "+(restart?session.target:t.path)+" in the debugger?\n\nYour program really runs on this computer, as you. It is not sandboxed. Mewlith stops it when you press Stop or after 30 minutes."))return;
+    if(!await mwConfirm((restart?"Restart":"Run")+" "+(restart?session.target:t.path)+" in the debugger?\n\nYour program really runs on this computer, as you. It is not sandboxed. Mewlith stops it when you press Stop or after 30 minutes."))return;
     busy=true;refresh();$("dsDebugStatus").textContent="Starting the debugger…";
     try{
       const s=restart?await api(BASE+"/restart",{session_id:session.session_id,confirmed:true}):
@@ -209,7 +210,7 @@ export function mountDeveloperDebug({api,host,getProject}){
     const project=getProject()?.project;const t=target();const py=found?.debuggers.find(x=>x.name==="debugpy");const out=$("dsDebugProfileOut");
     if(!project||!t||!py)return;
     if(!getProject()?.trusted){out.replaceChildren(el("p","dsd-note t-warn","Allow changes for this project first (the switch at the top)."));return;}
-    if(!window.confirm("Run "+t.path+" once to measure its speed?\n\nYour program really runs on this computer and is not sandboxed. It stops after 2 minutes."))return;
+    if(!await mwConfirm("Run "+t.path+" once to measure its speed?\n\nYour program really runs on this computer and is not sandboxed. It stops after 2 minutes."))return;
     busy=true;refresh();out.replaceChildren(el("p","dsb-hint","Measuring…"));
     try{
       const d=await api(BASE+"/profile",{project,target:t.path,expected_target_sha256:t.sha256,expected_executable:py.executable,expected_sha256:py.sha256,confirmed:true,accept_unsandboxed_execution:true});raw(d);

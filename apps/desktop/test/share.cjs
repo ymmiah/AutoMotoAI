@@ -53,7 +53,12 @@ async function openShare(page, compact) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, colorScheme: 'dark', reducedMotion: 'reduce' });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
-  page.on('dialog', d => d.accept());
+  await page.addInitScript(() => {
+    new MutationObserver(() => {
+      const btn = document.querySelector('.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger');
+      if (btn) btn.click();
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  });
   await page.goto(`${base}/?launch=${token}`);
   await page.locator('.hero h2').waitFor();
   await openShare(page, false);

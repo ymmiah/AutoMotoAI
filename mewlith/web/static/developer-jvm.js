@@ -1,4 +1,5 @@
 /* Developer Studio V21 — Java/JVM evidence, JDK, Maven, Gradle and JUnit. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperJvm({api,host,getProject,status}) {
   const base="/api/developer/studio/jvm",root=host.querySelector("#dsJvmRoot");
   root.innerHTML=
@@ -116,7 +117,7 @@ export function mountDeveloperJvm({api,host,getProject,status}) {
   async function run(){
     const p=project(),task=el("dsJvmTask").value,tool=selected(),info=snapshot;
     if(!p||!tool||!info||busy||!getProject()?.trusted||!allowed())return;
-    if(!window.confirm("Approve UNSANDBOXED "+tool.name+" task "+task+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+tool.name+" task "+task+"? "+
       "Java compilers, annotation processors, Maven/Gradle plugins and tests can execute "+
       "arbitrary code with your filesystem and network permissions. Mewlith copies only "+
       "bounded project inputs into a private temporary folder, but this is NOT an OS sandbox. "+

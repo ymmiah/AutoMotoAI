@@ -1,6 +1,7 @@
 /* Mewlith V5 financial workspace: manual evidence-only cash analytics.
    No bank connection, invoice auto-posting, external services, payment or tax filing.
    All user text is rendered via value or textContent, never HTML. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountFinancialStudio({host,api,status,showDownload}){
   host.innerHTML=`
     <div class="fi-shell">
@@ -235,7 +236,7 @@ export function mountFinancialStudio({host,api,status,showDownload}){
   el("fiLoad").onclick=async()=>{
     const path=el("fiSnapshots").value;
     if(!path){notice("Choose a saved snapshot first.",true);return;}
-    if(!window.confirm("Open this snapshot? Unsaved ledger changes will be replaced."))return;
+    if(!await mwConfirm("Open this snapshot? Unsaved ledger changes will be replaced."))return;
     try{
       const data=await api("/api/spreadsheets/finance/load?path="+encodeURIComponent(path));
       for(const [key,id] of Object.entries(fields))el(id).value=data.book[key]??"";

@@ -1,5 +1,6 @@
 /* Mewlith V7 workflow studio: explicit approvals, private evidence and audit.
    No client-supplied role, issued invoice, financial posting or remote actions. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountBusinessWorkflows({host,api,status}){
   host.innerHTML=`
     <div class="wf-shell">
@@ -160,7 +161,7 @@ export function mountBusinessWorkflows({host,api,status}){
     const source=currentSource("wfSource"),related=currentSource("wfRelated");
     if(!source||!related){notice("Select two different existing saved records.",true);return;}
     if(!el("wfCreateConfirm").checked){notice("Confirm the review-only boundary before creating a request.",true);return;}
-    if(!window.confirm("Create this review-only link? No saved record will be edited or posted."))return;
+    if(!await mwConfirm("Create this review-only link? No saved record will be edited or posted."))return;
     try{
       const result=await api("/api/spreadsheets/workflows/create",{
         source_path:source.path,source_sha256:source.sha256,
@@ -179,7 +180,7 @@ export function mountBusinessWorkflows({host,api,status}){
     if(!el("wfDecisionConfirm").checked){notice("Explicitly confirm the review-only decision boundary.",true);return;}
     const reason=el("wfReason").value.trim();
     if(reason.length<5){notice("Enter a decision reason of at least five characters.",true);return;}
-    if(!window.confirm("Record '"+action+"' for this review? This does not edit sources, send invoices or post payments."))return;
+    if(!await mwConfirm("Record '"+action+"' for this review? This does not edit sources, send invoices or post payments."))return;
     try{
       const result=await api("/api/spreadsheets/workflows/decide",{
         workflow_id:review.id,expected_event_hash:review.last_event_hash,

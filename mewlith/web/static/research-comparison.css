@@ -1,7 +1,7 @@
 /* Research Studio V3 — source-level comparison, neutral reviewer status, responsive. */
 .rc-shell{display:grid;gap:16px;min-width:0}
 .rc-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;
- padding:21px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(128deg,var(--panel),var(--panel2))}
+ padding:21px;border:1px solid var(--line);border-radius:15px;background:var(--panel)}
 .rc-hero h3{font-size:20px;margin:5px 0 9px;letter-spacing:-.02em}
 .rc-hero p{font-size:12px;line-height:1.65;color:var(--dim);max-width:660px;margin:0}
 .rc-kicker{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--dim)}
