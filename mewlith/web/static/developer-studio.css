@@ -591,7 +591,7 @@
 .dsx-progress.finished .dsx-bar{display:none}
 .dsx-prog-head{display:flex;align-items:center;gap:8px}
 .dsx-bar{height:6px;border-radius:99px;background:var(--panel2);overflow:hidden}
-.dsx-bar span{display:block;height:100%;width:10%;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 50%,#a78bfa));transition:width .4s}
+.dsx-bar span{display:block;height:100%;width:10%;background:var(--accent);transition:width .4s}
 .dsx-phases{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 .dsx-ph{display:flex;gap:10px;align-items:baseline;font-size:14px}
 .dsx-ph-i{width:16px;text-align:center}

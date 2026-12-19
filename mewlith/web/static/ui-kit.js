@@ -29,6 +29,7 @@ export function mwButton(label, { kind, variant, small = false, onClick, title }
 }
 
 function runDialog(build) {
+  let closeFn = null;
   const run = () => new Promise((resolve) => {
     const prevFocus = document.activeElement;
     const overlay = el("div", "mw-overlay");
@@ -43,6 +44,7 @@ function runDialog(build) {
       document.removeEventListener("keydown", onKey, true);
       overlay.remove();
       if (prevFocus && prevFocus.isConnected) prevFocus.focus({ preventScroll: true });
+      build.onClose?.(value);
       resolve(value);
     };
     const onKey = (e) => {
@@ -59,6 +61,7 @@ function runDialog(build) {
     };
     document.addEventListener("keydown", onKey, true);
     overlay.addEventListener("mousedown", (e) => { if (e.target === overlay) close(build.cancelValue); });
+    closeFn = close;
     build.fill(box, close);
     document.body.append(overlay);
     const target = build.focus?.(box) || box.querySelector("input, button");
@@ -66,6 +69,7 @@ function runDialog(build) {
     if (target && target.tagName === "INPUT") target.select();
   });
   dialogQueue = dialogQueue.then(run, run);
+  dialogQueue.close = (value = null) => closeFn?.(value);
   return dialogQueue;
 }
 
@@ -74,16 +78,24 @@ function runDialog(build) {
  * actions: [{ id, label, kind }] — the last action is the default focus
  * unless it is a danger action, in which case Cancel-style first wins.
  */
-export function mwDialog({ title, body = "", actions = [{ id: "ok", label: "OK", kind: "primary" }] } = {}) {
+export function mwDialog({ title, body = "", content = null, label, wide = false,
+                           actions, onMount, onDismiss } = {}) {
+  if (!actions) actions = content ? [] : [{ id: "ok", label: "OK", kind: "primary" }];
   const id = "mw-dialog-title-" + (++dialogSeq);
   return runDialog({
     cancelValue: null,
+    onClose: (value) => { if (value === null) onDismiss?.(); },
     fill(box, close) {
-      const h = el("h2", "mw-dialog__title", title ?? "");
-      h.id = id;
-      box.setAttribute("aria-labelledby", id);
-      box.append(h);
+      if (wide) box.classList.add("mw-dialog--wide");
+      if (label) box.setAttribute("aria-label", label);
+      if (title) {
+        const h = el("h2", "mw-dialog__title", title);
+        h.id = id;
+        box.setAttribute("aria-labelledby", id);
+        box.append(h);
+      }
       if (body) box.append(el("p", "mw-dialog__body", body));
+      if (content) box.append(content);
       const row = el("div", "mw-dialog__actions");
       for (const action of actions) {
         const btn = mwButton(action.label, { kind: action.kind || "secondary" });
@@ -91,12 +103,13 @@ export function mwDialog({ title, body = "", actions = [{ id: "ok", label: "OK",
         btn.addEventListener("click", () => close(action.id));
         row.append(btn);
       }
-      box.append(row);
+      if (actions.length) box.append(row);
+      onMount?.(box, close);
     },
     focus(box) {
       const danger = box.querySelector(".mw-btn--danger");
       if (danger) return box.querySelector(".mw-dialog__actions .mw-btn:not(.mw-btn--danger)") || danger;
-      return box.querySelector(".mw-btn--primary") || box.querySelector(".mw-btn");
+      return box.querySelector("input, textarea, select, .mw-btn--primary, button.primary") || box.querySelector(".mw-btn, button");
     },
   });
 }
@@ -149,14 +162,16 @@ export function mwPrompt(title, value = "", { ok = "Save", cancel = "Cancel", la
 export function mwToast(message, kind = "ok", options = {}) {
   if (kind && typeof kind === "object") { options = kind; kind = options.kind || "ok"; }
   const { copy = false, timeout = 6000 } = options;
-  if (!toastHost || !toastHost.isConnected) {
+  const legacyHost = document.getElementById("toasts");
+  if (legacyHost) toastHost = legacyHost;
+  else if (!toastHost || !toastHost.isConnected) {
     toastHost = el("div", "mw-toast-host");
     toastHost.setAttribute("aria-live", "polite");
     document.body.append(toastHost);
   }
-  const toast = el("div", "mw-toast" + (kind && kind !== "ok" ? " mw-toast--" + kind : ""));
+  const toast = el("div", "toast mw-toast" + (kind && kind !== "ok" ? " " + kind + " mw-toast--" + kind : ""));
   toast.setAttribute("role", kind === "bad" ? "alert" : "status");
-  toast.append(el("span", "mw-toast__dot"), el("span", "mw-toast__msg", message));
+  toast.append(el("span", "mw-toast__dot"), el("span", "toast-msg mw-toast__msg", message));
   if (copy || kind === "bad") toast.append(mwCopyBtn({ text: String(message), label: "message", small: true }));
   const dismiss = mwButton("Dismiss", { kind: "ghost", small: true });
   let timer = null;
@@ -191,9 +206,10 @@ export function mwBanner(message, kind = "info", options = {}) {
  */
 export function mwCopyBtn(options = {}, extra = {}) {
   if (typeof options === "string") options = { text: options, ...extra };
-  const { text, getText, label = "text", small = false } = options;
-  const btn = mwButton("Copy", { kind: "secondary", small });
+  const { text, getText, label = "text", small = false, cls = "", labelText = "Copy" } = options;
+  const btn = mwButton(labelText, { kind: "secondary", small });
   btn.classList.add("mw-copy-btn");
+  if (cls) btn.classList.add(...cls.split(/\s+/).filter(Boolean));
   btn.setAttribute("aria-label", "Copy " + label);
   btn.title = "Copy " + label;
   let timer = null;
@@ -206,7 +222,7 @@ export function mwCopyBtn(options = {}, extra = {}) {
     btn.textContent = ok ? "Copied ✓" : "Press Ctrl+C";
     btn.dataset.copyState = ok ? "copied" : "failed";
     announce(ok ? "Copied" : "Couldn't copy. Select the text and press Ctrl+C.");
-    timer = setTimeout(() => { btn.textContent = "Copy"; delete btn.dataset.copyState; }, 1800);
+    timer = setTimeout(() => { btn.textContent = labelText; delete btn.dataset.copyState; }, 1800);
   });
   return btn;
 }

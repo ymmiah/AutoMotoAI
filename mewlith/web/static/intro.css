@@ -3,7 +3,7 @@
    never restyles anything underneath it. */
 .mi-intro {
   position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 45%, #1d1240 0%, #120c26 45%, #0D1117 100%);
+  background: #0D1117;
   color: #F3F4F6; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   opacity: 1; transition: opacity .9s cubic-bezier(.4, 0, .2, 1);
   user-select: none; -webkit-user-select: none; touch-action: none;
@@ -49,7 +49,7 @@
 [data-phase="agents"] .mi-cap { opacity: 1; transform: translate(-50%, 0); }
 .mi-2d .mi-cap, .mi-reduced .mi-cap { top: 50%; }
 .mi-2d .mi-cap b::before, .mi-reduced .mi-cap b::before { content: ""; display: block; width: 74px; height: 74px; margin: 0 auto 12px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0%, #a78bfa 25%, #6d28d9 70%, #2e1065 100%); box-shadow: 0 0 40px rgba(139, 92, 246, .6); }
+  background: #6d28d9; }
 .mi-2d .mi-cap-m b::before, .mi-reduced .mi-cap-m b::before { border-radius: 50%; background: none; border: 14px solid #38bdf8;
   width: 46px; height: 46px; box-shadow: 0 0 40px rgba(56, 189, 248, .6), inset 0 0 18px rgba(255,255,255,.4); }
 @media (max-aspect-ratio: 10/11) {

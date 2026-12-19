@@ -58,6 +58,7 @@ def test_ui_kit_primitives_exist_and_are_safe():
 def test_tokens_map_onto_existing_themes():
     tokens = (STATIC / "tokens.css").read_text(encoding="utf-8")
     # Canonical names alias the theme variables; themes stay in app.css.
+    assert "--bg: #0D1117" in tokens
     for alias in ("--surface: var(--panel)", "--border: var(--line)",
                   "--ink: var(--text)", "--ink-muted: var(--dim)", "--err: var(--bad)"):
         assert alias in tokens, alias
@@ -77,9 +78,14 @@ def test_no_gradient_buttons_banners_or_popups():
         css = _strip_css_comments(css_file.read_text(encoding="utf-8"))
         for selector, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):
             if "gradient(" in body and selector_hint.search(selector):
-                # Functional artwork, not a control surface: intro/orb art
-                # and storyboard transition/look thumbnails stay.
-                if css_file.name in {"intro.css", "orb.css", "director-storyboard.css"}:
+                # Intentional artwork only, by selector: intro sheen/mask,
+                # orb halo/mask, storyboard transition/look thumbnails.
+                art = {
+                    "intro.css": (".mi-brand::after",),
+                    "orb.css": (".orb-stage-glow",),
+                    "director-storyboard.css": (".ed-txicon", ".ed-lookth", ".tx-"),
+                }
+                if any(sel.strip().startswith(p) for p in art.get(css_file.name, ())):
                     continue
                 offenders.append(f"{css_file.name}: {selector.strip()[:80]}")
     assert offenders == [], "Gradient control surfaces:\n" + "\n".join(offenders)

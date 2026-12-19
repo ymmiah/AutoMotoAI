@@ -4,6 +4,10 @@
    Cloud and Electric Violet (and a custom accent) keep working through the
    central theme system. No per-studio theme code. */
 :root {
+  /* Canonical background: Midnight value as the pre-theme fallback;
+     app.css theme rules override it per theme. */
+  --bg: #0D1117;
+  --bg-2: var(--bg2);
   /* Surfaces and ink, mapped from the active theme */
   --surface: var(--panel);
   --surface-2: var(--panel2);

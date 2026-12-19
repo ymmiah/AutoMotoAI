@@ -35,6 +35,7 @@
   border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
   padding: var(--space-5); font-size: var(--mw-font-size); line-height: var(--mw-line);
 }
+.mw-dialog--wide { width: min(760px, 100%); }
 .mw-dialog__title { margin: 0 0 var(--space-3); font-size: var(--mw-font-size-lg); font-weight: 700; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .mw-dialog__body { margin: 0 0 var(--space-4); color: var(--ink-muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .mw-dialog__body:empty { display: none; }
@@ -104,3 +105,5 @@
   .mw-btn, .mw-dialog, .mw-toast, .mw-banner, .mw-menu { border: 1px solid ButtonText; }
   .mw-btn--primary { forced-color-adjust: none; background: ButtonText; color: ButtonFace; }
 }
+
+#toasts .mw-toast { pointer-events: auto; }

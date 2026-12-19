@@ -68,7 +68,7 @@ kbd { font: var(--font-size-xs) var(--mono); color: var(--faint); border: 1px so
 
 /* layout */
 .app { display: flex; height: 100vh; height: 100dvh; }
-.sidebar { width: var(--side-w); flex: none; min-height: 0; height: 100%; overflow: hidden; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 20px 14px 14px; gap: 10px; transition: margin .25s var(--ease), transform .25s var(--ease); }
+.sidebar { width: var(--side-w); flex: none; min-height: 0; height: 100%; overflow: hidden; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 12px 14px 10px; gap: 6px; transition: margin .25s var(--ease), transform .25s var(--ease); }
 .side-pin, .side-dock { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .side-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; position: relative; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .side-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
