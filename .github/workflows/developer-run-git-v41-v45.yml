@@ -21,6 +21,15 @@ on:
       - "mewlith/developer_run.py"
       - "mewlith/developer_git.py"
       - ".github/workflows/developer-run-git-v41-v45.yml"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-run.js"
+      - "mewlith/web/static/developer-git.js"
+      - "mewlith/web/static/developer-beginner.js"
+      - "mewlith/web/static/developer-simple.js"
+      - "mewlith/web/static/developer-studio.js"
+      - "mewlith/web/static/developer-studio.css"
+      - "tests/test_developer_run_git.py"
+      - "docs/DEVELOPER-STUDIO-V41-V45.md"
   schedule:
     # Weekly macOS coverage, staggered.
     - cron: "10 7 * * 1"

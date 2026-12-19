@@ -35,7 +35,8 @@ permissions:
   contents: read
 concurrency:
   group: desktop-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; merges to main and tag releases never cancel each other.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   windows:
     runs-on: windows-latest
@@ -115,7 +116,15 @@ jobs:
             "go=false" >> $env:GITHUB_OUTPUT
             "auth=" >> $env:GITHUB_OUTPUT
           } elseif ($missing) {
-            "::notice::Azure Artifact Signing skipped - not set: $($missing -join ', '). Direct .exe/.msi stay unsigned until these are added (see docs/signing/TRUSTED_SIGNING_SETUP.md)."
+            $names = $missing -join ', '
+            "::warning::Azure Artifact Signing skipped - not set: $names. Direct .exe/.msi stay unsigned until these are added (see docs/signing/TRUSTED_SIGNING_SETUP.md)."
+            @(
+              "### Release channel skipped: Windows Authenticode signing",
+              "",
+              "| Channel | Status | Missing secrets/vars | Manual action |",
+              "| --- | --- | --- | --- |",
+              "| Azure Artifact Signing | Skipped | $names | Add the missing Azure / Trusted Signing secrets and variables, or sign the direct .exe/.msi manually. See docs/signing/TRUSTED_SIGNING_SETUP.md. |"
+            ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
             "go=false" >> $env:GITHUB_OUTPUT
             "auth=" >> $env:GITHUB_OUTPUT
           } elseif ($env:AZURE_CLIENT_SECRET) {
@@ -641,7 +650,18 @@ jobs:
         run: |
           $missing = @("AZURE_AD_TENANT_ID", "AZURE_AD_APPLICATION_CLIENT_ID", "AZURE_AD_APPLICATION_SECRET", "SELLER_ID", "MSSTORE_PRODUCT_ID") |
             Where-Object { -not [Environment]::GetEnvironmentVariable($_) }
-          if ($missing) { "::notice::Microsoft Store upload skipped - not set: $($missing -join ', ')"; "go=false" >> $env:GITHUB_OUTPUT }
+          if ($missing) {
+            $names = $missing -join ', '
+            "::warning::Microsoft Store upload skipped - not set: $names"
+            @(
+              "### Release channel skipped: Microsoft Store upload",
+              "",
+              "| Channel | Status | Missing secrets/vars | Manual action |",
+              "| --- | --- | --- | --- |",
+              "| Microsoft Store (Partner Center draft) | Skipped | $names | Upload the .msixupload from the mewlith-msstore artifact to Partner Center by hand, then submit it. |"
+            ) | Add-Content -Path $env:GITHUB_STEP_SUMMARY
+            "go=false" >> $env:GITHUB_OUTPUT
+          }
           else { "go=true" >> $env:GITHUB_OUTPUT }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: steps.gate.outputs.go == 'true'

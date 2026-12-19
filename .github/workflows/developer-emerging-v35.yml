@@ -10,6 +10,12 @@ on:
       - "docs/DEVELOPER-STUDIO-V35.md"
       - ".github/workflows/developer-emerging-v35.yml"
       - "scripts/ci/install-pinned-toolchain.sh"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-studio.js"
+      - "mewlith/web/static/developer-simple.js"
+      - "scripts/ci/apt-install.sh"
+      - "scripts/ci/pr_self_changed.py"
+      - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
       - "mewlith/developer_emerging.py"

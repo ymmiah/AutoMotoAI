@@ -19,6 +19,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.error
 import urllib.request
 from typing import Iterable, List, Optional, Sequence
@@ -57,6 +58,10 @@ def load_patterns(text: str) -> List[str]:
     return [line.strip() for line in text.splitlines() if line.strip() and not line.strip().startswith("#")]
 
 
+FETCH_ATTEMPTS = 3
+FETCH_BACKOFF_SECONDS = 2
+
+
 def fetch_pr_files(repo: str, number: int, token: str) -> List[str]:
     files: List[str] = []
     url: Optional[str] = (
@@ -71,13 +76,26 @@ def fetch_pr_files(repo: str, number: int, token: str) -> List[str]:
         headers["Authorization"] = f"Bearer {token}"
     while url:
         request = urllib.request.Request(url, headers=headers)
-        try:
-            with urllib.request.urlopen(request, timeout=30) as response:
-                payload = json.load(response)
-                files.extend(item.get("filename", "") for item in payload if item.get("filename"))
-                link = response.headers.get("Link", "")
-        except urllib.error.URLError as exc:
-            raise RuntimeError(f"could not list pull request files: {exc}") from exc
+        last_exc: Optional[Exception] = None
+        for attempt in range(FETCH_ATTEMPTS):
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    payload = json.load(response)
+                    files.extend(item.get("filename", "") for item in payload if item.get("filename"))
+                    link = response.headers.get("Link", "")
+                last_exc = None
+                break
+            except urllib.error.HTTPError as exc:
+                last_exc = exc
+                # Retry only transient server errors / rate limits; 4xx will not heal.
+                if exc.code < 500 and exc.code != 429:
+                    break
+            except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+                last_exc = exc
+            if attempt + 1 < FETCH_ATTEMPTS:
+                time.sleep(FETCH_BACKOFF_SECONDS * (attempt + 1))
+        if last_exc is not None:
+            raise RuntimeError(f"could not list pull request files: {last_exc}") from last_exc
         url = None
         for part in link.split(","):
             if 'rel="next"' in part:
