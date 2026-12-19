@@ -279,9 +279,11 @@ export function mountDeveloperNavigation({api,host,editor,getProject,getDirector
   el("dsReplaceApply").onclick=applyReplacement;
   el("dsRemember").onchange=async()=>{
     if(el("dsRemember").checked){
-      if(!await mwConfirm("Remember local project paths and tab names on this device? No source contents, tokens or credentials are stored.")){
-        el("dsRemember").checked=false;return;
-      }
+      el("dsRemember").checked=false;el("dsRemember").disabled=true;
+      const ok=await mwConfirm("Remember local project paths and tab names on this device? No source contents, tokens or credentials are stored.");
+      el("dsRemember").disabled=false;
+      if(!ok)return;
+      el("dsRemember").checked=true;
       remember();status("Local navigation memory enabled.");
     }else{
       try{localStorage.removeItem(KEY);}catch{}

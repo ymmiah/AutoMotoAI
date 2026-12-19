@@ -33,4 +33,4 @@
 @keyframes mw-disc-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mw-disc-fade { to { opacity: 0; } }
 @keyframes mw-disc-sheen { to { transform: translateX(120%); } }
-@media (prefers-reduced-motion: reduce) { .mw-disc, .mw-disc-out, .mw-disc-logo::after { animation-duration: .01s !important; } .mw-disc-logo::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mw-disc, .mw-disc-out, .mw-disc-logo::after { animation-duration: .01s; } .mw-disc-logo::after { display: none; } }

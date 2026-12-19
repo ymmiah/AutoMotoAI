@@ -41,7 +41,7 @@
 @keyframes mwp-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
 @keyframes mwp-sheen { 0% { transform: translateX(-120%); } 55%, 100% { transform: translateX(120%); } }
 @media (prefers-reduced-motion: reduce) {
-  .mwp-logo, .mwp-sheen, .mwp[data-ring="spin"] .mwp-bar { animation: none !important; }
+  .mwp-logo, .mwp-sheen, .mwp[data-ring="spin"] .mwp-bar { animation: none; }
   .mwp-sheen { display: none; }
   .mwp[data-ring="spin"] .mwp-bar { stroke-dasharray: 6 10; stroke-dashoffset: 0; }
   .mwp-bar { transition: none; }

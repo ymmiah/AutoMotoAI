@@ -365,10 +365,13 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
   el("dsSnapshot").onclick=()=>storeRecovery();
   el("dsRecover").onclick=()=>recoverCopy();
   el("dsRecoveryAuto").onchange=async event=>{
-    if(event.target.checked&&!await mwConfirm("Enable private local recovery snapshots every 8 seconds while a source file has unsaved edits? Copies remain on this computer until discarded.")){
-      event.target.checked=false;return;
+    if(event.target.checked){
+      event.target.checked=false;event.target.disabled=true;
+      const ok=await mwConfirm("Enable private local recovery snapshots every 8 seconds while a source file has unsaved edits? Copies remain on this computer until discarded.");
+      event.target.disabled=false;
+      if(!ok||!project()?.trusted)return;
+      event.target.checked=true;
     }
-    if(event.target.checked&&!project()?.trusted){event.target.checked=false;return;}
     recoveryAuto=event.target.checked;
     if(recoveryAuto)scheduleRecovery();else clearRecoveryTimer();
     status(recoveryAuto?"Local recovery enabled for this session.":"Automatic recovery disabled.");
@@ -389,10 +392,12 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
   };
   el("dsAutosave").onchange=async event=>{
     if(event.target.checked){
-      if(!await mwConfirm("Enable auto-save for this session? Changes to trusted source files will be saved automatically after 1.8 seconds, with disk conflict protection.")){
-        event.target.checked=false;return;
-      }
-      if(!project()?.trusted){event.target.checked=false;status("Trust the project to enable auto-save.",true);return;}
+      event.target.checked=false;event.target.disabled=true;
+      const ok=await mwConfirm("Enable auto-save for this session? Changes to trusted source files will be saved automatically after 1.8 seconds, with disk conflict protection.");
+      event.target.disabled=false;
+      if(!ok)return;
+      if(!project()?.trusted){status("Trust the project to enable auto-save.",true);return;}
+      event.target.checked=true;
     }
     auto=event.target.checked;
     if(!auto)clearTimer();else schedule();
@@ -405,8 +410,13 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
     }
   };
   window.addEventListener("beforeunload",onBeforeUnload);
-  const leaveGate=async()=>![...tabs.values()].some(tab=>tab.dirty) ||
-    await mwConfirm("You have unsaved source changes. Leave Developer Studio and discard them?");
+  let pendingLeave=null;
+  const leaveGate=()=>{
+    if(![...tabs.values()].some(tab=>tab.dirty))return Promise.resolve(true);
+    if(!pendingLeave)pendingLeave=mwConfirm("You have unsaved source changes. Leave Developer Studio and discard them?")
+      .finally(()=>{pendingLeave=null;});
+    return pendingLeave;
+  };
   window.__mewlithDevConfirmLeave=leaveGate;
   const cleanup=()=>{
     if(host.isConnected)return;

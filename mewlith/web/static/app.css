@@ -664,7 +664,7 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 /* hero showing: narrower centred column, composer as the hero with a violet glow */
 .chat--hero .hero { width: min(100%, 720px); }
 .chat--hero .composer, .chat--hero .footer-note { max-width: 720px; }
-.chat--hero .composer { border-color: color-mix(in srgb, var(--accent) 55%, var(--line2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 14px 40px color-mix(in srgb, var(--accent) 14%, transparent); }
+.chat--hero .composer { border-color: var(--line2); box-shadow: 0 4px 24px rgba(0,0,0,.18); }
 .hero-suggest { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 28px; }
 .suggest { border: 1px solid var(--line2); background: var(--panel); color: var(--text); border-radius: 999px; padding: 7px 13px; font-size: 12.5px; cursor: pointer; }
 .suggest:hover { border-color: var(--accent); }

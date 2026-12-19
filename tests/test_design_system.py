@@ -13,11 +13,11 @@ from pathlib import Path
 WEB = Path(__file__).resolve().parents[1] / "mewlith" / "web"
 STATIC = WEB / "static"
 
-# Measured 2026-12-18 after MEW-01: 69, down from 77 on main a0f4437.
-# The remainder is mostly [hidden] display guards, reduced-motion rules
-# and Developer Studio responsive layout overrides. This budget may only
+# Measured 2026-12-18 after MEW-01: 10, down from 77 on main a0f4437.
+# The remainder is the canonical set only: the global [hidden] guard and
+# reduced-motion overrides that must beat later sheets. This budget may only
 # ever go down; lower it when you remove overrides, never raise it.
-IMPORTANT_BUDGET = 69
+IMPORTANT_BUDGET = 10
 
 
 def _strip_js_comments(text: str) -> str:

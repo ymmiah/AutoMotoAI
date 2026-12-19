@@ -172,7 +172,7 @@ kbd { border-radius: 6px; padding: 1px 6px; background: var(--bg2); }
 .pal-item[aria-selected="true"] .svg { color: var(--accent); }
 
 /* ---- composer and messages -------------------------------------------------------------------- */
-.composer .send { background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 16px -6px color-mix(in srgb, var(--accent) 75%, transparent); transition: transform var(--t-fast), filter var(--t-fast); }
+.composer .send { background: var(--accent); color: var(--on-accent); box-shadow: none; transition: transform var(--t-fast), filter var(--t-fast); }
 .composer .send:not(:disabled):hover { filter: brightness(1.08); transform: translateY(-1px); }
 .composer .send .svg { width: 17px; height: 17px; }
 .composer .send.stop { background: var(--text); color: var(--bg); }
@@ -217,7 +217,7 @@ kbd { border-radius: 6px; padding: 1px 6px; background: var(--bg2); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .page-inner, .toast, .modal-box, .rail-btn[data-tip]:hover::before { animation: none !important; }
+  .page-inner, .toast, .modal-box, .rail-btn[data-tip]:hover::before { animation: none; }
   .toast.out { transition: none; }
   .skeleton, .upd-state .spin { animation: none; }
 }
