@@ -18,6 +18,12 @@ on:
       - "mewlith/developer_legacy.py"
       - "mewlith/server.py"
       - ".github/workflows/developer-legacy-v32.yml"
+      - "mewlith/web/static/developer-legacy.js"
+      - "mewlith/web/static/developer-studio.js"
+      - "apps/desktop/test/ui-smoke.cjs"
+      - "tests/test_developer_legacy.py"
+      - "tests/fixtures/v32-legacy/**"
+      - "docs/DEVELOPER-STUDIO-V32.md"
   schedule:
     # Weekly macOS / real-toolchain coverage, staggered.
     - cron: "35 6 * * 1"

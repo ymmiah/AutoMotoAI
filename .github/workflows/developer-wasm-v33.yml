@@ -18,6 +18,14 @@ on:
     paths:
       - "mewlith/developer_wasm.py"
       - ".github/workflows/developer-wasm-v33.yml"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-wasm.js"
+      - "mewlith/web/static/developer-workbench.js"
+      - "mewlith/web/static/developer-studio.js"
+      - "mewlith/web/static/developer-studio.css"
+      - "apps/desktop/test/ui-smoke.cjs"
+      - "tests/test_developer_wasm.py"
+      - "docs/DEVELOPER-STUDIO-V33.md"
   schedule:
     # Weekly macOS / real-toolchain coverage, staggered.
     - cron: "40 6 * * 1"

@@ -38,13 +38,33 @@ jobs:
         working-directory: apps/vscode
         run: |
           case "$GITHUB_REF_NAME" in *-*) echo "::notice::beta tag - not publishing to the VS Code Marketplace"; exit 0 ;; esac
-          if [ -z "$VSCE_PAT" ]; then echo "::notice::VSCE_PAT secret not set - skipping the VS Code Marketplace"; exit 0; fi
+          if [ -z "$VSCE_PAT" ]; then
+            echo "::warning::VSCE_PAT secret not set - skipping the VS Code Marketplace"
+            {
+              echo "### Release channel skipped: VS Code Marketplace"
+              echo
+              echo "| Channel | Status | Missing secrets/vars | Manual action |"
+              echo "| --- | --- | --- | --- |"
+              echo "| VS Code Marketplace | Skipped | VSCE_PAT | Add the VSCE_PAT secret, or publish the built .vsix to the Marketplace manually. |"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           npx --no-install vsce publish --packagePath mewlith-*.vsix
       - name: Open VSX
         working-directory: apps/vscode
         run: |
           case "$GITHUB_REF_NAME" in *-*) echo "::notice::beta tag - not publishing to Open VSX"; exit 0 ;; esac
-          if [ -z "$OVSX_PAT" ]; then echo "::notice::OVSX_PAT secret not set - skipping Open VSX"; exit 0; fi
+          if [ -z "$OVSX_PAT" ]; then
+            echo "::warning::OVSX_PAT secret not set - skipping Open VSX"
+            {
+              echo "### Release channel skipped: Open VSX"
+              echo
+              echo "| Channel | Status | Missing secrets/vars | Manual action |"
+              echo "| --- | --- | --- | --- |"
+              echo "| Open VSX | Skipped | OVSX_PAT | Add the OVSX_PAT secret, or publish the built .vsix to Open VSX manually. |"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           npx --yes ovsx@0.10 publish mewlith-*.vsix -p "$OVSX_PAT"
 
   python:
@@ -66,6 +86,28 @@ jobs:
         with:
           name: python-dist
           path: dist/*
+      - name: Report PyPI publishing status
+        # The pypi job is skipped at job level when PYPI_PUBLISH is not true, so it cannot
+        # write its own summary. Report the skip here, where the job always runs.
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          PYPI_PUBLISH: ${{ vars.PYPI_PUBLISH }}
+        run: |
+          case "$GITHUB_REF_NAME" in
+            *-*) echo "::notice::beta tag - not publishing to PyPI"; exit 0 ;;
+          esac
+          if [ "$PYPI_PUBLISH" != "true" ]; then
+            echo "::warning::PYPI_PUBLISH repository variable is not true - skipping PyPI trusted publishing"
+            {
+              echo "### Release channel skipped: PyPI"
+              echo
+              echo "| Channel | Status | Missing secrets/vars | Manual action |"
+              echo "| --- | --- | --- | --- |"
+              echo "| PyPI | Skipped | PYPI_PUBLISH (repository variable, must be true) | Set PYPI_PUBLISH=true after adding this repository as a trusted publisher on pypi.org, or upload the wheel and sdist with twine manually. |"
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "PyPI trusted publishing is enabled (PYPI_PUBLISH=true)."
+          fi
 
   release-assets:
     # attach the VS Code extension (as Mewlith-<version>-VSCode.vsix) and the Python wheel + sdist (pip's own

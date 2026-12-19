@@ -91,7 +91,8 @@ jobs:
           java-version: "17"
       - name: Install independently available Linux language toolchains
         run: |
-          bash scripts/ci/apt-install.sh ruby-full lua5.4 perl groovy
+          bash scripts/ci/apt-install.sh ruby-full bundler lua5.4 perl groovy
+          bundle --version
           ruby --version
           lua -v
           luac -v

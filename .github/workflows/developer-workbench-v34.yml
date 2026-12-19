@@ -16,6 +16,12 @@ on:
     paths:
       - "mewlith/web/static/developer-workbench.js"
       - ".github/workflows/developer-workbench-v34.yml"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-studio.js"
+      - "mewlith/web/static/developer-studio.css"
+      - "apps/desktop/test/ui-smoke.cjs"
+      - "apps/desktop/test/developer-studio-e2e.cjs"
+      - "docs/DEVELOPER-STUDIO-V34.md"
   schedule:
     # Weekly cross-platform syntax coverage, staggered.
     - cron: "45 6 * * 1"

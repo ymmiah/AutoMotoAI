@@ -10,6 +10,12 @@ on:
       - "tests/fixtures/v42_fake_dap.py"
       - "docs/DEVELOPER-STUDIO-V42.md"
       - ".github/workflows/developer-debug-v42.yml"
+      - "mewlith/server.py"
+      - "mewlith/web/static/developer-studio.js"
+      - "mewlith/web/static/developer-simple.js"
+      - "scripts/ci/apt-install.sh"
+      - "scripts/ci/pr_self_changed.py"
+      - ".github/workflows/ci-path-filter.yml"
   pull_request:
     paths:
       - "mewlith/developer_debug.py"

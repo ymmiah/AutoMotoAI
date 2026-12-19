@@ -23,14 +23,29 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:
-      self: ${{ steps.filter.outputs.self }}
+      # Fall back to true when checkout or the filter step could not produce a decision,
+      # so a transient GitHub blip never skips the downstream jobs (empty or failed outputs).
+      self: ${{ (steps.filter.outputs.self == 'true' || steps.filter.outputs.self == 'false') && steps.filter.outputs.self || 'true' }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: checkout
+        name: Check out repository
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - id: checkout_retry
+        name: Retry checkout after a transient failure
+        if: steps.checkout.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 1
       - id: filter
         name: Decide whether own files changed
+        if: steps.checkout.outcome == 'success' || steps.checkout_retry.outcome == 'success'
+        continue-on-error: true
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PATTERNS: ${{ inputs.patterns }}
@@ -42,3 +57,9 @@ jobs:
             --pr "${{ github.event.pull_request.number }}" \
             --patterns-file "$RUNNER_TEMP/own-patterns.txt" \
             --github-output "$GITHUB_OUTPUT"
+      - id: fallback
+        name: Keep coverage if the path filter could not run
+        if: steps.filter.outputs.self != 'true' && steps.filter.outputs.self != 'false'
+        run: |
+          echo "::warning::ci-path-filter could not check out the repository or run the filter; defaulting to self=true so downstream jobs still run."
+          echo "self=true" >> "$GITHUB_OUTPUT"

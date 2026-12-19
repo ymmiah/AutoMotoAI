@@ -5,7 +5,8 @@ on:
   pull_request:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Cancel superseded PR runs only; merges to main and tag releases never cancel each other.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   visual-foundation:
     runs-on: ubuntu-latest
