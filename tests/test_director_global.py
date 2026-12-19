@@ -344,7 +344,7 @@ def test_prompt_pack_has_copy_blocks_free_first_options_and_variants():
 
 def test_prompt_pack_output_gets_the_apps_copy_buttons():
     app = (ROOT / "mewlith" / "web" / "static" / "app.js").read_text(encoding="utf-8")
-    assert '$$("pre > code", div)' in app and "copyButton({ getText: () => code.textContent" in app  # fenced blocks -> copy button
+    assert '$$("pre > code", div)' in app and "mwCopyBtn({ getText: () => code.textContent" in app  # fenced blocks -> copy button
 
 
 def test_no_provider_is_contacted_and_no_keys_are_read_by_the_new_scripts():
