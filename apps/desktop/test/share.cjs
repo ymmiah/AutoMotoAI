@@ -57,7 +57,7 @@ async function openShare(page, compact) {
     new MutationObserver(() => {
       const btn = document.querySelector('.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger');
       if (btn) btn.click();
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    }).observe(document, { childList: true, subtree: true });
   });
   await page.goto(`${base}/?launch=${token}`);
   await page.locator('.hero h2').waitFor();

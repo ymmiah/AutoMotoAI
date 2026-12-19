@@ -147,7 +147,7 @@ let browser; const errors = [];
           window.__mwDialogs.push(d.textContent);
           d.querySelector('.mw-btn--primary, .mw-btn--danger')?.click();
         }
-      }).observe(document.documentElement, { childList: true, subtree: true });
+      }).observe(document, { childList: true, subtree: true });
     });
     const syncDialogs = async () => { dialogs.length = 0; dialogs.push(...await page.evaluate(() => window.__mwDialogs || [])); };
     const seen = { agent: [], approve: [] }, mode = { refuse: false, shares: [] };

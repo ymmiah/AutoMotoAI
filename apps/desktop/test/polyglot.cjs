@@ -81,7 +81,7 @@ let browser;
           window.__mwDialogs.push(d.textContent);
           d.querySelector('.mw-btn--primary, .mw-btn--danger')?.click();
         }
-      }).observe(document.documentElement, { childList: true, subtree: true });
+      }).observe(document, { childList: true, subtree: true });
     });
     const syncDialogs = async () => { dialogs.length = 0; dialogs.push(...await page.evaluate(() => window.__mwDialogs || [])); };
     const launch = await (await fetch(`${base}/api/session/launch`, { method: 'POST', headers: H, body: '{}' })).json().catch(() => null);

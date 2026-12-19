@@ -43,10 +43,15 @@ async function openAccount(page, compact) {
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   await page.addInitScript(() => {
-    new MutationObserver(() => {
-      const btn = document.querySelector('.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger');
-      if (btn) btn.click();
-    }).observe(document.documentElement, { childList: true, subtree: true });
+    const start = () => {
+      if (!document.documentElement) return;
+      new MutationObserver(() => {
+        const btn = document.querySelector('.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger');
+        if (btn) btn.click();
+      }).observe(document.documentElement, { childList: true, subtree: true });
+    };
+    if (document.documentElement) start();
+    else document.addEventListener('DOMContentLoaded', start);
   });
   const bodies = []; page.on('response', async r => { if (r.url().includes('/account/')) bodies.push(await r.text().catch(() => '')); });
   await page.goto(`${base}/?launch=${token}`);

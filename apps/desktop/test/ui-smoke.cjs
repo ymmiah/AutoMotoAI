@@ -36,21 +36,34 @@ let browser;
   browser = await chromium.launch({ ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}), args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, colorScheme: 'dark', reducedMotion: 'reduce' });
   // MEW-01: confirm/prompt are in-page ui-kit dialogs now, not native.
-  const mwDialogClick = (accept = true) => {
+  // Returns a promise resolving once the dialog(s) were clicked, so a
+  // dismiss-then-accept sequence can await the dismissal first; otherwise
+  // both helpers can race on the same first dialog.
+  const mwDialogClick = (accept = true, count = 1) => {
+    const promise = new Promise((resolve, reject) => {
     const started = Date.now();
+    let handled = 0;
     const tick = async () => {
       try {
         const sel = accept
           ? '.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger'
           : '.mw-dialog__actions .mw-btn:not(.mw-btn--primary):not(.mw-btn--danger)';
         const btn = page.locator(sel).first();
-        if (await btn.count()) { await btn.click({ timeout: 1000 }); return; }
+        if (await btn.count()) {
+          await btn.click({ timeout: 1000 });
+          handled++;
+          if (handled >= count) { resolve(); return; }
+        }
       } catch { /* dialog not there yet */ }
       if (Date.now() - started < 10000) setTimeout(tick, 50);
+      else reject(new Error('mw-dialog never appeared'));
     };
     setTimeout(tick, 10);
+    });
+    promise.catch(() => {}); // unawaited callers must not crash the run
+    return promise;
   };
-  const acceptMwDialog = () => mwDialogClick(true);
+  const acceptMwDialog = (count = 1) => mwDialogClick(true, count);
   const dismissMwDialog = () => mwDialogClick(false);
   const acceptMwPrompt = (text) => {
     const started = Date.now(); let handled = 0;
@@ -127,12 +140,13 @@ let browser;
   assert.equal(await page.locator('#composerInput').inputValue(), '');
   await page.locator('#composerInput').fill('A separate conversation draft');
   await page.locator('#titleBtn').click();
-  const modal = page.locator('#modal');
-  await modal.locator('input').waitFor();
+  // MEW-01: rename uses the in-page ui-kit prompt, not the legacy #modal.
+  const modal = page.locator('.mw-dialog');
+  await modal.locator('.mw-dialog__input').waitFor();
   await page.keyboard.press('Shift+Tab');
-  assert.equal(await page.evaluate(() => document.activeElement.closest('#modal') !== null), true);
+  assert.equal(await page.evaluate(() => document.activeElement.closest('.mw-dialog') !== null), true);
   await page.keyboard.press('Escape');
-  assert.equal(await modal.isVisible(), false);
+  await modal.waitFor({ state: 'detached' });
   await page.locator('#newChat').click();
   await page.waitForFunction(() => document.querySelector('#composerInput')?.value === 'Keep this draft while I check settings');
   assert.equal(await page.locator('#composerInput').inputValue(), 'Keep this draft while I check settings');
@@ -228,6 +242,9 @@ let browser;
   await page.locator('#daTemplate').selectOption('academic-report');
   acceptMwDialog();
   await page.locator('#daApplyTemplate').click();
+  // MEW-01: mwConfirm is async (native confirm was synchronous), so wait
+  // for the handler to apply the template before asserting.
+  await page.waitForFunction(() => document.querySelector('#daSource')?.value.includes('## Methodology'));
   assert.match(await page.locator('#daSource').inputValue(),/## Methodology/);
   await page.locator('#daUndo').click();
   assert.match(await page.locator('#daSource').inputValue(),/\| Column A \| Column B \|/);
@@ -443,6 +460,7 @@ let browser;
   assert.equal(await page.locator('#daAIApply').isVisible(),true);
   acceptMwDialog();
   await page.locator('#daAIApply').click();
+  await page.waitForFunction(() => document.querySelector('#daSource')?.value.startsWith('This sentence has an error.'));
   assert.match(await page.locator('#daSource').inputValue(),/^This sentence has an error\./);
   assert.match(await page.locator('#daSource').inputValue(),/The source remains unchanged/);
   await page.locator('#daUndo').click();
@@ -1108,6 +1126,7 @@ let browser;
   acceptMwDialog();
   await page.locator('#vsPageDelete').click();
   // The duplicate was removed; original pages and their exact text remain.
+  await page.waitForFunction(() => document.querySelectorAll('#vsPageTabs [data-page-index]').length === 2);
   assert.equal(await page.locator('#vsPageTabs [data-page-index]').count(),2);
   await page.locator('#vsPageTabs [data-page-index="0"]').click();
   assert.equal(await page.locator('#vsPageName').inputValue(),'Page 1');
@@ -2140,8 +2159,9 @@ let browser;
   await page.locator('#dsBibFormat').click();
   await page.waitForFunction(()=>document.querySelector('.ds-bib-preview')?.value?.includes('Doe, J.'));
   assert.equal(v10Lookups,0,'Local reference preview must not call Crossref');
-  dismissMwDialog();
+  const bibDismissed=dismissMwDialog();
   await page.locator('#dsBibVerify').click();
+  await bibDismissed;
   assert.equal(v10Lookups,0,'Cancelling the registry prompt cannot send a DOI');
   acceptMwDialog();
   await page.locator('#dsBibVerify').click();
@@ -2208,8 +2228,9 @@ let browser;
   await page.waitForFunction(()=>document.querySelector('#dsTexBuildEngine')?.options.length>=2);
   await page.locator('#dsTexBuildEngine').selectOption('tectonic');
   assert.equal(await page.locator('#dsTexBuildRun').isEnabled(),true);
-  dismissMwDialog();
+  const texDismissed=dismissMwDialog();
   await page.locator('#dsTexBuildRun').click();
+  await texDismissed;
   assert.equal(v11Starts,0,'Cancelling external execution must not start TeX');
   acceptMwDialog();
   await page.locator('#dsTexBuildRun').click();
@@ -2302,8 +2323,9 @@ let browser;
   assert.equal(v12Previews,1);
   assert.equal(await page.locator('#dsManResult script').count(),0,
     'V12 evidence must display inertly, never execute source markup');
-  dismissMwDialog();
+  const manDismissed=dismissMwDialog();
   await page.locator('#dsManDownload').click();
+  await manDismissed;
   assert.equal(v12Exports,0,'Cancelled publication review must not export a ZIP');
   acceptMwDialog();
   await page.locator('#dsManDownload').click();
@@ -2337,8 +2359,9 @@ let browser;
   await page.locator('#dsJsTask').selectOption('node_test');
   await page.locator('#dsJsFile').fill('v13-task.test.cjs');
   assert.equal(await page.locator('#dsJsRun').isEnabled(),true);
-  dismissMwDialog();
+  const jsDismissed=dismissMwDialog();
   await page.locator('#dsJsRun').click();
+  await jsDismissed;
   assert.match(await page.locator('#dsJsStatus').innerText(),/Project inspected/,
     'Cancelled V13 execution must not run the Node test');
   acceptMwDialog();
@@ -2428,8 +2451,9 @@ let browser;
   await page.locator('#dsDataRun').click();
   await page.waitForFunction(()=>document.querySelector('#dsDataOutput')?.textContent?.includes('A real item'));
   await page.locator('#dsDataMigration').fill('ALTER TABLE products ADD COLUMN reviewed INTEGER');
-  dismissMwDialog();
+  const dataDismissed=dismissMwDialog();
   await page.locator('#dsDataPreview').click();
+  await dataDismissed;
   assert.equal(await page.locator('#dsDataOutput').innerText().then(t=>t.includes('migration_applied')),false);
   acceptMwDialog();
   await page.locator('#dsDataPreview').click();
@@ -2444,8 +2468,9 @@ let browser;
   await page.waitForFunction(()=>document.querySelector('#dsDataOutput')?.textContent?.includes('"allowed": false'));
   assert.equal(await page.locator('#studioAgentSend').isDisabled(),true);
   await page.locator('#studioAgentMessage').fill('Review the V15 SQLite migration and rollout risks.');
-  dismissMwDialog();
+  const agentDismissed=dismissMwDialog();
   await page.locator('#studioAgentSend').click();
+  await agentDismissed;
   assert.match(await page.locator('#studioAgentResult').innerText(),/confirm|shared|review/i);
   await page.screenshot({path:path.join(output,'developer-studio-v15-sql-agent-bridge.png')});
 
@@ -3038,8 +3063,9 @@ let browser;
 
   await replaceDeveloperSource('export const title = "edited";\n');
   assert.equal(await page.locator('#dsSaveFile').isEnabled(),true);
-  dismissMwDialog();
+  const navDismissed=dismissMwDialog();
   await page.locator('#newChat').click();
+  await navDismissed;
   assert.equal(await page.evaluate(() => location.hash), '#/developer', 'dirty edits must not be discarded on navigation');
   assert.match(await page.locator('#dsSourceText').inputValue(),/edited/);
   await page.locator('#dsModePreview').click();
@@ -3094,7 +3120,7 @@ let browser;
   assert.match(await page.locator('#dsDiffPreview').innerText(),/Saved source/);
   assert.match(await page.locator('#dsDiffPreview').innerText(),/v3 recovery/);
   await page.locator('#dsModeEdit').click();
-  acceptMwDialog();
+  acceptMwDialog(2); // discard-unsaved confirm, then load-snapshot confirm
   await page.locator('#dsRecover').click();
   await page.waitForFunction(() => document.querySelector('#dsStatus')?.textContent?.includes('Recovered an unsaved working copy'));
   assert.deepEqual(readFileSync(path.join(devProject,'main.ts')),savedSource);
@@ -3155,7 +3181,10 @@ let browser;
   assert.equal(await page.locator('#dsPanelHandle').getAttribute('aria-valuenow'),'37');
 
   acceptMwDialog();
-  await page.locator('#dsRemember').check();
+  // The checkbox unchecks itself while the async confirm is open, so
+  // Playwright's check() (immediate state assertion) cannot be used.
+  await page.locator('#dsRemember').click();
+  await page.waitForFunction(() => document.querySelector('#dsRemember')?.checked === true);
   const navSaved=await page.evaluate(()=>
     JSON.parse(localStorage.getItem('mewlith.developer.navigation.v4')||'null'));
   assert.equal(navSaved?.project,devProject);
