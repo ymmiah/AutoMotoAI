@@ -1,4 +1,5 @@
 """The Windows caption bar keeps one size contract across Rust, CSS and the script copies."""
+from tests.frontend_src import app_source
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,8 +25,8 @@ def test_chrome_script_copies_match():
 
 
 def test_settings_sections_are_in_the_interface():
-    script = (ROOT / "mewlith/web/static/app.js").read_text(encoding="utf-8")
-    assert 'class="set-nav"' in script
+    script = app_source()
+    assert '"set-nav"' in script
     assert "You write the request" in script
-    assert 'data-set="offline"' in script
-    assert 'href="#/tools"' in script
+    assert 'navBtn("offline", "Offline AI")' in script
+    assert 'href: "#/tools"' in script

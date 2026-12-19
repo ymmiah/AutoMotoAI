@@ -1,5 +1,6 @@
 """V15: real SQLite snapshot safety, dialect/GraphQL and central Studio Agent tests."""
 from __future__ import annotations
+from tests.frontend_src import app_source
 import hashlib
 import json
 import sqlite3
@@ -174,7 +175,7 @@ def test_studio_agent_registry_covers_all_five_real_pages(root):
         "documents","research","spreadsheets","visual","developer"}
     assert r.json()["automatic_deployment"] is False
     assert r.json()["requires_human_confirmation"] is True
-    src=(Path(server.__file__).parent/"web"/"static"/"app.js").read_text(encoding="utf-8")
+    src=app_source()
     for id_ in bridge.STUDIOS:
         assert '"'+id_+'"' in src
     assert "mountStudioAgentBridge" in src

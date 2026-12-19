@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from mewlith import __version__, agent, desktop, router, server
 from mewlith.providers import REGISTRY
+from mewlith.routes import _common
 
 
 @pytest.fixture(autouse=True)
@@ -46,7 +47,7 @@ def test_api_requires_token(client):
 
 def test_chat_returns_provider_and_actions(client, monkeypatch):
     reply = 'Sure!\n```actions\n[{"tool":"create_folder","args":{"path":"demo"},"why":"make it"}]\n```'
-    monkeypatch.setattr(server, "ask", lambda *a, **k: router.Answer(reply, "gemini", "m", "chat", [{"provider": "gemini", "ok": True}]))
+    monkeypatch.setattr(_common, "ask", lambda *a, **k: router.Answer(reply, "gemini", "m", "chat", [{"provider": "gemini", "ok": True}]))
     r = client.post("/api/chat", headers=H, json={"messages": [{"role": "user", "content": "make a folder"}]})
     body = r.json()
     assert body["provider"] == "gemini" and body["text"] == "Sure!"
@@ -94,7 +95,7 @@ def test_oversized_request_body_is_refused_before_buffering(client, monkeypatch)
     # a chunked body (no Content-Length) past the cap is refused the same way;
     # the cap is lowered here so the test stays light. FastAPI turns the aborted
     # read into a 400, but the body is never buffered past the cap, which is the point.
-    monkeypatch.setattr(server, "MAX_REQUEST_BODY", 1024)
+    monkeypatch.setattr(_common, "MAX_REQUEST_BODY", 1024)
     chunks = (b"x" * 600 for _ in range(3))
     r = client.post("/api/chat", headers=H, content=chunks)
     assert r.status_code == 400
@@ -152,7 +153,7 @@ def test_chat_stream_keeps_provider_failure_detail(client, monkeypatch):
     def fail(*args, **kwargs):
         raise router.AllProvidersFailed([{"provider": "local", "model": "sample", "error": "engine stopped during load"}])
 
-    monkeypatch.setattr(server, "ask", fail)
+    monkeypatch.setattr(_common, "ask", fail)
     reply = _stream_hi(client)
     assert reply.status_code == 200
     assert "engine stopped during load" in reply.text
@@ -167,7 +168,7 @@ def test_chat_stream_handles_no_provider(client, monkeypatch):
     def fail(*args, **kwargs):
         raise router.NoProviderError("Choose a downloaded model")
 
-    monkeypatch.setattr(server, "ask", fail)
+    monkeypatch.setattr(_common, "ask", fail)
     assert "Choose a downloaded model" in _stream_hi(client).text
 
 

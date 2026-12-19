@@ -8,6 +8,7 @@ from fastapi.testclient import TestClient
 
 from mewlith import accounts, hosted, router, sandbox, server, tenancy
 from mewlith.providers import REGISTRY
+from mewlith.routes import _common
 from mewlith.toolcalls import Turn
 
 ORIGIN = {"Origin": "http://testserver"}
@@ -324,7 +325,7 @@ def test_agent_run_stops_when_the_quota_runs_out(monkeypatch):
 
 def test_chat_is_metered(monkeypatch):
     s = Session("lena")
-    monkeypatch.setattr(server, "ask", lambda *a, **k: (time.sleep(0.2), router.Answer("hi", "gemini", "m", "chat", []))[1])
+    monkeypatch.setattr(_common, "ask", lambda *a, **k: (time.sleep(0.2), router.Answer("hi", "gemini", "m", "chat", []))[1])
     r = s.post("/api/chat", {"messages": [{"role": "user", "content": "hello"}]})
     assert r.status_code == 200
     q = accounts.quota(accounts.get_user(s.user.id))

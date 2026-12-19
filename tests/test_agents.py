@@ -5,6 +5,7 @@ selection per project, specialist suggestions (when they show, when they don't, 
 Developer Studio agent panel. Nothing here may turn an agent on without the user's consent.
 """
 from __future__ import annotations
+from tests.frontend_src import app_source
 
 from pathlib import Path
 
@@ -282,5 +283,5 @@ def test_studio_panel_js_multi_select_and_suggestion():
     assert '"/api/agents/selection"' in js and '"/api/agents/suggest"' in js and '"/api/agents/suggestion"' in js
     assert "req.agents=chosenAgents()" in js
     assert '"Mew' not in js  # names come from the server (mewlith/agents.py)
-    app_js = (ROOT / "mewlith" / "web" / "static" / "app.js").read_text(encoding="utf-8")
+    app_js = app_source()
     assert "agent_suggestion" not in app_js  # the desktop chat home is untouched by this feature

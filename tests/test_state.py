@@ -187,7 +187,8 @@ def test_mcp_bad_server_reports_error(tmp_path):
 # -- v5 API ------------------------------------------------------------------------
 def test_agent_api_task_flow(monkeypatch):
     from mewlith import server
-    monkeypatch.setattr(server, "TASKS", tasks.TaskManager(FakeAgent))
+    from mewlith.routes import _common
+    monkeypatch.setattr(_common, "TASKS", tasks.TaskManager(FakeAgent))
     c = TestClient(server.app)
     H = {"X-Mewlith-Token": server.SESSION_TOKEN}
     assert c.post("/api/agent", json={"messages": [{"role": "user", "content": "x"}]}).status_code == 403

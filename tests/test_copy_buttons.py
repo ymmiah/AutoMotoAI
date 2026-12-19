@@ -1,5 +1,6 @@
 """Shared, accessible copy button used across the whole app (mewlith/web/static/copy.js)."""
 from __future__ import annotations
+from tests.frontend_src import app_source
 
 import json
 import re
@@ -16,7 +17,7 @@ STATIC = WEB / "static"
 def test_copy_component_is_loaded_everywhere():
     html = (WEB / "index.html").read_text(encoding="utf-8")
     assert '/static/copy.css?v=' in html
-    app = (STATIC / "app.js").read_text(encoding="utf-8")
+    app = app_source()
     assert 'from "./copy.js"' in app and "installCopyButtons(document.body)" in app
     # Chat code blocks use the shared button, not their own markup.
     assert "mwCopyBtn({ getText: () => code.textContent" in app
@@ -52,8 +53,8 @@ def test_copy_button_accessibility_and_safety_rules():
 def test_paths_and_commands_are_marked_copyable():
     run = (STATIC / "developer-run.js").read_text(encoding="utf-8")
     assert 'command.dataset.copy=""' in run and "cmd.dataset.copy=run.command" in run and 'url.dataset.copy=""' in run
-    app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert '<code data-copy="" data-copy-label="workspace folder path">' in app
+    app = app_source()
+    assert 'dataset: { copy: "", copyLabel: "workspace folder path" }' in app
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")

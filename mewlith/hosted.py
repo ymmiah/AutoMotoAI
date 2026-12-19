@@ -38,7 +38,7 @@ ALLOWED: list[tuple[str, re.Pattern[str]]] = [(m, re.compile(p)) for m, p in [
     ("GET", r"/api/conversations"), ("POST", r"/api/conversations"), ("POST", r"/api/conversations/chat"),
     ("GET", r"/api/conversations/[\w-]+"), ("PATCH", r"/api/conversations/[\w-]+"),
     ("DELETE", r"/api/conversations/[\w-]+"),
-    ("GET", r"/api/settings"),
+    ("GET", r"/api/settings"), ("GET", r"/api/state"),
     ("GET", r"/api/skills"), ("GET", r"/api/agents"), ("PUT", r"/api/agents/selection"),
     ("POST", r"/api/agents/suggestion"), ("POST", r"/api/agents/suggest"), ("GET", r"/api/skills/[\w.-]+"),
     ("GET", r"/api/memory"), ("POST", r"/api/memory"), ("DELETE", r"/api/memory/\d+"), ("PUT", r"/api/memory/\d+"),

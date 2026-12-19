@@ -1,5 +1,6 @@
 """Desktop update: channel, SHA256SUMS, installer names, install-kind rules, and copyable commands."""
 from __future__ import annotations
+from tests.frontend_src import app_source
 
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def test_install_sh_has_a_desktop_update_path_or_explains_the_engine():
 
 
 def test_the_updates_dialog_reuses_the_same_commands_and_never_pipes_into_a_shell():
-    js = (ROOT / "mewlith" / "web" / "static" / "app.js").read_text(encoding="utf-8")
+    js = app_source()
     assert "Update now" in js
     assert "-UpdateDesktop" in js
     assert du.powershell_update_command("stable") in js
@@ -127,7 +128,7 @@ def test_mac_and_linux_installs_are_recognised_and_never_self_update():
 
 
 def test_updates_dialog_shows_the_command_for_the_users_os():
-    js = (ROOT / "mewlith" / "web" / "static" / "app.js").read_text(encoding="utf-8")
+    js = app_source()
     assert "Or update from PowerShell" in js
     assert "Or update from a terminal" in js
     assert "The AppImage updates itself" in js and "sudo apt install ./Mewlith-*.deb" in js
