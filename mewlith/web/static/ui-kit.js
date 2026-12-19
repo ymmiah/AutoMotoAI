@@ -5,7 +5,7 @@
    No markup strings are parsed, so untrusted text can never become HTML.
    Copying reuses copy.js, which falls back safely when the clipboard API
    is blocked (for example inside WebView2) and refuses secret-looking text. */
-import { copyText, looksSecret, announce } from "./copy.js";
+import { copyText, copyableText, looksSecret, announce } from "./copy.js";
 
 let dialogQueue = Promise.resolve();
 let toastHost = null;
@@ -216,7 +216,7 @@ export function mwCopyBtn(options = {}, extra = {}) {
   btn.addEventListener("click", async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    const value = String(getText ? getText() ?? "" : text ?? "");
+    const value = copyableText(String(getText ? getText() ?? "" : text ?? ""));
     const ok = !!value.trim() && !looksSecret(value) && await copyText(value);
     clearTimeout(timer);
     btn.textContent = ok ? "Copied ✓" : "Press Ctrl+C";
