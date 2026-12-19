@@ -2,7 +2,7 @@
 .rsh-shell{display:grid;gap:15px;min-width:0;margin-top:10px}
 .rsh-hero{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
  gap:18px;padding:22px;border:1px solid var(--line);border-radius:15px;
- background:linear-gradient(125deg,var(--panel),var(--panel2))}
+ background:var(--panel)}
 .rsh-kicker{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--dim)}
 .rsh-hero h3{margin:6px 0 8px;font-size:21px;letter-spacing:-.02em}
 .rsh-hero p{margin:0;color:var(--dim);max-width:750px;line-height:1.65;font-size:12px}

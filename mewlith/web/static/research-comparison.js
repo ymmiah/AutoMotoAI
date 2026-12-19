@@ -1,5 +1,6 @@
 /* Mewlith Research Studio V3: human-labelled comparisons. Untrusted text is
    inserted only via textContent; no AI stance inference or source mutation. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchComparison({host,api,toast}){
   host.innerHTML=[
     '<section class="rc-shell" aria-labelledby="rcTitle">',
@@ -228,7 +229,7 @@ export function mountResearchComparison({host,api,toast}){
   };
   el('rcSave').onclick=async()=>{
     if(!el('rcConfirm').checked){say('Acknowledge that these are your own unverified assessments.',true);return;}
-    if(!window.confirm('Save a new immutable, human-labelled comparison? Source files, V1 projects and old reviews will not be changed.'))return;
+    if(!await mwConfirm('Save a new immutable, human-labelled comparison? Source files, V1 projects and old reviews will not be changed.'))return;
     try{
       const result=await api('/api/research/studio/compare/save',{
         ...payload(),acknowledgement:'SAVE REVIEW',confirm_human_classification:true});

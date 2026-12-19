@@ -298,7 +298,7 @@ def test_visual_regression_job_compares_baselines_and_fails():
     baselines = sorted((ROOT / "tests" / "visual-baselines").glob("*.png"))
     expected = {f"theme-{t}-layout-{l}.png"
                 for t in ("midnight", "cloud", "violet")
-                for l in ("centred", "workbench")}
+                for l in ("centred", "workbench")} | {"ui-kit-cloud.png", "ui-kit-dialog-cloud.png", "ui-kit-dialog-midnight.png", "ui-kit-midnight.png"}
     assert {p.name for p in baselines} == expected
 
 

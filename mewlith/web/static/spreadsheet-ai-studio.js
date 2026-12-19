@@ -1,5 +1,6 @@
 /* V6 local-only, review-first spreadsheet intelligence. All cell text is untrusted
    and is rendered with textContent. No direct edits, network calls or tool use. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountSpreadsheetAI({host,api,getBook,getSheet,getSelected,applyCell,status}){
   host.innerHTML=`
     <div class="sai-head">
@@ -145,9 +146,9 @@ export function mountSpreadsheetAI({host,api,getBook,getSheet,getSelected,applyC
        getSheet()!==suggestion.sheet){
       clear();note("Workbook changed. The stale suggestion was discarded.",true);return;
     }
-    const prompt="Apply this untrusted AI suggestion to "+suggestion.target_cell+
+    const question="Apply this untrusted AI suggestion to "+suggestion.target_cell+
       " only? Original and other cells will remain untouched, and Undo will be available.";
-    if(!window.confirm(prompt))return;
+    if(!await mwConfirm(question))return;
     try{
       note("Checking live workbook fingerprint and permitted formula rules…");
       const result=await api("/api/spreadsheets/ai/validate",{

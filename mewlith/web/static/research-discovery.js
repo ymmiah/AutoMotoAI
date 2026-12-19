@@ -1,5 +1,6 @@
 /* Mewlith Research Studio V2: user-controlled discovery, never automatic import.
    Dynamic registry/web text always uses textContent, never string interpolation into HTML. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchDiscovery({host,api,refreshSources,toast}){
   host.innerHTML = `
     <section class="rd-panel" aria-labelledby="rdTitle">
@@ -99,7 +100,7 @@ export function mountResearchDiscovery({host,api,refreshSources,toast}){
         if(!el("rdConfirmSave").checked){
           notify("Tick the metadata-only acknowledgement before saving.",true);return;
         }
-        if(!window.confirm("Fetch this DOI from Crossref again and save a private metadata-only record? No full paper will be downloaded."))return;
+        if(!await mwConfirm("Fetch this DOI from Crossref again and save a private metadata-only record? No full paper will be downloaded."))return;
         try{
           const saved=await api("/api/research/studio/discovery/save-doi",{
             doi:record.doi,confirm_metadata_only:true
@@ -162,7 +163,7 @@ export function mountResearchDiscovery({host,api,refreshSources,toast}){
     event.preventDefault();
     if(!el("rdConfirmCapture").checked){notify("Explicitly authorise the single-page public capture.",true);return;}
     const url=el("rdPageUrl").value.trim();
-    if(!window.confirm("Retrieve only this public webpage after checking robots.txt? Save a bounded, unverified text snapshot as a new private document?"))return;
+    if(!await mwConfirm("Retrieve only this public webpage after checking robots.txt? Save a bounded, unverified text snapshot as a new private document?"))return;
     const button=el("rdCaptureForm").querySelector("button");button.disabled=true;
     try{
       const saved=await api("/api/research/studio/discovery/capture-page",{

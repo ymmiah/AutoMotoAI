@@ -1,6 +1,7 @@
+import { mwConfirm, mwPrompt, mwDialog, mwToast, mwBanner, mwToolbar, mwCopyBtn } from "./ui-kit.js";
 // Mewlith GUI - vanilla ES module, no build step, no CDN.
 import { icon, hydrateIcons, TOOL_ICONS } from "./icons.js";
-import { copyButton, copyText as copyToClipboard, flash as flashCopied, installCopyButtons } from "./copy.js";
+import { copyText as copyToClipboard, flash as flashCopied, installCopyButtons } from "./copy.js";
 import * as shell from "./shell.js";
 import { mountStudioAgentBridge } from "./studio-agent-bridge.js";
 import { attachStudioDrop, bindStudioQueue, enqueueStudioTask } from "./studio-queue.js";
@@ -71,83 +72,31 @@ async function api(path, body, method) {
 
 // ---------------------------------------------------------------- ui helpers
 function toast(msg, kind = "", { copy = false } = {}) {
-  // Themed toast: icon + text + close, stacked bottom-right, no coloured edge bar (5.6.2 refresh).
-  const host = $("#toasts"); if (!host) return;
-  const t = document.createElement("div");
-  const ico = kind === "bad" ? "bad_circle" : kind === "warn" ? "warn_circle" : kind === "info" ? "info" : "ok_circle";
-  t.className = "toast " + kind;
-  t.setAttribute("role", kind === "bad" ? "alert" : "status");
-  t.innerHTML = `<span class="toast-ico" aria-hidden="true">${icon(ico)}</span><span class="toast-msg"></span><span class="toast-acts"></span>`;
-  $(".toast-msg", t).textContent = msg;
-  const acts = $(".toast-acts", t);
-  if (copy || kind === "bad") {
-    const c = document.createElement("button");
-    c.type = "button"; c.className = "toast-btn"; c.setAttribute("aria-label", "Copy message"); c.title = "Copy";
-    c.innerHTML = icon("copy");
-    c.onclick = async () => { c.innerHTML = icon((await copyToClipboard(msg)) ? "check" : "alert"); };
-    acts.appendChild(c);
-  }
-  const x = document.createElement("button");
-  x.type = "button"; x.className = "toast-btn"; x.setAttribute("aria-label", "Dismiss"); x.title = "Dismiss";
-  x.innerHTML = icon("x");
-  acts.appendChild(x);
-  host.appendChild(t);
-  while (host.children.length > 4) host.firstElementChild.remove();
-  let timer;
-  const dismiss = () => { clearTimeout(timer); t.classList.add("out"); setTimeout(() => t.remove(), 260); };
-  const arm = () => { timer = setTimeout(dismiss, kind === "bad" ? 8000 : 3600); };
-  x.onclick = dismiss;
-  // Keep the stack above the composer: in a short or zoomed window a full stack
-  // would otherwise cover the microphone and Send buttons. Extra toasts scroll.
+  // MEW-01: shared ui-kit toast (flat card, Copy button on errors).
+  const t = mwToast(msg, kind || "ok", { copy, timeout: kind === "bad" ? 8000 : 3600 });
+  const host = $("#toasts");
   const composer = $("#composer");
-  if (composer) {
+  if (host && composer) {
     const room = composer.getBoundingClientRect().top - host.getBoundingClientRect().top - 8;
     host.style.maxHeight = Math.max(0, room) + "px";
-  } else host.style.maxHeight = "";
-  t.addEventListener("mouseenter", () => clearTimeout(timer));
-  t.addEventListener("mouseleave", arm);
-  t.addEventListener("focusin", () => clearTimeout(timer));
-  arm();
+  }
+  return t;
 }
-function openModal(html, { onMount, onDismiss, label = "Dialog" } = {}) {
-  const m = $("#modal");
-  const prev = document.activeElement;
-  m.innerHTML = `<div class="modal-box">${html}</div>`;
-  m.setAttribute("aria-label", label);
-  m.hidden = false;
-  hydrateIcons(m);
-  const close = () => { m.hidden = true; m.innerHTML = ""; prev?.focus?.(); onDismiss?.(); };
-  m.onclick = (e) => { if (e.target === m) close(); };
-  m.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-  onMount?.(m, close);
-  ($("input, textarea, select, button.primary", m) || $("button", m))?.focus();
-  return close;
+// Rich dialog content node for mwDialog: caller HTML is already escaped at
+// every interpolation site (esc()); the kit itself never parses markup.
+function dialogContent(html) {
+  const div = document.createElement("div");
+  div.className = "modal-box";
+  div.innerHTML = html;
+  hydrateIcons(div);
+  return div;
 }
+// MEW-01: confirm/prompt go through the shared ui-kit dialog, never native.
 function confirmDialog(text, { ok = "Delete", danger = true } = {}) {
-  return new Promise((res) => {
-    openModal(`<h3>${esc(text)}</h3><div class="row"><button class="btn" data-a="no">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" data-a="yes">${esc(ok)}</button></div>`, {
-      label: text,
-      onDismiss: () => res(false),
-      onMount: (m, close) => {
-        $('[data-a="no"]', m).onclick = () => { close(); res(false); };
-        $('[data-a="yes"]', m).onclick = () => { res(true); close(); };
-        $('[data-a="yes"]', m).focus();
-      },
-    });
-  });
+  return mwConfirm(text, { ok, danger });
 }
 function promptDialog(title, value = "", { ok = "Save" } = {}) {
-  return new Promise((res) => {
-    openModal(`<h3>${esc(title)}</h3><form><input class="input" name="v" value="${esc(value)}" aria-label="${esc(title)}" maxlength="120"><div class="row"><button type="button" class="btn" data-a="no">Cancel</button><button class="btn primary">${esc(ok)}</button></div></form>`, {
-      label: title,
-      onDismiss: () => res(null),
-      onMount: (m, close) => {
-        const inp = $("input", m); inp.select();
-        $('[data-a="no"]', m).onclick = () => { close(); res(null); };
-        $("form", m).onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); res(v || null); close(); };
-      },
-    });
-  });
+  return mwPrompt(title, value, { ok });
 }
 function timeAgo(ts) {
   const s = Date.now() / 1000 - ts;
@@ -177,7 +126,7 @@ function renderMarkdown(text) {
     const wrap = document.createElement("div");
     wrap.className = "code";
     wrap.innerHTML = `<div class="code-head"><span>${esc(lang || "code")}</span></div>`;
-    wrap.firstChild.append(copyButton({ getText: () => code.textContent, label: "code", cls: "icon-btn sm" }));
+    wrap.firstChild.append(mwCopyBtn({ getText: () => code.textContent, label: "code", small: true }));
     pre.replaceWith(wrap);
     wrap.appendChild(pre);
     try {
@@ -253,7 +202,7 @@ function openExternalWithPrompt(rawUrl, { label = "" } = {}) {
   return new Promise((resolve) => {
     const host = u.hostname;
     const href = u.href;
-    openModal(`
+    mwDialog({ content: dialogContent(`
       <div class="ext-link-modal">
         <div class="ext-link-head">
           <span class="ext-link-mark" aria-hidden="true"><svg viewBox="0 0 110 110" width="18" height="18" aria-hidden="true"><g transform="translate(5 8)" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg></span>
@@ -270,19 +219,17 @@ function openExternalWithPrompt(rawUrl, { label = "" } = {}) {
           <button type="button" class="btn primary" id="extOpen"><span data-icon="external"></span>Open in browser</button>
         </div>
       </div>
-    `, {
-      label: "Open external website",
+    `), label: "Open external website",
       onDismiss: () => resolve(false),
       onMount: (m, close) => {
-        $("#extCopyBtn", m).onclick = (ev) => { ev.stopPropagation(); copyText(href, ev.currentTarget); };
+        $("#extCopyBtn", m).replaceWith(mwCopyBtn({ text: href, label: "URL", small: true }));
         $("#extCancel", m).onclick = () => { close(); resolve(false); };
         $("#extOpen", m).onclick = async () => {
           if ($("#extAlways", m)?.checked) allowExternalOrigin(u.origin);
           close();
           resolve(await launchExternalUrl(href));
         };
-      },
-    });
+      }, });
   });
 }
 window.__mewlithOpenExternal = openExternalWithPrompt;
@@ -618,11 +565,11 @@ document.addEventListener("keydown", (e) => {
 });
 $("#newChat").onclick = () => newChat();
 let developerLeaveApproved = false;
-function newChat() {
+async function newChat() {
   // Reject navigation before changing the URL. Reverting a hashchange after
   // source edits can race another render and detach the live editor.
   if (state.route.startsWith("#/developer") && typeof window.__mewlithDevConfirmLeave === "function") {
-    if (!window.__mewlithDevConfirmLeave()) return;
+    if (!await window.__mewlithDevConfirmLeave()) return;
     // Avoid showing the same confirmation a second time in renderRoute.
     developerLeaveApproved = true;
   }
@@ -693,7 +640,7 @@ async function openAbout(given = {}) {
   const where = appVersion ? `Desktop app ${appVersion}` : (location.hostname === "127.0.0.1" || location.hostname === "localhost") ? "Browser on this computer" : `Server ${location.host}`;
   const info = [`${BRAND} ${appVersion ? "app " + appVersion + " · " : ""}${channel}`, `Engine ${engine}`, `Running in: ${where}`,
     `OS: ${navigator.userAgentData?.platform || navigator.platform || ""}`, `Licence: AGPL-3.0-only (commercial licence available)`].join("\n");
-  openModal(`<div class="about">
+  mwDialog({ content: dialogContent(`<div class="about">
       <div class="about-head"><span class="about-logo" aria-hidden="true">${document.querySelector(".am-mark svg")?.outerHTML.replace(/width="18" height="18"/, 'width="34" height="34"') || ""}</span>
         <div><h3>${esc(BRAND)}</h3><div class="muted">AutoMoto, the AI agent by ${esc(BRAND)}</div></div></div>
       <dl class="about-grid"><dt>App</dt><dd>${esc(appVersion || (where.startsWith("Server") ? "Web (server)" : "Web (browser)"))} <span class="pill">${esc(channel)}</span></dd><dt>Engine</dt><dd>${esc(engine || "—")}</dd><dt>Running in</dt><dd>${esc(where)}</dd><dt>Licence</dt><dd>AGPL-3.0-only, with a commercial licence available</dd></dl>
@@ -701,9 +648,9 @@ async function openAbout(given = {}) {
       <div class="about-links"><a href="https://mewlith.com" target="_blank" rel="noopener">${icon("globe")}mewlith.com</a><a href="https://github.com/ymmiah/AutoMotoAI" target="_blank" rel="noopener">${icon("code")}github.com/ymmiah/AutoMotoAI</a><a href="https://github.com/ymmiah/AutoMotoAI/blob/main/COMMERCIAL-LICENSE.md" target="_blank" rel="noopener">${icon("scale")}Licence</a></div>
       <div class="about-credit">Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)</div>
       <div class="row"><button type="button" class="btn" data-a="copy">${icon("copy")}Copy version info</button><button type="button" class="btn primary" data-a="close">Close</button></div>
-    </div>`, { label: `About ${BRAND}`, onMount: (m, close) => {
+    </div>`), label: `About ${BRAND}`, onMount: (m, close) => {
       $('[data-a="close"]', m).onclick = close;
-      $('[data-a="copy"]', m).onclick = async (e) => { const b = e.currentTarget; if (await copyToClipboard(info)) b.innerHTML = `${icon("check")}Copied`; else toast("Copy failed. Select the text instead.", "warn"); };
+      $('[data-a="copy"]', m).replaceWith(mwCopyBtn({ text: info, label: "version info", labelText: "Copy version info", small: true }));
     } });
 }
 // state: checking | latest | available | store | downloading | installing | error | browser.
@@ -780,8 +727,8 @@ function openUpdates(st = { state: "checking" }) {
   const bind = (m, close) => {
     $('[data-a="close"]', m)?.addEventListener("click", close);
     $('[data-a="later"]', m)?.addEventListener("click", close);
-    $('[data-a="copy"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(String(st.error || ""))) toast("Copied"); });
-    $('[data-a="copy-winget"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(cmd.winget)) toast("Copied"); });
+    $('[data-a="copy"]', m)?.replaceWith(mwCopyBtn({ text: String(st.error || ""), label: "error", labelText: "Copy error", small: true }));
+    $('[data-a="copy-winget"]', m)?.replaceWith(mwCopyBtn({ text: cmd.winget, label: "winget command", labelText: "Copy winget command", small: true }));
     $('[data-a="store"]', m)?.addEventListener("click", () => {
       const url = cmd.store;
       if (window.__TAURI_INTERNALS__?.invoke) window.__TAURI_INTERNALS__.invoke("chrome_action", { action: "store" }).catch(() => window.open(url, "_blank", "noopener"));
@@ -797,16 +744,18 @@ function openUpdates(st = { state: "checking" }) {
     });
     if (typeof installCopyButtons === "function") installCopyButtons(m);
   };
-  const box = $("#modal");
-  if (box && !box.hidden && box.querySelector("[data-upd]")) {
-    const inner = box.querySelector(".modal-box") || box;
+  const existing = document.querySelector(".mw-dialog [data-upd]");
+  if (existing && window.__mwUpdatesClose) {
+    const inner = existing.closest(".modal-box") || existing;
     inner.innerHTML = html;
-    hydrateIcons(box);
-    const close = () => { box.hidden = true; box.innerHTML = ""; };
-    bind(box, close);
-    return close;
+    hydrateIcons(inner);
+    bind(inner, window.__mwUpdatesClose);
+    return window.__mwUpdatesClose;
   }
-  return openModal(html, { label: "Updates", onMount: bind });
+  const dlg = mwDialog({ content: dialogContent(html), label: "Updates",
+    onMount: (m, close) => { window.__mwUpdatesClose = close; bind(m, close); },
+    onDismiss: () => { window.__mwUpdatesClose = null; } });
+  return dlg.close;
 }
 window.mewlithAbout = (p) => openAbout(p || {});
 window.mewlithUpdates = (st) => openUpdates(st || { state: "checking" });
@@ -822,8 +771,7 @@ function openShortcuts() {
   const keys = [[`${mod}+K`, "Quick commands: jump to any page, chat or setting"], [`${mod}+N`, "New chat"], [`${mod}+B`, "Toggle sidebar"],
     [`${mod}+.`, "Toggle preview panel"], [`${mod}+,`, "Settings"], ["Alt+←  /  Alt+→", "Back / forward"], ["Enter", "Send · Shift+Enter for a new line"],
     ["Esc", "Stop a run or close a dialog"], ["?", "This list"]];
-  openModal(`<h3>${icon("keyboard")} Keyboard shortcuts</h3><dl class="kv" style="grid-template-columns:max-content 1fr">${keys.map(([k, t]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd>`).join("")}</dl><div class="row"><button type="button" class="btn primary" data-a="close">Close</button></div>`,
-    { label: "Keyboard shortcuts", onMount: (m, close) => { $('[data-a="close"]', m).onclick = close; } });
+  mwDialog({ content: dialogContent(`<h3>${icon("keyboard")} Keyboard shortcuts</h3><dl class="kv" style="grid-template-columns:max-content 1fr">${keys.map(([k, t]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd>`).join("")}</dl><div class="row"><button type="button" class="btn primary" data-a="close">Close</button></div>`), label: "Keyboard shortcuts", onMount: (m, close) => { $('[data-a="close"]', m).onclick = close; } });
 }
 
 // ---------------------------------------------------------------- router
@@ -834,7 +782,7 @@ async function renderRoute() {
   const destination=location.hash||"#/new";
   if(state.route.startsWith("#/developer") && !destination.startsWith("#/developer")
      && typeof window.__mewlithDevConfirmLeave==="function"
-     && !developerLeaveApproved && !window.__mewlithDevConfirmLeave()){
+     && !developerLeaveApproved && !await window.__mewlithDevConfirmLeave()){
     history.replaceState(null,"",state.route||"#/developer");
     return;
   }
@@ -1211,7 +1159,7 @@ function outputCard(f) {
       <button type="button" class="btn sm" data-out="save" hidden>${icon("download")} Save as…</button>
       <button type="button" class="btn sm" data-out="reveal" hidden>${icon("folder")} Show in folder</button>
     </div>`;
-  $(".out-path", card).appendChild(copyButton({ getText: () => f.path, label: "file path", cls: "out-copy" }));
+  $(".out-path", card).appendChild(mwCopyBtn({ getText: () => f.path, label: "file path", small: true, cls: "out-copy" }));
   card.querySelector('[data-out="preview"]')?.addEventListener("click", () => shell.openPreview(f.path, { name, bytes: f.bytes ?? null }));
   for (const a of ["open", "save", "reveal"]) card.querySelector(`[data-out="${a}"]`).addEventListener("click", (e) => fileAction(f.path, a, e.currentTarget));
   fileActions().then((cap) => {
@@ -1613,19 +1561,16 @@ function requestsVisualCreation(message) {
 function askVisualOutput() {
   return new Promise(resolve => {
     let answered = false;
-    const choose = choice => { if (answered) return; answered = true; close(); resolve(choice); };
-    const close = openModal(
-      '<h3>How would you like this image delivered?</h3>'+
+    const choose = choice => { if (answered) return; answered = true; dlg.close(); resolve(choice); };
+    const dlg = mwDialog({ content: dialogContent('<h3>How would you like this image delivered?</h3>'+
       '<p class="muted" style="font-size:13px">Choose one output, not every format. Editable AI artwork starts as a protected image layer; added text and shapes remain separate.</p>'+
       '<div class="vs-choice-grid">'+
       '<button type="button" class="btn" data-output="flat">Single finished image</button>'+
       '<button type="button" class="btn" data-output="layered">Image + editable layers</button>'+
       '<button type="button" class="btn" data-output="gif-flat">Animated GIF only</button>'+
       '<button type="button" class="btn" data-output="gif-layered">Animated GIF + editable layers</button>'+
-      '</div><div class="row"><button type="button" class="btn ghost" data-output="cancel">Cancel</button></div>',
-      {label:"Choose image output",onDismiss:()=>{if(!answered)resolve(null);},
-       onMount:m=>{ $("[data-output]",m).forEach(btn=>btn.onclick=()=>choose(btn.dataset.output==="cancel"?null:btn.dataset.output)); }}
-    );
+      '</div><div class="row"><button type="button" class="btn ghost" data-output="cancel">Cancel</button></div>'), label:"Choose image output",onDismiss:()=>{if(!answered)resolve(null);},
+       onMount:m=>{ $("[data-output]",m).forEach(btn=>btn.onclick=()=>choose(btn.dataset.output==="cancel"?null:btn.dataset.output)); } });
   });
 }
 function openOfflineSettings() {
@@ -1737,9 +1682,14 @@ function renderDoctorErrorCard(el, errorInfo, fallbackMessage) {
     </div>
   `;
   hydrateIcons(ans);
-  const copyBtn = $('[data-err-copy="1"]', ans);
-  if (copyBtn) copyBtn.onclick = () => copyText(diagText, copyBtn);
   const fixBtn = $('[data-err-fix]', ans);
+  const errActs = $(".doctor-err-actions", ans);
+  if (errActs) {
+    const fixLabel = fixBtn?.textContent.trim() || "Fix with Doctor";
+    errActs.replaceChildren(mwToolbar([
+      { label: fixLabel, kind: "primary", onClick: () => fixBtn?.click() },
+    ], { label: "Error actions" }), mwCopyBtn({ text: diagText, label: "diagnostics", labelText: "Copy diagnostics", small: true }));
+  }
   if (fixBtn) fixBtn.onclick = async () => {
     const fid = fixBtn.dataset.errFix;
     const st = $(".doctor-err-status", ans);
@@ -1893,6 +1843,11 @@ PAGES.doctor = async function renderDoctor() {
   const scanBtn = $("#doctorRunScan", view);
   const copyBtn = $("#doctorCopyReport", view);
   const banner = $("#doctorBanner", view);
+  const showBanner = (msg, kind = "info") => {
+    banner.hidden = false;
+    banner.className = "doctor-banner";
+    banner.replaceChildren(mwBanner(msg, kind, { copy: kind === "bad" ? msg : false }));
+  };
 
   function renderScan(data) {
     lastScan = data;
@@ -1969,20 +1924,16 @@ PAGES.doctor = async function renderDoctor() {
   async function runFix(payload, triggerBtn) {
     if (triggerBtn) triggerBtn.disabled = true;
     fixAllBtn.disabled = true;
-    banner.hidden = false;
-    banner.className = "doctor-banner";
-    banner.textContent = "Mewlith Doctor is repairing detected issues and re-verifying…";
+    showBanner("Mewlith Doctor is repairing detected issues and re-verifying…", "info");
     try {
       const res = await api("/api/doctor/fix", payload);
       const msgs = (res.applied || []).map((a) => a.action);
-      banner.className = `doctor-banner ${res.ok ? "ok" : "warn"}`;
-      banner.textContent = msgs.length ? msgs.join(" · ") : "No changes were needed.";
+      showBanner(msgs.length ? msgs.join(" · ") : "No changes were needed.", res.ok ? "ok" : "warn");
       if (res.scan) renderScan(res.scan);
       else await runScan(true);
       toast(res.ok ? "Mewlith Doctor completed repairs." : "Some fixes could not be applied.", res.ok ? "ok" : "warn");
     } catch (err) {
-      banner.className = "doctor-banner bad";
-      banner.textContent = `Auto-fix failed: ${err.message}`;
+      showBanner(`Auto-fix failed: ${err.message}`, "bad");
       toast(err.message, "bad");
     } finally {
       if (triggerBtn) triggerBtn.disabled = false;
@@ -1991,10 +1942,8 @@ PAGES.doctor = async function renderDoctor() {
 
   scanBtn.onclick = () => runScan(false);
   fixAllBtn.onclick = () => runFix({ fix_all: true }, fixAllBtn);
-  copyBtn.onclick = () => {
-    const txt = lastScan?.report_text || "Mewlith Doctor report unavailable.";
-    copyText(txt, copyBtn);
-  };
+  copyBtn.replaceWith(mwCopyBtn({ getText: () => lastScan?.report_text || "Mewlith Doctor report unavailable.",
+    label: "Doctor report", labelText: "Copy report", small: true }));
 
   await runScan(true);
 };
@@ -2224,7 +2173,7 @@ PAGES.memory = async () => {
       : `<div class="card muted">${facts.length ? "No facts match." : "Nothing remembered yet. Add a fact above or tell the agent \"remember that…\"."}</div>`;
     $$("[data-edit]").forEach((b) => b.onclick = async () => {
       const cur = facts.find((x) => String(x.id) === b.dataset.edit); if (!cur) return;
-      const v = prompt("Edit this fact", cur.text);
+      const v = await mwPrompt("Edit this fact", cur.text);
       if (v == null || !v.trim() || v.trim() === cur.text) return;
       try { await api(`/api/memory/${cur.id}`, { text: v.trim() }, "PUT"); toast("Updated"); load(); } catch (err) { toast(err.message, "bad"); }
     });
@@ -2282,10 +2231,9 @@ PAGES.routines = async () => {
       if (a === "run") { const t = await api(`/api/routines/${n}/run`, {}); toast(`Started ${r.name}`); watchRoutine(t.task_id, load); }
       if (a === "toggle") { await api(`/api/routines/${n}`, { enabled: !r.enabled }, "PATCH"); toast(r.enabled ? "Paused" : "Resumed"); load(); }
       if (a === "del" && (await confirmDialog(`Delete routine "${r.name}"?`))) { await api(`/api/routines/${n}`, undefined, "DELETE"); toast("Deleted"); load(); }
-      if (a === "edit") openModal(`<h3>Edit ${esc(r.name)}</h3><form><label class="field"><span>Schedule</span><input class="input" name="schedule" value="${esc(r.schedule)}" required></label>
+      if (a === "edit") mwDialog({ content: dialogContent(`<h3>Edit ${esc(r.name)}</h3><form><label class="field"><span>Schedule</span><input class="input" name="schedule" value="${esc(r.schedule)}" required></label>
         <label class="field"><span>Prompt</span><textarea class="input" name="prompt" rows="4" required>${esc(r.prompt)}</textarea></label>
-        <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save</button></div></form>`, {
-        label: "Edit routine",
+        <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save</button></div></form>`), label: "Edit routine",
         onMount: (m, close) => {
           $("[data-x]", m).onclick = close;
           $("form", m).onsubmit = async (e) => {
@@ -2293,8 +2241,7 @@ PAGES.routines = async () => {
             try { await api(`/api/routines/${n}`, { schedule: f.get("schedule"), prompt: f.get("prompt") }, "PATCH"); close(); toast("Saved"); load(); }
             catch (err) { toast(err.message, "bad"); }
           };
-        },
-      });
+        }, });
     } catch (e) { toast(e.message, "bad"); }
   };
   $("#rtForm").onsubmit = async (e) => {
@@ -2345,8 +2292,7 @@ PAGES.skills = async () => {
       }
       const s = await api(`/api/skills/${encodeURIComponent(name)}`);
       if (b.dataset.a === "view") {
-        openModal(`<h3>${icon("book")} ${esc(s.name)}</h3><div class="md-wrap" style="max-height:60vh;overflow:auto"></div><div class="row"><button class="btn primary" data-x>Close</button></div>`,
-          { label: s.name, onMount: (m, close) => { $(".md-wrap", m).appendChild(renderMarkdown(s.body)); $("[data-x]", m).onclick = close; } });
+        mwDialog({ content: dialogContent(`<h3>${icon("book")} ${esc(s.name)}</h3><div class="md-wrap" style="max-height:60vh;overflow:auto"></div><div class="row"><button class="btn primary" data-x>Close</button></div>`), label: s.name, onMount: (m, close) => { $(".md-wrap", m).appendChild(renderMarkdown(s.body)); $("[data-x]", m).onclick = close; } });
       } else editSkill(s);
     });
   };
@@ -2356,13 +2302,12 @@ PAGES.skills = async () => {
   if (state.skillDraft) { const d = state.skillDraft; state.skillDraft = null; editSkill({ ...d, bundled: false, draft: true }); }
   function editSkill(s) {
     const body = s ? s.body : "# My skill\n\nWhen the user asks for …, do this:\n\n1. …\n2. …\n";
-    openModal(`<h3>${s?.draft ? "Save as a skill" : s ? (s.bundled ? "Customise " : "Edit ") + esc(s.name) : "New skill"}</h3><form>
+    mwDialog({ content: dialogContent(`<h3>${s?.draft ? "Save as a skill" : s ? (s.bundled ? "Customise " : "Edit ") + esc(s.name) : "New skill"}</h3><form>
       ${s?.draft ? '<p class="muted" style="font-size:13px">Learned from a finished task. Check the steps, edit anything that should change next time, then save. Nothing is kept until you press Save skill.</p>' : ""}
       <label class="field"><span>Name (lowercase, dashes)</span><input class="input" name="name" value="${esc(s?.name || "")}" ${s && !s.draft ? "readonly" : ""} required pattern="[a-z0-9][a-z0-9\\-]{0,59}"></label>
       <label class="field"><span>Description: when should the agent use it?</span><input class="input" name="description" value="${esc(s?.description || "")}" required maxlength="300"></label>
       <label class="field"><span>SKILL.md body (markdown)</span><textarea class="input mono" name="body" rows="14" required>${esc(body)}</textarea></label>
-      <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save skill</button></div></form>`, {
-      label: "Edit skill",
+      <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save skill</button></div></form>`), label: "Edit skill",
       onMount: (m, close) => {
         $("[data-x]", m).onclick = close;
         $("form", m).onsubmit = async (e) => {
@@ -2370,8 +2315,7 @@ PAGES.skills = async () => {
           try { await api(`/api/skills/${encodeURIComponent(f.get("name"))}`, { body: f.get("body"), description: f.get("description") }, "PUT"); close(); toast("Skill saved"); load(); }
           catch (err) { toast(err.message, "bad"); }
         };
-      },
-    });
+      }, });
   }
   await load();
 };
@@ -2487,9 +2431,8 @@ PAGES.files = async () => {
     } else {
       body = `<p class="muted">Last 200 lines</p><pre class="code">${esc(d.text)}</pre>`;
     }
-    openModal(`<h3>${icon("eye")} ${esc(path.split("/").pop())}</h3><div class="viewer">${body}</div>
-      <div class="toolbar" style="margin-top:12px"><span style="flex:1"></span><a class="btn" href="${dlUrl(path)}" download>${icon("download")} Download</a><button class="btn primary" data-close>Close</button></div>`,
-      { label: `View ${path}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
+    mwDialog({ content: dialogContent(`<h3>${icon("eye")} ${esc(path.split("/").pop())}</h3><div class="viewer">${body}</div>
+      <div class="toolbar" style="margin-top:12px"><span style="flex:1"></span><a class="btn" href="${dlUrl(path)}" download>${icon("download")} Download</a><button class="btn primary" data-close>Close</button></div>`), label: `View ${path}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
   }
   $("#fRefresh").onclick = draw;
   $("#fUploadBtn").onclick = () => $("#fUpload").click();
@@ -3710,7 +3653,7 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) docu
 
 async function boot() {
   shell.initShell({
-    state, api, toast, openModal, confirmDialog, promptDialog, renderMarkdown, copyText, uploadFile,
+    state, api, toast, mwDialog, dialogContent, confirmDialog, promptDialog, renderMarkdown, copyText, uploadFile,
     newChat, toggleSidebar, openPalette, renderConvs, renameConv, deleteConv, setMode, saveSetting, openWorkspaceFile,
     askAbout: (path) => { state.files = [path]; location.hash = "#/new"; setTimeout(renderAttachments, 50); },
     authHeaders: () => ({ ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}) }),

@@ -1,6 +1,7 @@
 /* Developer Studio V4 — local multi-root navigation, command palette, search and
  * opt-in navigation recovery. This module never saves source directly.
  */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperNavigation({api,host,editor,getProject,getDirectory,openProject,list,status}) {
   const BASE="/api/developer/studio";
   const KEY="mewlith.developer.navigation.v4";
@@ -187,8 +188,8 @@ export function mountDeveloperNavigation({api,host,editor,getProject,getDirector
         (review.diff_truncated?" Diff preview was truncated.":""));
     }catch(error){proposal=null;el("dsReplaceApply").disabled=true;status("Replace preview refused: "+error.message,true);}
   }
-  function applyReplacement(){
-    if(!proposal||!window.confirm("Load this proposed text into the editor as unsaved changes? No file is saved by this action."))return;
+  async function applyReplacement(){
+    if(!proposal||!await mwConfirm("Load this proposed text into the editor as unsaved changes? No file is saved by this action."))return;
     if(editor.applyProposal(proposal)){
       proposal=null;el("dsReplaceApply").disabled=true;
       el("dsReplacePreview").hidden=true;
@@ -198,7 +199,7 @@ export function mountDeveloperNavigation({api,host,editor,getProject,getDirector
   async function resume(){
     const last=session();
     if(!last){status("No saved navigation session is available.");return;}
-    if(!window.confirm("Resume saved local navigation? Only project paths and tab names are restored; unsaved text is never restored automatically."))return;
+    if(!await mwConfirm("Resume saved local navigation? Only project paths and tab names are restored; unsaved text is never restored automatically."))return;
     const ok=await openProject(last.project);
     if(!ok)return;
     try{
@@ -276,11 +277,13 @@ export function mountDeveloperNavigation({api,host,editor,getProject,getDirector
   el("dsSearchForm").addEventListener("submit",event=>{event.preventDefault();void search();});
   el("dsReplaceReview").onclick=reviewReplacement;
   el("dsReplaceApply").onclick=applyReplacement;
-  el("dsRemember").onchange=()=>{
+  el("dsRemember").onchange=async()=>{
     if(el("dsRemember").checked){
-      if(!window.confirm("Remember local project paths and tab names on this device? No source contents, tokens or credentials are stored.")){
-        el("dsRemember").checked=false;return;
-      }
+      el("dsRemember").checked=false;el("dsRemember").disabled=true;
+      const ok=await mwConfirm("Remember local project paths and tab names on this device? No source contents, tokens or credentials are stored.");
+      el("dsRemember").disabled=false;
+      if(!ok)return;
+      el("dsRemember").checked=true;
       remember();status("Local navigation memory enabled.");
     }else{
       try{localStorage.removeItem(KEY);}catch{}

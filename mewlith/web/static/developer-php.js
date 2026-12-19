@@ -1,5 +1,6 @@
 /* Developer Studio V16: PHP/WordPress with central-agent release readiness. */
 import {copyText,flash} from "./copy.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperPHP({api,host,getProject,editor,status}) {
   const root=host.querySelector("#dsPhpRoot"),BASE="/api/developer/studio/php";
   root.innerHTML=
@@ -142,7 +143,7 @@ export function mountDeveloperPHP({api,host,getProject,editor,status}) {
       try{version=await fileVersion(path);}
       catch(e){message("Cannot fingerprint PHP source: "+e.message,true);return;}
     }
-    if(!window.confirm("Approve REAL, UNSANDBOXED "+tool.name+" execution for "+task+
+    if(!await mwConfirm("Approve REAL, UNSANDBOXED "+tool.name+" execution for "+task+
       " in the currently trusted project? Project tools may run PHP code, change files, access secrets or the network. "+
       "Only the approved tool is pinned by SHA-256. No OS sandbox or rollback is provided. "+
       "This does not grant Agent deployment approval."))return;

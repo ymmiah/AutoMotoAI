@@ -3,6 +3,7 @@
    the OS keychain (or in memory for this session when there is none). This page never stores it:
    no localStorage or sessionStorage, the field is cleared the moment Connect is pressed, and the
    engine only ever answers with a masked handle such as "ends in 4f2a". */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const BASE="/api/developer/studio/account";
 const BRAND=document.querySelector('meta[name="mewlith-brand-short"]')?.content||"AutoMoto";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
@@ -58,7 +59,7 @@ export function mountDeveloperAccount({api,host,status}){
     const bar=el("div","dsa-bar");
     const chk=btn("Check again","",()=>act(async()=>{await api(BASE+"/check",{provider:a.provider,host:a.host});say("Your "+a.provider_name+" sign-in still works.");}));
     chk.disabled=busy||a.status!=="ok";
-    const out=btn("Sign out","",()=>{if(!window.confirm("Sign out of "+a.provider_name+" ("+a.host+")?\n\nThe token is removed from this computer."))return;
+    const out=btn("Sign out","",async()=>{if(!await mwConfirm("Sign out of "+a.provider_name+" ("+a.host+")?\n\nThe token is removed from this computer."))return;
       act(async()=>{const r=await api(BASE+"/signout",{provider:a.provider,host:a.host});lastRevoke={name:a.provider_name,...r.revoke};say("Signed out of "+a.provider_name+".");});});
     out.disabled=busy;bar.append(chk,out);card.append(bar);
     return card;
@@ -77,8 +78,8 @@ export function mountDeveloperAccount({api,host,status}){
       c.append(el("b",null,"Your "+t.provider_name+" token is saved in plain text"),
         el("p","dsb-hint",t.var+" is in "+t.where+". Anyone who can read that file can use it. Move it into "+(kc().available?kc().label:"memory for this session")+(t.can_remove&&kc().available?" and remove the line from the file.":".")));
       const bar=el("div","dsa-bar");
-      const mv=btn(kc().available?"Move it to "+kc().label:"Use it for this session only","primary sm",()=>{
-        if(!window.confirm("Move "+t.var+" into "+where()+"?"+(t.can_remove&&kc().available?"\n\nThe line is then deleted from "+t.where+".":"")))return;
+      const mv=btn(kc().available?"Move it to "+kc().label:"Use it for this session only","primary sm",async()=>{
+        if(!await mwConfirm("Move "+t.var+" into "+where()+"?"+(t.can_remove&&kc().available?"\n\nThe line is then deleted from "+t.where+".":"")))return;
         act(async()=>{const r=await api(BASE+"/migrate",{var:t.var,session_only:!kc().available});say(r.removed_from_file?"Moved. The plain-text line was removed.":(r.note||"Moved."));});});
       mv.disabled=busy;
       bar.append(mv,btn("Not now","sm",()=>{hiddenEnv.add(t.var);draw();}));c.append(bar);frag.append(c);
@@ -95,7 +96,7 @@ export function mountDeveloperAccount({api,host,status}){
       const sel=el("select","input");sel.setAttribute("aria-label","GitLab server");
       for(const h of st.hosts?.gitlab||["gitlab.com"]){const o=el("option",null,h);o.value=h;o.selected=h===glHost;sel.append(o);}
       sel.onchange=()=>{glHost=sel.value;draw();};row.append(sel);
-      if(glHost!=="gitlab.com")row.append(btn("Remove","sm",()=>{if(!window.confirm("Remove "+glHost+" from your allowed servers? Any sign-in there is removed too."))return;act(async()=>{await api(BASE+"/hosts",{action:"remove",host:glHost});glHost="gitlab.com";});}));
+      if(glHost!=="gitlab.com")row.append(btn("Remove","sm",async()=>{if(!await mwConfirm("Remove "+glHost+" from your allowed servers? Any sign-in there is removed too."))return;act(async()=>{await api(BASE+"/hosts",{action:"remove",host:glHost});glHost="gitlab.com";});}));
       s.main.append(row);
       const add=el("details","dsa-add");add.open=addOpen;add.ontoggle=()=>{addOpen=add.open;};
       add.append(el("summary",null,"Use your own GitLab server"));
@@ -185,7 +186,7 @@ export function mountDeveloperAccount({api,host,status}){
     if(accts.some(a=>a.status==="ok")){
       const more=el("details","dsa-more");more.open=moreOpen;more.ontoggle=()=>{moreOpen=more.open;};
       more.append(el("summary",null,"Connect another account"),steps);box.append(more);
-      const all=btn("Sign out everywhere on this computer","sm dsa-all",()=>{if(!window.confirm("Remove every GitHub and GitLab sign-in from this computer?"))return;act(async()=>{await api(BASE+"/signout",{all:true});say("Signed out everywhere on this computer.");});});
+      const all=btn("Sign out everywhere on this computer","sm dsa-all",async()=>{if(!await mwConfirm("Remove every GitHub and GitLab sign-in from this computer?"))return;act(async()=>{await api(BASE+"/signout",{all:true});say("Signed out everywhere on this computer.");});});
       all.disabled=busy;box.append(all);
     }else box.append(steps);
     box.append(el("p","dsb-hint dsa-foot",kc().available?"Tokens are kept in "+kc().label+" and only sent to "+(provider==="github"?"github.com":glHost)+".":"No password store found on this computer, so sign-ins last until "+BRAND+" closes."));

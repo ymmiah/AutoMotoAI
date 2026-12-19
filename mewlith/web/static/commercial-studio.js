@@ -1,4 +1,5 @@
 /* Mewlith v4 — invoice/quotation PDF studio. No dispatch, payment or issue actions. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountCommercialStudio({host,api,status,showDownload}){
   // Template below is fixed markup; client data only goes to textContent/value.
   host.innerHTML=`
@@ -235,7 +236,7 @@ export function mountCommercialStudio({host,api,status,showDownload}){
   el("csLoad").onclick=async()=>{
     const path=el("csDocuments").value;
     if(!path){note("Choose a saved draft.",true);return;}
-    if(!window.confirm("Open the saved draft? Unsaved document fields will be replaced."))return;
+    if(!await mwConfirm("Open the saved draft? Unsaved document fields will be replaced."))return;
     try{
       const data=await api("/api/spreadsheets/commercial/load?path="+encodeURIComponent(path));
       applyDoc(data.document);note("Loaded private draft. Saving creates a new immutable record.");

@@ -12,9 +12,9 @@
 .mw-disc-head h1 { margin: 0; font-size: 19px; letter-spacing: -.01em; }
 .mw-disc-head p { margin: 2px 0 0; color: var(--muted); }
 .mw-disc-logo { width: 46px; height: 46px; flex: none; border-radius: 13px; display: grid; place-items: center;
-  background: linear-gradient(145deg, #ff7a3d 0%, #f2552c 55%, #c73b1f 100%); position: relative; overflow: hidden; }
+  background: #f2552c; position: relative; overflow: hidden; }
 .mw-disc-logo svg { width: 64%; height: 64%; }
-.mw-disc-logo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.4) 48%, transparent 66%);
+.mw-disc-logo::after { content: ""; position: absolute; inset: 0; background: transparent;
   transform: translateX(-120%); animation: mw-disc-sheen 1.6s .3s ease-out 1 both; }
 .mw-disc-body { padding: 6px 24px 10px; overflow: auto; }
 .mw-disc-body h2 { display: none; }
@@ -33,4 +33,4 @@
 @keyframes mw-disc-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes mw-disc-fade { to { opacity: 0; } }
 @keyframes mw-disc-sheen { to { transform: translateX(120%); } }
-@media (prefers-reduced-motion: reduce) { .mw-disc, .mw-disc-out, .mw-disc-logo::after { animation-duration: .01s !important; } .mw-disc-logo::after { display: none; } }
+@media (prefers-reduced-motion: reduce) { .mw-disc, .mw-disc-out, .mw-disc-logo::after { animation-duration: .01s; } .mw-disc-logo::after { display: none; } }

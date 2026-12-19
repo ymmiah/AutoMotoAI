@@ -68,7 +68,7 @@ kbd { font: var(--font-size-xs) var(--mono); color: var(--faint); border: 1px so
 
 /* layout */
 .app { display: flex; height: 100vh; height: 100dvh; }
-.sidebar { width: var(--side-w); flex: none; min-height: 0; height: 100%; overflow: hidden; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 20px 14px 14px; gap: 10px; transition: margin .25s var(--ease), transform .25s var(--ease); }
+.sidebar { width: var(--side-w); flex: none; min-height: 0; height: 100%; overflow: hidden; background: var(--bg2); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 12px 14px 10px; gap: 6px; transition: margin .25s var(--ease), transform .25s var(--ease); }
 .side-pin, .side-dock { flex: none; display: flex; flex-direction: column; gap: 8px; }
 .side-scroll { flex: 1 1 auto; min-height: 0; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; position: relative; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; }
 .side-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
@@ -257,7 +257,7 @@ textarea.input { resize: vertical; min-height: 90px; font-family: var(--mono); f
 
 /* empty state */
 .hero { flex: 1; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; text-align: left; padding: 28px 24px 18px; animation: fadeIn .35s var(--ease); width: min(100%, 880px); margin: 0 auto; }
-.hero .logo { width: 56px; height: 56px; border-radius: 16px; font-size: 26px; margin-bottom: 14px; box-shadow: 0 0 60px color-mix(in srgb, var(--accent) 40%, transparent); }
+.hero .logo { width: 56px; height: 56px; border-radius: 16px; font-size: 26px; margin-bottom: 14px;  }
 .hero h2 { font-size: var(--font-size-2xl); margin: 0 0 6px; letter-spacing: -.01em; }
 .hero p { color: var(--dim); margin: 0 0 22px; max-width: 560px; }
 .chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; max-width: 760px; width: 100%; }
@@ -475,7 +475,7 @@ a.btn { text-decoration: none; }
 .idea-filters button:hover { color:var(--text); background:var(--panel); }
 .idea-filters button[aria-pressed="true"] { background:var(--panel2); border-color:var(--line2); color:var(--text); }
 .hero .chips { max-width:none; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
-.hero .chip { position:relative; min-height:94px; padding:17px; background:linear-gradient(120deg,var(--panel),var(--bg2)); border-radius:14px; gap:13px; }
+.hero .chip { position:relative; min-height:94px; padding:17px; background:var(--panel); border-radius:14px; gap:13px; }
 .hero .chip>.svg { width:32px; height:32px; padding:7px; border:1px solid var(--line2); border-radius:9px; background:var(--bg2); }
 .hero .chip b { font-size:13px; font-weight:550; }
 .hero .chip small { font-size:11px; line-height:1.5; margin-top:5px; }
@@ -664,7 +664,7 @@ html[data-layout="workbench"] .chat { flex-direction: row; }
 /* hero showing: narrower centred column, composer as the hero with a violet glow */
 .chat--hero .hero { width: min(100%, 720px); }
 .chat--hero .composer, .chat--hero .footer-note { max-width: 720px; }
-.chat--hero .composer { border-color: color-mix(in srgb, var(--accent) 55%, var(--line2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 28%, transparent), 0 14px 40px color-mix(in srgb, var(--accent) 14%, transparent); }
+.chat--hero .composer { border-color: var(--line2); box-shadow: 0 4px 24px rgba(0,0,0,.18); }
 .hero-suggest { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 28px; }
 .suggest { border: 1px solid var(--line2); background: var(--panel); color: var(--text); border-radius: 999px; padding: 7px 13px; font-size: 12.5px; cursor: pointer; }
 .suggest:hover { border-color: var(--accent); }

@@ -61,10 +61,10 @@ let browser;
     // Cancel keeps nothing.
     const before = await mine();
     await btn.click();
-    const modal = page.locator('.modal form');
+    const modal = page.locator('.mw-dialog form');
     await modal.waitFor();
     assert.equal(drafts.length, 1);
-    assert.match(await page.locator('.modal h3').innerText(), /Save as a skill/);
+    assert.match(await page.locator('.mw-dialog h3').innerText(), /Save as a skill/);
     assert.equal(await modal.locator('[name="name"]').inputValue(), draft.name);
     assert.equal(await modal.locator('[name="name"]').getAttribute('readonly'), null, `${name}: a draft can be renamed`);
     assert.match(await modal.locator('[name="body"]').inputValue(), /1\. Searching the web for solar panels/);

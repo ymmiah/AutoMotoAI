@@ -1,4 +1,5 @@
 /* Developer Studio V11 — explicitly approved local PDF compilation and SyncTeX. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperTexBuild({api,host,getProject,editor,status}) {
   const BASE="/api/developer/studio/texbuild";
   const root=host.querySelector("#dsTexBuildRoot");
@@ -147,7 +148,7 @@ export function mountDeveloperTexBuild({api,host,getProject,editor,status}) {
       "not an operating-system sandbox. It can access host files and may run "+
       "external dependencies despite restrictive flags. No packages will be "+
       "automatically downloaded by Mewlith. Continue?";
-    if(!window.confirm(warning))return;
+    if(!await mwConfirm(warning))return;
     const seq=++projectSeq;busy=true;controls();resetBuild();
     message("Compiling an isolated source snapshot with fixed no-shell-escape flags…");
     try{

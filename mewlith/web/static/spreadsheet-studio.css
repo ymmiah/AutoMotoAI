@@ -4,7 +4,7 @@
 .ss-tabs{display:flex;gap:6px;padding:5px;background:var(--bg2);border:1px solid var(--line);border-radius:13px;width:max-content;max-width:100%}
 .ss-tabs button{border:0;background:transparent;color:var(--dim);padding:10px 16px;border-radius:9px;font-weight:650;cursor:pointer}
 .ss-tabs button[aria-selected=true]{background:var(--panel2);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
-.ss-shell section[hidden]{display:none!important}
+.ss-shell section[hidden]{display:none}
 .ss-shell #ssBook,.ss-shell #ssInvoice{display:grid;gap:13px;min-width:0}
 .ss-panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:16px;min-width:0}
 .ss-panel h3{margin:0 0 4px;font-size:16px;font-weight:700}
@@ -82,7 +82,7 @@
 .ss-formula-item{background:var(--bg2);color:var(--text);border:1px solid var(--line2);
  border-radius:8px;padding:7px 10px;font:500 12px/1.4 var(--mono);cursor:pointer}
 .ss-formula-item:hover{border-color:var(--accent)}
-.ss-formula-error{color:var(--bad)!important}
+.ss-grid .ss-evaluated.ss-formula-error,.ss-formula-item.ss-formula-error{color:var(--bad)}
 .ss-grid .ss-evaluated{display:block;min-height:18px;padding:1px 9px 4px;
  font:500 11px/1.4 var(--mono);color:var(--ok);overflow-wrap:anywhere}
 .ss-grid .ss-evaluated[hidden]{display:none}
@@ -104,7 +104,7 @@
 .ss-edit-group .ss-check{display:flex;align-items:center;gap:7px;padding:8px 3px;white-space:nowrap}
 .ss-edit-group input[type=color]{width:46px;height:37px;border:1px solid var(--line2);background:var(--bg2);border-radius:8px;cursor:pointer;padding:4px}
 .ss-edit-group input[readonly]{width:80px;background:var(--panel);color:var(--text)}
-.ss-grid tbody tr[hidden]{display:none!important}
+.ss-grid tbody tr[hidden]{display:none}
 @media(max-width:680px){
  .ss-edit-group{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
  .ss-edit-group label{max-width:none;min-width:0}

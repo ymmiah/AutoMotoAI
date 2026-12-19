@@ -1,4 +1,5 @@
 /* Single central AutoMoto agent link for ALL existing Studio pages. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountStudioAgentBridge({api,host,studio,enqueue}) {
   const anchor=host.querySelector(".lead")||host.querySelector("h2");
   if(!anchor)return;
@@ -113,7 +114,7 @@ export function mountStudioAgentBridge({api,host,studio,enqueue}) {
       "as a REVIEW-ONLY task? It will create a saved Agent conversation and audit task. "+
       "Risky tools are denied for this hand-off. No deployment, publication, installation "+
       "or file upload is authorised.";
-    if(!window.confirm(explanation))return;
+    if(!await mwConfirm(explanation))return;
     const req={studio,action,request:note,confirmed:true,accept_agent_review_only:true};
     if(agentList.length>1)req.agents=chosenAgents();
     req.session=session;

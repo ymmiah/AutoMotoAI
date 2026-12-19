@@ -1,4 +1,5 @@
 /* Mewlith Developer Studio V29: Scala, F# and Clojure tools. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperFunctional({api,host,getProject,status}){
   const root=host.querySelector("#dsFunctionalRoot");
   const base="/api/developer/studio/functional";
@@ -100,7 +101,7 @@ export function mountDeveloperFunctional({api,host,getProject,status}){
   async function run(){
     const p=project(),snapshot=data,task=el("dsFunctionalTask").value,tool=installed();
     if(!p||!snapshot||!tool||!allowed())return;
-    if(!window.confirm("Approve UNSANDBOXED "+task+" with "+tool.name+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" with "+tool.name+"? "+
       "This runs external local code with host filesystem and network access. "+
       "Only independently reviewed sources should execute. No OS sandbox, dependency installation or deployment is provided."))return;
     const id=++sequence;busy=true;controls();info("Executing explicitly approved fixed task.");

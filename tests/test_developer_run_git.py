@@ -438,6 +438,9 @@ def test_beginner_panels_are_guided_steps_only():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_beginner_panels_friendly_test_names(tmp_path):
+    # MEW-01: beginner imports the ui-kit dialog, which imports copy/icons.
+    for dep in ("ui-kit.js", "copy.js", "icons.js"):
+        (tmp_path / dep).write_text((STATIC / dep).read_text(encoding="utf-8"), encoding="utf-8")
     mod = tmp_path / "beginner.mjs"
     mod.write_text((STATIC / "developer-beginner.js").read_text(encoding="utf-8"), encoding="utf-8")
     script = (

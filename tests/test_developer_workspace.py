@@ -64,7 +64,7 @@ def test_every_action_waits_for_a_click_on_an_inline_card():
     assert '"Apply"' in js and '"Run once"' in js and "decide(allow)" in js
     # The runner keeps its dialog for every other caller.
     run = _read("developer-run.js")
-    assert "if(!confirmed&&!window.confirm(" in run
+    assert "if(!confirmed&&!await mwConfirm(" in run  # MEW-01: kit dialog, never native
 
 
 def test_beginner_copy_and_chips():

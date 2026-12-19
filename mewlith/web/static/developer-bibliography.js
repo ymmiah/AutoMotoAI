@@ -1,4 +1,5 @@
 /* Developer Studio V10 — provenance-first bibliography and citation preflight. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperBibliography({api,host,getProject,editor,status}) {
   const BASE="/api/developer/studio/bibliography";
   const root=host.querySelector("#dsBibliographyRoot");
@@ -141,7 +142,7 @@ export function mountDeveloperBibliography({api,host,getProject,editor,status}) 
     const body=payload(),key=el("dsBibEntry").value;
     const entry=entries.find(item=>item.key===key);
     if(!body||!entry?.doi_normalised||busy)return;
-    if(!window.confirm("Check DOI "+entry.doi_normalised+" against the Crossref registry? Only the DOI is sent to Crossref. Its record does not prove peer review, legitimacy or publication quality."))return;
+    if(!await mwConfirm("Check DOI "+entry.doi_normalised+" against the Crossref registry? Only the DOI is sent to Crossref. Its record does not prove peer review, legitimacy or publication quality."))return;
     const turn=++seq;busy=true;ready();
     setMessage("Checking the selected DOI against Crossref…");
     try{

@@ -1,4 +1,5 @@
 /* Developer Studio V12 — Typst, Quarto and provenance-preserving research review. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperManuscripts({api,host,getProject,editor,status}) {
   const root=host.querySelector("#dsManuscriptsRoot");
   const M="/api/developer/studio/manuscripts";
@@ -170,7 +171,7 @@ export function mountDeveloperManuscripts({api,host,getProject,editor,status}) {
   async function download(){
     if(busy||!project())return;
     let req;try{req=transferPayload();}catch(e){message(e.message,true);return;}
-    if(!window.confirm("Export this source-verified research package for HUMAN REVIEW ONLY? "+
+    if(!await mwConfirm("Export this source-verified research package for HUMAN REVIEW ONLY? "+
        "Research claims, quotations, publication identity and references are not certified. "+
        "No manuscript source will be automatically overwritten."))return;
     const id=++sequence;busy=true;controls();

@@ -1,4 +1,5 @@
 /* Developer Studio V24 — Swift, SwiftUI, Objective-C and iOS inspection. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperSwift({api,host,getProject,status}){
   const base="/api/developer/studio/swift";
   const root=host.querySelector("#dsSwiftRoot");
@@ -116,7 +117,7 @@ export function mountDeveloperSwift({api,host,getProject,status}){
   async function run(){
     const p=project(),data=state,tool=pinned(),task=el("dsSwiftTask").value;
     if(!p||!data||!tool||busy||!allowed())return;
-    if(!window.confirm("Approve UNSANDBOXED "+task+" using "+tool.name+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" using "+tool.name+"? "+
       "SwiftPM manifests, Xcode targets, compilers and tests may access your secrets, "+
       "modify files outside the temporary project copy and use network permissions. "+
       "No Simulator launch, app installation, signing, publication or deployment is authorised."))return;

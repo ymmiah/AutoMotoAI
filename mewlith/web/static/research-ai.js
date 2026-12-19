@@ -1,5 +1,6 @@
 /* Research Studio V5 — explicitly opt-in local AI; model content is untrusted.
    Source excerpts and suggestions are DOM text only. No automatic publishing. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchAI({host,api,toast}){
   host.innerHTML=[
     '<section class="rai-shell" aria-labelledby="raiTitle">',
@@ -146,7 +147,7 @@ export function mountResearchAI({host,api,toast}){
   el('raiGenerate').onclick=async()=>{
     if(!context){status('Prepare a source-verified comparison first.',true);return;}
     if(!el('raiConsent').checked){status('Explicitly consent to local model inference before generating.',true);return;}
-    if(!window.confirm('Send the selected evidence excerpts to your installed local Ollama model? This does not use a cloud provider or update research files.'))return;
+    if(!await mwConfirm('Send the selected evidence excerpts to your installed local Ollama model? This does not use a cloud provider or update research files.'))return;
     el('raiGenerate').disabled=true;
     const identity=context;
     try{
@@ -173,7 +174,7 @@ export function mountResearchAI({host,api,toast}){
       }
       decisions.push({point_id:point.id,decision,note});
     }
-    if(!window.confirm('Save your human review as a separate private snapshot? This will not publish or update any existing research report.'))return;
+    if(!await mwConfirm('Save your human review as a separate private snapshot? This will not publish or update any existing research report.'))return;
     try{
       const result=await api('/api/research/studio/ai/save-review',{
         draft_path:draft.path,draft_sha256:draft.sha256,decisions,

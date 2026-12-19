@@ -37,6 +37,23 @@ let sendForPlan;
   writeFileSync(path.join(proj, 'README.md'), '# next-sample\n');
   const browser = await chromium.launch({ args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1600, height: 1000 }, colorScheme: 'dark', reducedMotion: 'reduce' });
+  // MEW-01: confirm/prompt are in-page ui-kit dialogs now, not native.
+  const mwDialogClick = (accept = true) => {
+    const started = Date.now();
+    const tick = async () => {
+      try {
+        const sel = accept
+          ? '.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger'
+          : '.mw-dialog__actions .mw-btn:not(.mw-btn--primary):not(.mw-btn--danger)';
+        const btn = page.locator(sel).first();
+        if (await btn.count()) { await btn.click({ timeout: 1000 }); return; }
+      } catch { /* dialog not there yet */ }
+      if (Date.now() - started < 10000) setTimeout(tick, 50);
+    };
+    setTimeout(tick, 10);
+  };
+  const acceptMwDialog = () => mwDialogClick(true);
+  const dismissMwDialog = () => mwDialogClick(false);
   sendForPlan = async () => {
     const before = await page.locator('.dsx-plan').count();
     await page.locator('#dsxSend').click();
@@ -46,7 +63,7 @@ let sendForPlan;
   const agentCalls = [];
   page.on('request', r => { if (/\/api\/(agent|conversations)$/.test(new URL(r.url()).pathname) && r.method() === 'POST') agentCalls.push(r.url()); });
   const shot = async name => { await page.evaluate(() => document.activeElement?.blur()); await page.screenshot({ path: path.join(out, name) }); };
-  const accept = () => page.once('dialog', d => d.accept());
+  const accept = () => acceptMwDialog();
   await page.goto(base + '/?launch=' + token);
   await page.locator('.hero h2').waitFor();
 
@@ -262,7 +279,7 @@ let sendForPlan;
   assert.ok(await page.locator('.dsx-plan').last().locator('.dsx-plan-steps li').count() >= 4, 'plan contains concrete steps');
   await page.locator('.dsx-plan-step-title input').last().check();
   assert.match(await page.locator('.dsx-plan-reviewed').last().innerText(), /1 of \d+ steps reviewed/);
-  page.once('dialog', d => d.dismiss());
+  dismissMwDialog();
   await page.locator('.dsx-plan-actions .primary').last().click(); await delay(250);
   assert.equal(agentCalls.length, 0, 'declining the final confirmation starts nothing');
   step('V50 plan: real steps, manual review ticks, no execution without confirmation');
@@ -402,7 +419,7 @@ let sendForPlan;
   await page.locator('#dsDebugBpLine').fill('3');
   await page.locator('#dsDebugBpAdd').click();
   assert.match(await page.locator('#dsDebugBps').innerText(), /prog\.py : line 3/);
-  page.once('dialog', d => d.dismiss());
+  dismissMwDialog();
   await page.locator('#dsDebugStart').click(); await delay(250);
   assert.equal(await page.locator('#dsDebugLive').isHidden(), true, 'declining the confirmation runs nothing');
   accept();

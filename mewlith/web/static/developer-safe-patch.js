@@ -1,6 +1,7 @@
 /* V51: explicit, single-file patch review. Never invokes the AI or a shell.
    Source bytes are saved only by the server's SHA-checked editor after Apply. */
 
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const make=(tag,cls,text)=>{
   const node=document.createElement(tag);
   if(cls)node.className=cls;
@@ -83,7 +84,7 @@ export function mountDeveloperSafePatch({api,host,getProject,editor,status}){
   dismiss.onclick=()=>{clear();notice("Patch dismissed. File unchanged.");};
   apply.onclick=async()=>{
     if(busy||!valid(planned)){notice("Plan is stale or project changed. Preview again.",true);return;}
-    if(!window.confirm("Apply this exact patch to "+planned.path+"? The source must still match the preview."))return;
+    if(!await mwConfirm("Apply this exact patch to "+planned.path+"? The source must still match the preview."))return;
     lock(true);
     try{
       const r=await api("/api/developer/studio/patch/apply",{...planned,confirmed:true});
@@ -95,7 +96,7 @@ export function mountDeveloperSafePatch({api,host,getProject,editor,status}){
   };
   undo.onclick=async()=>{
     if(busy||!valid(undoRecord)){notice("Project or file changed. Undo is blocked.",true);return;}
-    if(!window.confirm("Undo the exact patch to "+undoRecord.path+"? This is refused if the file changed again."))return;
+    if(!await mwConfirm("Undo the exact patch to "+undoRecord.path+"? This is refused if the file changed again."))return;
     lock(true);
     try{
       await api("/api/developer/studio/patch/undo",{...undoRecord,confirmed:true});

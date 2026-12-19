@@ -46,6 +46,7 @@ import {mountDeveloperPolyglot} from "./developer-polyglot.js";
 import {mountDeveloperDebug} from "./developer-debug.js";
 import {mountDeveloperDevices} from "./developer-devices.js";
 import {mountBeginnerPanels} from "./developer-beginner.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export async function mountDeveloperStudio({api,page,toast}) {
   const BASE="/api/developer/studio";
   const host=page("Developer Studio",
@@ -219,7 +220,7 @@ export async function mountDeveloperStudio({api,page,toast}) {
   async function openProject(path) {
     try {
       const data=await api(BASE+"/open",{project:path});
-      if(project?.project!==data.project && !editor.reset())return false;
+      if(project?.project!==data.project && !await editor.reset())return false;
       project=data;
       await lsp.projectChanged();
       languageIntelligence.reset();
@@ -341,10 +342,10 @@ export async function mountDeveloperStudio({api,page,toast}) {
   }
   byId("dsCreate").addEventListener("click",async()=>{
     if(!safeForOperation())return;
-    const path=window.prompt("New source file path relative to the project (parent folder must exist):",
+    const path=await mwPrompt("New source file path relative to the project (parent folder must exist):",
       directory==="."?"new-file.txt":directory+"/new-file.txt");
     if(!path)return;
-    if(!window.confirm("Create an empty file at "+path+"? Existing files cannot be overwritten."))return;
+    if(!await mwConfirm("Create an empty file at "+path+"? Existing files cannot be overwritten."))return;
     try{
       const result=await api(BASE+"/operation",{project:project.project,action:"create",path,confirmed:true});
       await refreshAfterAction("New source file created: "+result.path);
@@ -354,9 +355,9 @@ export async function mountDeveloperStudio({api,page,toast}) {
     if(!safeForOperation())return;
     const file=editor.currentFile();
     if(!file){status("Open an existing source file before renaming.",true);return;}
-    const dest=window.prompt("New project-relative path for "+file.path+":",file.path);
+    const dest=await mwPrompt("New project-relative path for "+file.path+":",file.path);
     if(!dest||dest===file.path)return;
-    if(!window.confirm("Rename "+file.path+" to "+dest+" without replacing any existing file?"))return;
+    if(!await mwConfirm("Rename "+file.path+" to "+dest+" without replacing any existing file?"))return;
     try{
       const result=await api(BASE+"/operation",{
         project:project.project,action:"rename",path:file.path,destination:dest,
@@ -369,7 +370,7 @@ export async function mountDeveloperStudio({api,page,toast}) {
     if(!safeForOperation())return;
     const file=editor.currentFile();
     if(!file){status("Open an existing source file before archiving.",true);return;}
-    if(!window.confirm("Move "+file.path+" into private local recovery? The original is removed only after its bytes have been verified and archived."))return;
+    if(!await mwConfirm("Move "+file.path+" into private local recovery? The original is removed only after its bytes have been verified and archived."))return;
     try{
       const result=await api(BASE+"/operation",{
         project:project.project,action:"trash",path:file.path,
@@ -380,14 +381,14 @@ export async function mountDeveloperStudio({api,page,toast}) {
   });
   byId("dsRestore").addEventListener("click",async()=>{
     if(!safeForOperation())return;
-    const path=window.prompt("Project-relative path of the archived file to restore:");
+    const path=await mwPrompt("Project-relative path of the archived file to restore:");
     if(!path)return;
     try{
       const lookup=new URLSearchParams({project:project.project,path});
       const archives=await api(BASE+"/trash-archives?"+lookup);
       if(!archives.items?.length){status("No local recovery archive found for "+path);return;}
       const archive=archives.items[0];
-      if(!window.confirm("Restore the latest archive for "+path+" ("+archive.size+" bytes)? Existing files will never be overwritten."))return;
+      if(!await mwConfirm("Restore the latest archive for "+path+" ("+archive.size+" bytes)? Existing files will never be overwritten."))return;
       const restored=await api(BASE+"/restore-trash",{
         project:project.project,path,snapshot_id:archive.archive_id,confirmed:true
       });
@@ -398,7 +399,7 @@ export async function mountDeveloperStudio({api,page,toast}) {
   byId("dsTrust").addEventListener("click",async()=>{
     if(!project)return;
     const next=!project.trusted;
-    if(!window.confirm(next
+    if(!await mwConfirm(next
       ?"Trust this project for source editing? Saves still require verification and approval. No code execution will occur."
       :"Revoke this project's trusted status? Source files will not change."))return;
     try {

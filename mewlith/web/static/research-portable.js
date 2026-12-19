@@ -1,4 +1,5 @@
 /* Research Studio V8 — portable encrypted recovery with separate inspection and staging. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchPortable({host,api,uploadCapsule,downloadCapsule,toast}){
   host.innerHTML=[
     '<section class="rsp-shell" aria-labelledby="rspTitle">',
@@ -79,7 +80,7 @@ export function mountResearchPortable({host,api,uploadCapsule,downloadCapsule,to
     if(!backup){message('Select a verified V7 recovery snapshot first.',true);return;}
     if(pass.length<16||pass!==confirm){message('Enter matching unique recovery passphrases of at least 16 characters.',true);return;}
     if(!el('rspConsent').checked){message('Confirm independent passphrase and off-device file storage first.',true);return;}
-    if(!window.confirm('Create a new encrypted recovery file? Losing the passphrase will permanently prevent its recovery.'))return;
+    if(!await mwConfirm('Create a new encrypted recovery file? Losing the passphrase will permanently prevent its recovery.'))return;
     busy=true;el('rspEncrypt').disabled=true;
     try{
       const created=await api('/api/research/studio/portable/create',{
@@ -129,7 +130,7 @@ export function mountResearchPortable({host,api,uploadCapsule,downloadCapsule,to
     if(!verified||el('rspFile').files?.[0]!==verified.file||!el('rspStageConsent').checked){
       message('Inspect and approve this exact encrypted file first.',true);return;
     }
-    if(!window.confirm('Stage verified files in a separate private folder only? No trusted documents will be replaced.'))return;
+    if(!await mwConfirm('Stage verified files in a separate private folder only? No trusted documents will be replaced.'))return;
     busy=true;updateStage();
     try{
       const data=new FormData();

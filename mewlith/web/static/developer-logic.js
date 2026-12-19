@@ -1,4 +1,5 @@
 /* Developer Studio V31 — read-only functional/logic evidence and approved fixtures. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperLogic({api,host,getProject,status}){
   const root=host.querySelector("#dsLogicRoot");
   const base="/api/developer/studio/logic";
@@ -103,7 +104,7 @@ export function mountDeveloperLogic({api,host,getProject,status}){
   async function run(){
     const p=project(),snapshot=data,task=el("dsLogicTask").value,tool=currentTool();
     if(!p||!snapshot||!tool||busy||!permitted())return;
-    if(!window.confirm("Approve UNSANDBOXED "+task+" using "+tool.name+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" using "+tool.name+
       "? Even a fixed program can access files and the network with your user permissions. "+
       "This approval is for one fixed fixture, not package installation, publishing or deployment."))return;
     const id=++seq;busy=true;controls();notice("Executing separately approved fixed fixture.");
