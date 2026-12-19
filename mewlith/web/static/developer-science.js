@@ -1,4 +1,5 @@
 /* Developer Studio V28 — scientific provenance, notebook preview and gated experiments. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperScience({api,host,getProject,status}){
   const root=host.querySelector("#dsScienceRoot");
   const base="/api/developer/studio/science";
@@ -109,7 +110,7 @@ export function mountDeveloperScience({api,host,getProject,status}){
   async function run(){
     if(!canRun())return;
     const p=project(),snapshot=data,lang=el("dsScienceLanguage").value,task=el("dsScienceTask").value,exe=tool();
-    if(!window.confirm("Approve UNSANDBOXED "+task+" using "+exe.name+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" using "+exe.name+"? "+
       "Scientific scripts can read secrets, modify files outside the temporary copy and access your network. "+
       "Only the fixed reviewed experiment path will run, but this does not provide OS isolation. "+
       "The tool will not install packages, run Jupyter cells or publish results."))return;

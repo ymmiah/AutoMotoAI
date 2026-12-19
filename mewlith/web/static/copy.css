@@ -6,7 +6,7 @@
   background:color-mix(in srgb,var(--panel) 90%,transparent);color:var(--dim);display:inline-grid;place-items:center;cursor:pointer;
   font:inherit;line-height:1;box-shadow:0 1px 2px rgb(0 0 0 / .12)}
 .copy-inline{width:24px;height:24px;margin-left:6px;vertical-align:middle;border-radius:6px}
-.copy-btn[hidden]{display:none!important}
+.copy-btn[hidden]{display:none}
 .copy-btn .svg{width:15px;height:15px}
 .copy-inline .svg{width:13px;height:13px}
 .copy-btn:hover{color:var(--text);background:var(--hover)}

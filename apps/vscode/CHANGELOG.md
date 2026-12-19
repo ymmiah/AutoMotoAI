@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.7.2 (stable, part of Mewlith 5.7.2)
+- Packaged as `mewlith-5.7.2.vsix`. Includes the 5.7.2 engine improvements (faster online/offline AI streaming, resumable downloads, headless in-app engine updater, full-authority Mewlith Doctor, external link prompt, clean uninstall/upgrade) and Microsoft Store Policy 10.1.3 listing compliance.
+
 ## 5.7.1 (stable, part of Mewlith 5.7.1)
 - Packaged as `mewlith-5.7.1.vsix`. New **Run Offline AI Doctor** command. The `semver` dependency is overridden to 7.8.6, clearing the moderate ReDoS advisory GHSA-rfgr-cjwv-66j6. The engine in this release fixes the desktop composer overlap, offline Chat and Assistant honesty, Doctor packaging in the installers, Z.ai free Flash defaults and download rate-limit retries.
 

@@ -87,10 +87,56 @@ let browser;
     assert.equal(await page.evaluate(() => localStorage.getItem('mewlith_theme')), theme);
     assert.equal(await page.evaluate(() => localStorage.getItem('mewlith_layout')), layout);
     if (layout === 'workbench') await page.locator('#workbenchRail').waitFor();
+    // Recents loads async: wait for its settled empty state so baselines
+    // never capture a half-rendered sidebar (MEW-01 audit item 5).
+    await page.getByText('No chats yet. Start one!').waitFor();
     await delay(900); // let the hero fade-in finish so shots are stable
     const name = `theme-${theme}-layout-${layout}.png`;
     await page.screenshot({ path: path.join(output, name) });
     console.log(`shot ${name}`);
+  }
+  // MEW-01 ui-kit primitives: Dialog, Banner, Toolbar, CopyButton in
+  // light (cloud) and dark (midnight) themes.
+  for (const theme of ['cloud', 'midnight']) {
+    await page.evaluate(async (theme) => {
+      await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ theme, layout: 'centred' }) });
+    }, theme);
+    await page.reload();
+    await page.locator('.hero h2').waitFor();
+    await page.evaluate(async () => {
+      const kit = await import('/static/ui-kit.js');
+      const panel = document.createElement('div');
+      panel.id = 'mw-kit-shot';
+      panel.style.cssText = 'position:fixed;inset:80px auto auto 80px;z-index:150;width:520px;display:grid;gap:12px;padding:16px;background:var(--surface);border:1px solid var(--border-strong);border-radius:14px';
+      panel.append(
+        kit.mwBanner('Doctor found 2 issues. Nothing was sent anywhere.', 'warn', { copy: 'diagnostics text' }),
+        kit.mwToolbar([
+          { label: 'Run check', kind: 'primary', onClick: () => {} },
+          { label: 'Export', onClick: () => {} },
+          { label: 'Delete', danger: true, onClick: () => {} },
+          { label: 'Share', onClick: () => {} },
+          { label: 'Rename', onClick: () => {} },
+          { label: 'Archive', onClick: () => {} },
+        ], { label: 'Kit actions' }),
+        kit.mwCopyBtn({ text: 'https://mewlith.com', label: 'URL' }),
+      );
+      document.body.append(panel);
+    });
+    await page.locator('#mw-kit-shot').waitFor();
+    await delay(300);
+    await page.locator('#mw-kit-shot').screenshot({ path: path.join(output, `ui-kit-${theme}.png`) });
+    console.log(`shot ui-kit-${theme}.png`);
+    await page.evaluate(async () => {
+      const kit = await import('/static/ui-kit.js');
+      kit.mwDialog({ title: 'Delete this chat?', body: 'This cannot be undone.',
+        actions: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Delete', kind: 'danger' }] });
+    });
+    await page.locator('.mw-dialog').waitFor();
+    await delay(300);
+    await page.locator('.mw-dialog').screenshot({ path: path.join(output, `ui-kit-dialog-${theme}.png`) });
+    console.log(`shot ui-kit-dialog-${theme}.png`);
+    await page.keyboard.press('Escape');
   }
   assert.deepEqual(errors, [], 'no browser script errors');
   console.log(`visual regression shots written to ${output}`);

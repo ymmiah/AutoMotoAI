@@ -20,7 +20,7 @@ def test_copy_component_is_loaded_everywhere():
     app = app_source()
     assert 'from "./copy.js"' in app and "installCopyButtons(document.body)" in app
     # Chat code blocks use the shared button, not their own markup.
-    assert "copyButton({ getText: () => code.textContent" in app
+    assert "mwCopyBtn({ getText: () => code.textContent" in app
     assert 'aria-label="Copy code" title="Copy">${icon("copy")}</button>' not in app
 
 

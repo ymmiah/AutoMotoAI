@@ -142,7 +142,7 @@ async function migrateLocalPicks(boot) {
 
 async function boot() {
   shell.initShell({
-    state, api: ctx.api, toast: ctx.toast, openModal: ctx.openModal,
+    state, api: ctx.api, toast: ctx.toast, mwDialog: ctx.mwDialog, dialogContent: ctx.dialogContent,
     confirmDialog: ctx.confirmDialog, promptDialog: ctx.promptDialog,
     renderMarkdown: ctx.renderMarkdown, copyText: ctx.copyText, uploadFile: ctx.uploadFile,
     newChat: ctx.newChat, toggleSidebar: ctx.toggleSidebar, openPalette: ctx.openPalette,

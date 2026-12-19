@@ -1,4 +1,5 @@
 /* Developer Studio V22 — C#/.NET evidence, SDK, NuGet, MSBuild and tests. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperDotnet({api,host,getProject,status}){
   const base="/api/developer/studio/dotnet",root=host.querySelector("#dsDotnetRoot");
   root.innerHTML=
@@ -113,7 +114,7 @@ export function mountDeveloperDotnet({api,host,getProject,status}){
   async function run(){
     const p=project(),snapshot=data,selected=tool(),task=el("dsDotnetTask").value;
     if(!p||!snapshot||!selected||busy||!getProject()?.trusted||el("dsDotnetRun").disabled)return;
-    if(!window.confirm("Approve UNSANDBOXED .NET task "+task+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED .NET task "+task+"? "+
       "MSBuild, NuGet project targets and .NET tests can read secrets, write files and use "+
       "your network permissions. Only bounded project files are copied to a temporary folder; "+
       "NuGet package sources are cleared, but this does not isolate arbitrary code. "+

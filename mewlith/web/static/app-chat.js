@@ -4,7 +4,7 @@
 // built as DOM nodes (app-dom.js), never as HTML strings.
 import * as shell from "./shell.js";
 import { TOOL_ICONS } from "./icons.js";
-import { copyButton } from "./copy.js";
+import { mwCopyBtn } from "./ui-kit.js";
 import { $, $$, h, iconNode, statusPillNode } from "./app-dom.js";
 import { state, PAGES, BRAND_SHORT, HOSTED, isMac } from "./app-state.js";
 
@@ -430,8 +430,7 @@ export function createChat(ctx) {
         h("a", { class: "btn sm", dataset: { out: "download" }, href, download: name }, iconNode("download"), " Download"),
         outBtn("save", "download", "Save as…", true),
         outBtn("reveal", "folder", "Show in folder", true)));
-    // @ts-expect-error copy.js JSDoc omits getText; it is supported
-    $(".out-path", card).appendChild(copyButton({ getText: () => f.path, label: "file path", cls: "out-copy" }));
+    $(".out-path", card).appendChild(mwCopyBtn({ getText: () => f.path, label: "file path", small: true, cls: "out-copy" }));
     card.querySelector('[data-out="preview"]')?.addEventListener("click", () => shell.openPreview(f.path, { name, bytes: f.bytes ?? null }));
     for (const a of ["open", "save", "reveal"]) card.querySelector(`[data-out="${a}"]`).addEventListener("click", (e) => fileAction(f.path, a, e.currentTarget));
     fileActions().then((cap) => {

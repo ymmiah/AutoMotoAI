@@ -7,6 +7,7 @@ import {publicationOptions,DEFAULT_PUBLICATION,addReference,removeReference,inse
   from "./document-publishing.js";
 import {researchCandidates,researchRequest,verifiedResearchView,researchNotes,MAX_RESEARCH_SOURCES}
   from "./document-research-model.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
   const html = `
     <div class="da-shell">
@@ -478,7 +479,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       if(root.isConnected)refreshAIContext();
     }
   }
-  function applyAIReview(){
+  async function applyAIReview(){
     if(!pendingAI||pendingAI.snapshot.markdown===undefined){
       aiStatus("Only editable source suggestions may be applied.",true);return;
     }
@@ -486,7 +487,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       const {result,snapshot}=pendingAI;
       const replacement=applyReviewedProposal(source.value,snapshot,result);
       if(replacement.markdown===source.value){aiStatus("No change is needed.");return;}
-      if(!window.confirm("Apply this local AI suggestion to your editable document? You can Undo it."))return;
+      if(!await mwConfirm("Apply this local AI suggestion to your editable document? You can Undo it."))return;
       // The result is inserted only after explicit approval, with a native
       // history entry. Imported Office documents can never reach this path.
       source.value=replacement.markdown;
@@ -500,11 +501,11 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     dirty=true;
     status("Unsaved changes. Save a new draft to preserve them.");
   }
-  function canLeave(){
-    return !dirty||window.confirm("Discard your unsaved edits? Saved documents and imported files will not be changed.");
+  async function canLeave(){
+    return !dirty||await mwConfirm("Discard your unsaved edits? Saved documents and imported files will not be changed.");
   }
-  function newDocument(){
-    if(!canLeave())return;
+  async function newDocument(){
+    if(!await canLeave())return;
     current=null;previewPage=1;dirty=false;
     at("daName").value="Untitled document";
     source.value="# Untitled document\n\n";
@@ -550,7 +551,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     }catch(error){status("Could not load the document library: "+error.message,true);}
   }
   async function openDocument(path){
-    if(!canLeave())return;
+    if(!await canLeave())return;
     const sequence=++openSequence;
     status("Opening your document…");
     try{
@@ -660,7 +661,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     }catch(error){if(root.isConnected)recoveryStatus("Recovery list unavailable: "+error.message,true);}
   }
   async function restoreRecoveryCheckpoint(id){
-    if(!window.confirm("Restore this checkpoint into the editor? Unsaved content may change, but the original Word and saved drafts will never be overwritten. You can Undo."))return;
+    if(!await mwConfirm("Restore this checkpoint into the editor? Unsaved content may change, but the original Word and saved drafts will never be overwritten. You can Undo."))return;
     try{
       const result=await api("/api/documents/recovery/load?id="+encodeURIComponent(id));
       if(result.applied!==false||result.read_only!==true||!result.source)
@@ -694,7 +695,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     const remove=event.target.closest("[data-recovery-delete]");
     if(load)await restoreRecoveryCheckpoint(load.dataset.recoveryLoad);
     else if(remove){
-      if(!window.confirm("Permanently delete this private recovery point? Your saved documents will not change."))return;
+      if(!await mwConfirm("Permanently delete this private recovery point? Your saved documents will not change."))return;
       try{
         await api("/api/documents/recovery/"+encodeURIComponent(remove.dataset.recoveryDelete),
           null,"DELETE");
@@ -967,7 +968,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
         richStatus("Image width must be between 0 and 14 cm.",true);return;
       }
     }
-    if(!window.confirm("Create a new Word copy with this change? The original will remain unchanged."))return;
+    if(!await mwConfirm("Create a new Word copy with this change? The original will remain unchanged."))return;
     const button=at("daRichSave");button.disabled=true;
     try{
       richStatus("Applying the approved structured edit to a separate Word copy…");
@@ -1043,7 +1044,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     if(!current||current.kind!=="docx")return;
     const find=at("daFind").value,replace=at("daReplaceWith").value;
     if(!find){status("Enter the exact text to find.",true);return;}
-    if(!window.confirm("Create a revised copy of this Word document? The original will not be modified."))return;
+    if(!await mwConfirm("Create a revised copy of this Word document? The original will not be modified."))return;
     const button=at("daReplaceCopy");button.disabled=true;
     try{
       const data=await api("/api/documents/replace-copy",
@@ -1111,7 +1112,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       status("Reference added from the details you entered. Insert it into the document when needed.");
     }catch(error){status("Reference not added: "+error.message,true);}
   };
-  at("daReferenceList").onclick=e=>{
+  at("daReferenceList").onclick=async e=>{
     const cite=e.target.closest("[data-da-cite]");
     const remove=e.target.closest("[data-da-delete-ref]");
     if(cite){
@@ -1127,15 +1128,15 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     }else if(remove){
       const id=remove.dataset.daDeleteRef;
       if(source.value.includes("[@"+id+"]") &&
-         !window.confirm("This reference is cited in your document. Removing it will leave unresolved citations until you fix them. Continue?"))return;
+         !await mwConfirm("This reference is cited in your document. Removing it will leave unresolved citations until you fix them. Continue?"))return;
       publication=removeReference(publication,id);renderReferenceList();
       commitEditor("reference",false);
     }
   };
-  at("daApplyTemplate").onclick=()=>{
+  at("daApplyTemplate").onclick=async()=>{
     const id=at("daTemplate").value,item=templateById(templates,id);
     if(!item){status("Choose an available document template first.",true);return;}
-    if(!window.confirm("Replace your current editable document with this template? Unsaved edits may be lost; you can Undo."))return;
+    if(!await mwConfirm("Replace your current editable document with this template? Unsaved edits may be lost; you can Undo."))return;
     publication.template=id;
     at("daName").value=item.name;
     source.value=item.markdown;
@@ -1259,5 +1260,5 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
   const openPath=sessionStorage.getItem("mewlith_document_open_path");
   sessionStorage.removeItem("mewlith_document_open_path");
   if(openPath)await openDocument(openPath);
-  else newDocument();
+  else await newDocument();
 }

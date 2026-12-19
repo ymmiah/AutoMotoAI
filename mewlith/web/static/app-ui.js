@@ -1,103 +1,56 @@
 // @ts-check
-// Shared UI helpers (MEW-02): toasts, the modal dialog, markdown rendering
-// and copy helpers. Dialog markup still arrives as an HTML string (the
-// MEW-01 dialog redesign is separate); openModal is the one allowlisted
-// place that parses it, and it also accepts a node for new callers.
+// Shared UI helpers (MEW-02): toasts, dialogs, markdown rendering and copy
+// helpers, all on the MEW-01 ui-kit primitives (mwToast, mwDialog, mwConfirm,
+// mwPrompt, mwCopyBtn). dialogContent builds the rich dialog content node;
+// it is the one allowlisted place that parses caller dialog markup.
 import { hydrateIcons } from "./icons.js";
-import { copyButton, copyText as copyToClipboard, flash as flashCopied, installCopyButtons } from "./copy.js";
+import { copyText as copyToClipboard, flash as flashCopied, installCopyButtons } from "./copy.js";
+import { mwConfirm, mwPrompt, mwDialog, mwToast, mwCopyBtn } from "./ui-kit.js";
 import { $, $$, esc, h, iconNode, setIcon } from "./app-dom.js";
 
 /**
  * @param {any} ctx unused today; kept so every factory takes the same ctx
- * @returns {any} toast, openModal, confirmDialog, promptDialog, renderMarkdown, copyText, publicLink, publicLinkNode, timeAgo, fmtTime, sleep
+ * @returns {any} toast, mwDialog, dialogContent, confirmDialog, promptDialog, renderMarkdown, copyText, publicLink, publicLinkNode, timeAgo, fmtTime, sleep
  */
 export function createUi(ctx) {
   void ctx;
   /** @param {string} msg @param {string} [kind] @param {{copy?: boolean}} [opts] */
   function toast(msg, kind = "", { copy = false } = {}) {
-    // Themed toast: icon + text + close, stacked bottom-right, no coloured edge bar (5.6.2 refresh).
-    const host = $("#toasts"); if (!host) return;
-    const ico = kind === "bad" ? "bad_circle" : kind === "warn" ? "warn_circle" : kind === "info" ? "info" : "ok_circle";
-    const acts = h("span", "toast-acts");
-    const t = h("div", { class: "toast " + kind, role: kind === "bad" ? "alert" : "status" },
-      h("span", { class: "toast-ico", "aria-hidden": "true" }, iconNode(ico)),
-      h("span", "toast-msg", msg), acts);
-    if (copy || kind === "bad") {
-      const c = h("button", { type: "button", class: "toast-btn", "aria-label": "Copy message", title: "Copy" }, iconNode("copy"));
-      c.onclick = async () => setIcon(c, (await copyToClipboard(msg)) ? "check" : "alert");
-      acts.appendChild(c);
-    }
-    const x = h("button", { type: "button", class: "toast-btn", "aria-label": "Dismiss", title: "Dismiss" }, iconNode("x"));
-    acts.appendChild(x);
-    host.appendChild(t);
-    while (host.children.length > 4) host.firstElementChild.remove();
-    let timer;
-    const dismiss = () => { clearTimeout(timer); t.classList.add("out"); setTimeout(() => t.remove(), 260); };
-    const arm = () => { timer = setTimeout(dismiss, kind === "bad" ? 8000 : 3600); };
-    x.onclick = dismiss;
-    // Keep the stack above the composer: in a short or zoomed window a full stack
-    // would otherwise cover the microphone and Send buttons. Extra toasts scroll.
+    // MEW-01: shared ui-kit toast (flat card, Copy button on errors).
+    const t = mwToast(msg, kind || "ok", { copy, timeout: kind === "bad" ? 8000 : 3600 });
+    const host = $("#toasts");
     const composer = $("#composer");
-    if (composer) {
+    if (host && composer) {
       const room = composer.getBoundingClientRect().top - host.getBoundingClientRect().top - 8;
       host.style.maxHeight = Math.max(0, room) + "px";
-    } else host.style.maxHeight = "";
-    t.addEventListener("mouseenter", () => clearTimeout(timer));
-    t.addEventListener("mouseleave", arm);
-    t.addEventListener("focusin", () => clearTimeout(timer));
-    arm();
+    }
+    return t;
   }
 
   /**
-   * Show a modal. `html` is an HTML string (existing dialogs, studios) or a
-   * node (new callers). Signature kept from app.js.
-   * @param {string|Node} html @param {{onMount?: Function, onDismiss?: Function, label?: string}} [opts]
-   * @returns {Function} close
+   * Rich dialog content node for mwDialog: caller HTML is already escaped at
+   * every interpolation site (esc()); the kit itself never parses markup.
+   * A DOM node (MEW-02 node-built dialogs) is wrapped as-is.
+   * @param {string|Node} html @returns {HTMLDivElement}
    */
-  function openModal(html, { onMount, onDismiss, label = "Dialog" } = {}) {
-    const m = $("#modal");
-    const prev = document.activeElement;
-    if (typeof html === "string") m.innerHTML = `<div class="modal-box">${html}</div>`; // allowlisted: dialog markup
-    else m.replaceChildren(h("div", "modal-box", html));
-    m.setAttribute("aria-label", label);
-    m.hidden = false;
-    hydrateIcons(m);
-    const close = () => { m.hidden = true; m.replaceChildren(); (/** @type {any} */ (prev))?.focus?.(); onDismiss?.(); };
-    m.onclick = (e) => { if (e.target === m) close(); };
-    m.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
-    onMount?.(m, close);
-    ($("input, textarea, select, button.primary", m) || $("button", m))?.focus();
-    return close;
+  function dialogContent(html) {
+    const div = document.createElement("div");
+    div.className = "modal-box";
+    if (typeof html === "string") div.innerHTML = html; // allowlisted: dialog markup, escaped by callers
+    else div.append(html);
+    hydrateIcons(/** @type {any} */ (div));
+    return div;
   }
 
   /** @param {string} text @param {{ok?: string, danger?: boolean}} [opts] @returns {Promise<boolean>} */
   function confirmDialog(text, { ok = "Delete", danger = true } = {}) {
-    return new Promise((res) => {
-      openModal(`<h3>${esc(text)}</h3><div class="row"><button class="btn" data-a="no">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" data-a="yes">${esc(ok)}</button></div>`, {
-        label: text,
-        onDismiss: () => res(false),
-        onMount: (m, close) => {
-          $('[data-a="no"]', m).onclick = () => { close(); res(false); };
-          $('[data-a="yes"]', m).onclick = () => { res(true); close(); };
-          $('[data-a="yes"]', m).focus();
-        },
-      });
-    });
+    // MEW-01: confirm/prompt go through the shared ui-kit dialog, never native.
+    return mwConfirm(text, { ok, danger });
   }
 
   /** @param {string} title @param {string} [value] @param {{ok?: string}} [opts] @returns {Promise<string|null>} */
   function promptDialog(title, value = "", { ok = "Save" } = {}) {
-    return new Promise((res) => {
-      openModal(`<h3>${esc(title)}</h3><form><input class="input" name="v" value="${esc(value)}" aria-label="${esc(title)}" maxlength="120"><div class="row"><button type="button" class="btn" data-a="no">Cancel</button><button class="btn primary">${esc(ok)}</button></div></form>`, {
-        label: title,
-        onDismiss: () => res(null),
-        onMount: (m, close) => {
-          const inp = $("input", m); inp.select();
-          $('[data-a="no"]', m).onclick = () => { close(); res(null); };
-          $("form", m).onsubmit = (e) => { e.preventDefault(); const v = inp.value.trim(); res(v || null); close(); };
-        },
-      });
-    });
+    return /** @type {Promise<string|null>} */ (/** @type {any} */ (mwPrompt(title, value, { ok })));
   }
 
   /** @param {number} ts @returns {string} */
@@ -129,8 +82,7 @@ export function createUi(ctx) {
       const lang = ([...code.classList].find((c) => c.startsWith("language-")) || "").replace("language-", "");
       const pre = code.parentElement;
       const head = h("div", "code-head", h("span", null, lang || "code"),
-        // @ts-expect-error copy.js JSDoc omits getText; it is supported
-        copyButton({ getText: () => code.textContent, label: "code", cls: "icon-btn sm" }));
+        mwCopyBtn({ getText: () => code.textContent, label: "code", small: true }));
       const wrap = h("div", "code", head);
       pre.replaceWith(wrap);
       wrap.appendChild(pre);
@@ -169,5 +121,5 @@ export function createUi(ctx) {
 
   installCopyButtons(document.body);
 
-  return { toast, openModal, confirmDialog, promptDialog, timeAgo, fmtTime, sleep, renderMarkdown, copyText, publicLink, publicLinkNode };
+  return { toast, mwDialog, dialogContent, confirmDialog, promptDialog, timeAgo, fmtTime, sleep, renderMarkdown, copyText, publicLink, publicLinkNode };
 }

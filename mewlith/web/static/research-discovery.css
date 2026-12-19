@@ -31,7 +31,7 @@
 .rd-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
 .rd-actions>a{font-size:11px}
 .rd-actions>.btn{min-height:35px}
-.rd-confirm{display:flex!important;flex-direction:row;align-items:flex-start;gap:8px;
+label.rd-confirm{display:flex;flex-direction:row;align-items:flex-start;gap:8px;
  color:var(--dim);font-size:12px;font-weight:500;line-height:1.55}
 .rd-confirm input{margin-top:4px;flex:none}
 .rd-capture{display:grid;gap:12px;border-top:1px solid var(--line);padding-top:15px;margin-top:7px}

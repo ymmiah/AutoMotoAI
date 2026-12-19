@@ -56,7 +56,7 @@ html:is([data-chrome="custom"], [data-chrome="bar"]) :is(.sidebar, .info, .scrim
 .rail-logo { margin-bottom: 6px; }
 .rail-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--on-accent); display: grid; place-items: center; font-weight: 900; font-size: 14px; }
 .rail-gap { flex: 1; }
-.rail-avatar { width: 32px; height: 32px; margin-top: 6px; border-radius: 50%; border: 0; padding: 0; background: linear-gradient(135deg, var(--accent), var(--info)); color: var(--on-accent); font-weight: 800; font-size: 13px; display: grid; place-items: center; }
+.rail-avatar { width: 32px; height: 32px; margin-top: 6px; border-radius: 50%; border: 0; padding: 0; background: var(--accent); color: var(--on-accent); font-weight: 800; font-size: 13px; display: grid; place-items: center; }
 .rail-avatar .svg { width: 16px; height: 16px; }
 .rail-dd { left: calc(var(--rail-w) - 4px); }
 .app.rail-off .rail { display: none; }
@@ -117,7 +117,7 @@ html:is([data-chrome="custom"], [data-chrome="bar"]) :is(.sidebar, .info, .scrim
 .title { font-size: 15px; font-weight: 600; }
 .title #titleBtn { border: 0; padding: 5px 10px; font-size: 15px; }
 .top-actions { gap: 2px; position: relative; }
-.legacy-ctl { display: none !important; }
+.legacy-ctl { display: none; }
 .conv-dd { top: 42px; right: 0; }
 #toggleInfo[aria-pressed="true"] { background: var(--panel2); color: var(--text); }
 .studio-queue { border-top: 1px solid var(--line); }

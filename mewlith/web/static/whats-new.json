@@ -3,6 +3,40 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
+      "version": "5.7.2",
+      "title": "What's new in Mewlith 5.7.2",
+      "cards": [
+        {
+          "id": "fast-streaming-resumable",
+          "icon": "gauge",
+          "title": "Faster replies and resumable downloads",
+          "body": "Online and offline replies stream more smoothly, and model or engine downloads can resume cleanly instead of starting over after a drop.",
+          "why": "Less waiting and fewer restarted downloads."
+        },
+        {
+          "id": "headless-engine-updates",
+          "icon": "chip",
+          "title": "Quiet in-app engine updates",
+          "body": "Local engine updates now run quietly inside Mewlith without flashing terminal windows, and silent upgrades keep your existing local engine intact.",
+          "why": "Smoother updates that stay out of your way."
+        },
+        {
+          "id": "full-authority-doctor",
+          "icon": "shield",
+          "title": "Stronger Mewlith Doctor and clearer errors",
+          "body": "Mewlith Doctor can diagnose and repair more setup issues on its own, and error cards explain what happened with direct action buttons.",
+          "why": "Problems are easier to understand and fix in one click."
+        },
+        {
+          "id": "external-link-prompt",
+          "icon": "settings",
+          "title": "Safer external links and clean uninstall",
+          "body": "Mewlith now asks before opening an external website in your browser, and uninstalling gives you a clean removal option whenever you want one.",
+          "why": "You stay in control of what opens and what stays on your PC."
+        }
+      ]
+    },
+    {
       "version": "5.7.1",
       "title": "What's new in Mewlith 5.7.1",
       "cards": [

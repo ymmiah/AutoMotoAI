@@ -7,6 +7,7 @@
    reach the page only through textContent, and nothing in the project is ever run. Nothing is
    stored in the browser. */
 import {ring} from "./developer-beginner.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const BASE="/api/developer/studio/polyglot";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const btn=(text,cls,fn)=>{const b=el("button","btn "+(cls||""),text);b.type="button";if(fn)b.onclick=fn;return b;};
@@ -56,7 +57,7 @@ export function mountDeveloperPolyglot({api,host,getProject,status,openTool}){
     if(!rp?.action_sha256)return;
     const lines=["Rename "+rp.old+" to "+rp.new+"?","",plural(rp.places,"change")+" in "+plural(rp.files.length,"file")+":",
       ...rp.files.slice(0,12).map(f=>"  "+f.path+" ("+f.count+")"),"","Comments and text in quotes are left alone. You can undo this."];
-    if(!window.confirm(lines.join("\n")))return;
+    if(!await mwConfirm(lines.join("\n")))return;
     await act("rename it",async()=>{done=await go("/rename/apply",{action_sha256:rp.action_sha256,confirmed:true,contract_ok:contractOk});rp=null;map=null;tr=null;say("Renamed in "+plural(done.files.length,"file")+".");});
   }
   const doUndo=()=>act("undo the rename",async()=>{await go("/rename/undo",{undo_id:done.undo_id});say("Put back "+plural(done.files.length,"file")+".");done=null;map=null;tr=null;});

@@ -69,7 +69,7 @@ export function createRouter(ctx) {
     const destination = location.hash || "#/new";
     if (state.route.startsWith("#/developer") && !destination.startsWith("#/developer")
        && typeof window.__mewlithDevConfirmLeave === "function"
-       && !consumeDeveloperLeave() && !window.__mewlithDevConfirmLeave()) {
+       && !consumeDeveloperLeave() && !await window.__mewlithDevConfirmLeave()) {
       history.replaceState(null, "", state.route || "#/developer");
       return;
     }

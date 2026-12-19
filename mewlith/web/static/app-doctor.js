@@ -1,6 +1,7 @@
 // @ts-check
 // Mewlith Doctor page (MEW-02): system checks, issues and one-click fixes.
 import { $, $$, h, iconNode } from "./app-dom.js";
+import { mwBanner, mwCopyBtn } from "./ui-kit.js";
 import { PAGES } from "./app-state.js";
 
 /** @param {any} ctx late-bound helpers (api, toast, copyText) @returns {any} */
@@ -47,6 +48,11 @@ export function createDoctor(ctx) {
     const scanBtn = $("#doctorRunScan", view);
     const copyBtn = $("#doctorCopyReport", view);
     const banner = $("#doctorBanner", view);
+    const showBanner = (msg, kind = "info") => {
+      banner.hidden = false;
+      banner.className = "doctor-banner";
+      banner.replaceChildren(mwBanner(msg, kind, { copy: kind === "bad" ? msg : false }));
+    };
 
     function renderScan(data) {
       lastScan = data;
@@ -121,20 +127,16 @@ export function createDoctor(ctx) {
     async function runFix(payload, triggerBtn) {
       if (triggerBtn) triggerBtn.disabled = true;
       fixAllBtn.disabled = true;
-      banner.hidden = false;
-      banner.className = "doctor-banner";
-      banner.textContent = "Mewlith Doctor is repairing detected issues and re-verifying…";
+      showBanner("Mewlith Doctor is repairing detected issues and re-verifying…", "info");
       try {
         const res = await api("/api/doctor/fix", payload);
         const msgs = (res.applied || []).map((a) => a.action);
-        banner.className = `doctor-banner ${res.ok ? "ok" : "warn"}`;
-        banner.textContent = msgs.length ? msgs.join(" · ") : "No changes were needed.";
+        showBanner(msgs.length ? msgs.join(" · ") : "No changes were needed.", res.ok ? "ok" : "warn");
         if (res.scan) renderScan(res.scan);
         else await runScan(true);
         toast(res.ok ? "Mewlith Doctor completed repairs." : "Some fixes could not be applied.", res.ok ? "ok" : "warn");
       } catch (err) {
-        banner.className = "doctor-banner bad";
-        banner.textContent = `Auto-fix failed: ${err.message}`;
+        showBanner(`Auto-fix failed: ${err.message}`, "bad");
         toast(err.message, "bad");
       } finally {
         if (triggerBtn) triggerBtn.disabled = false;
@@ -143,10 +145,8 @@ export function createDoctor(ctx) {
 
     scanBtn.onclick = () => runScan(false);
     fixAllBtn.onclick = () => runFix({ fix_all: true }, fixAllBtn);
-    copyBtn.onclick = () => {
-      const txt = lastScan?.report_text || "Mewlith Doctor report unavailable.";
-      copyText(txt, copyBtn);
-    };
+    copyBtn.replaceWith(mwCopyBtn({ getText: () => lastScan?.report_text || "Mewlith Doctor report unavailable.",
+      label: "Doctor report", labelText: "Copy report", small: true }));
 
     await runScan(true);
   };

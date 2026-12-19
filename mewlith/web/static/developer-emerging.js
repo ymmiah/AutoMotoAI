@@ -1,6 +1,7 @@
 /* V35: Zig, Nim, Crystal, Odin, Mojo and MoonBit. Checking only reads files; the optional
    toolchain test builds Mewlith's own tiny example program (never project code) after a
    confirmation, and only for languages Mewlith has proved in CI. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const MATURITY={"stable":["Stable","ok"],"pre-1.0":["Pre-1.0","warn"],"pre-1.0 (monthly dev releases)":["Pre-1.0","warn"],"preview":["Preview","info"],"beta (pre-1.0)":["Beta","info"]};
 const SUPPORT={tested:"ok",newer_than_tested:"info",older_than_tested:"warn",unrecognised:"warn",unknown:"info"};
@@ -58,7 +59,7 @@ export function mountDeveloperEmerging({api,host,getProject}){
   async function check(item,button,result){
     const project=getProject()?.project;if(!project)return;
     if(!getProject()?.trusted){result.replaceChildren(el("p","dsq-note t-warn","Allow changes for this project first (the switch at the top). The test still won't touch your files."));return;}
-    if(!window.confirm("Build and run a tiny "+item.label+" test program?\n\nIt is Mewlith's own example, not your code. It runs in a temporary folder that is deleted afterwards. The "+item.label+" compiler itself is not sandboxed."))return;
+    if(!await mwConfirm("Build and run a tiny "+item.label+" test program?\n\nIt is Mewlith's own example, not your code. It runs in a temporary folder that is deleted afterwards. The "+item.label+" compiler itself is not sandboxed."))return;
     button.disabled=true;result.replaceChildren(el("p","dsb-hint","Building and running… the first build can take up to a minute."));
     try{
       const d=await api("/api/developer/studio/emerging/check",{project,language:item.language,

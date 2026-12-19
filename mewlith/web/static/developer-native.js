@@ -1,4 +1,5 @@
 /* Developer Studio V20: C/C++ CMake and native diagnostics. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperNative({api,host,getProject,status}) {
   const base="/api/developer/studio/native", root=host.querySelector("#dsNativeRoot");
   root.innerHTML=
@@ -109,7 +110,7 @@ export function mountDeveloperNative({api,host,getProject,status}) {
   async function run(){
     const p=project(),tool=chosen(),data=snapshot,task=el("dsNativeTask").value;
     if(!p||!tool||!data||busy||!getProject()?.trusted||!allowed())return;
-    if(!window.confirm("Approve UNSANDBOXED "+tool.name+" task "+task+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+tool.name+" task "+task+"? "+
       "CMake can execute scripts while configuring, and native compilers/CTest can run arbitrary "+
       "project code with your filesystem and network permissions. Outputs are temporary but "+
       "source changes are not blocked. This is NOT a release/deployment or a security sandbox."))return;

@@ -2,7 +2,7 @@
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "Mewlith",
   "mainBinaryName": "Mewlith",
-  "version": "5.7.1",
+  "version": "5.7.2",
   "identifier": "com.ymmiah.mewlith",
   "build": {
     "frontendDist": "../dist"
@@ -62,7 +62,7 @@
       "wix": {
         "template": "wix/main.wxs",
         "language": "en-US",
-        "version": "5.7.1",
+        "version": "5.7.2",
         "bannerPath": "../../../packaging/branding/out/wix-banner.bmp",
         "dialogImagePath": "../../../packaging/branding/out/wix-dialog.bmp"
       }

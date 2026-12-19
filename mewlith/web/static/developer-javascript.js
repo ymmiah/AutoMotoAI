@@ -1,4 +1,5 @@
 /* Developer Studio V13 — JavaScript/TypeScript project intelligence and consented tasks. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperJavaScript({api,host,getProject,editor,status}) {
   const BASE="/api/developer/studio/javascript";
   const root=host.querySelector("#dsJavaScriptRoot");
@@ -137,7 +138,7 @@ export function mountDeveloperJavaScript({api,host,getProject,editor,status}) {
       source+"\nProject or dependency code may read, write or transmit files. "+
       "No OS sandbox, package integrity certification or general network block exists. "+
       "The executable and package.json fingerprints will be checked again.";
-    if(!window.confirm(warning))return;
+    if(!await mwConfirm(warning))return;
     const req={project:p,task,tool:tool.name,
       expected_manifest_sha256:snapshotAtStart.package_json_sha256,
       expected_executable:tool.executable,expected_sha256:tool.sha256,

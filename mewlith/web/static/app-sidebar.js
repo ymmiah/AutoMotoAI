@@ -199,11 +199,11 @@ export function createSidebar(ctx) {
   $("#newChat").onclick = () => newChat();
   let developerLeaveApproved = false;
   const consumeDeveloperLeave = () => { const ok = developerLeaveApproved; developerLeaveApproved = false; return ok; };
-  function newChat() {
+  async function newChat() {
     // Reject navigation before changing the URL. Reverting a hashchange after
     // source edits can race another render and detach the live editor.
     if (state.route.startsWith("#/developer") && typeof window.__mewlithDevConfirmLeave === "function") {
-      if (!window.__mewlithDevConfirmLeave()) return;
+      if (!await window.__mewlithDevConfirmLeave()) return;
       // Avoid showing the same confirmation a second time in renderRoute.
       developerLeaveApproved = true;
     }

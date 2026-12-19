@@ -3,6 +3,7 @@
    Everything from the website or from other people's checkpoints (repo names, commit messages, Git's
    answers) is untrusted: it is only ever put on the page with textContent, never as HTML.
    Nothing is stored in the browser; the engine keeps the token and never sends it here. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const BASE="/api/developer/studio/remote";
 const BRAND=document.querySelector('meta[name="mewlith-brand-short"]')?.content||"AutoMoto";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
@@ -218,7 +219,7 @@ export function mountDeveloperShare({api,host,getProject,status,openTool}){
     if(!plan?.ok)return;
     const lines=[plan.summary,"",...plan.commits.slice(0,8).map(c=>"• "+c.short+"  "+c.subject),plan.commit_count>8?"• …and "+(plan.commit_count-8)+" more":"","",
       (plan.warnings||[]).filter(w=>w.amber).map(w=>"⚠ "+w.message).join("\n"),"Force-push is never used. Share now?"].filter(x=>x!=="");
-    if(!window.confirm(lines.join("\n")))return;
+    if(!await mwConfirm(lines.join("\n")))return;
     await act(async()=>{
       const r=await api(BASE+"/share",{project:project(),remote_branch:plan.remote_branch,action_sha256:plan.action_sha256,confirmed:true});
       if(r.ok){result=r;fallback=null;say(r.message);}
@@ -231,7 +232,7 @@ export function mountDeveloperShare({api,host,getProject,status,openTool}){
   async function doPull(combine){
     if(!latest)return;
     const q=combine?"Combine the website's "+latest.incoming_count+" new checkpoint(s) with yours? This makes a new checkpoint.":"Bring in "+latest.incoming_count+" new checkpoint(s) from the website?";
-    if(!window.confirm(q))return;
+    if(!await mwConfirm(q))return;
     await act(async()=>{
       const r=await api(BASE+"/pull",{project:project(),remote_branch:branch||null,expected:latest.expected,combine,confirmed:true});
       say(r.message,!r.ok);latest=null;plan=null;

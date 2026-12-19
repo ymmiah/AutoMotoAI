@@ -1,4 +1,5 @@
 /* Developer Studio V8 — user-installed toolchain descriptors, never auto-execute. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperAdapters({api,host,getProject,status}) {
   const BASE="/api/developer/studio/adapters";
   const root=host.querySelector("#dsAdaptersRoot");
@@ -125,7 +126,7 @@ export function mountDeveloperAdapters({api,host,getProject,status}) {
       label:el("dsAdapterLabel").value.trim(),language:language.value,category,
       protocol:category==="debugger"?"dap":"process",
       executable:verified.executable,args,expected_sha256:verified.sha256,confirmed:true};
-    if(!window.confirm("Register this exact executable and fixed arguments for the current trusted project? Registration stores a private descriptor, but does NOT run or install the program."))return;
+    if(!await mwConfirm("Register this exact executable and fixed arguments for the current trusted project? Registration stores a private descriptor, but does NOT run or install the program."))return;
     busy=true;controls();
     try{
       const result=await api(BASE+"/register",input);
@@ -143,7 +144,7 @@ export function mountDeveloperAdapters({api,host,getProject,status}) {
     const warning=isDap?
       "Start this installed DAP adapter for a capability handshake only? No debuggee launch or attach will be requested. The adapter process itself is not sandboxed and may still read, write or send files.":
       "Execute this installed "+adapter.category+" tool with fixed arguments in the trusted project? This is real process execution. It is NOT sandboxed and may modify files, access the network or run project scripts.";
-    if(!window.confirm(warning))return;
+    if(!await mwConfirm(warning))return;
     const id=++seq;
     busy=true;controls();message(isDap?"Initialising DAP adapter without launching a program…":
       "Running the confirmed external process…");
@@ -164,7 +165,7 @@ export function mountDeveloperAdapters({api,host,getProject,status}) {
   async function unregister(){
     const project=getProject(),adapter=registered.find(x=>x.id===selected.value);
     if(!project?.trusted||!adapter||busy)return;
-    if(!window.confirm("Unregister "+adapter.label+" for this project? The installed executable will not be deleted."))return;
+    if(!await mwConfirm("Unregister "+adapter.label+" for this project? The installed executable will not be deleted."))return;
     busy=true;controls();
     try{
       await api(BASE+"/unregister",{project:project.project,id:adapter.id,confirmed:true});

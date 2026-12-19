@@ -1,4 +1,5 @@
 /* Developer Studio V26 — shell/automation evidence and restricted fixture diagnostics. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperShell({api,host,getProject,status}){
   const base="/api/developer/studio/shell";
   const root=host.querySelector("#dsShellRoot");
@@ -125,7 +126,7 @@ export function mountDeveloperShell({api,host,getProject,status}){
     const p=project(),task=el("dsShellTask").value,file=el("dsShellFile").value,
       tool=executable(),snapshot=data;
     if(!p||!tool||busy||!available())return;
-    if(!window.confirm("Approve UNSANDBOXED "+task+" with "+tool.name+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" with "+tool.name+"? "+
       "The tool runs with your OS/network privileges. Only a fixed literal-output fixture "+
       "may execute script content; other scripts can only be parsed or checked. "+
       "A copied file and SHA-256 fingerprint are NOT an OS sandbox or security guarantee."))return;

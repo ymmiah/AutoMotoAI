@@ -10,6 +10,7 @@ import {mountResearchHandoffs} from "./research-handoffs.js";
 import {mountResearchAcceptance} from "./research-acceptance.js";
 import {mountResearchPortable} from "./research-portable.js";
 
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export async function mountResearchStudio({api,page,toast,uploadCapsule,downloadCapsule}){
   const host=page("Research Studio",
     "Evidence-first research using private saved documents. No invented citations, cloud model or background crawling.",
@@ -212,7 +213,7 @@ export async function mountResearchStudio({api,page,toast,uploadCapsule,download
   el("rsOpen").onclick=async()=>{
     const path=el("rsProjects").value;
     if(!path){notice("Select a saved research project.",true);return;}
-    if(!window.confirm("Open this historical research snapshot? Unsaved changes in this editor will be replaced."))return;
+    if(!await mwConfirm("Open this historical research snapshot? Unsaved changes in this editor will be replaced."))return;
     try{
       const data=await api("/api/research/studio/open?path="+encodeURIComponent(path));
       for(const [id,value] of [

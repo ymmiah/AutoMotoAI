@@ -1,4 +1,5 @@
 /* Developer Studio V18 — Go services, gopls and consented local tools. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperGo({api,host,getProject,status}) {
   const base="/api/developer/studio/go", root=host.querySelector("#dsGoRoot");
   root.innerHTML=
@@ -116,7 +117,7 @@ export function mountDeveloperGo({api,host,getProject,status}) {
   async function run(){
     const p=project(),picked=tool(),snap=snapshot,t=el("dsGoTask").value;
     if(!p||!picked||!snap||busy||!getProject()?.trusted||!taskOK())return;
-    if(!window.confirm("Approve real UNSANDBOXED "+picked.name+" task '"+t+"' in this trusted workspace? "+
+    if(!await mwConfirm("Approve real UNSANDBOXED "+picked.name+" task '"+t+"' in this trusted workspace? "+
       "Go test/profiling executes arbitrary project/dependency code and may access private files, the network "+
       "and modify your project. Go tools have bounded time/output and use offline module resolution, "+
       "but there is no OS sandbox, no verified rollback and no automatic release approval."))return;

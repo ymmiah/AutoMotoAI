@@ -3,6 +3,7 @@
 import { icon, TOOL_ICONS } from "./icons.js";
 import { $, $$, esc, h, frag, iconNode, statusPillNode } from "./app-dom.js";
 import { state, PAGES, BRAND_SHORT } from "./app-state.js";
+import { mwPrompt } from "./ui-kit.js";
 
 /** @param {any} ctx late-bound helpers @returns {any} */
 
@@ -11,7 +12,8 @@ export function createLibrary(ctx) {
   const toast = (...a) => ctx.toast(...a);
   const page = (...a) => ctx.page(...a);
   const confirmDialog = (...a) => ctx.confirmDialog(...a);
-  const openModal = (...a) => ctx.openModal(...a);
+  const mwDialog = (...a) => ctx.mwDialog(...a);
+  const dialogContent = (...a) => ctx.dialogContent(...a);
   const renderMarkdown = (...a) => ctx.renderMarkdown(...a);
   const timeAgo = (...a) => ctx.timeAgo(...a);
   const fmtTime = (...a) => ctx.fmtTime(...a);
@@ -99,7 +101,7 @@ export function createLibrary(ctx) {
         : [h("div", "card muted", facts.length ? "No facts match." : 'Nothing remembered yet. Add a fact above or tell the agent "remember that…".')]));
       $$("[data-edit]").forEach((b) => b.onclick = async () => {
         const cur = facts.find((x) => String(x.id) === b.dataset.edit); if (!cur) return;
-        const v = prompt("Edit this fact", cur.text);
+        const v = /** @type {string|null} */ (/** @type {unknown} */ (await mwPrompt("Edit this fact", cur.text)));
         if (v == null || !v.trim() || v.trim() === cur.text) return;
         try { await api(`/api/memory/${cur.id}`, { text: v.trim() }, "PUT"); toast("Updated"); load(); } catch (err) { toast(err.message, "bad"); }
       });
@@ -182,10 +184,9 @@ export function createLibrary(ctx) {
         if (a === "run") { const t = await api(`/api/routines/${n}/run`, {}); toast(`Started ${r.name}`); watchRoutine(t.task_id, load); }
         if (a === "toggle") { await api(`/api/routines/${n}`, { enabled: !r.enabled }, "PATCH"); toast(r.enabled ? "Paused" : "Resumed"); load(); }
         if (a === "del" && (await confirmDialog(`Delete routine "${r.name}"?`))) { await api(`/api/routines/${n}`, undefined, "DELETE"); toast("Deleted"); load(); }
-        if (a === "edit") openModal(`<h3>Edit ${esc(r.name)}</h3><form><label class="field"><span>Schedule</span><input class="input" name="schedule" value="${esc(r.schedule)}" required></label>
+        if (a === "edit") mwDialog({ content: dialogContent(`<h3>Edit ${esc(r.name)}</h3><form><label class="field"><span>Schedule</span><input class="input" name="schedule" value="${esc(r.schedule)}" required></label>
           <label class="field"><span>Prompt</span><textarea class="input" name="prompt" rows="4" required>${esc(r.prompt)}</textarea></label>
-          <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save</button></div></form>`, {
-          label: "Edit routine",
+          <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save</button></div></form>`), label: "Edit routine",
           onMount: (m, close) => {
             $("[data-x]", m).onclick = close;
             $("form", m).onsubmit = async (e) => {
@@ -193,8 +194,7 @@ export function createLibrary(ctx) {
               try { await api(`/api/routines/${n}`, { schedule: f.get("schedule"), prompt: f.get("prompt") }, "PATCH"); close(); toast("Saved"); load(); }
               catch (err) { toast(err.message, "bad"); }
             };
-          },
-        });
+          }, });
       } catch (e) { toast(e.message, "bad"); }
     };
     $("#rtForm").onsubmit = async (e) => {
@@ -259,8 +259,7 @@ export function createLibrary(ctx) {
         }
         const s = await api(`/api/skills/${encodeURIComponent(name)}`);
         if (b.dataset.a === "view") {
-          openModal(`<h3>${icon("book")} ${esc(s.name)}</h3><div class="md-wrap" style="max-height:60vh;overflow:auto"></div><div class="row"><button class="btn primary" data-x>Close</button></div>`,
-            { label: s.name, onMount: (m, close) => { $(".md-wrap", m).appendChild(renderMarkdown(s.body)); $("[data-x]", m).onclick = close; } });
+          mwDialog({ content: dialogContent(`<h3>${icon("book")} ${esc(s.name)}</h3><div class="md-wrap" style="max-height:60vh;overflow:auto"></div><div class="row"><button class="btn primary" data-x>Close</button></div>`), label: s.name, onMount: (m, close) => { $(".md-wrap", m).appendChild(renderMarkdown(s.body)); $("[data-x]", m).onclick = close; } });
         } else editSkill(s);
       });
     };
@@ -270,13 +269,12 @@ export function createLibrary(ctx) {
     if (state.skillDraft) { const d = state.skillDraft; state.skillDraft = null; editSkill({ ...d, bundled: false, draft: true }); }
     function editSkill(s) {
       const body = s ? s.body : "# My skill\n\nWhen the user asks for …, do this:\n\n1. …\n2. …\n";
-      openModal(`<h3>${s?.draft ? "Save as a skill" : s ? (s.bundled ? "Customise " : "Edit ") + esc(s.name) : "New skill"}</h3><form>
+      mwDialog({ content: dialogContent(`<h3>${s?.draft ? "Save as a skill" : s ? (s.bundled ? "Customise " : "Edit ") + esc(s.name) : "New skill"}</h3><form>
         ${s?.draft ? '<p class="muted" style="font-size:13px">Learned from a finished task. Check the steps, edit anything that should change next time, then save. Nothing is kept until you press Save skill.</p>' : ""}
         <label class="field"><span>Name (lowercase, dashes)</span><input class="input" name="name" value="${esc(s?.name || "")}" ${s && !s.draft ? "readonly" : ""} required pattern="[a-z0-9][a-z0-9\\-]{0,59}"></label>
         <label class="field"><span>Description: when should the agent use it?</span><input class="input" name="description" value="${esc(s?.description || "")}" required maxlength="300"></label>
         <label class="field"><span>SKILL.md body (markdown)</span><textarea class="input mono" name="body" rows="14" required>${esc(body)}</textarea></label>
-        <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save skill</button></div></form>`, {
-        label: "Edit skill",
+        <div class="row"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Save skill</button></div></form>`), label: "Edit skill",
         onMount: (m, close) => {
           $("[data-x]", m).onclick = close;
           $("form", m).onsubmit = async (e) => {
@@ -284,8 +282,7 @@ export function createLibrary(ctx) {
             try { await api(`/api/skills/${encodeURIComponent(String(f.get("name")))}`, { body: f.get("body"), description: f.get("description") }, "PUT"); close(); toast("Skill saved"); load(); }
             catch (err) { toast(err.message, "bad"); }
           };
-        },
-      });
+        }, });
     }
     await load();
   };

@@ -1,6 +1,7 @@
 /* Developer Studio V45: local Git for the open project. Status, branches, stage,
    commit, diffs and a conflict view. Everything stays on this computer: there is
    no push, pull or fetch here. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const BRAND=document.querySelector('meta[name="mewlith-brand-short"]')?.content||"AutoMoto";
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!=null)n.textContent=text;return n;};
 const LABEL={modified:"changed",added:"new",deleted:"deleted",renamed:"renamed",copied:"copied",untracked:"new","type changed":"changed",conflict:"conflict"};
@@ -152,7 +153,7 @@ export function mountDeveloperGit({api,host,getProject,status,afterFilesChanged}
       card.append(pick);v.append(card);
     });
     save.onclick=async()=>{
-      if(!window.confirm(L.ask))return;
+      if(!await mwConfirm(L.ask))return;
       const done=await act("/resolve",{path,choices,expected_sha256:d.sha256,confirmed:true},"Resolved "+path+".");
       if(done)v.replaceChildren(el("p","dsr-note","Fixed "+path+". Save a checkpoint when you're ready."));
     };
@@ -160,7 +161,7 @@ export function mountDeveloperGit({api,host,getProject,status,afterFilesChanged}
   }
   $("dsgRefresh").addEventListener("click",()=>void load());
   $("dsgInitBtn").addEventListener("click",async()=>{
-    if(!window.confirm("Start tracking this folder with Git? This creates a .git folder here. Nothing is uploaded."))return;
+    if(!await mwConfirm("Start tracking this folder with Git? This creates a .git folder here. Nothing is uploaded."))return;
     await act("/init",{confirmed:true},"Git is now tracking this project.");
   });
   $("dsgStageAll").addEventListener("click",()=>{const paths=(state?.files||[]).filter(f=>!f.conflict&&f.unstaged&&!f.secret_like).map(f=>f.path);if(paths.length)void act("/stage",{paths,stage:true},"Staged "+paths.length+" files.");});
@@ -181,7 +182,7 @@ export function mountDeveloperGit({api,host,getProject,status,afterFilesChanged}
     e.preventDefault();
     const message=$("dsgMessage").value.trim();if(message.length<2)return;
     const n=(state?.files||[]).filter(f=>f.staged).length;
-    if(!window.confirm("Commit "+n+" file"+(n===1?"":"s")+" on "+(state?.branch||"this branch")+"?\n\n“"+message.split("\n")[0]+"”\n\nThis saves a version on this computer only. Nothing is pushed."))return;
+    if(!await mwConfirm("Commit "+n+" file"+(n===1?"":"s")+" on "+(state?.branch||"this branch")+"?\n\n“"+message.split("\n")[0]+"”\n\nThis saves a version on this computer only. Nothing is pushed."))return;
     const body={message,confirmed:true};
     const name=$("dsgName").value.trim(),email=$("dsgEmail").value.trim();
     if(!$("dsgIdent").hidden&&name&&email){body.author_name=name;body.author_email=email;}

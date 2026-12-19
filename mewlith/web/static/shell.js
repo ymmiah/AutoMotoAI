@@ -129,15 +129,13 @@ function showShortcuts() {
   const rows = [["New chat", "Ctrl+N"], ["Quick commands", "Ctrl+K"], ["Search chats", "Ctrl+Shift+F"], ["Toggle sidebar", "Ctrl+B"],
     ["Toggle preview panel", "Ctrl+."], ["Open file", "Ctrl+O"], ["Settings", "Ctrl+,"], ["Zoom in / out / reset", "Ctrl+= / Ctrl+- / Ctrl+0"],
     ["Back / forward", "Alt+Left / Alt+Right"], ["Approve / deny a step", "A / D"], ["Guide", "F1"]];
-  ctx.openModal(`<h3>Keyboard shortcuts</h3><dl class="kv" style="grid-template-columns:1fr auto">${rows.map(([a, k]) => `<dt>${esc(a)}</dt><dd><kbd>${esc(k)}</kbd></dd>`).join("")}</dl><div class="row"><button class="btn primary" data-close>Done</button></div>`,
-    { label: "Keyboard shortcuts", onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
+  ctx.mwDialog({ content: ctx.dialogContent(`<h3>Keyboard shortcuts</h3><dl class="kv" style="grid-template-columns:1fr auto">${rows.map(([a, k]) => `<dt>${esc(a)}</dt><dd><kbd>${esc(k)}</kbd></dd>`).join("")}</dl><div class="row"><button class="btn primary" data-close>Done</button></div>`), label: "Keyboard shortcuts", onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
 }
 function showAbout() {
   if (isNative()) return native("about");   // the app passes its own version and channel to window.mewlithAbout
   if (typeof window.mewlithAbout === "function") return window.mewlithAbout();
   const ver = ($("#verLabel")?.textContent || "").trim();
-  ctx.openModal(`<h3>${esc(ctx.BRAND)}</h3><p class="muted">${esc(ver)}</p><p>Your personal workspace for documents, research, spreadsheets, visuals and code. Risky steps always ask you first.</p><p class="muted small">AGPL-3.0-only or commercial licence.</p><div class="row"><button class="btn primary" data-close>Close</button></div>`,
-    { label: `About ${ctx.BRAND}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
+  ctx.mwDialog({ content: ctx.dialogContent(`<h3>${esc(ctx.BRAND)}</h3><p class="muted">${esc(ver)}</p><p>Your personal workspace for documents, research, spreadsheets, visuals and code. Risky steps always ask you first.</p><p class="muted small">AGPL-3.0-only or commercial licence.</p><div class="row"><button class="btn primary" data-close>Close</button></div>`), label: `About ${ctx.BRAND}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
 }
 export function runAction(name) {
   switch (name) {
@@ -265,11 +263,10 @@ export function moveToProject(conv, projectId) {
 export function pickProject(conv) {
   const list = projects();
   const cur = projectOf(conv.id);
-  ctx.openModal(`<h3>Move “${esc(conv.title)}” to a project</h3>
+  ctx.mwDialog({ content: ctx.dialogContent(`<h3>Move “${esc(conv.title)}” to a project</h3>
     <div class="pal-list" style="display:flex;flex-direction:column;gap:4px;margin:6px 0 4px">
     ${list.map((p) => `<button type="button" class="btn ghost" data-p="${esc(p.id)}" style="justify-content:flex-start">${icon("folder")} ${esc(p.name)}${cur?.id === p.id ? " ✓" : ""}</button>`).join("") || '<p class="muted">No projects yet.</p>'}
-    </div><div class="row">${cur ? '<button type="button" class="btn" data-p="">Remove from project</button>' : ""}<button type="button" class="btn" data-new>${icon("folder_plus")} New project</button><button type="button" class="btn primary" data-close>Done</button></div>`,
-  { label: "Move to project", onMount: (m, close) => {
+    </div><div class="row">${cur ? '<button type="button" class="btn" data-p="">Remove from project</button>' : ""}<button type="button" class="btn" data-new>${icon("folder_plus")} New project</button><button type="button" class="btn primary" data-close>Done</button></div>`), label: "Move to project", onMount: (m, close) => {
     $$("[data-p]", m).forEach((b) => b.onclick = () => { moveToProject(conv, b.dataset.p); close(); });
     $("[data-new]", m).onclick = () => { close(); setTimeout(() => newProject(conv), 0); };
     $("[data-close]", m).onclick = close;

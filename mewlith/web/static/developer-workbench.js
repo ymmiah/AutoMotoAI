@@ -1,4 +1,5 @@
 import {taskPlanCard} from "./developer-task-plan.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 /* Developer Studio V33: VS Code-style workbench and task-scoped AutoMoto Agent.
    One prompt = one task. Never automatically issue a follow-up prompt. */
 // Brand name comes from mewlith/brand.py through the page meta tag, so a rename needs no JS edit.
@@ -312,7 +313,7 @@ export function mountDeveloperWorkbench({api,host,getProject,status}){
       append("Plan invalid","The project or request changed. Review a fresh plan.","error");
       return false;
     }
-    if(!confirmed&&!window.confirm("Start this bounded coding task? The reviewed plan is not permission "+
+    if(!confirmed&&!await mwConfirm("Start this bounded coding task? The reviewed plan is not permission "+
       "to change files, run commands or share anything; every such action requires its own approval."))return false;
 
     const options={
@@ -388,7 +389,7 @@ export function mountDeveloperWorkbench({api,host,getProject,status}){
   });
   stop.addEventListener("click",async()=>{
     if(!taskId||!busy)return;
-    if(!window.confirm("Stop the current "+BRAND+" Agent task?"))return;
+    if(!await mwConfirm("Stop the current "+BRAND+" Agent task?"))return;
     try{await api("/api/tasks/"+encodeURIComponent(taskId)+"/cancel",{});}
     catch(e){append("Stop failed",e.message,"error");}
   });

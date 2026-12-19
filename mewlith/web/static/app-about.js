@@ -3,7 +3,8 @@
 // from app.js. The desktop shell calls window.mewlithAbout/mewlithUpdates;
 // app.js re-registers those hooks from this module's exports.
 import { icon, hydrateIcons } from "./icons.js";
-import { copyText as copyToClipboard, installCopyButtons } from "./copy.js";
+import { installCopyButtons } from "./copy.js";
+import { mwCopyBtn } from "./ui-kit.js";
 import { $, esc, iconNode } from "./app-dom.js";
 import { BRAND, isMac } from "./app-state.js";
 
@@ -12,7 +13,8 @@ import { BRAND, isMac } from "./app-state.js";
 export function createAbout(ctx) {
   const api = (...a) => ctx.api(...a);
   const toast = (...a) => ctx.toast(...a);
-  const openModal = (...a) => ctx.openModal(...a);
+  const mwDialog = (...a) => ctx.mwDialog(...a);
+  const dialogContent = (...a) => ctx.dialogContent(...a);
   function versionInfo() {
     const v = document.querySelector('meta[name="mewlith-version"]')?.getAttribute("content") || "";
     return v;
@@ -38,7 +40,7 @@ export function createAbout(ctx) {
     const where = appVersion ? `Desktop app ${appVersion}` : (location.hostname === "127.0.0.1" || location.hostname === "localhost") ? "Browser on this computer" : `Server ${location.host}`;
     const info = [`${BRAND} ${appVersion ? "app " + appVersion + " · " : ""}${channel}`, `Engine ${engine}`, `Running in: ${where}`,
       `OS: ${(/** @type {any} */ (navigator)).userAgentData?.platform || navigator.platform || ""}`, `Licence: AGPL-3.0-only (commercial licence available)`].join("\n");
-    openModal(`<div class="about">
+    mwDialog({ content: dialogContent(`<div class="about">
         <div class="about-head"><span class="about-logo" aria-hidden="true">${document.querySelector(".am-mark svg")?.outerHTML.replace(/width="18" height="18"/, 'width="34" height="34"') || ""}</span>
           <div><h3>${esc(BRAND)}</h3><div class="muted">AutoMoto, the AI agent by ${esc(BRAND)}</div></div></div>
         <dl class="about-grid"><dt>App</dt><dd>${esc(appVersion || (where.startsWith("Server") ? "Web (server)" : "Web (browser)"))} <span class="pill">${esc(channel)}</span></dd><dt>Engine</dt><dd>${esc(engine || "—")}</dd><dt>Running in</dt><dd>${esc(where)}</dd><dt>Licence</dt><dd>AGPL-3.0-only, with a commercial licence available</dd></dl>
@@ -46,9 +48,9 @@ export function createAbout(ctx) {
         <div class="about-links"><a href="https://mewlith.com" target="_blank" rel="noopener">${icon("globe")}mewlith.com</a><a href="https://github.com/ymmiah/AutoMotoAI" target="_blank" rel="noopener">${icon("code")}github.com/ymmiah/AutoMotoAI</a><a href="https://github.com/ymmiah/AutoMotoAI/blob/main/COMMERCIAL-LICENSE.md" target="_blank" rel="noopener">${icon("scale")}Licence</a></div>
         <div class="about-credit">Yasin Mohammed Miah, Student of BCU, BSc Computing Top-Up (Hons)</div>
         <div class="row"><button type="button" class="btn" data-a="copy">${icon("copy")}Copy version info</button><button type="button" class="btn primary" data-a="close">Close</button></div>
-      </div>`, { label: `About ${BRAND}`, onMount: (m, close) => {
+      </div>`), label: `About ${BRAND}`, onMount: (m, close) => {
         $('[data-a="close"]', m).onclick = close;
-        $('[data-a="copy"]', m).onclick = async (e) => { const b = e.currentTarget; if (await copyToClipboard(info)) b.replaceChildren(iconNode("check"), "Copied"); else toast("Copy failed. Select the text instead.", "warn"); };
+        $('[data-a="copy"]', m).replaceWith(mwCopyBtn({ text: info, label: "version info", labelText: "Copy version info", small: true }));
       } });
   }
   // state: checking | latest | available | store | downloading | installing | error | browser.
@@ -125,8 +127,8 @@ export function createAbout(ctx) {
     const bind = (m, close) => {
       $('[data-a="close"]', m)?.addEventListener("click", close);
       $('[data-a="later"]', m)?.addEventListener("click", close);
-      $('[data-a="copy"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(String(st.error || ""))) toast("Copied"); });
-      $('[data-a="copy-winget"]', m)?.addEventListener("click", async () => { if (await copyToClipboard(cmd.winget)) toast("Copied"); });
+      $('[data-a="copy"]', m)?.replaceWith(mwCopyBtn({ text: String(st.error || ""), label: "error", labelText: "Copy error", small: true }));
+      $('[data-a="copy-winget"]', m)?.replaceWith(mwCopyBtn({ text: cmd.winget, label: "winget command", labelText: "Copy winget command", small: true }));
       $('[data-a="store"]', m)?.addEventListener("click", () => {
         const url = cmd.store;
         if (window.__TAURI_INTERNALS__?.invoke) window.__TAURI_INTERNALS__.invoke("chrome_action", { action: "store" }).catch(() => window.open(url, "_blank", "noopener"));
@@ -142,16 +144,18 @@ export function createAbout(ctx) {
       });
       if (typeof installCopyButtons === "function") installCopyButtons(m);
     };
-    const box = $("#modal");
-    if (box && !box.hidden && box.querySelector("[data-upd]")) {
-      const inner = box.querySelector(".modal-box") || box;
-      inner.innerHTML = html; // allowlisted: dialog markup refresh (see openModal)
-      hydrateIcons(box);
-      const close = () => { box.hidden = true; box.replaceChildren(); };
-      bind(box, close);
-      return close;
+    const existing = document.querySelector(".mw-dialog [data-upd]");
+    if (existing && (/** @type {any} */ (window)).__mwUpdatesClose) {
+      const inner = existing.closest(".modal-box") || existing;
+      inner.innerHTML = html; // allowlisted: dialog markup refresh (see dialogContent)
+      hydrateIcons(/** @type {any} */ (inner));
+      bind(inner, (/** @type {any} */ (window)).__mwUpdatesClose);
+      return (/** @type {any} */ (window)).__mwUpdatesClose;
     }
-    return openModal(html, { label: "Updates", onMount: bind });
+    const dlg = mwDialog({ content: dialogContent(html), label: "Updates",
+      onMount: (m, close) => { (/** @type {any} */ (window)).__mwUpdatesClose = close; bind(m, close); },
+      onDismiss: () => { (/** @type {any} */ (window)).__mwUpdatesClose = null; } });
+    return dlg.close;
   }
   window.mewlithAbout = (p) => openAbout(p || {});
   window.mewlithUpdates = (st) => openUpdates(st || { state: "checking" });
@@ -167,8 +171,7 @@ export function createAbout(ctx) {
     const keys = [[`${mod}+K`, "Quick commands: jump to any page, chat or setting"], [`${mod}+N`, "New chat"], [`${mod}+B`, "Toggle sidebar"],
       [`${mod}+.`, "Toggle preview panel"], [`${mod}+,`, "Settings"], ["Alt+←  /  Alt+→", "Back / forward"], ["Enter", "Send · Shift+Enter for a new line"],
       ["Esc", "Stop a run or close a dialog"], ["?", "This list"]];
-    openModal(`<h3>${icon("keyboard")} Keyboard shortcuts</h3><dl class="kv" style="grid-template-columns:max-content 1fr">${keys.map(([k, t]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd>`).join("")}</dl><div class="row"><button type="button" class="btn primary" data-a="close">Close</button></div>`,
-      { label: "Keyboard shortcuts", onMount: (m, close) => { $('[data-a="close"]', m).onclick = close; } });
+    mwDialog({ content: dialogContent(`<h3>${icon("keyboard")} Keyboard shortcuts</h3><dl class="kv" style="grid-template-columns:max-content 1fr">${keys.map(([k, t]) => `<dt><kbd>${esc(k)}</kbd></dt><dd>${esc(t)}</dd>`).join("")}</dl><div class="row"><button type="button" class="btn primary" data-a="close">Close</button></div>`), label: "Keyboard shortcuts", onMount: (m, close) => { $('[data-a="close"]', m).onclick = close; } });
   }
 
   return { openAbout, openUpdates, openShortcuts };

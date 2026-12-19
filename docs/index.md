@@ -13,6 +13,8 @@ Every command on this site has a **copy button** in the top-right corner of its 
 > wheel. 5.7.1 was published on 16 December 2026; the Store package follows the GitHub release and may lag
 > briefly. New in 5.7.1: composer and offline AI reliability fixes, Mewlith Doctor in the Windows
 > installers with a Start-menu shortcut, copyable model/API-key links and Z.ai free Flash defaults.
+> **Mewlith 5.7.2 is in preparation** (Microsoft Store Policy 10.1.3 listing compliance, fast AI streaming,
+> headless updater and full-authority Doctor); download links stay on 5.7.1 until the 5.7.2 files exist.
 
 **👉 [Start here: pick your device](START.md)** has easy steps for a Windows PC, an Android phone or iPhone, a Mac,
 Linux or VS Code.

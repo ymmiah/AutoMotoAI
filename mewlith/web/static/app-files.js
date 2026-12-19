@@ -9,7 +9,8 @@ export function createFiles(ctx) {
   const api = (...a) => ctx.api(...a);
   const toast = (...a) => ctx.toast(...a);
   const page = (...a) => ctx.page(...a);
-  const openModal = (...a) => ctx.openModal(...a);
+  const mwDialog = (...a) => ctx.mwDialog(...a);
+  const dialogContent = (...a) => ctx.dialogContent(...a);
   const uploadFile = (...a) => ctx.uploadFile(...a);
   const renderAttachments = (...a) => ctx.renderAttachments(...a);
   const renderRoute = (...a) => ctx.renderRoute(...a);
@@ -127,14 +128,13 @@ export function createFiles(ctx) {
       } else {
         body = frag(h("p", "muted", "Last 200 lines"), h("pre", "code", d.text));
       }
-      openModal(frag(
+      mwDialog({ content: dialogContent(frag(
         h("h3", null, iconNode("eye"), " " + path.split("/").pop()),
         h("div", "viewer", body),
         h("div", { class: "toolbar", style: "margin-top:12px" },
           h("span", { style: "flex:1" }),
           h("a", { class: "btn", href: dlUrl(path), download: true }, iconNode("download"), " Download"),
-          h("button", { class: "btn primary", dataset: { close: "" } }, "Close"))),
-        { label: `View ${path}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
+          h("button", { class: "btn primary", dataset: { close: "" } }, "Close")))), label: `View ${path}`, onMount: (m, close) => { $("[data-close]", m).onclick = close; } });
     }
     $("#fRefresh").onclick = draw;
     $("#fUploadBtn").onclick = () => $("#fUpload").click();

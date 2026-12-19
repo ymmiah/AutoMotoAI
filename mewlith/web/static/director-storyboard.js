@@ -9,6 +9,7 @@
 import { icon, hydrateIcons } from "./icons.js";
 import { createLangPicker, coverageText, detectedText, recommendationCard } from "./lang-picker.js";
 
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const API = "/api/director/storyboard";
 const STEP_LABEL = { clips: "Clips: trims, speed, fit and filters", voices: "Record changed lines", cut: "Cut with transitions",
   mix: "Mix voices, music and clip sound", picture: "Sound and text on the picture", loudness: "Set the loudness",
@@ -196,8 +197,8 @@ const ago = (t) => { const s = Math.max(0, Date.now() / 1000 - Number(t || 0)); 
 const LIVE = { key: null, resize: null }; // the handlers of the editor that is showing now
 
 export function mountStoryboard({ api, page, toast, renderMarkdown, confirmDialog, promptDialog, startNew = false }) {
-  const ask = (t, ok = "OK", danger = false) => (confirmDialog ? confirmDialog(t, { ok, danger }) : Promise.resolve(window.confirm(t)));
-  const askText = (t, v, ok) => (promptDialog ? promptDialog(t, v, { ok }) : Promise.resolve(window.prompt(t, v)));
+  const ask = (t, ok = "OK", danger = false) => mwConfirm(t, { ok, danger });
+  const askText = (t, v, ok) => mwPrompt(t, v, { ok });
   const host = page("Make a video", "Type an idea, or open one of your videos, then edit it like any video editor. It runs on this computer.",
     `<div id="sbRoot" class="ed"></div>`);
   const root = host.querySelector("#sbRoot");

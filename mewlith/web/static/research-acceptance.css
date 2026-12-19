@@ -2,7 +2,7 @@
 .rsa-shell{display:grid;gap:15px;min-width:0;margin-top:10px}
 .rsa-hero{display:flex;justify-content:space-between;align-items:center;gap:18px;
  flex-wrap:wrap;padding:22px;border:1px solid var(--line);border-radius:15px;
- background:linear-gradient(125deg,var(--panel),var(--panel2))}
+ background:var(--panel)}
 .rsa-kicker{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--dim)}
 .rsa-hero h3{margin:6px 0 8px;font-size:21px;letter-spacing:-.02em}
 .rsa-hero p{margin:0;color:var(--dim);max-width:700px;line-height:1.65;font-size:12px}

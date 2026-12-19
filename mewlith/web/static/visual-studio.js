@@ -9,6 +9,7 @@ import {BRAND_COLOUR_KEYS,paletteFromKit,applyBrandKit,brandTextRole}
 import {normaliseMotion,addMotionKey,removeMotionKey,editMotionKey,MOTION_FIELDS,MOTION_EASINGS}
   from "./visual-studio-motion.js";
 import {ILLUSTRATIONS} from "./visual-studio-illustrations.js";
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 const Q=(s,r=document)=>r.querySelector(s);
 const QA=(s,r=document)=>Array.from(r.querySelectorAll(s));
 const copy=v=>JSON.parse(JSON.stringify(v));
@@ -712,7 +713,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   };
   at("vsBrandDelete").onclick=async()=>{
     const path=at("vsBrandKits").value;
-    if(!path||!window.confirm("Delete this saved brand kit? Existing designs will not be changed."))return;
+    if(!path||!await mwConfirm("Delete this saved brand kit? Existing designs will not be changed."))return;
     try{
       await api("/api/visual/studio/brand-kits/delete",{path});
       await loadBrandKits();
@@ -732,7 +733,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       });
       if(JSON.stringify(candidates)===snapshot){toast("These pages already use this kit.");return;}
       if(allPages && pages.length>1 &&
-         !window.confirm("Apply this brand kit to all "+pages.length+" pages? Each page keeps its own Undo history."))return;
+         !await mwConfirm("Apply this brand kit to all "+pages.length+" pages? Each page keeps its own Undo history."))return;
       // All pages, including an untouched current page, must pass the real
       // renderer before any mutated layer enters the editing session.
       await api("/api/visual/studio/document/validate",{name,pages:candidates});
@@ -783,7 +784,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     }catch(e){status("Cannot list drafts: "+e.message,true);}
   }
   at("vsTemplate").onchange=async e=>{
-    if(dirty&&!window.confirm("Replace this design? Save your draft first if you want to keep it.")){
+    if(dirty&&!await mwConfirm("Replace this design? Save your draft first if you want to keep it.")){
       e.target.value=currentTemplateId;return;
     }
     const id=e.target.value;
@@ -1288,9 +1289,9 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       activePage=other;dirty=true;pageBars();
     };
   }
-  at("vsPageDelete").onclick=()=>{
+  at("vsPageDelete").onclick=async()=>{
     if(pages.length<=1)return;
-    if(!window.confirm("Remove this page from the document? Its contents will be lost unless you have saved a previous draft."))return;
+    if(!await mwConfirm("Remove this page from the document? Its contents will be lost unless you have saved a previous draft."))return;
     storePage();
     pages.splice(activePage,1);
     activePage=Math.min(activePage,pages.length-1);
@@ -1339,7 +1340,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   };
   at("vsLoad").onclick=async()=>{
     const path=at("vsDraft").value;if(!path)return;
-    if(dirty&&!window.confirm("Discard unsaved changes and open the saved draft?"))return;
+    if(dirty&&!await mwConfirm("Discard unsaved changes and open the saved draft?"))return;
     try{
       const data=await api("/api/visual/studio/load?path="+encodeURIComponent(path));
       setDocument(data);name=data.name;at("vsName").value=name;

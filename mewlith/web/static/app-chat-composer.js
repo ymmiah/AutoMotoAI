@@ -3,6 +3,7 @@
 // the Doctor error card and stopping a run.
 import { orbSignal } from "./orb-bridge.js";
 import { $, $$, h, iconNode, setIcon } from "./app-dom.js";
+import { mwToolbar, mwCopyBtn } from "./ui-kit.js";
 import { state, TOKEN, CSRF, HOSTED, MAX_IMAGES, keys } from "./app-state.js";
 
 /** @param {any} ctx late-bound helpers @returns {any} */
@@ -10,7 +11,8 @@ import { state, TOKEN, CSRF, HOSTED, MAX_IMAGES, keys } from "./app-state.js";
 export function createChatComposer(ctx) {
   const api = (...a) => ctx.api(...a);
   const toast = (...a) => ctx.toast(...a);
-  const openModal = (...a) => ctx.openModal(...a);
+  const mwDialog = (...a) => ctx.mwDialog(...a);
+  const dialogContent = (...a) => ctx.dialogContent(...a);
   const copyText = (...a) => ctx.copyText(...a);
   const drawFileIdeas = (...a) => ctx.drawFileIdeas(...a);
   const clearHero = (...a) => ctx.clearHero(...a);
@@ -114,19 +116,16 @@ export function createChatComposer(ctx) {
   function askVisualOutput() {
     return new Promise(resolve => {
       let answered = false;
-      const choose = choice => { if (answered) return; answered = true; close(); resolve(choice); };
-      const close = openModal(
-        '<h3>How would you like this image delivered?</h3>'+
+      const choose = choice => { if (answered) return; answered = true; dlg.close(); resolve(choice); };
+      const dlg = mwDialog({ content: dialogContent('<h3>How would you like this image delivered?</h3>'+
         '<p class="muted" style="font-size:13px">Choose one output, not every format. Editable AI artwork starts as a protected image layer; added text and shapes remain separate.</p>'+
         '<div class="vs-choice-grid">'+
         '<button type="button" class="btn" data-output="flat">Single finished image</button>'+
         '<button type="button" class="btn" data-output="layered">Image + editable layers</button>'+
         '<button type="button" class="btn" data-output="gif-flat">Animated GIF only</button>'+
         '<button type="button" class="btn" data-output="gif-layered">Animated GIF + editable layers</button>'+
-        '</div><div class="row"><button type="button" class="btn ghost" data-output="cancel">Cancel</button></div>',
-        {label:"Choose image output",onDismiss:()=>{if(!answered)resolve(null);},
-         onMount:m=>{ $$("[data-output]",m).forEach(btn=>btn.onclick=()=>choose(btn.dataset.output==="cancel"?null:btn.dataset.output)); }}
-      );
+        '</div><div class="row"><button type="button" class="btn ghost" data-output="cancel">Cancel</button></div>'), label:"Choose image output",onDismiss:()=>{if(!answered)resolve(null);},
+         onMount:m=>{ $$("[data-output]",m).forEach(btn=>btn.onclick=()=>choose(btn.dataset.output==="cancel"?null:btn.dataset.output)); } });
     });
   }
   function openOfflineSettings() {
@@ -238,9 +237,14 @@ export function createChatComposer(ctx) {
         h("button", { type: "button", class: "btn sm", dataset: { errCopy: "1" } }, iconNode("copy"), "Copy diagnostics"),
         h("a", { class: "btn ghost sm", href: "#/doctor" }, "Open Doctor")),
       h("div", { class: "doctor-err-status muted small", hidden: true })));
-    const copyBtn = $('[data-err-copy="1"]', ans);
-    if (copyBtn) copyBtn.onclick = () => copyText(diagText, copyBtn);
     const fixBtn = $('[data-err-fix]', ans);
+    const errActs = $(".doctor-err-actions", ans);
+    if (errActs) {
+      const fixLabel = fixBtn?.textContent.trim() || "Fix with Doctor";
+      errActs.replaceChildren(mwToolbar([
+        { label: fixLabel, kind: "primary", onClick: () => fixBtn?.click() },
+      ], { label: "Error actions" }), mwCopyBtn({ text: diagText, label: "diagnostics", labelText: "Copy diagnostics", small: true }));
+    }
     if (fixBtn) fixBtn.onclick = async () => {
       const fid = fixBtn.dataset.errFix;
       const st = $(".doctor-err-status", ans);

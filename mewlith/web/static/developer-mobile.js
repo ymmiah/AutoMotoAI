@@ -1,4 +1,5 @@
 /* Developer Studio V25: Flutter/Dart and React Native evidence, explicit tools only. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperMobile({api,host,getProject,status}) {
   const root=host.querySelector("#dsMobileRoot");
   const base="/api/developer/studio/mobile";
@@ -132,7 +133,7 @@ export function mountDeveloperMobile({api,host,getProject,status}) {
   async function run(){
     const p=project(),task=el("dsMobileTask").value,chosen=tool(),evidence=data;
     if(!p||!chosen||busy||!canRun())return;
-    if(!window.confirm("Approve UNSANDBOXED "+task+" using "+chosen.name+"? "+
+    if(!await mwConfirm("Approve UNSANDBOXED "+task+" using "+chosen.name+"? "+
       "Package managers, compilers, hooks and tests can access host files, secrets and network, "+
       "including outside a temporary copy. Offline/ignore-scripts are NOT an OS sandbox. "+
       "Device query does not authorise device connection, installation, Metro startup or release."))return;

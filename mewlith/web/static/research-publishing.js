@@ -1,5 +1,6 @@
 /* Research Studio V4 — citation-checked Word/PDF report authoring.
    Registry data, source paths, quotes and user text never become HTML. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchPublishing({host,api,toast}){
   host.innerHTML=[
     '<section class="rp-shell" aria-labelledby="rpTitle">',
@@ -214,7 +215,7 @@ export function mountResearchPublishing({host,api,toast}){
       if(!el('rpConfirm').checked)
         throw Error('Confirm source-to-DOI matches, references and your interpretations.');
       const label=mode==='save-draft'?'editable Document Assistant draft':format.toUpperCase()+' report';
-      if(!window.confirm('Create a NEW '+label+'? Original evidence, research and reviewer decisions will remain unchanged.'))return;
+      if(!await mwConfirm('Create a NEW '+label+'? Original evidence, research and reviewer decisions will remain unchanged.'))return;
       const request={...reportBody(),acknowledgement:mode==='save-draft'?'SAVE DRAFT':'EXPORT REVIEW',
         confirm_checked_references:true};
       if(format)request.format=format;

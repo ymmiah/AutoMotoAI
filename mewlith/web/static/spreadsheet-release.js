@@ -1,5 +1,6 @@
 /* V8 release and recovery centre. No destructive restore, external upload or publication.
    Backend owns all validation and source paths. Dynamic content is always text. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountSpreadsheetRelease({host,api,status}){
   host.innerHTML=`
     <div class="sr-shell">
@@ -114,7 +115,7 @@ export function mountSpreadsheetRelease({host,api,status}){
     catch(error){message("Could not read release checks: "+error.message,true);}
   };
   el("srCreate").onclick=async()=>{
-    if(!window.confirm("Create an unencrypted private ZIP recovery archive of supported saved records and optional audit evidence? No originals will change."))return;
+    if(!await mwConfirm("Create an unencrypted private ZIP recovery archive of supported saved records and optional audit evidence? No originals will change."))return;
     try{
       message("Creating a bounded, offline recovery archive…");
       const result=await api("/api/spreadsheets/release/create",{});
@@ -140,7 +141,7 @@ export function mountSpreadsheetRelease({host,api,status}){
     if(el("srAcknowledgement").value.trim()!=="RESTORE COPIES"||!el("srNoOverwrite").checked){
       message("Enter RESTORE COPIES and confirm new-copy recovery before continuing.",true);return;
     }
-    if(!window.confirm("Restore only new saved record copies from this archive? This will NOT overwrite originals or replace active audit history."))return;
+    if(!await mwConfirm("Restore only new saved record copies from this archive? This will NOT overwrite originals or replace active audit history."))return;
     try{
       message("Rechecking archive and restoring independent draft copies…");
       const result=await api("/api/spreadsheets/release/restore",{

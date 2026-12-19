@@ -1,4 +1,4 @@
-# Store listing for Mewlith 5.7.0 (English, United Kingdom / United States)
+# Store listing for Mewlith 5.7.2 (English, United Kingdom / United States)
 
 Limits in Partner Center: description 10,000 characters, short description 1,000, "What's new" 1,500, up to 20
 features (200 characters each), up to 7 search terms.
@@ -63,29 +63,29 @@ No telemetry, no ads
 Free and open source (AGPL-3.0)
 ```
 
-## Search terms (Store policy: at most 7)
+## Search terms (Store policy 10.1.3: at most 7 unique generic terms, max 30 chars each, no third-party product names)
 
 ```
-AI agent
 AI assistant
+document editor
+spreadsheet
+presentations
 AI video maker
-video editor
-Word Excel PowerPoint
 local AI
-productivity
+automation
 ```
 
 ## What's new in this version
 
 ```
-Mewlith 5.7.0.
+Mewlith 5.7.2.
 
-NEW: free AI, switched for you. Settings > AI providers lists free AI providers, tests each one, and moves to the next when one runs out or fails, after asking you once. A job that starts on a free or local provider never moves to a paid one unless you allow it.
-- Easier setup: a recommended order, a Test button on every provider, Test all, and a short note on what each provider is and why you would pick it.
-- Offline AI picks the best engine build for your graphics card and recommends models that fit this computer.
-- Make a video: voices in more languages, with a card that explains which voice was picked and why. Transitions now play in the preview, and you can drag media, titles and transitions onto the timeline.
-- Files Mewlith makes appear as cards with Preview, Open, Save as and Show in folder, and an answer that claims a file that is not there is flagged.
-- A branded update window and a calmer launch.
+- Faster AI replies: smoother online and offline streaming with reliable, resumable downloads.
+- Quiet in-app engine updates: local engine updates run smoothly without disruptive console windows.
+- Full-authority Mewlith Doctor: one-click diagnostics and repair with clear structured error cards.
+- Safer external links: prompts before opening external websites in your browser.
+- Clean uninstall and upgrades: preserves your local engine during silent upgrades and supports clean uninstall.
+- Includes all 5.7.1 fixes for the desktop composer, offline AI honesty, and download retry handling.
 ```
 
 ## Other fields

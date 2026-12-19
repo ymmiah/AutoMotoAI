@@ -1,7 +1,7 @@
 /* Mewlith Document Assistant v1 — source + preview workspace. */
-.da-page {max-width:1600px!important;width:100%;}
+.page-inner.da-page {max-width:1600px;width:100%;}
 .da-shell {display:grid;grid-template-columns:minmax(220px,285px) minmax(0,1fr);gap:16px;min-height:520px;}
-.da-shell [hidden] {display:none!important;}
+.da-shell [hidden] {display:none;}
 .da-library,.da-editor {border:1px solid var(--line);border-radius:16px;background:var(--panel);min-width:0;}
 .da-library {display:flex;flex-direction:column;padding:16px;gap:11px;min-height:620px;}
 .da-library-top {display:flex;gap:8px;align-items:center;justify-content:space-between;}
@@ -102,7 +102,7 @@
 /* Document Assistant v3: explicitly reviewed local-model suggestions. */
 .da-ai {display:grid;gap:10px;min-width:0;padding:15px;border:1px solid var(--line);
   border-radius:14px;background:var(--panel);}
-.da-ai[hidden],.da-ai [hidden] {display:none!important;}
+.da-ai[hidden],.da-ai [hidden] {display:none;}
 .da-ai-head {display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px;}
 .da-ai-head strong {font-size:14px;}
 .da-ai-privacy {font-size:11px;color:var(--dim);border:1px solid var(--line);
@@ -133,7 +133,7 @@
 
 /* v4: professional publication settings and source-owned references. */
 .da-publication {border:1px solid var(--line);border-radius:12px;background:var(--bg2);min-width:0;}
-.da-publication[hidden] {display:none!important;}
+.da-publication[hidden] {display:none;}
 .da-publication>summary {font-weight:650;font-size:13px;padding:12px 15px;cursor:pointer;color:var(--text);}
 .da-publication>summary:hover {background:var(--hover);}
 .da-pub-content {display:grid;gap:14px;border-top:1px solid var(--line);padding:14px;}
@@ -141,7 +141,7 @@
 .da-pub-row label,.da-ref-add label {display:grid;gap:5px;color:var(--dim);font-size:11px;min-width:0;}
 .da-pub-row input,.da-pub-row select,.da-ref-add input,.da-ref-add select {width:100%;min-width:0;}
 .da-pub-row .btn {min-height:35px;}
-.da-pub-check {display:flex!important;align-items:center;gap:9px;font-size:12px;color:var(--dim);min-height:35px;}
+.da-shell .da-pub-check {display:flex;align-items:center;gap:9px;font-size:12px;color:var(--dim);min-height:35px;}
 .da-pub-check input[type=checkbox] {width:16px;height:16px;accent-color:var(--accent);}
 .da-pub-check button {flex-shrink:0;}
 .da-ref-library {display:grid;gap:11px;border-top:1px solid var(--line);padding-top:12px;}
@@ -160,7 +160,7 @@
 
 /* v5: safe structure-aware copy editing of real Word files. */
 .da-rich {border:1px solid var(--line);border-radius:12px;background:var(--bg2);min-width:0;}
-.da-rich[hidden],.da-rich [hidden] {display:none!important;}
+.da-rich[hidden],.da-rich [hidden] {display:none;}
 .da-rich>summary {padding:12px 15px;font-weight:650;font-size:13px;cursor:pointer;}
 .da-rich>summary:hover {background:var(--hover);}
 .da-rich-content {border-top:1px solid var(--line);padding:14px;display:grid;gap:12px;}
@@ -178,7 +178,7 @@
 
 /* v6: offline academic evidence search; no fake bibliographic metadata. */
 .da-research {border:1px solid var(--line);border-radius:12px;background:var(--bg2);min-width:0;}
-.da-research[hidden],.da-research [hidden] {display:none!important;}
+.da-research[hidden],.da-research [hidden] {display:none;}
 .da-research>summary {padding:13px 15px;font-weight:650;font-size:13px;cursor:pointer;}
 .da-research>summary:hover {background:var(--hover);}
 .da-research-content {display:grid;gap:13px;min-width:0;padding:14px;border-top:1px solid var(--line);}
@@ -221,7 +221,7 @@
 
 /* v7: private opt-in recovery + final publication quality checks. */
 .da-acceptance {border:1px solid var(--line);border-radius:12px;background:var(--bg2);min-width:0;}
-.da-acceptance[hidden],.da-acceptance [hidden] {display:none!important;}
+.da-acceptance[hidden],.da-acceptance [hidden] {display:none;}
 .da-acceptance>summary {padding:13px 15px;font-weight:650;font-size:13px;cursor:pointer;}
 .da-acceptance>summary:hover {background:var(--hover);}
 .da-acceptance-content {display:grid;gap:16px;padding:14px;border-top:1px solid var(--line);}

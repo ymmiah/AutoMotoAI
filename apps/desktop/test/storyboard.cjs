@@ -240,7 +240,7 @@ const shotOf = (v, id) => v.shotlist.scenes.flatMap(s => s.shots).find(s => s.sh
   assert.deepEqual(after.shotlist.scenes[0].shots.map(s => s.transition_out.type), ['dissolve', 'dissolve', 'cut']);
   // reset to defaults keeps words and music, puts the rest back
   await page.locator('#sbReset').click();
-  await page.locator('[data-a="yes"]', { hasText: 'Reset' }).click();
+  await page.locator('.mw-dialog__actions .mw-btn', { hasText: 'Reset' }).click();
   await saved(page);
   const side2 = JSON.parse(readFileSync(path.join(proj, 'script', 'storyboard.json'), 'utf8'));
   assert.deepEqual([side2.settings.duck_db, side2.settings.crossfade_s, side2.settings.platform, side2.settings.caption_style, side2.settings.caption_size, side2.settings.ai_label], [12, 0.3, '', 'classic', 'medium', 'default']);

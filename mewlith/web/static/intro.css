@@ -3,7 +3,7 @@
    never restyles anything underneath it. */
 .mi-intro {
   position: fixed; inset: 0; z-index: 2147483000; overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 45%, #1d1240 0%, #120c26 45%, #0D1117 100%);
+  background: #0D1117;
   color: #F3F4F6; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   opacity: 1; transition: opacity .9s cubic-bezier(.4, 0, .2, 1);
   user-select: none; -webkit-user-select: none; touch-action: none;
@@ -22,11 +22,11 @@
 .mi-2d[data-phase="agents"] .mi-logo2d { opacity: 0; transform: translate(-50%, -50%) scale(.7); }
 .mi-2d[data-phase="out"] .mi-logo2d { opacity: 0; transform: translate(-50%, -50%) scale(1.15); }
 /* Reduced motion: opacity only, nothing moves. */
-.mi-reduced .mi-logo2d, .mi-reduced .mi-brand, .mi-reduced .mi-cap, .mi-reduced .mi-ver span { transition: opacity .6s linear !important; transition-delay: 0s !important; filter: none !important; }
-.mi-reduced .mi-logo2d { transform: translate(-50%, -50%) !important; }
-.mi-reduced .mi-brand { transform: translateX(-50%) !important; }
-.mi-reduced .mi-cap { transform: translate(-50%, 0) !important; }
-.mi-reduced .mi-ver span { transform: none !important; }
+.mi-reduced .mi-logo2d, .mi-reduced .mi-brand, .mi-reduced .mi-cap, .mi-reduced .mi-ver span { transition: opacity .6s linear; transition-delay: 0s; filter: none; }
+.mi-intro.mi-reduced .mi-logo2d,.mi-intro.mi-reduced[data-phase] .mi-logo2d { transform: translate(-50%, -50%); }
+.mi-reduced .mi-brand { transform: translateX(-50%); }
+.mi-reduced .mi-cap { transform: translate(-50%, 0); }
+.mi-reduced .mi-ver span { transform: none; }
 
 /* Wordmark + version under the mark. */
 .mi-brand { position: absolute; left: 50%; top: 65%; transform: translateX(-50%); text-align: center; opacity: 0;
@@ -49,11 +49,11 @@
 [data-phase="agents"] .mi-cap { opacity: 1; transform: translate(-50%, 0); }
 .mi-2d .mi-cap, .mi-reduced .mi-cap { top: 50%; }
 .mi-2d .mi-cap b::before, .mi-reduced .mi-cap b::before { content: ""; display: block; width: 74px; height: 74px; margin: 0 auto 12px; border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #fff 0%, #a78bfa 25%, #6d28d9 70%, #2e1065 100%); box-shadow: 0 0 40px rgba(139, 92, 246, .6); }
+  background: #6d28d9; }
 .mi-2d .mi-cap-m b::before, .mi-reduced .mi-cap-m b::before { border-radius: 50%; background: none; border: 14px solid #38bdf8;
   width: 46px; height: 46px; box-shadow: 0 0 40px rgba(56, 189, 248, .6), inset 0 0 18px rgba(255,255,255,.4); }
 @media (max-aspect-ratio: 10/11) {
-  .mi-cap { left: 50% !important; width: min(320px, 84vw); }
+  .mi-cap { left: 50%; width: min(320px, 84vw); }
   .mi-cap-a { top: 13%; } .mi-cap-m { top: 74%; }
   .mi-2d .mi-cap-a, .mi-reduced .mi-cap-a { top: 18%; } .mi-2d .mi-cap-m, .mi-reduced .mi-cap-m { top: 56%; }
 }
@@ -83,7 +83,7 @@
 .wn-wrap.wn-out { animation: wn-fade-out .22s ease both; }
 .wn { width: min(520px, 100%); max-height: calc(100dvh - 32px); overflow: auto; border-radius: 22px; padding: 22px 24px 18px;
   background: var(--panel, #161b22); color: var(--text, #F3F4F6); border: 1px solid var(--line, rgba(255,255,255,.12));
-  box-shadow: 0 30px 80px rgba(0,0,0,.45), 0 0 0 1px rgba(139,92,246,.18); animation: wn-pop .38s cubic-bezier(.2,.9,.3,1.2) both; }
+  box-shadow: 0 30px 80px rgba(0,0,0,.45); animation: wn-pop .38s cubic-bezier(.2,.9,.3,1.2) both; }
 .wn-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .wn-head h2 { margin: 0; font-size: 19px; }
 .wn-x { appearance: none; border: 0; background: transparent; color: inherit; font-size: 26px; line-height: 1; width: 44px; height: 44px; border-radius: 50%; cursor: pointer; }
@@ -96,10 +96,9 @@
 .wn-why { margin: 0 auto; max-width: 42ch; font-size: 14.5px; line-height: 1.5; color: var(--muted, #9CA3AF); }
 .wn-why b { color: var(--text, #F3F4F6); }
 .wn-art { width: 150px; height: 150px; margin: 8px auto 0; border-radius: 40px; display: grid; place-items: center; color: #fff;
-  background: radial-gradient(circle at 30% 25%, #a78bfa 0%, #7c3aed 45%, #3b0764 100%);
-  box-shadow: 0 18px 40px rgba(124,58,237,.35), inset 0 2px 0 rgba(255,255,255,.25); animation: wn-float 4s ease-in-out infinite; }
-.wn-art-mew, .wn-art-touch, .wn-art-chip { background: radial-gradient(circle at 30% 25%, #7dd3fc 0%, #0ea5e9 45%, #0c4a6e 100%); box-shadow: 0 18px 40px rgba(14,165,233,.35), inset 0 2px 0 rgba(255,255,255,.25); }
-.wn-art-palette, .wn-art-wand, .wn-art-sparkle { background: radial-gradient(circle at 30% 25%, #f9a8d4 0%, #a855f7 50%, #4c1d95 100%); }
+  background: #7c3aed; box-shadow: none; animation: wn-float 4s ease-in-out infinite; }
+.wn-art-mew, .wn-art-touch, .wn-art-chip { background: #0ea5e9; box-shadow: none; }
+.wn-art-palette, .wn-art-wand, .wn-art-sparkle { background: #a855f7; }
 .wn-card.in-r { animation: wn-in-r .42s cubic-bezier(.2,.8,.2,1) both; }
 .wn-card.in-l { animation: wn-in-l .42s cubic-bezier(.2,.8,.2,1) both; }
 .wn-card.in-r .wn-art, .wn-card.in-l .wn-art { animation: wn-icon .55s cubic-bezier(.2,.9,.3,1.4) both, wn-float 4s ease-in-out .55s infinite; }
@@ -119,8 +118,8 @@
 @media (max-width: 560px) { .wn { padding: 18px 16px 14px; border-radius: 18px; } .wn-art { width: 124px; height: 124px; border-radius: 34px; } .wn-track { min-height: 380px; } }
 @media (prefers-reduced-motion: reduce) {
   .mi-intro *, .wn-wrap, .wn-wrap * { animation: none !important; }
-  .mi-ver span { transform: none !important; filter: none !important; }
-  .mi-cap { transform: translate(-50%, 0) !important; }
+  .mi-ver span { transform: none; filter: none; }
+  .mi-cap { transform: translate(-50%, 0); }
   .wn-card.in-r, .wn-card.in-l { animation: wn-fade .3s linear both !important; }
 }
 
@@ -135,6 +134,6 @@
   -webkit-mask-image: radial-gradient(ellipse at center, #000 35%, transparent 72%); mask-image: radial-gradient(ellipse at center, #000 35%, transparent 72%); }
 [data-phase="ready"] .mi-brand::after { opacity: 1; animation: mi-shimmer 1.8s ease-in-out .2s 1 both; }
 @keyframes mi-shimmer { from { background-position: 120% 0; } to { background-position: -20% 0; } }
-.mi-reduced .mi-ready { transition: opacity .4s linear !important; transform: translate(-50%, 0) !important; }
+.mi-reduced .mi-ready { transition: opacity .4s linear; transform: translate(-50%, 0); }
 .mi-reduced .mi-brand::after { display: none; }
 @media (prefers-reduced-motion: reduce) { .mi-brand::after { display: none; } .mi-ready { transition: opacity .3s linear; } }

@@ -1,4 +1,5 @@
 /* V15: local-only database inspector and read-only SQL/GraphQL review. */
+import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountDeveloperData({api,host,getProject,editor}) {
   const root=host.querySelector("#dsDataRoot");
   const BASE="/api/developer/studio";
@@ -73,8 +74,8 @@ export function mountDeveloperData({api,host,getProject,editor}) {
     void go("/sql/query",{...context(),sql:el("dsDataQuery").value,params:args},
       "Reading a capped SQL result from a temporary private SQLite copy…");
   };
-  el("dsDataPreview").onclick=()=>{
-    if(!window.confirm("Preview this migration ONLY on a temporary database copy, "+
+  el("dsDataPreview").onclick=async()=>{
+    if(!await mwConfirm("Preview this migration ONLY on a temporary database copy, "+
       "then verify rollback? This does not apply any SQL to your original database."))return;
     void go("/sql/migration-preview",{...context(),sql:el("dsDataMigration").value,
       confirmed:true,acknowledge_dry_run_only:true},
