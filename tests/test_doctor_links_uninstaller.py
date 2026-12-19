@@ -5,6 +5,7 @@
 4. Zero-trace uninstallers + install-manifest shared-dependency permission safeguard.
 """
 from __future__ import annotations
+from tests.frontend_src import app_source
 
 import json
 import os
@@ -55,7 +56,7 @@ def test_frontend_external_link_permission_prompt_and_doctor_nav():
     assert 'data-rail="doctor"' in html
     assert 'id="doctorNavLink"' in html
 
-    app_js = (ROOT / "mewlith/web/static/app.js").read_text(encoding="utf-8")
+    app_js = app_source()
     assert "function openExternalWithPrompt" in app_js
     assert "mewlith_allowed_external_origins" in app_js
     assert 'invoke("open_external_url"' in app_js

@@ -1,5 +1,6 @@
 """v5.1 GUI back end: conversations, settings, skills/routines editing and static assets."""
 
+from tests.frontend_src import app_source
 import json
 import re
 import time
@@ -12,6 +13,7 @@ from mewlith import policy, router, server, settings, tasks
 from mewlith.conversations import Conversations, make_title
 from mewlith.loop import AgentResult
 from mewlith.providers import REGISTRY
+from mewlith.routes import _common
 
 H = {"X-Mewlith-Token": server.SESSION_TOKEN}
 
@@ -82,7 +84,7 @@ def test_chat_endpoint_saves_both_turns(c, monkeypatch):
         seen["msgs"] = msgs
         return router.Answer("Hello cousin", "gemini", "g-1", "chat", [{"provider": "nim", "ok": False}, {"provider": "gemini", "ok": True}])
 
-    monkeypatch.setattr(server, "ask", fake_ask)
+    monkeypatch.setattr(_common, "ask", fake_ask)
     cid = c.post("/api/conversations", headers=H, json={"mode": "chat"}).json()["id"]
     r = c.post("/api/conversations/chat", headers=H, json={"conversation_id": cid, "message": "hi there", "keys": {"nim": "byok-secret"}})
     assert r.status_code == 200 and r.json()["text"] == "Hello cousin"
@@ -107,7 +109,7 @@ class EchoAgent:
 
 
 def test_agent_with_conversation_saves_assistant(c, monkeypatch):
-    monkeypatch.setattr(server, "TASKS", tasks.TaskManager(EchoAgent))
+    monkeypatch.setattr(_common, "TASKS", tasks.TaskManager(EchoAgent))
     cid = c.post("/api/conversations", headers=H, json={}).json()["id"]
     r = c.post("/api/agent", headers=H, json={"conversation_id": cid, "message": "first goal", "keys": {"nim": "byok-secret"}}).json()
     assert r["conversation_id"] == cid
@@ -134,9 +136,10 @@ def test_settings_validation_and_never_keys():
     assert settings.load()["theme"] == "midnight"
     for bad in ({"api_key": "x"}, {"nim_token": "x"}, {"theme": "pink"}, {"theme": "dark"}, {"accent": "red"},
                 {"layout": "sideways"}, {"layout": "wide"},
-                {"approval_mode": "yolo"}, {"provider_order": ["nope"]}, {"surprise": 1}):
+                {"approval_mode": "yolo"}, {"provider_order": ["nope"]}):
         with pytest.raises(settings.SettingsError):
             settings.update(bad)
+    assert settings.validate({"surprise": 1}) == {}  # unknown non-secret keys are stripped
     out = settings.update({"theme": "cloud", "accent": "#112233", "provider_order": ["groq", "nim"]})
     assert out["theme"] == "cloud" and settings.load()["provider_order"] == ["groq", "nim"]
     out = settings.update({"layout": "workbench"})
@@ -234,8 +237,9 @@ def test_layout_setting_api_and_appearance(c):
     assert c.put("/api/settings", headers=H, json={"layout": "centred"}).status_code == 200
     # Client: the Appearance panel has a Layout seg, applying a layout sets
     # data-layout and persists it, and the workbench rail + hero styles exist.
-    js = c.get("/static/app.js").text
-    assert 'id="layoutSeg"' in js and "applyLayout" in js
+    assert c.get("/static/app.js").status_code == 200
+    js = app_source()
+    assert '"layoutSeg"' in js and "applyLayout" in js
     assert 'localStorage.setItem("mewlith_layout"' in js and "document.documentElement.dataset.layout" in js
     assert '"Layout: centred"' in js and '"Layout: workbench"' in js
     assert "workbench-rail" in js and "drawWorkbenchRail" in js and "hero-suggest" in js
@@ -273,7 +277,7 @@ def test_skill_save_view_delete_api(c):
 
 
 def test_routine_patch_and_run_records_result(c, monkeypatch):
-    monkeypatch.setattr(server, "TASKS", tasks.TaskManager(EchoAgent))
+    monkeypatch.setattr(_common, "TASKS", tasks.TaskManager(EchoAgent))
     c.post("/api/routines", headers=H, json={"name": "news", "schedule": "every 1h", "prompt": "p"})
     r = c.patch("/api/routines/news", headers=H, json={"enabled": False, "schedule": "0 8 * * *"}).json()
     assert r["enabled"] is False and r["schedule"] == "0 8 * * *"
@@ -301,7 +305,7 @@ def test_gui_assets_and_csp(c):
                  "/static/vendor/marked.min.js", "/static/vendor/purify.min.js", "/static/vendor/highlight.min.js",
                  "/static/vendor/hljs-dark.css", "/static/vendor/hljs-light.css"):
         assert c.get(path).status_code == 200, path
-    js = c.get("/static/app.js").text
+    js = app_source()
     assert "sessionStorage" in js and "localStorage.setItem(\"mewlith_keys\"" not in js
     assert "Student of BCU, BSc Computing Top-Up (Hons)" in js
 
@@ -313,7 +317,7 @@ def test_help_guide_link_opens_in_the_app(c):
     m = re.search(r'<a href="([^"]+)" id="helpLink"([^>]*)>', html)
     assert m, "Help link missing from the sidebar"
     assert m.group(1) == "#/help"
-    js = c.get("/static/app.js").text
+    js = app_source()
     assert 'const GUIDE_URL = "https://ymmiah.github.io/AutoMotoAI/GUI-GUIDE.html"' in js
     assert 'target="_blank" rel="noopener"' in js
 

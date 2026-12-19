@@ -6,6 +6,7 @@ expiry, .env migration, project .env host hardening, redaction of partial/encode
 device flow and PKCE code paths (disabled without a client ID), and that a token never shows up in
 API responses, logs, files on disk or browser code."""
 from __future__ import annotations
+from tests.frontend_src import app_source
 
 import base64
 import hashlib
@@ -509,7 +510,7 @@ def test_browser_code_keeps_tokens_out_of_storage():
     assert "localStorage" not in code and "sessionStorage" not in code and "indexedDB" not in code
     assert 'inp.type="password"' in code and 'inp.value=""' in code
     assert "inp.dataset.sensitive" in acct and 'inp.autocomplete="off"' in acct
-    app = (STATIC / "app.js").read_text("utf-8")
+    app = app_source()
     assert 'const GIT_KEY_IDS = ["github", "gitlab"' in app and "!GIT_KEY_IDS.includes(n)" in app
     studio = (STATIC / "developer-studio.js").read_text("utf-8")
     assert "mountDeveloperAccount" in studio and 'id="dsAccountRoot"' in studio

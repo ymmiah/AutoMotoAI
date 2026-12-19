@@ -4,6 +4,7 @@ voice coverage per language, provider fallback (prompt pack + import), AI labell
 Tests that need ffmpeg, libass, or a particular font skip cleanly when it is missing.
 """
 from __future__ import annotations
+from tests.frontend_src import app_source
 
 import csv
 import json
@@ -343,7 +344,7 @@ def test_prompt_pack_has_copy_blocks_free_first_options_and_variants():
 
 
 def test_prompt_pack_output_gets_the_apps_copy_buttons():
-    app = (ROOT / "mewlith" / "web" / "static" / "app.js").read_text(encoding="utf-8")
+    app = app_source()
     assert '$$("pre > code", div)' in app and "copyButton({ getText: () => code.textContent" in app  # fenced blocks -> copy button
 
 

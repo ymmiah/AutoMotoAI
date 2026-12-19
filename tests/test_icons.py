@@ -11,6 +11,8 @@ from pathlib import Path
 
 import mewlith
 
+from tests.frontend_src import app_source
+
 WEB = Path(mewlith.__file__).parent / "web"
 STATIC = WEB / "static"
 
@@ -49,7 +51,7 @@ def referenced_icons() -> dict[str, set[str]]:
     files = [f for f in list(STATIC.glob("*.js")) + list(WEB.glob("*.html")) if f.name != "icons.js"]
     for f in files:
         t = f.read_text(encoding="utf-8", errors="ignore")
-        for m in re.finditer(r"(?<![\w.$])icon\(", t):                      # icon("x") / icon(c ? "a" : "b")
+        for m in re.finditer(r"(?<![\w.$])(?:icon|iconNode|setIcon)\(", t):  # icon("x") / iconNode(c ? "a" : "b")
             arg = _first_arg(t, m.end())
             arg = re.sub(r"""[=!]==?\s*["'`][^"'`]*["'`]""", "", arg)   # drop comparison operands: kind === "dir"
             for s in _STR.findall(arg):
@@ -60,7 +62,7 @@ def referenced_icons() -> dict[str, set[str]]:
             add(m.group(1), f.name)
         for m in re.finditer(r"""\bicon:\s*["']([A-Za-z_0-9]+)["']""", t):  # {label, icon: "x"} menu items
             add(m.group(1), f.name)
-        if f.name == "app.js":
+        if f.name == "app.js" or f.name.startswith("app-"):
             for m in re.finditer(r'\{\s*t:\s*"[^"]*",\s*i:\s*"([A-Za-z_0-9]+)"', t):  # palette {t, i: "x"}
                 add(m.group(1), f.name + " palette")
             wb = re.search(r"const WB_STUDIOS = \[(.*?)\];", t, re.S)            # [route, icon, label]
@@ -68,16 +70,21 @@ def referenced_icons() -> dict[str, set[str]]:
                 add(m.group(1), f.name + " WB_STUDIOS")
             for m in re.finditer(r"""\[\s*"(?:midnight|cloud|violet|system)",\s*"([A-Za-z_0-9]+)",""", t):  # theme pills
                 add(m.group(1), f.name + " theme pills")
+            for m in re.finditer(r'maBtn\("[a-z]+",\s*"([A-Za-z_0-9]+)"', t):  # message action buttons
+                add(m.group(1), f.name + " maBtn")
+            ft = re.search(r"const FILE_TYPES = \[(.*?)\];", t, re.S)          # [regex, label, icon]
+            for m in re.finditer(r'"[^"]+",\s*"([A-Za-z_0-9]+)"\]', ft.group(1) if ft else ""):
+                add(m.group(1), f.name + " FILE_TYPES")
     # name -> icon maps inside icons.js and app.js
     icons_src = (STATIC / "icons.js").read_text(encoding="utf-8")
     tool_block = icons_src.split("export const TOOL_ICONS = {", 1)[1].split("};", 1)[0]
     for v in re.findall(r":\s*\"([A-Za-z_0-9]+)\"", tool_block):
         add(v, "icons.js TOOL_ICONS")
-    app_src = (STATIC / "app.js").read_text(encoding="utf-8")
+    app_src = app_source()
     cap = re.search(r"const CAP_ICONS = \{(.*?)\};", app_src, re.S)
     if cap:
         for v in re.findall(r":\s*\"([A-Za-z_0-9]+)\"", cap.group(1)):
-            add(v, "app.js CAP_ICONS")
+            add(v, "app CAP_ICONS")
     return used
 
 
@@ -113,8 +120,8 @@ def test_the_scanner_sees_palette_studio_and_theme_icons():
 def test_send_and_enter_icons_and_the_composer_uses_send():
     names = icon_names()
     assert {"send", "enter", "stop", "ok_circle", "bad_circle", "warn_circle", "help"} <= names
-    app = (STATIC / "app.js").read_text(encoding="utf-8")
-    assert 'id="sendBtn"' in app and 'icon("send")' in app
+    app = app_source()
+    assert 'id: "sendBtn"' in app and 'iconNode("send")' in app
 
 
 def test_icon_pack_has_per_theme_styles_and_a_recorded_licence():

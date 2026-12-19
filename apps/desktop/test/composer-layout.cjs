@@ -51,7 +51,6 @@ async function check() {
       page.on('pageerror', err => posts.push(err.message));
       await page.addInitScript(({ zoom, preview, workbench, mode }) => {
         localStorage.setItem('mewlith.zoom', String(zoom));
-        localStorage.setItem('mewlith_mode', mode || 'agent');
         localStorage.setItem('mewlith_info', preview ? '1' : '0');
         localStorage.setItem('mewlith.panel.w', String(preview || 440));
         localStorage.setItem('mewlith_layout', workbench ? 'workbench' : 'centred');
@@ -64,12 +63,19 @@ async function check() {
           }
         };
       }, opts);
-      if (opts.workbench) {
-        await page.route('**/api/settings', async route => {
-          const res = await route.fetch();
-          await route.fulfill({ response: res, json: { ...await res.json(), layout: 'workbench' } });
-        });
-      }
+      // Mode and layout are server settings now (GET /api/state wins over
+      // localStorage), so seed them by overriding the bootstrap state.
+      await page.route('**/api/state', async route => {
+        const res = await route.fetch();
+        const boot = await res.json();
+        boot.mode = opts.mode || 'agent';
+        if (boot.settings) boot.settings.mode = boot.mode;
+        if (opts.workbench) {
+          boot.theme = { ...(boot.theme || {}), layout: 'workbench' };
+          if (boot.settings) boot.settings.layout = 'workbench';
+        }
+        await route.fulfill({ response: res, json: boot });
+      });
       await page.route('**/api/status', async route => {
         const res = await route.fetch();
         const status = await res.json();

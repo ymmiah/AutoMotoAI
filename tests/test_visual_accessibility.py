@@ -6,12 +6,13 @@ Browser behaviour (real touch, real key presses) is verified with the
 Playwright screenshots in ~/workspace/phase4-verify-c/.
 """
 from __future__ import annotations
+from tests.frontend_src import app_source
 
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_CSS = (ROOT / "mewlith/web/static/app.css").read_text(encoding="utf-8")
-APP_JS = (ROOT / "mewlith/web/static/app.js").read_text(encoding="utf-8")
+APP_JS = app_source()
 VS_JS = (ROOT / "mewlith/web/static/visual-studio.js").read_text(encoding="utf-8")
 
 

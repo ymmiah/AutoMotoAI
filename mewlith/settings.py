@@ -6,6 +6,8 @@ stay in the browser tab's sessionStorage.
 Settings that change behaviour:
   * ``approval_mode`` - ask | auto | readonly (overrides ``MEWLITH_APPROVAL`` when set)
   * ``provider_order`` - list of provider ids; reorders auto-mode failover priority
+  * ``preferred_provider`` - the provider the user picked (a registry id or ``auto``), or null for no pick yet
+  * ``mode`` - the mode the user last chose (agent | chat), or null to fall back to ``default_mode``
   * ``allowed_roots`` - extra folders (absolute paths) the agent may reach with approval,
     e.g. a VS Code project or ~/Documents. Sensitive folders are refused.
   * ``offline`` - Offline mode: only AI on this computer (Ollama / local server), no web tools.
@@ -35,21 +37,13 @@ import json
 import re
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError, field_validator
 
 from mewlith import home
 
 _LOCK = threading.Lock()
-DEFAULTS: dict[str, Any] = {"theme": "midnight", "layout": "centred", "accent": "#7C3AED", "default_mode": "agent",
-                            "approval_mode": None, "provider_order": [], "allowed_roots": [],
-                            "offline": False, "local_model": None, "gguf_model": None, "auto_memory": True,
-                            "intro_on_updates": True, "intro_sound": True, "intro_seen_version": None,
-                            "orb_enabled": True, "ai_tasks": None, "custom_llm": None, "ollama_url": None, "media_engines": None, "media_label": "start", "media_langs": None,
-                            "local_llm_url": None, "auto_failover": True, "auto_failover_asked": False, "paid_allowed": [],
-                            "offline_processor": "auto", "offline_backend": "auto"}
-# The first-launch disclaimer the user agreed to: {"version": N, "app_version": "...", "at": "..."}. Only
-# record_disclaimer() sets it (POST /api/disclaimer/accept); see mewlith/disclaimer.py.
-DEFAULTS.update({"disclaimer_accepted": None})
 SECRETISH = re.compile(r"(key|token|secret|password)", re.I)
 # Same shape the app accepts as a version: 5.6.1, 5.6.0-beta.3, 5.6.2b1, 5.6.1+2.
 VERSION_RE = re.compile(r"\d+\.\d+\.\d+(?:-beta\.\d+|b\d+)?(?:\+[0-9A-Za-z.]{1,16})?")
@@ -90,6 +84,244 @@ def accent_readable(accent: str) -> bool:
             or contrast_ratio(accent, "#000000") >= 4.5)
 
 
+class Settings(BaseModel):
+    """The single source of truth for every setting, its type and its default.
+
+    The dict API below (``load`` / ``get`` / ``update`` / ``validate``) is
+    preserved for existing callers; ``DEFAULTS`` is this model's dump.
+    Domain rules that already have a home (provider registry, GGUF ids,
+    local URLs, media engines, allowed folders) delegate to those helpers
+    rather than copying their logic here.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    theme: Literal["midnight", "cloud", "violet", "system"] = "midnight"
+    layout: Literal["centred", "workbench"] = "centred"
+    accent: str = "#7C3AED"
+    default_mode: Literal["agent", "chat"] = "agent"
+    # The mode the user last chose; null means "use default_mode".
+    mode: Literal["agent", "chat"] | None = None
+    approval_mode: Literal["ask", "auto", "readonly"] | None = None
+    provider_order: list[str] = Field(default_factory=list)
+    # The provider the user picked: a registry id, "auto", or null for no pick yet.
+    preferred_provider: str | None = None
+    allowed_roots: list[str] = Field(default_factory=list)
+    offline: StrictBool = False
+    local_model: str | None = None
+    gguf_model: str | None = None
+    auto_memory: StrictBool = True
+    intro_on_updates: StrictBool = True
+    intro_sound: StrictBool = True
+    intro_seen_version: str | None = None
+    orb_enabled: StrictBool = True
+    ai_tasks: dict[str, Any] | None = None
+    custom_llm: dict[str, Any] | None = None
+    ollama_url: str | None = None
+    media_engines: dict[str, Any] | None = None
+    media_label: Literal["off", "none", "start", "always"] = "start"
+    media_langs: list[str] | None = None
+    local_llm_url: str | None = None
+    auto_failover: StrictBool = True
+    auto_failover_asked: StrictBool = False
+    paid_allowed: list[str] = Field(default_factory=list)
+    offline_processor: Literal["auto", "gpu", "cpu"] = "auto"
+    offline_backend: str = "auto"
+    # The first-launch disclaimer the user agreed to: {"version": N, "app_version": "...", "at": "..."}.
+    # Only record_disclaimer() sets it (POST /api/disclaimer/accept); see mewlith/disclaimer.py.
+    disclaimer_accepted: dict[str, Any] | None = None
+
+    @field_validator("theme", mode="before")
+    @classmethod
+    def _theme(cls, v: Any) -> Any:
+        if v not in ("midnight", "cloud", "violet", "system"):
+            raise ValueError("theme must be midnight, cloud, violet or system")
+        return v
+
+    @field_validator("layout", mode="before")
+    @classmethod
+    def _layout(cls, v: Any) -> Any:
+        if v not in ("centred", "workbench"):
+            raise ValueError("layout must be centred or workbench")
+        return v
+
+    @field_validator("accent", mode="before")
+    @classmethod
+    def _accent(cls, v: Any) -> Any:
+        if not (isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)):
+            raise ValueError("accent must be a #rrggbb colour")
+        if not accent_readable(v):
+            raise ValueError(
+                "accent must carry readable text: its contrast against black or white "
+                "must be at least 4.5:1")
+        return v
+
+    @field_validator("default_mode", mode="before")
+    @classmethod
+    def _default_mode(cls, v: Any) -> Any:
+        if v not in ("agent", "chat"):
+            raise ValueError("default_mode must be agent or chat")
+        return v
+
+    @field_validator("mode", mode="before")
+    @classmethod
+    def _mode(cls, v: Any) -> Any:
+        if v not in (None, "agent", "chat"):
+            raise ValueError("mode must be agent or chat")
+        return v
+
+    @field_validator("approval_mode", mode="before")
+    @classmethod
+    def _approval_mode(cls, v: Any) -> Any:
+        if v not in (None, "ask", "auto", "readonly"):
+            raise ValueError("approval_mode must be ask, auto or readonly")
+        return v
+
+    @field_validator("provider_order", mode="before")
+    @classmethod
+    def _provider_order(cls, v: Any) -> Any:
+        from mewlith.providers import REGISTRY
+
+        if not isinstance(v, list) or any(not isinstance(p, str) or p not in REGISTRY for p in v) \
+                or len(set(v)) != len(v):
+            raise ValueError("provider_order must be a list of distinct provider ids")
+        return v
+
+    @field_validator("preferred_provider", mode="before")
+    @classmethod
+    def _preferred_provider(cls, v: Any) -> Any:
+        from mewlith.providers import REGISTRY
+
+        if v is not None and v != "auto" and v not in REGISTRY:
+            raise ValueError("preferred_provider must be auto or a provider id")
+        return v
+
+    @field_validator("allowed_roots", mode="before")
+    @classmethod
+    def _allowed_roots(cls, v: Any) -> Any:
+        return _roots(v)
+
+    @field_validator("offline", "auto_memory", "intro_on_updates", "intro_sound", "orb_enabled",
+                     "auto_failover", "auto_failover_asked", mode="before")
+    @classmethod
+    def _strict_bool(cls, v: Any, info: Any) -> Any:
+        if not isinstance(v, bool):
+            raise ValueError(f"{info.field_name} must be true or false")
+        return v
+
+    @field_validator("intro_seen_version", mode="before")
+    @classmethod
+    def _intro_seen_version(cls, v: Any) -> Any:
+        if v is not None and not (isinstance(v, str) and VERSION_RE.fullmatch(v)):
+            raise ValueError("intro_seen_version must be a version like 5.6.1")
+        return v
+
+    @field_validator("local_model", mode="before")
+    @classmethod
+    def _local_model(cls, v: Any) -> Any:
+        if v is not None:
+            from mewlith import local_llm
+
+            if not local_llm.valid_model_name(v):
+                raise ValueError("local_model must be an Ollama model name like qwen2.5:3b")
+        return v
+
+    @field_validator("ai_tasks", mode="before")
+    @classmethod
+    def _ai_tasks(cls, v: Any) -> Any:
+        from mewlith import ai_tasks
+
+        try:
+            return ai_tasks.validate_tasks(v) or None
+        except ai_tasks.TaskError as exc:
+            raise ValueError(str(exc)) from None
+
+    @field_validator("custom_llm", mode="before")
+    @classmethod
+    def _custom_llm(cls, v: Any) -> Any:
+        from mewlith import ai_tasks
+
+        try:
+            return ai_tasks.validate_custom(v)
+        except ai_tasks.TaskError as exc:
+            raise ValueError(str(exc)) from None
+
+    @field_validator("ollama_url", "local_llm_url", mode="before")
+    @classmethod
+    def _local_url(cls, v: Any, info: Any) -> Any:
+        from mewlith import ai_tasks
+
+        try:
+            return ai_tasks.clean_url(v, local_only=True, field=info.field_name)
+        except ai_tasks.TaskError as exc:
+            raise ValueError(str(exc)) from None
+
+    @field_validator("media_engines", mode="before")
+    @classmethod
+    def _media_engines(cls, v: Any) -> Any:
+        from mewlith import media_stages
+
+        try:
+            return media_stages.validate(v)
+        except media_stages.MediaError as exc:
+            raise ValueError(str(exc)) from None
+
+    @field_validator("media_langs", mode="before")
+    @classmethod
+    def _media_langs(cls, v: Any) -> Any:
+        if v in (None, [], ""):
+            return None
+        if isinstance(v, list) and len(v) <= 8 and all(
+                isinstance(x, str) and re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,4})?", x) for x in v):
+            return list(dict.fromkeys(v))
+        raise ValueError("media_langs must be a list of up to 8 language codes such as bn and en-GB")
+
+    @field_validator("media_label", mode="before")
+    @classmethod
+    def _media_label(cls, v: Any) -> Any:
+        if v not in ("off", "none", "start", "always"):
+            raise ValueError("media_label must be off, none, start or always")
+        return v
+
+    @field_validator("paid_allowed", mode="before")
+    @classmethod
+    def _paid_allowed(cls, v: Any) -> Any:
+        from mewlith.providers import REGISTRY
+
+        if not isinstance(v, list) or any(not isinstance(x, str) or x not in REGISTRY for x in v):
+            raise ValueError("paid_allowed must be a list of provider ids")
+        return sorted(set(v))
+
+    @field_validator("offline_processor", mode="before")
+    @classmethod
+    def _offline_processor(cls, v: Any) -> Any:
+        if v not in ("auto", "gpu", "cpu"):
+            raise ValueError("offline_processor must be auto, gpu or cpu")
+        return v
+
+    @field_validator("offline_backend", mode="before")
+    @classmethod
+    def _offline_backend(cls, v: Any) -> Any:
+        from mewlith.offline_tune import BACKENDS
+
+        if v not in BACKENDS:
+            raise ValueError("offline_backend must be one of " + ", ".join(BACKENDS))
+        return v
+
+    @field_validator("gguf_model", mode="before")
+    @classmethod
+    def _gguf_model(cls, v: Any) -> Any:
+        if v is not None:
+            from mewlith import gguf_runtime
+
+            if not isinstance(v, str) or not gguf_runtime.valid_id(v):
+                raise ValueError("gguf_model must be a catalog id or an imported custom- id")
+        return v
+
+
+DEFAULTS: dict[str, Any] = Settings().model_dump()
+
+
 def path() -> Path:
     return home.home() / "settings.json"
 
@@ -109,107 +341,52 @@ def load() -> dict[str, Any]:
     fresh = not p.exists() and tenancy.current() is None
     if p.exists():
         try:
-            data = json.loads(p.read_text(encoding="utf-8"))
+            parsed = json.loads(p.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
-            data = {}
-    defaults = {**DEFAULTS, "offline": True} if fresh else DEFAULTS
-    return {**defaults, **{k: v for k, v in data.items() if k in DEFAULTS}}
+            parsed = {}
+        if isinstance(parsed, dict):
+            data = parsed
+    # Unknown keys are ignored, and a stored value that no longer validates
+    # (an old build's shape, a hand-edited file, a removed provider) falls
+    # back to that field's default instead of breaking every reader.
+    known = {k: v for k, v in data.items() if k in Settings.model_fields}
+    try:
+        stored = {k: getattr(Settings(**known), k) for k in known}
+    except ValidationError:
+        stored = {}
+        for k, v in known.items():
+            try:
+                stored[k] = getattr(Settings(**{k: v}), k)
+            except ValidationError:
+                continue
+    defaults = Settings().model_dump()
+    if fresh:
+        defaults["offline"] = True
+    return {**defaults, **stored}
 
 
 def validate(patch: dict[str, Any]) -> dict[str, Any]:
-    from mewlith.providers import REGISTRY
+    """Clean a settings patch, or raise SettingsError.
 
-    out: dict[str, Any] = {}
-    for k, v in patch.items():
-        if SECRETISH.search(k):
+    Unknown non-secret keys are stripped silently, so a newer or older
+    client sending a field this build does not know cannot break saving;
+    anything secret-shaped is still refused outright, and
+    ``disclaimer_accepted`` is stripped because only record_disclaimer()
+    may set it. An explicit null is accepted only for nullable fields.
+    """
+    if not isinstance(patch, dict):
+        raise SettingsError("settings must be an object")
+    for k in patch:
+        if SECRETISH.search(str(k)):
             raise SettingsError("API keys are never stored on the server - use the Keys panel (tab only)")
-        if k not in DEFAULTS:
-            raise SettingsError(f"unknown setting '{k}'")
-        if k == "disclaimer_accepted":
-            continue  # only record_disclaimer() sets it (POST /api/disclaimer/accept); a PUT cannot fake it
-        if k == "theme" and v not in ("midnight", "cloud", "violet", "system"):
-            raise SettingsError("theme must be midnight, cloud, violet or system")
-        if k == "layout" and v not in ("centred", "workbench"):
-            raise SettingsError("layout must be centred or workbench")
-        if k == "accent":
-            if not (isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)):
-                raise SettingsError("accent must be a #rrggbb colour")
-            if not accent_readable(v):
-                raise SettingsError(
-                    "accent must carry readable text: its contrast against black or white "
-                    "must be at least 4.5:1")
-        if k == "default_mode" and v not in ("agent", "chat"):
-            raise SettingsError("default_mode must be agent or chat")
-        if k == "approval_mode" and v not in (None, "ask", "auto", "readonly"):
-            raise SettingsError("approval_mode must be ask, auto or readonly")
-        if k == "provider_order":
-            if not isinstance(v, list) or any(p not in REGISTRY for p in v) or len(set(v)) != len(v):
-                raise SettingsError("provider_order must be a list of distinct provider ids")
-        if k == "allowed_roots":
-            v = _roots(v)
-        if k == "auto_memory" and not isinstance(v, bool):
-            raise SettingsError("auto_memory must be true or false")
-        if k == "offline" and not isinstance(v, bool):
-            raise SettingsError("offline must be true or false")
-        if k in ("intro_on_updates", "intro_sound", "orb_enabled") and not isinstance(v, bool):
-            raise SettingsError(f"{k} must be true or false")
-        if k == "intro_seen_version" and v is not None and not (isinstance(v, str) and VERSION_RE.fullmatch(v)):
-            raise SettingsError("intro_seen_version must be a version like 5.6.1")
-        if k == "local_model" and v is not None:
-            from mewlith import local_llm
-
-            if not local_llm.valid_model_name(v):
-                raise SettingsError("local_model must be an Ollama model name like qwen2.5:3b")
-        if k in ("ai_tasks", "custom_llm", "ollama_url", "local_llm_url"):
-            from mewlith import ai_tasks
-
-            try:
-                if k == "ai_tasks":
-                    v = ai_tasks.validate_tasks(v) or None
-                elif k == "custom_llm":
-                    v = ai_tasks.validate_custom(v)
-                else:
-                    v = ai_tasks.clean_url(v, local_only=True, field=k)
-            except ai_tasks.TaskError as exc:
-                raise SettingsError(str(exc)) from None
-        if k == "media_engines":
-            from mewlith import media_stages
-
-            try:
-                v = media_stages.validate(v)
-            except media_stages.MediaError as exc:
-                raise SettingsError(str(exc)) from None
-        if k == "media_langs":
-            if v in (None, [], ""):
-                v = None
-            elif isinstance(v, list) and len(v) <= 8 and all(isinstance(x, str) and re.fullmatch(r"[A-Za-z]{2,3}(?:-[A-Za-z0-9]{2,4})?", x) for x in v):
-                v = list(dict.fromkeys(v))
-            else:
-                raise SettingsError("media_langs must be a list of up to 8 language codes such as bn and en-GB")
-        if k == "media_label" and v not in ("off", "none", "start", "always"):
-            raise SettingsError("media_label must be off, none, start or always")
-        if k in ("auto_failover", "auto_failover_asked") and not isinstance(v, bool):
-            raise SettingsError(f"{k} must be true or false")
-        if k == "paid_allowed":
-            from mewlith.providers import REGISTRY
-
-            if not isinstance(v, list) or any(not isinstance(x, str) or x not in REGISTRY for x in v):
-                raise SettingsError("paid_allowed must be a list of provider ids")
-            v = sorted(set(v))
-        if k == "offline_processor" and v not in ("auto", "gpu", "cpu"):
-            raise SettingsError("offline_processor must be auto, gpu or cpu")
-        if k == "offline_backend":
-            from mewlith.offline_tune import BACKENDS
-
-            if v not in BACKENDS:
-                raise SettingsError("offline_backend must be one of " + ", ".join(BACKENDS))
-        if k == "gguf_model" and v is not None:
-            from mewlith import gguf_runtime
-
-            if not isinstance(v, str) or not gguf_runtime.valid_id(v):
-                raise SettingsError("gguf_model must be a catalog id or an imported custom- id")
-        out[k] = v
-    return out
+    clean = {k: v for k, v in patch.items()
+              if k in Settings.model_fields and k != "disclaimer_accepted"}
+    try:
+        model = Settings(**clean)
+    except ValidationError as exc:
+        first = exc.errors()[0] if exc.errors() else {}
+        raise SettingsError(str(first.get("msg") or "invalid setting").removeprefix("Value error, ")) from None
+    return {k: getattr(model, k) for k in clean}
 
 
 def _roots(v: Any) -> list[str]:

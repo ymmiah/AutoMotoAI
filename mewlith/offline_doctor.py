@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import errno
+import json
 import os
 import shutil
 import struct
@@ -88,6 +89,20 @@ _ERROR_META: dict[str, tuple[str, str, str | None, str | None]] = {
 }
 
 _VISION_ONLY_MARKERS = ("kimi-vl", "llava", "pixtral", "moondream", "minicpm-v", "qwen2-vl", "qwen2.5-vl", "internvl", "vision-only")
+
+
+def _raw_settings() -> dict[str, Any]:
+    """Settings exactly as stored, before load() drops values that no longer validate.
+
+    Doctor exists to find and repair those values, so it must see them;
+    reading through load() alone would hide an unknown provider or a bad
+    model id and report the file clean.
+    """
+    try:
+        data = json.loads(msettings.path().read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 class DoctorError(ValueError):
@@ -474,7 +489,7 @@ def full_scan(*, quick: bool = True) -> dict[str, Any]:
     set_status = "ok"
     set_summary = "Settings and AI routing are valid."
     try:
-        cfg = msettings.load()
+        cfg = {**msettings.load(), **_raw_settings()}
     except Exception as exc:
         cfg = {}
         set_status = "critical"
@@ -486,7 +501,7 @@ def full_scan(*, quick: bool = True) -> dict[str, Any]:
             severity="critical",
             detail=str(exc),
         )
-    known_providers = set(providers.REGISTRY.keys()) | {"local", "auto", "ollama"}
+    known_providers = set(providers.REGISTRY.keys())
     order = cfg.get("provider_order")
     if isinstance(order, list):
         bad_provs = [p for p in order if isinstance(p, str) and p not in known_providers]
@@ -643,7 +658,7 @@ def _apply_single_fix(fix_id: str) -> dict[str, Any]:
             return {"fix_id": fix_id, "ok": True, "action": f"Switched offline model to compatible installed model '{best}'."}
         # Clear broken/vision-only selection so Mewlith stops crashing on it
         try:
-            msettings.update({"gguf_model": ""})
+            msettings.update({"gguf_model": None})
         except Exception:
             pass
         rec = None
@@ -667,7 +682,7 @@ def _apply_single_fix(fix_id: str) -> dict[str, Any]:
         except Exception:
             pass
         try:
-            msettings.update({"gguf_acceleration": "cpu"})
+            msettings.update({"offline_backend": "cpu"})
         except Exception:
             pass
         try:
@@ -715,23 +730,27 @@ def _apply_single_fix(fix_id: str) -> dict[str, Any]:
     if fix_id == "repair_settings":
         changes: list[str] = []
         try:
-            cfg = msettings.load()
+            cfg = {**msettings.load(), **_raw_settings()}
         except Exception:
             cfg = {}
         patch: dict[str, Any] = {}
-        known_providers = set(providers.REGISTRY.keys()) | {"local", "auto", "ollama"}
+        known_providers = set(providers.REGISTRY.keys())
         order = cfg.get("provider_order")
         if isinstance(order, list):
-            cleaned = [p for p in order if isinstance(p, str) and p in known_providers]
+            cleaned = list(dict.fromkeys(p for p in order if isinstance(p, str) and p in known_providers))
             if cleaned != order:
                 patch["provider_order"] = cleaned
                 changes.append("removed unknown providers from provider_order")
+        preferred = cfg.get("preferred_provider")
+        if preferred is not None and preferred != "auto" and preferred not in known_providers:
+            patch["preferred_provider"] = None
+            changes.append("cleared unknown preferred_provider")
         gguf_sel = cfg.get("gguf_model")
         if gguf_sel and isinstance(gguf_sel, str):
             if _is_vision_only_id(gguf_sel) or gguf._installed_path(gguf_sel) is None:
                 best = _find_best_compatible_installed_model()
-                patch["gguf_model"] = best or ""
-                changes.append(f"updated gguf_model to '{best or ''}'")
+                patch["gguf_model"] = best
+                changes.append(f"updated gguf_model to '{best}'" if best else "cleared gguf_model")
         if patch:
             msettings.update(patch)
         return {
