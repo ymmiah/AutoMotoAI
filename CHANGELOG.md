@@ -2,6 +2,15 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
+## 5.7.2 — Microsoft Store 10.1.3 compliance, fast AI streaming, headless updater and Doctor
+
+Patch release after 5.7.1. Covers pull request #208 plus Microsoft Store listing compliance for all OS channels (Windows Store MSIX, Windows installers, macOS, Linux, Android, iOS, PyPI and VS Code).
+
+- **Microsoft Store Policy 10.1.3 compliance.** Removed third-party product titles (`Word`, `Excel`, `PowerPoint`) from `packaging/msstore/listing.md` Search Terms, replaced them with 7 generic policy-safe terms, refreshed the Store What's new text for 5.7.2, and added regression tests in `tests/test_msstore_listing.py`.
+- **Faster AI streaming & resumable downloads (#208).** Improved online and offline AI streaming responsiveness, added resumable downloads, and moved in-app local engine updates to a headless flow without disruptive console windows.
+- **Full-authority Mewlith Doctor & structured errors (#208).** Upgraded Mewlith Doctor with broader diagnostics and repair, added structured error cards with flat high-contrast native Mewlith styling, and added an external browser prompt before opening external links.
+- **Cleaner upgrades and zero-trace uninstaller (#208).** Preserves the local engine virtual environment during silent `/S` NSIS upgrades and adds a clean zero-trace uninstall path.
+
 ## 5.7.1 — composer and offline AI reliability fixes
 
 Patch release after 5.7.0, published 16 December 2026. Covers pull requests #203 and #204. The install scripts now install 5.7.1 by default, pinned to the wheel hash from the v5.7.1 `SHA256SUMS.txt`; the Microsoft Store package and website follow the GitHub release and may lag briefly.

@@ -4,6 +4,7 @@
 > ([GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.1)).
 > On Windows, the recommended install is the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8)
 > (the Store package follows the GitHub release and may lag briefly).
+> **Mewlith 5.7.2 is in preparation** (Microsoft Store Policy 10.1.3 listing compliance, fast AI streaming, headless updater, full-authority Doctor); the download links below stay on 5.7.1 until the 5.7.2 files exist.
 
 Every code box has a **copy button** in its top-right corner. Click it, then paste with **Ctrl+V** (Mac: **⌘+V**).
 
