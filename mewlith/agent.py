@@ -75,6 +75,22 @@ OFFICE_GUIDE = """- Word/Excel/PowerPoint/PDF: use the office_* tools (not raw X
 """
 
 
+NEED_TOOLS = "NEED_TOOLS"
+
+
+def direct_system_prompt(*, memory: str = "") -> str:
+    """Short prompt for a plain question (planner.answers_directly). The model can still ask for its tools."""
+    import time
+
+    prompt = (f"You are {brand.agent()}, the AI agent in {brand.name()} v{__version__}, a desktop assistant built by "
+              f"Yasin Mohammed Miah (ymmiah). Today is {time.strftime('%A %d %B %Y, %H:%M')} (local time).\n"
+              "Answer the question directly in plain language. Markdown, concise, lead with the answer. "
+              "Never invent facts or links.\n"
+              "If you cannot answer well without the web, the user's files or doing something on their computer, "
+              f"reply with only {NEED_TOOLS} and you will be given tools.")
+    return prompt + ("\n\n" + memory if memory else "")
+
+
 def agent_system_prompt(*, memory: str = "", skills: str = "", desktop: bool = False,
                         tool_names: list[str] | None = None, task: str = "", name: str = "",
                         persona: str = "") -> str:
