@@ -36,12 +36,12 @@ dependencies = [
   "python-docx>=1.1,<2",
   "openpyxl>=3.1,<4",
   "python-pptx>=1.0,<2",
-  "pypdf>=6.21.4,<7",  # 6.21.4 fixes CVE-2026-119204 (page-tree memory exhaustion) and earlier DoS issues
+  "pypdf>=7.4.2,<8",  # 7.2.0 fixes CVE-2026-150310/150311/150312 crafted-PDF memory exhaustion; 7.4.2 is latest 7.x
   "reportlab>=4.2,<5",
   "defusedxml>=0.7,<1",
   "cryptography>=50.0.2,<51",  # authenticated AES-256-GCM portable research archives
   "python-multipart>=0.0.20,<1",  # bounded local encrypted-capsule uploads
-  "Pillow>=13.0.0",  # 13.0.0 fixes the JPEG/JPEG2000/TIFF/DDS heap overflows (GHSA-78g4-xqwv-q3g8 and others)
+  "Pillow>=13.0.0",  # 13.0.0 fixes earlier heap overflows; CVE-2026-137940 (ImageMath, unused here) has no fixed release yet — bump when 13.1.0 ships
   # Data files (v5.4)
   "PyYAML>=6,<7",
   # GitHub/GitLab sign-in: tokens only in the OS keychain (Windows Credential Manager, macOS Keychain, Secret Service)
