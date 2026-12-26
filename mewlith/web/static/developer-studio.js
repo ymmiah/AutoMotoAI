@@ -37,6 +37,7 @@ import {mountDeveloperLegacy} from "./developer-legacy.js";
 import {mountDeveloperWorkbench} from "./developer-workbench.js";
 import {mountDeveloperWasm} from "./developer-wasm.js";
 import {mountDeveloperSimple} from "./developer-simple.js";
+import {mountDeveloperApiForge} from "./developer-api-forge.js";
 import {mountDeveloperRun} from "./developer-run.js";
 import {mountDeveloperGit} from "./developer-git.js";
 import {mountDeveloperAccount} from "./developer-account.js";
@@ -117,6 +118,7 @@ export async function mountDeveloperStudio({api,page,toast}) {
       '<div id="dsIosRoot" aria-label="iPhone apps"></div>'+
       '<div id="dsPhoneRoot" aria-label="Phone control"></div>'+ 
       '<div id="dsPatchRoot" aria-label="Safe source patch"></div>'+
+      '<div id="dsApiForgeRoot" aria-label="Mewlith API Forge: website capture to typed API client"></div>'+
       '<p class="ds-status" id="dsStatus" role="status" aria-live="polite">Developer Studio V1 is ready to open an approved local project.</p>'+
     '</div>');
   const byId=id=>host.querySelector("#"+id);
@@ -157,6 +159,7 @@ export async function mountDeveloperStudio({api,page,toast}) {
   const iosStudio=mountDeveloperIos({api,host,getProject:()=>project});
   mountDeveloperPhone({api,host});
   mountDeveloperSafePatch({api,host,getProject:()=>project,editor,status});
+  mountDeveloperApiForge({api,host});
   legacyStudio=mountDeveloperLegacy({api,host,getProject:()=>project,status});
   wasmStudio=mountDeveloperWasm({api,host,getProject:()=>project,status});
   const runStudio=mountDeveloperRun({api,host,getProject:()=>project,status,onTestResult:r=>simple?.testResult(r)});

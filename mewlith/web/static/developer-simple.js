@@ -40,6 +40,7 @@ const TOOLS=[
   ["frontend","Web pages","Accessibility and responsive preview","UI","#e44d8a","web",["dsFrontendRoot"],"javascript"],
   ["php","PHP & WordPress","Composer and WordPress checks","PHP","#7a86b8","web",["dsPhpRoot"],"php"],
   ["python","Python","Scripts, packages and tests","Py","#3b7bbf","data",["dsPythonRoot"],"python"],
+  ["forge","Mewlith API Forge","Turn a website .har capture into a typed API client and skill","API","#2fa39a","web",["dsApiForgeRoot"],null],
   ["data","SQL & data","Queries, migrations and data files","SQL","#2fa39a","data",["dsDataRoot"],"sql"],
   ["science","R & Julia","Notebooks and reproducible analysis","R","#2f6fbf","data",["dsScienceRoot"],"science"],
   ["go","Go","Modules, workspaces and go test","Go","#00acd7","systems",["dsGoRoot"],"go"],

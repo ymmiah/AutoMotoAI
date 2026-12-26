@@ -1,0 +1,33 @@
+# Reusable composite action: run a flaky, network-bound command with bounded
+# exponential retries (see scripts/ci/retry.sh). The repository must be checked
+# out first. The command is passed through an environment variable, never
+# interpolated into the shell script.
+name: Retry flaky network step
+description: Run a command with bounded exponential retries so transient runner or network failures self-heal.
+inputs:
+  command:
+    description: Shell command to run (executed by bash).
+    required: true
+  attempts:
+    description: Maximum attempts (1-5).
+    required: false
+    default: "3"
+  delay-seconds:
+    description: Initial delay before the first retry; doubles each time, capped at 60s.
+    required: false
+    default: "5"
+  working-directory:
+    description: Directory to run the command in.
+    required: false
+    default: "."
+runs:
+  using: composite
+  steps:
+    - name: Run with bounded retries
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        MEWLITH_RETRY_COMMAND: ${{ inputs.command }}
+        MEWLITH_RETRY_ATTEMPTS: ${{ inputs.attempts }}
+        MEWLITH_RETRY_DELAY: ${{ inputs.delay-seconds }}
+      run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- bash -c "$MEWLITH_RETRY_COMMAND"
