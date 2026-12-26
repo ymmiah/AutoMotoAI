@@ -1,4 +1,4 @@
-# Store listing for Mewlith 5.7.2 (English, United Kingdom / United States)
+# Store listing for Mewlith 5.7.3 (English, United Kingdom / United States)
 
 Limits in Partner Center: description 10,000 characters, short description 1,000, "What's new" 1,500, up to 20
 features (200 characters each), up to 7 search terms.
@@ -78,14 +78,14 @@ automation
 ## What's new in this version
 
 ```
-Mewlith 5.7.2.
+Mewlith 5.7.3.
 
-- Faster AI replies: smoother online and offline streaming with reliable, resumable downloads.
-- Quiet in-app engine updates: local engine updates run smoothly without disruptive console windows.
-- Full-authority Mewlith Doctor: one-click diagnostics and repair with clear structured error cards.
-- Safer external links: prompts before opening external websites in your browser.
-- Clean uninstall and upgrades: preserves your local engine during silent upgrades and supports clean uninstall.
-- Includes all 5.7.1 fixes for the desktop composer, offline AI honesty, and download retry handling.
+- Replies stream live: Assistant and Agent answers appear while they are being written, and Stop ends a reply part-way.
+- Faster plain questions: simple questions take a short fast path instead of loading every tool.
+- Slow models are no longer cut off and asked again; local replies get more time before timing out.
+- API Forge: turn a website capture into a typed API client and a reusable skill, with secrets scrubbed first.
+- Optional Enterprise licensing can be activated in Settings. No existing free feature is locked.
+- Security and reliability fixes, including a raised pypdf floor for crafted-PDF issues.
 ```
 
 ## Other fields
