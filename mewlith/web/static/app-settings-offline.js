@@ -3,6 +3,7 @@
 // and the offline-only switch. Turning offline off resets the preferred
 // provider to "auto" on the server.
 import { $, $$, h, frag, iconNode, optionNode } from "./app-dom.js";
+import { mwCopyBtn } from "./ui-kit.js";
 import { state, TOKEN, CSRF } from "./app-state.js";
 
 /** @param {any} ctx late-bound helpers (api, toast, saveSetting, confirmDialog, refreshStatus, engineProgress, sleep, publicLinkNode) @returns {any} */
@@ -17,6 +18,20 @@ export function createSettingsOffline(ctx) {
   const sleep = (...a) => ctx.sleep(...a);
   const publicLinkNode = (...a) => ctx.publicLinkNode(...a);
     let offlineSetupBusy = false;
+
+  /** Offline reply speed: backend, GPU offload, draft model and hints (flat ui-kit styling). */
+  function speedNote(speed) {
+    if (!speed || (!speed.backend && !(speed.hints || []).length)) return null;
+    const bits = [];
+    if (speed.backend) bits.push(`Engine backend: ${speed.backend}`);
+    if (speed.running) bits.push(speed.gpu_layers ? `GPU offload: ${speed.gpu_layers} layers` : "GPU offload: off (CPU)");
+    if (speed.draft_model) bits.push(`Draft model ${speed.draft_model}: ${speed.draft_active ? "active" : speed.draft_available ? "downloaded, off" : "not downloaded"}`);
+    return h("div", { class: "offline-speed small", dataset: { backend: speed.backend || "" } },
+      bits.length ? h("div", "muted small", bits.join(" · ")) : null,
+      ...(speed.hints || []).map((hint) => h("div", "small", hint)),
+      speed.command ? h("div", "row", h("code", null, speed.command),
+        mwCopyBtn({ text: speed.command, label: "command", labelText: "Copy", small: true })) : null);
+  }
   // Leaving offline mode resets the preferred provider to Auto on the server.
   const resetPreferred = async () => {
     state.preferredProvider = "auto";
@@ -130,7 +145,8 @@ export function createSettingsOffline(ctx) {
             h("div", { class: "load-bar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100",
               "aria-valuenow": String(runtime.load.percent || 0) },
               h("span", { style: `width:${Number(runtime.load.percent) || 0}%` }))) : null,
-          runtime.load?.note ? h("div", "small warn-text", runtime.load.note) : null),
+          runtime.load?.note ? h("div", "small warn-text", runtime.load.note) : null,
+          speedNote(runtime.speed)),
         h("div", "ai-status-act", h("button", { type: "button", class: "btn sm", id: "offlineCheck" }, "Refresh"))),
       runtime.message ? h("p", "small", runtime.message) : null,
       h("div", "rec-card proc-card",
