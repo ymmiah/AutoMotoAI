@@ -231,13 +231,46 @@ def secret_findings(root: Path, files: list[str] | None = None) -> list[str]:
     return problems
 
 
+
+
+BANNED_PYTHON_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
+    (
+        "PIL.ImageMath usage (blocked while Pillow CVE-2026-137940 has no upstream fix)",
+        re.compile(r"\bImageMath\b"),
+    ),
+]
+
+
+def banned_api_findings(root: Path, files: list[str] | None = None) -> list[str]:
+    """Fail if Mewlith runtime code imports or calls a dependency API with an unfixed CVE."""
+    problems: list[str] = []
+    for rel in files if files is not None else _tracked_files(root):
+        if not rel.startswith("mewlith/") or not rel.endswith(".py"):
+            continue
+        path = root / rel
+        if not path.is_file():
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for lineno, line in enumerate(text.splitlines(), 1):
+            stripped = line.lstrip()
+            if stripped.startswith("#"):
+                continue
+            for label, pattern in BANNED_PYTHON_PATTERNS:
+                if pattern.search(line):
+                    problems.append(f"{rel}:{lineno}: {label}")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--root", type=Path, default=ROOT)
     parser.add_argument("--skip-secrets", action="store_true")
     args = parser.parse_args(argv)
     root = args.root.resolve()
-    problems = workflow_findings(root / ".github" / "workflows") + retry_findings(root)
+    problems = workflow_findings(root / ".github" / "workflows") + retry_findings(root) + banned_api_findings(root)
     if not args.skip_secrets:
         problems += secret_findings(root)
     summary_path = os.environ.get("GITHUB_STEP_SUMMARY")

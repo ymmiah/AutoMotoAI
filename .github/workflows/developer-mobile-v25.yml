@@ -21,7 +21,6 @@ on:
     paths:
       - "mewlith/developer_mobile.py"
       - "mewlith/developer_index.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-mobile.js"
       - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"

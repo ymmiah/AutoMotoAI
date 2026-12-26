@@ -18,7 +18,6 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_jvm.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-jvm.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_jvm.py"

@@ -16,7 +16,6 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_native.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-native.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_native.py"

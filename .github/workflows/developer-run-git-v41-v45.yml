@@ -5,7 +5,6 @@ on:
     paths:
       - "mewlith/developer_run.py"
       - "mewlith/developer_git.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-run.js"
       - "mewlith/web/static/developer-git.js"
       - "mewlith/web/static/developer-beginner.js"

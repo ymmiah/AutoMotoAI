@@ -19,7 +19,6 @@ on:
     paths:
       - "mewlith/developer_devices.py"
       - "mewlith/developer_phone.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-devices.js"
       - "mewlith/web/static/developer-studio.js"
       - "mewlith/web/static/developer-simple.js"

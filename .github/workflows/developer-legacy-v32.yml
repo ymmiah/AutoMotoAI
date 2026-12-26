@@ -4,7 +4,6 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_legacy.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-legacy.js"
       - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"

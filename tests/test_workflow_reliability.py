@@ -399,3 +399,38 @@ def test_dependency_caches_are_configured():
     assert len(node_cached) >= 4
     desktop = (WORKFLOWS / "desktop.yml").read_text(encoding="utf-8")
     assert desktop.count("Swatinem/rust-cache@") >= 3
+
+
+def test_developer_workflows_do_not_trigger_on_server_py_pull_requests():
+    """Unrelated PRs touching mewlith/server.py must not flood the 5-runner macOS queue."""
+    import yaml
+
+    for wf in sorted(Path(".github/workflows").glob("developer-*.yml")):
+        data = yaml.safe_load(wf.read_text(encoding="utf-8"))
+        on_block = data.get("on") or data.get(True) or {}
+        pr_paths = (on_block.get("pull_request") or {}).get("paths") or []
+        assert "mewlith/server.py" not in pr_paths, (
+            f"{wf.name} still triggers on mewlith/server.py in pull_request.paths"
+        )
+
+
+def test_pipeline_guard_blocks_pil_imagemath_usage(tmp_path):
+    """Pipeline guard must block PIL.ImageMath while Pillow CVE-2026-137940 is unfixed upstream."""
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "pipeline_guard", Path("scripts/ci/pipeline_guard.py")
+    )
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+
+    # Repo itself must have zero banned API findings
+    assert mod.banned_api_findings(Path(".")) == []
+
+    # Synthetic violation must be caught
+    bad = tmp_path / "mewlith" / "bad_img.py"
+    bad.parent.mkdir(parents=True, exist_ok=True)
+    bad.write_text("from PIL import ImageMath\n", encoding="utf-8")
+    findings = mod.banned_api_findings(tmp_path, files=["mewlith/bad_img.py"])
+    assert len(findings) == 1
+    assert "ImageMath" in findings[0]
