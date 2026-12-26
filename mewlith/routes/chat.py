@@ -16,6 +16,38 @@ from mewlith.router import AllProvidersFailed, NoProviderError
 import secrets
 import time
 
+
+def _chat_history_limit() -> int:
+    """How many recent messages a streamed chat turn sends (MEWLITH_CHAT_HISTORY_LIMIT, default 20)."""
+    try:
+        return max(2, min(200, int(config.env("MEWLITH_CHAT_HISTORY_LIMIT", "20") or "20")))
+    except ValueError:
+        return 20
+
+
+def automemory_text(content: Any) -> str:
+    from mewlith import automemory
+
+    return automemory.user_text(content)
+
+
+def _learn_in_background(text: str) -> None:
+    """Run automemory.learn off the pre-first-token path, in a daemon thread."""
+    import contextvars
+    import threading
+
+    def run() -> None:
+        from mewlith import automemory
+
+        try:
+            automemory.learn(Memory(), text, source="chat")
+        except Exception:  # noqa: BLE001 - memory is best effort
+            pass
+
+    ctx = contextvars.copy_context()
+    threading.Thread(target=ctx.run, args=(run,), name="mewlith-automemory", daemon=True).start()
+
+
 router = APIRouter()
 
 
@@ -345,7 +377,7 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
     meter = _hosted_gate(request)
     convs.add_message(body.conversation_id, "user", body.message)
     desktop = config.desktop_enabled() and _local(request) and body.client != "mobile"
-    history = convs.history(body.conversation_id)
+    history = convs.history(body.conversation_id, limit=_chat_history_limit())
 
     def _text(content: Any) -> str:
         if isinstance(content, str):
@@ -409,11 +441,10 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
 
         msgs = [m for m in history if m.get("role") in ("user", "assistant")]
         if msgs and msgs[-1].get("role") == "user":
-            from mewlith import automemory
-
+            # Memory writes run beside the model request so token 1 never waits on them.
             try:
-                automemory.learn(Memory(), automemory.user_text(msgs[-1].get("content")), source="chat")
-            except Exception:
+                _learn_in_background(automemory_text(msgs[-1].get("content")))
+            except Exception:  # noqa: BLE001 - memory is best effort
                 pass
         started = time.monotonic()
         ans = None
