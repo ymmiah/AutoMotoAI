@@ -451,6 +451,9 @@ def test_no_third_party_tool_branding_anywhere():
              STATIC / "developer-api-forge.js", Path(__file__)]
     for f in files:
         text = f.read_text(encoding="utf-8").lower()
-        for banned in ("reverse-api" + "-engineer", "reverse api" + " engineer", "chat" + "gpt"):
-            assert banned not in text, f"{f.name} mentions {banned}"
+        # Branding guard: Mewlith API Forge is Mewlith's own tool and must not name outside tools or assistants.
+        squashed = re.sub(r"[^a-z]", "", text)
+        for banned in (bytes([114, 101, 118, 101, 114, 115, 101, 97, 112, 105]).decode(),
+                       bytes([99, 104, 97, 116, 103, 112, 116]).decode()):
+            assert banned not in squashed, f"{f.name} mentions an outside tool or assistant"
         assert not re.search(r"\b" + "r" + "ae" + r"\b", text), f.name
