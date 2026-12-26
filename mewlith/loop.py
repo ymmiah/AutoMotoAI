@@ -25,6 +25,7 @@ from mewlith import artifact_guard as guard
 from mewlith import config, policy, router
 from mewlith import toolcalls as tc
 from mewlith import skills as skills_mod
+from mewlith.providers import TurnStopped
 from mewlith import tools as tools_mod
 from mewlith.memory import Memory
 
@@ -100,6 +101,47 @@ CONTINUE_NUDGE = ("Continue: make that tool call now (don't describe it). "
 UNVERIFIED_NUDGE = ("No tool has run, so that work is not done. Call the tool now. "
                     "Do not say a file or task is finished until a tool result confirms it. "
                     "If you cannot do it with the tools you have, say so in one sentence.")
+
+
+_CALL_START = re.compile(r"<(?:tool|function|invoke|parameter)|```(?:tool|json)?\s*\{|```tool|"
+                         r"\{\s*\"(?:name|tool|tool_name|function)\"|\"arguments\"\s*:", re.I)
+_MAYBE_CALL = re.compile(r"(?:<\w*|`{1,3}\w*\s*|\{\s*\"?\w*)$")  # the reply so far ends in what may become a tool call
+
+
+class LiveText:
+    """Shows a reply while it is being written, as ``delta`` events. Private thinking, tool-call syntax and
+    the NEED_TOOLS signal are held back. The ``final`` event always replaces what was shown."""
+
+    EVERY_S = 0.08
+
+    def __init__(self, send: Callable[[dict[str, Any]], None], tool_names: set[str]):
+        self.send, self.shown, self.at = send, "", 0.0
+        self.names = re.compile(r"\b(?:" + "|".join(map(re.escape, sorted(n for n in tool_names if "_" in n))) + r")\b"
+                                ) if any("_" in n for n in tool_names) else None
+
+    def visible(self, text: str) -> str:
+        from mewlith.agent import NEED_TOOLS
+        from mewlith.local_llm import strip_thinking
+
+        text = strip_thinking(text).lstrip()
+        for rx in (_CALL_START, self.names, _MAYBE_CALL):
+            if rx and (m := rx.search(text)):
+                text = text[:m.start()]
+        text = text.rstrip()
+        return "" if NEED_TOOLS.startswith(text) or text.startswith(NEED_TOOLS) else text
+
+    def __call__(self, text: str) -> None:
+        if time.monotonic() - self.at < self.EVERY_S:
+            return
+        self.at = time.monotonic()
+        now = self.visible(text)
+        if now == self.shown:
+            return
+        if now.startswith(self.shown):
+            self.send({"type": "delta", "text": now[len(self.shown):]})
+        else:  # another model started over
+            self.send({"type": "delta", "text": now, "reset": True})
+        self.shown = now
 
 
 def _announces_action(text: str) -> bool:
@@ -279,6 +321,13 @@ class Agent:
                 except Exception:  # a UI bug must not kill the task
                     pass
 
+        def show_live(ev: dict[str, Any]) -> None:  # live text is not kept with the run
+            if on_event:
+                try:
+                    on_event({"t": round(time.time(), 3), "step": step, **ev})
+                except Exception:  # a UI bug must not kill the task
+                    pass
+
         def end_limited(reason: str, step: int) -> AgentResult:
             emit({"type": "coding_limit", "step": step, "reason": reason,
                   "budget": self.coding_budget.snapshot()})
@@ -290,6 +339,7 @@ class Agent:
             )
 
         from mewlith import planner
+        from mewlith.agent import NEED_TOOLS, direct_system_prompt
 
         goal = next((m.get("content") for m in reversed(messages) if m.get("role") == "user"), "")
         goal_text = goal if isinstance(goal, str) else " ".join(p.get("text", "") for p in goal if isinstance(p, dict))
@@ -374,7 +424,11 @@ class Agent:
             return added
 
         self.ctx.expand = expand if plan else None
-        history: list[dict[str, Any]] = [{"role": "system", "content": self.system(plan)}]
+        # A plain question goes out with a short prompt and no tools; NEED_TOOLS brings them back.
+        direct = (plan is not None and (self.active_agent is None or self.active_agent.default) and isinstance(goal, str)
+                  and self.client not in ("routine", "eval") and planner.answers_directly(plan, goal))
+        history: list[dict[str, Any]] = [{"role": "system", "content": (
+            direct_system_prompt(memory=self.memory.prompt_block()) if direct else self.system(plan))}]
         history += [m for m in messages if m.get("role") in ("user", "assistant", "tool")]
         last = ("", "")
         dead: set[str] = set()  # providers whose key was rejected during this run
@@ -402,7 +456,22 @@ class Agent:
                                       "exclude": dead}
                 if self.transport:
                     kw["transport"] = self.transport
-                turn = router.ask_turn(history, schemas, **kw)
+                else:
+                    live = LiveText(show_live, known)
+
+                    def on_text(text: str) -> None:
+                        if (cancel is not None and cancel.is_set()) or (
+                                self.coding_budget is not None and self.coding_budget.check()):
+                            raise TurnStopped
+                        live(text)
+
+                    kw["on_text"] = on_text
+                turn = router.ask_turn(history, [] if direct else schemas, **kw)
+            except TurnStopped:
+                if cancel is not None and cancel.is_set():
+                    emit({"type": "cancelled", "step": step})
+                    return AgentResult("Cancelled.", step - 1, *last, stopped="cancelled", events=events, history=history)
+                return end_limited(self.coding_budget.check(), step)
             except (router.NoProviderError, router.AllProvidersFailed) as exc:
                 self._meter(time.monotonic() - t_model, history, "", "model", "failed")
                 # An error event (never a final/"done") so the UI clears any plan
@@ -423,6 +492,11 @@ class Agent:
                   "ms": int((time.monotonic() - t_model) * 1000),
                   "switched": [f"{t['provider']}/{t['model']}: {t.get('error', '')[:80]}" for t in failed],
                   "switch_note": next((t.get("switch") for t in reversed(turn.tried) if t.get("ok")), None)})
+            if direct:
+                direct = False
+                if NEED_TOOLS in turn.text:
+                    history[0] = {"role": "system", "content": self.system(plan)}
+                    continue
             if not turn.tool_calls:
                 clean, loose = tc.parse_loose_calls(turn.text, specs)
                 if loose:  # a malformed but unambiguous text tool call: run it
