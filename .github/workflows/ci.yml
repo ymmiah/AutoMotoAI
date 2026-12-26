@@ -7,6 +7,8 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   # Cancel superseded PR runs only; merges to main and tag releases never cancel each other.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+permissions:
+  contents: read
 jobs:
   visual-foundation:
     runs-on: ubuntu-latest
@@ -20,9 +22,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Install rendering and test dependencies
+        shell: bash
         run: |
-          python -m pip install -r requirements.lock
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -r requirements.lock
       - name: Test GIF frames, PPTX editability and original asset integrity
         run: python -m pytest -q tests/test_visual_foundation.py tests/test_visual_design.py
       - name: Build premium visual-design showcase
@@ -33,6 +40,13 @@ jobs:
           name: mewlith-visual-showcase
           path: visual-workspace/showcase/*
           if-no-files-found: error
+
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: visual-foundation
+        run: bash scripts/ci/diagnose.sh
 
   test:
     runs-on: ${{ matrix.os }}
@@ -49,13 +63,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Install (core + dev, no GUI deps)
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install --upgrade pip
           # Locked set (requirements.lock, generated from requirements-dev.txt
           # for Python 3.11+). The lock pins the security floors in
           # requirements.txt; pip-audit in the security job checks it.
-          pip install -r requirements.lock
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip install -r requirements.lock
       - name: Tests (mocked AI, no keys)
         run: python -m pytest -q
       - name: CLI smoke
@@ -67,6 +86,13 @@ jobs:
           python -m mewlith apps
           python -m mewlith mcp
 
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: test
+        run: bash scripts/ci/diagnose.sh
+
   ui:
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -77,21 +103,28 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
       - name: Install engine and browser tests
+        shell: bash
         run: |
-          python -m pip install .
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install .
           # Check the installed wheel from outside the repository, so source
           # checkout files cannot mask missing Monaco package-data assets.
           (cd "$RUNNER_TEMP" && python -c "from importlib.resources import files; import json; root=files('mewlith').joinpath('web/static/vendor/monaco'); m=json.loads(root.joinpath('manifest.json').read_text()); assert m['version']=='0.57.0'; assert all(root.joinpath(n).is_file() for n in ('monaco.js','monaco.css','editor.worker.js','ts.worker.js','json.worker.js','css.worker.js','html.worker.js','MONACO-LICENSE.txt','DOMPURIFY-LICENSE.txt'))")
           cd apps/desktop
-          npm ci --no-fund --no-audit
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund --no-audit
           # GitHub's runner already provides Chromium's core shared libraries.
           # Avoid apt-based optional font installation: transient Ubuntu mirror
           # DNS failures were preventing the browser regressions from running.
-          npx playwright install chromium
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npx playwright install chromium
       - name: Browser regressions (no API keys)
         working-directory: apps/desktop
         env:
@@ -103,6 +136,13 @@ jobs:
           name: mewlith-ui-screenshots
           path: ui-screenshots/*.png
           if-no-files-found: ignore
+
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: ui
+        run: bash scripts/ci/diagnose.sh
 
   visual-regression:
     # Phase 4.0 (G8): the theme x layout matrix is compared against committed
@@ -116,15 +156,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
       - name: Install engine and browser tests
+        shell: bash
         run: |
-          python -m pip install .
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install .
           cd apps/desktop
-          npm ci --no-fund --no-audit
-          npx playwright install chromium
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund --no-audit
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npx playwright install chromium
       - name: Screenshot the theme x layout matrix
         working-directory: apps/desktop
         env:
@@ -141,6 +188,13 @@ jobs:
             visual-diffs/*.png
           if-no-files-found: ignore
 
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: visual-regression
+        run: bash scripts/ci/diagnose.sh
+
   office:
     # Office suite end to end with free LibreOffice + poppler: PDF export, TOC page numbers, recalc, renders;
     # plus archives / WordPress (php -l) / data files with the optional tools installed
@@ -153,6 +207,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Install LibreOffice (headless) and poppler
         # The 26.04 runner mirror list is only azure/archive/security.ubuntu.com.
         # A DNS failure for those names makes apt wait ~20s per package and exit
@@ -164,9 +222,10 @@ jobs:
             libreoffice-writer-nogui libreoffice-calc-nogui libreoffice-impress-nogui \
             poppler-utils fonts-crosextra-carlito fonts-crosextra-caladea fonts-dejavu-core
       - name: Install Python deps
+        shell: bash
         run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.lock
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install --upgrade pip
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip install -r requirements.lock
       - name: Office tests (no skips allowed)
         run: |
           python -c "from mewlith import office; assert office.lo_available(), 'LibreOffice not detected'"
@@ -187,14 +246,22 @@ jobs:
           path: visual-preview/*
           if-no-files-found: error
       - name: Archives, WordPress and data files (real php -l, 7-Zip, Parquet)
+        shell: bash
         run: |
           php -v | head -1
           # 26.04 publishes 7zip; older Ubuntu images still use p7zip-full. Same
           # mirror fallback as the LibreOffice install when 7z is not already there.
           command -v 7z || bash scripts/ci/apt-install.sh 7zip || bash scripts/ci/apt-install.sh p7zip-full
-          pip install "pyarrow>=15" "py7zr>=0.21"
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip install "pyarrow>=15" "py7zr>=0.21"
           python -c "import shutil; assert shutil.which('php'), 'php not found'"
           python -m pytest -q -rs tests/test_archives.py tests/test_wordpress.py tests/test_datafiles.py
+
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: office
+        run: bash scripts/ci/diagnose.sh
 
   security:
     runs-on: ubuntu-latest
@@ -206,8 +273,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Install tools
-        run: pip install "pip-audit>=2.7" "bandit>=1.8"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip install "pip-audit>=2.7" "bandit>=1.8"
       - name: pip-audit (known CVEs in Python dependencies)
         run: |
           pip-audit -r requirements.lock
@@ -217,16 +289,29 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            apps/vscode/package-lock.json
+            tools/developer-monaco/package-lock.json
       - name: npm audit (VS Code extension)
         working-directory: apps/vscode
+        shell: bash
         run: |
-          npm ci --no-fund
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund
           npm audit --audit-level=moderate
       - name: npm audit (pinned Monaco vendor build dependencies)
         working-directory: tools/developer-monaco
+        shell: bash
         run: |
-          npm ci --no-fund
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund
           npm audit --audit-level=moderate
+
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: security
+        run: bash scripts/ci/diagnose.sh
 
   vscode:
     runs-on: ubuntu-latest
@@ -238,9 +323,12 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/vscode/package-lock.json
       - name: Install
         working-directory: apps/vscode
-        run: npm ci --no-fund
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund
       - name: Lint + compile + unit tests
         working-directory: apps/vscode
         run: |
@@ -264,6 +352,13 @@ jobs:
         with:
           name: mewlith-vsix
           path: apps/vscode/*.vsix
+
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: vscode
+        run: bash scripts/ci/diagnose.sh
 
   docker:
     # hosted multi-user image: builds, runs as non-root, bootstraps the admin from env, serves the login page
@@ -303,6 +398,13 @@ jobs:
           docker compose exec -T mewlith python -m mewlith admin list | grep -q owner
           docker compose down -v
 
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: docker
+        run: bash scripts/ci/diagnose.sh
+
   install:
     # the documented installers on real Windows, macOS and Linux runners: release wheel (pinned SHA-256)
     # and the current source, then start the server and sign in with the one-time link
@@ -319,6 +421,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Lint the installers
         shell: pwsh
         run: |
@@ -409,3 +515,10 @@ jobs:
           }
           if ($IsWindows) { ./scripts/install.ps1 -Uninstall } else { bash scripts/install.sh --uninstall }
           if ($IsWindows -and (Get-ScheduledTask -TaskName "Mewlith" -ErrorAction SilentlyContinue)) { throw "task not removed" }
+
+      - name: Failure diagnostics (classification and local repro commands)
+        if: failure()
+        shell: bash
+        env:
+          MEWLITH_CI_JOB: install
+        run: bash scripts/ci/diagnose.sh

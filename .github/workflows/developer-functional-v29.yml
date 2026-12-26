@@ -69,8 +69,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Install Mewlith and tests
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Parse and test V29 scanner, approval and staging
         run: |
           python -m compileall -q mewlith/developer_functional.py tests/test_developer_functional.py
@@ -110,7 +115,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -e ".[dev]"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
+      - shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Full auth API and end-to-end local fixed execution
         env:
           MEWLITH_V29_REAL_TOOL_TESTS: "1"

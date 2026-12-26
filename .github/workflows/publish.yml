@@ -23,10 +23,13 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
+          cache: npm
+          cache-dependency-path: apps/vscode/package-lock.json
       - name: Build .vsix
         working-directory: apps/vscode
+        shell: bash
         run: |
-          npm ci --no-fund
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund
           npm run lint
           npm run test:unit
           npm run package
@@ -77,9 +80,14 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Build sdist + wheel
+        shell: bash
         run: |
-          python -m pip install --upgrade pip build twine
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install --upgrade pip build twine
           python -m build
           twine check dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -128,6 +136,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mewlith-vsix
@@ -168,6 +180,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Write SHA256SUMS.txt for every release asset
         run: python scripts/ci/write_release_sums.py release --repo "$GITHUB_REPOSITORY" --tag "$GITHUB_REF_NAME" --wait-minutes 80 --notes
 

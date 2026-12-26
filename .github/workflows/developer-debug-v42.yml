@@ -71,7 +71,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -e ".[dev]" "debugpy==1.8.22"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
+      - shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]" "debugpy==1.8.22"
       - name: Fake adapter crash/restart, refusals, crash explainer, profiler and real debugpy sessions
         env:
           MEWLITH_V42_REAL_TOOL_TESTS: "1"
@@ -102,7 +107,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - run: python -m pip install -e ".[dev]"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
+      - shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Breakpoint, stack, variables and exit in a compiled C program through GDB's DAP
         env:
           MEWLITH_V42_REAL_GDB: "1"

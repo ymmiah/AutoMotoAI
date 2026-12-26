@@ -71,8 +71,13 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Install Mewlith and tests
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Real Swift source/manifest and trust security regression (without claiming Apple toolchain)
         env:
           MEWLITH_RATE_LIMIT: "10000"
@@ -91,6 +96,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Report installed Swift, Xcode and SourceKit tools
         run: |
           swift --version
@@ -103,7 +112,8 @@ jobs:
           swift test --package-path tests/fixtures/v24-swiftpm --disable-automatic-resolution
           swift run --package-path tests/fixtures/v24-swiftpm --skip-build V24CLI | grep -q V24_SWIFTPM_SMOKE_PASS
       - name: Install Mewlith and tests
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Real consent-gated SwiftPM build/test/smoke and security tests
         env:
           MEWLITH_RATE_LIMIT: "10000"
@@ -123,6 +133,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Inspect installed Xcode and simulator runtimes
         run: |
           xcodebuild -version
@@ -133,7 +147,8 @@ jobs:
           xcodebuild -project tests/fixtures/v24-ios/V24iOS.xcodeproj -scheme V24iOS -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/v24-ios-derived" -disableAutomaticPackageResolution -quiet CODE_SIGNING_ALLOWED=NO build
           test -d "$RUNNER_TEMP/v24-ios-derived/Build/Products/Debug-iphonesimulator/V24iOS.app"
       - name: Install Mewlith and tests
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Real approval-gated unsigned simulator build and Xcode inspection
         env:
           MEWLITH_RATE_LIMIT: "10000"

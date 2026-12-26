@@ -64,6 +64,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Install Linux shell interpreters and static analyser
         run: |
           bash scripts/ci/apt-install.sh zsh fish shellcheck
@@ -72,7 +76,8 @@ jobs:
           fish --version
           shellcheck --version
       - name: Install application and test dependencies
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Real Bash Zsh Fish syntax/literal fixture and ShellCheck, security and auth
         env:
           MEWLITH_V26_REAL_SHELL: "1"
@@ -93,12 +98,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Report installed shells
         run: |
           bash --version | head -1
           zsh --version
       - name: Install application and test dependencies
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Real Bash fixture/syntax and all static security tests
         env:
           MEWLITH_V26_REAL_SHELL: "1"
@@ -116,13 +126,18 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - name: Report installed PowerShell and CMD
         shell: pwsh
         run: |
           $PSVersionTable.PSVersion.ToString()
           & "$env:SystemRoot\System32\cmd.exe" /D /C ver
       - name: Install application and test dependencies
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Real PowerShell AST parse, literal fixture and Windows CMD with security gates
         env:
           MEWLITH_V26_REAL_SHELL: "1"

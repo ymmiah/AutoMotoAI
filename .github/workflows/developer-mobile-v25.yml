@@ -74,11 +74,16 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
       - name: Install Mewlith Python development dependencies
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Inert and trust-gated Flutter/RN inspection, real Node test
         run: python -m pytest -q tests/test_developer_mobile.py
 
@@ -98,6 +103,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
       - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
           flutter-version: "3.47.9"
@@ -109,13 +118,15 @@ jobs:
           dart --version
       - name: Warm Flutter SDK/packages and prove real widget/web compilation
         working-directory: tests/fixtures/v25-flutter
+        shell: bash
         run: |
-          flutter pub get
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- flutter pub get
           flutter analyze --no-pub
           flutter test --no-pub
           flutter build web --no-pub
       - name: Install Mewlith Python development dependencies
-        run: python -m pip install -e ".[dev]"
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- python -m pip install -e ".[dev]"
       - name: Consent-gated offline Flutter pub/analyse/test/web build (real installed SDK)
         env:
           MEWLITH_V25_REAL_FLUTTER: "1"
@@ -135,7 +146,8 @@ jobs:
           node-version: "24"
       - name: Install pinned RN/React/Metro dependencies in ephemeral CI
         working-directory: tests/fixtures/v25-react-native
-        run: npm install --ignore-scripts --no-audit --no-fund
+        shell: bash
+        run: bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm install --ignore-scripts --no-audit --no-fund
       - name: Real RN bridge and syntax test
         working-directory: tests/fixtures/v25-react-native
         run: |
@@ -170,11 +182,12 @@ jobs:
         with:
           packages: 'platform-tools'
       - name: Install Android platform in isolated CI and generate mobile platform fixture
+        shell: bash
         run: |
           sdkmanager --install "platforms;android-35" "build-tools;35.0.0"
           cd tests/fixtures/v25-flutter
           flutter create . --platforms android --project-name mewlith_v25_flutter
-          flutter pub get
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- flutter pub get
       - name: Build real debug APK
         working-directory: tests/fixtures/v25-flutter
         run: flutter build apk --debug
