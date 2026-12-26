@@ -124,6 +124,8 @@ def _call(fn: Callable[[], Any], budget: _Budget, *, has_fallback: bool = False)
             exc.attempts = attempt
             if not getattr(exc, "transient", False) or attempt > tries:
                 raise
+            if _prov.timed_out(exc):
+                raise  # it was silent for the whole wait: never make the user sit through it twice
             if has_fallback and (exc.status == 429 or exc.status is None):
                 raise  # fail over immediately on rate limit or timeout when a backup provider exists
             if exc.retry_after is not None and exc.retry_after > MAX_WAIT_S:
@@ -692,6 +694,8 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                     if retry_text:
                         continue  # retry this model without native tools
                     break  # next model / provider
+                except prov.TurnStopped:  # the user pressed Stop: don't ask another AI
+                    raise
                 except Exception as exc:  # defensive
                     tried.append({"provider": spec.id, "model": model, "ok": False, "status": None,
                                   "error": f"{exc.__class__.__name__}: {str(exc)[:160]}",
@@ -728,9 +732,16 @@ def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *
     from mewlith import providers as prov
     from mewlith import toolcalls as tc
 
+    # on_text is for the non-streaming ask_turn path (live deltas and Stop). The
+    # streaming provider call does not accept it; the caller mirrors deltas itself.
+    on_text = gen.pop("on_text", None)
+
     def fallback():
+        extra = dict(gen)
+        if on_text is not None:
+            extra["on_text"] = on_text
         turn = ask_turn(messages, tools, known=known, need_vision=need_vision, prefer=prefer, keys=keys,
-                        task_hint=task_hint, exclude=exclude, ai_task=ai_task, **gen)
+                        task_hint=task_hint, exclude=exclude, ai_task=ai_task, **extra)
         return turn
 
     need_vision = need_vision or has_images(messages)

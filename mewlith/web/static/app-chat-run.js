@@ -34,25 +34,43 @@ export function createChatRun(ctx) {
   const note = (cls, ico, ...children) => h("div", cls, iconNode(ico), " ", ...children);
   function renderEvent(ctx, ev) {
     const steps = $(".steps", ctx.el), st = $(".st-text", ctx.el);
+    if (ev.type === "delta") {
+      if (!ctx.draft) {
+        ctx.draft = h("div", "live-draft");
+        ctx.draft.style.whiteSpace = "pre-wrap";
+        $(".answer", ctx.el).appendChild(ctx.draft);
+      }
+      ctx.draft.textContent = (ev.reset ? "" : ctx.draft.textContent) + ev.text;
+      if (st) st.textContent = "Writing…";
+      scrollDown();
+      return;
+    }
+    // The live text was a draft: a further step replaces it, and finishBot() renders the final answer.
+    if (ctx.draft && typeof ctx.draft.remove === "function" && !["model", "verification", "artifacts", "final", "token", "token_reset"].includes(ev.type)) {
+      ctx.draft.remove();
+      ctx.draft = null;
+    }
     const card = () => ev.id && $$(".step", steps).find((c) => c.dataset.id === ev.id);
     switch (ev.type) {
       case "thinking":
-        if (ctx.draft) { ctx.draft = ""; const a0 = $(".answer", ctx.el); if (a0 && ctx.live) a0.textContent = ""; }
+        if (typeof ctx.tokenDraft === "string" && ctx.tokenDraft) { ctx.tokenDraft = ""; }
         if (st) st.textContent = ev.step > 1 ? "Continuing…" : "Working on it…";
         break;
       case "token": {
         // Live Agent-mode reply text (final/direct answers stream as the model writes them).
         if (!ctx.live || !ev.text) break;
-        ctx.draft = (ctx.draft || "") + ev.text;
-        const ans = $(".answer", ctx.el);
-        if (ans) ans.textContent = ctx.draft;
+        // The same streamed text is also delivered as delta events, which paint the live draft.
+        // Painting tokens here as well would show the reply twice.
+        ctx.tokenDraft = (ctx.tokenDraft || "") + ev.text;
         if (st) st.textContent = "Writing…";
         break;
       }
       case "token_reset": {
-        ctx.draft = "";
-        const ans = $(".answer", ctx.el);
-        if (ans && ctx.live) ans.textContent = "";
+        ctx.tokenDraft = "";
+        if (!(ctx.draft && typeof ctx.draft.remove === "function")) {
+          const ans = $(".answer", ctx.el);
+          if (ans && ctx.live) ans.textContent = "";
+        }
         break;
       }
       case "model":
@@ -65,7 +83,7 @@ export function createChatRun(ctx) {
       }
       case "agents": if (ctx.live) orbSignal({ type: "run-agents", el: ctx.el, agents: ev.team || [ev.lead] }); break;
       case "tool_call": {
-        if (ctx.draft) { ctx.draft = ""; const a1 = $(".answer", ctx.el); if (a1 && ctx.live) a1.textContent = ""; }
+        if (ctx.tokenDraft) { ctx.tokenDraft = ""; const a1 = $(".answer", ctx.el); if (a1 && ctx.live && !(ctx.draft && typeof ctx.draft.remove === "function")) a1.textContent = ""; }
         if (ctx.live && ev.agent) orbSignal({ type: "run-step", el: ctx.el, agent: ev.agent });
         const c = stepCard(ev); steps.appendChild(c);
         ctx.steps.push({ id: ev.id, name: ev.name, label: ev.label, cls: "run" });
