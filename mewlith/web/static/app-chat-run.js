@@ -34,6 +34,22 @@ export function createChatRun(ctx) {
   const note = (cls, ico, ...children) => h("div", cls, iconNode(ico), " ", ...children);
   function renderEvent(ctx, ev) {
     const steps = $(".steps", ctx.el), st = $(".st-text", ctx.el);
+    if (ev.type === "delta") {
+      if (!ctx.draft) {
+        ctx.draft = h("div", "live-draft");
+        ctx.draft.style.whiteSpace = "pre-wrap";
+        $(".answer", ctx.el).appendChild(ctx.draft);
+      }
+      ctx.draft.textContent = (ev.reset ? "" : ctx.draft.textContent) + ev.text;
+      if (st) st.textContent = "Writing…";
+      scrollDown();
+      return;
+    }
+    // The live text was a draft: a further step replaces it, and finishBot() renders the final answer.
+    if (ctx.draft && !["model", "verification", "artifacts", "final"].includes(ev.type)) {
+      ctx.draft.remove();
+      ctx.draft = null;
+    }
     const card = () => ev.id && $$(".step", steps).find((c) => c.dataset.id === ev.id);
     switch (ev.type) {
       case "thinking": if (st) st.textContent = ev.step > 1 ? "Continuing…" : "Working on it…"; break;

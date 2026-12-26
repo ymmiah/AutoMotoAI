@@ -124,6 +124,8 @@ def _call(fn: Callable[[], Any], budget: _Budget, *, has_fallback: bool = False)
             exc.attempts = attempt
             if not getattr(exc, "transient", False) or attempt > tries:
                 raise
+            if _prov.timed_out(exc):
+                raise  # it was silent for the whole wait: never make the user sit through it twice
             if has_fallback and (exc.status == 429 or exc.status is None):
                 raise  # fail over immediately on rate limit or timeout when a backup provider exists
             if exc.retry_after is not None and exc.retry_after > MAX_WAIT_S:
@@ -692,6 +694,8 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                     if retry_text:
                         continue  # retry this model without native tools
                     break  # next model / provider
+                except prov.TurnStopped:  # the user pressed Stop: don't ask another AI
+                    raise
                 except Exception as exc:  # defensive
                     tried.append({"provider": spec.id, "model": model, "ok": False, "status": None,
                                   "error": f"{exc.__class__.__name__}: {str(exc)[:160]}",

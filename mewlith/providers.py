@@ -589,6 +589,11 @@ class ProviderError(Exception):
         self.attempts = 1
 
 
+
+class TurnStopped(Exception):
+    """Raised by an ``on_text`` callback to end a streamed turn early (Stop button, time limit). Never a failover."""
+
+
 TRANSIENT_STATUSES = frozenset({408, 429, 500, 502, 503, 504})
 
 
@@ -696,6 +701,10 @@ def _retry_after(exc: Exception) -> float | None:
 _TIMEOUTISH = re.compile(r"timeout|timed out|connection (error|reset|aborted|refused)|temporarily unavailable|overloaded", re.I)
 
 
+def timed_out(exc: ProviderError) -> bool:
+    """The model sent nothing for the whole wait. Asking the same model again only starts the wait over."""
+    return exc.status is None and bool(re.search(r"timeout|timed out", str(exc), re.I))
+
 def _classify(provider: str, exc: Exception) -> ProviderError:
     status = getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
     # Bad request (400/422) is usually our payload, but a different provider may accept it,
@@ -752,13 +761,14 @@ def reset_http_pool() -> None:
 
 
 def _timeout(spec: ProviderSpec, timeout: float) -> float:
-    """First-token / request timeout. Local defaults to 30 s (override via LOCAL_AI_TIMEOUT)."""
+    """Longest silence allowed: until the first token, then between tokens (whole request when not streaming).
+    Local defaults to 120 s, as a PC may need that long to read the prompt (override via LOCAL_AI_TIMEOUT)."""
     if not spec.local:
         return timeout
     try:
-        return max(float(timeout or 0), float(config.env("LOCAL_AI_TIMEOUT", "30")))
+        return max(float(timeout or 0), float(config.env("LOCAL_AI_TIMEOUT", "120")))
     except ValueError:
-        return 30.0
+        return 120.0
 
 
 def _extra_chat_body(spec: ProviderSpec, *, fast_chat: bool = False) -> dict[str, Any] | None:
@@ -914,7 +924,26 @@ def _ollama_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
-def _ollama_post(spec: ProviderSpec, body: dict[str, Any], timeout: float, *, started: bool = False) -> dict[str, Any]:
+def _ollama_stream(lines, on_text: Callable[[str], None]) -> dict[str, Any]:
+    """Merge Ollama's streamed lines into the reply a non-streamed call returns."""
+    import json
+
+    text, calls = "", []
+    for raw in lines:
+        if not raw.strip():
+            continue
+        data = json.loads(raw.decode("utf-8", "replace"))
+        if data.get("error"):
+            return data
+        message = data.get("message") or {}
+        text += message.get("content") or ""
+        calls += message.get("tool_calls") or []
+        on_text(text)
+    return {"message": {"content": text, "tool_calls": calls}}
+
+
+def _ollama_post(spec: ProviderSpec, body: dict[str, Any], timeout: float, *, started: bool = False,
+                 on_text: Callable[[str], None] | None = None) -> dict[str, Any]:
     import json
     import urllib.error
     import urllib.request
@@ -925,7 +954,7 @@ def _ollama_post(spec: ProviderSpec, body: dict[str, Any], timeout: float, *, st
                                  headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310  # nosec B310 - validated local address only
-            data = json.loads(r.read().decode("utf-8") or "{}")
+            data = _ollama_stream(r, on_text) if on_text else json.loads(r.read().decode("utf-8") or "{}")
     except urllib.error.HTTPError as exc:
         msg = local_llm._ollama_error(exc)
         raise ProviderError(spec.id, msg, status=exc.code, transient=exc.code in (500, 502, 503)) from None
@@ -941,7 +970,7 @@ def _ollama_post(spec: ProviderSpec, body: dict[str, Any], timeout: float, *, st
         if not started and not tenancy.multiuser() and local_llm.ollama_binary():
             try:
                 if local_llm.start_ollama().get("started"):
-                    return _ollama_post(spec, body, timeout, started=True)
+                    return _ollama_post(spec, body, timeout, started=True, on_text=on_text)
             except ValueError:
                 pass
         hint = ("Ollama isn't running. Open Settings > Offline AI and click Start local AI."
@@ -1098,7 +1127,34 @@ def iter_complete(spec: ProviderSpec, messages, model: str, key: str, *, tempera
 # ---------------------------------------------------------------------------
 # Agent turns (tool calling)
 # ---------------------------------------------------------------------------
-def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout):
+def _openai_stream(stream, on_text: Callable[[str], None]) -> Any:
+    """Merge streamed chunks into the message a non-streamed call returns (text + tool calls)."""
+    from types import SimpleNamespace as NS
+
+    text, calls, latest = "", [], {}
+    with stream:
+        for chunk in stream:
+            delta = chunk.choices[0].delta if chunk.choices else None
+            if delta is None:
+                continue
+            text += delta.content or ""
+            for part in delta.tool_calls or []:
+                fn = part.function
+                call = latest.get(part.index)
+                # Gemini can send several complete calls under one index: a new id with a name is a new call.
+                if call is None or (fn and fn.name and part.id and part.id != call.id):
+                    call = latest[part.index] = NS(id=part.id, function=NS(name="", arguments=""), extra_content=None)
+                    calls.append(call)
+                if fn:
+                    call.function.name = call.function.name or fn.name or ""
+                    call.function.arguments += fn.arguments or ""
+                call.extra_content = (part.model_extra or {}).get("extra_content") or call.extra_content
+            on_text(text)
+    return NS(content=text, tool_calls=calls)
+
+
+def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout,
+                 on_text=None):
     from mewlith import toolcalls as tc
 
     kwargs: dict[str, Any] = {"model": model, "temperature": temperature, "max_tokens": max_tokens}
@@ -1108,11 +1164,14 @@ def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, tem
         kwargs["tool_choice"] = "auto"
     else:
         kwargs["messages"] = tc.render_text(messages, tools)
-    resp = _openai_reply(spec, key, timeout, **kwargs)
-    choice = resp.choices[0] if resp.choices else None
-    if not choice or not choice.message:
+    if on_text:
+        message = _openai_stream(_openai_reply(spec, key, timeout, stream=True, **kwargs), on_text)
+    else:
+        resp = _openai_reply(spec, key, timeout, **kwargs)
+        message = resp.choices[0].message if resp.choices else None
+    if not message:
         raise ProviderError(spec.id, "empty response")
-    text, calls = tc.parse_openai_message(choice.message)
+    text, calls = tc.parse_openai_message(message)
     if spec.local and text:
         from mewlith.local_llm import strip_thinking
 
@@ -1122,7 +1181,8 @@ def _openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, tem
     return text, calls
 
 
-def _anthropic_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout):
+def _anthropic_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout,
+                    on_text=None):
     import anthropic
 
     from mewlith import toolcalls as tc
@@ -1137,7 +1197,13 @@ def _anthropic_turn(spec: ProviderSpec, messages, model, key, *, tools, native, 
         kwargs["system"] = system
     if native and tools:
         kwargs["tools"] = tc.anthropic_tools(tools)
-    resp = client.messages.create(**kwargs)
+    if on_text:
+        with client.messages.stream(**kwargs) as stream:
+            for _ in stream:
+                on_text("".join(b.text for b in stream.current_message_snapshot.content if b.type == "text"))
+            resp = stream.get_final_message()
+    else:
+        resp = client.messages.create(**kwargs)
     text, calls = "", []
     for b in resp.content:
         if getattr(b, "type", "") == "text":
@@ -1156,7 +1222,8 @@ def _local_tool_name(name: str) -> str:
     return name
 
 
-def _ollama_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout):
+def _ollama_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout,
+                 on_text=None):
     from mewlith import toolcalls as tc
     from mewlith.local_llm import strip_thinking
 
@@ -1164,8 +1231,10 @@ def _ollama_turn(spec: ProviderSpec, messages, model, key, *, tools, native, tem
         msgs, send_tools = tc.render_openai(messages, provider=spec.id), tools
     else:
         msgs, send_tools = tc.render_text(messages, tools), None
-    data = _ollama_post(spec, _ollama_body(spec, msgs, model, tools=send_tools, temperature=temperature,
-                                           max_tokens=max_tokens, for_tools=bool(tools)), _timeout(spec, timeout))
+    body = _ollama_body(spec, msgs, model, tools=send_tools, temperature=temperature, max_tokens=max_tokens,
+                        for_tools=bool(tools))
+    body["stream"] = bool(on_text)
+    data = _ollama_post(spec, body, _timeout(spec, timeout), on_text=on_text)
     message = data.get("message") or {}
     text = strip_thinking(str(message.get("content") or "")).strip()
     calls = []
@@ -1190,15 +1259,22 @@ TURN_TRANSPORTS: dict[str, Callable[..., tuple[str, list]]] = {"openai_compat": 
 
 def complete_turn(spec: ProviderSpec, messages, model: str, key: str, *, tools: list[dict[str, Any]] | None,
                   native: bool, temperature: float | None = None, max_tokens: int | None = None,
-                  timeout: float | None = None) -> tuple[str, list[dict[str, Any]]]:
-    """One agent step on one provider -> (text, native_tool_calls). Raises ProviderError."""
+                  timeout: float | None = None,
+                  on_text: Callable[[str], None] | None = None) -> tuple[str, list[dict[str, Any]]]:
+    """One agent step on one provider -> (text, native_tool_calls). Raises ProviderError.
+
+    With ``on_text`` the reply is streamed: it gets the text so far on every chunk, and the timeout covers
+    silence only, so a slow model that is still writing is never cut off."""
     fn = TURN_TRANSPORTS[spec.kind]
     for attempt in (1, 2):  # reasoning models occasionally return nothing: retry the same model once
         try:
             text, calls = fn(spec, messages, model, key, tools=tools, native=native,
                              temperature=config.temperature() if temperature is None else temperature,
                              max_tokens=config.agent_max_tokens() if max_tokens is None else max_tokens,
-                             timeout=config.timeout_s() if timeout is None else timeout)
+                             timeout=config.timeout_s() if timeout is None else timeout,
+                             **({"on_text": on_text} if on_text else {}))
+        except TurnStopped:
+            raise
         except ProviderError as exc:
             if attempt == 1 and "empty response" in str(exc):
                 continue
