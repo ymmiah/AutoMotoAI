@@ -562,7 +562,7 @@ def _saver(conv_id: str):
         res = task.result or {}
         meta = {"provider": res.get("provider"), "model": res.get("model"), "steps": res.get("steps"),
                 "stopped": res.get("stopped") or task.status, "task_id": task.id, "mode": "agent",
-                "events": list(task.events)}
+                "events": [e for e in task.events if e.get("type") != "delta"]}
         Conversations().add_message(conv_id, "assistant", res.get("text") or "(no answer)", meta)
     return save
 

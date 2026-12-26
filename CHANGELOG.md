@@ -2,6 +2,12 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
+## Unreleased (on `main`, after 5.7.2)
+
+- **Faster Assistant replies.** Assistant replies appear while they are being written, as they already did in Chat, and Stop ends a reply part-way. A plain general-knowledge question goes out with a short prompt and no tools; the model can still ask for its tools, and anything that may need files, the web or an action keeps them from the start. Approval rules are unchanged. Tests: `tests/test_live_replies.py`.
+- **Security:** pypdf floor raised to 7.4.2 (7.2.0 fixes crafted-PDF memory-exhaustion CVEs). Pillow CVE-2026-137940 affects ImageMath, which Mewlith does not use; no fixed Pillow release exists yet, so pip-audit still reports it.
+- **Fixed: slow models were cut off and asked again.** Timeouts for Assistant steps now measure silence, not the whole reply, and a model that stayed silent for the whole wait is not asked a second time. `LOCAL_AI_TIMEOUT` now defaults to 120 seconds (was 30).
+
 ## 5.7.2 — Microsoft Store 10.1.3 compliance, fast AI streaming, headless updater and Doctor
 
 Patch release after 5.7.1, built 19 December 2026 (tag v5.7.2). Covers pull requests #208, #209, #210, #211 and #212 plus Microsoft Store listing compliance for all OS channels (Windows Store MSIX, Windows installers, macOS, Linux, Android, iOS, PyPI and VS Code). The install scripts now install 5.7.2 by default, pinned to the wheel hash from the v5.7.2 SHA256SUMS.txt.
