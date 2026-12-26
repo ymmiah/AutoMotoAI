@@ -761,13 +761,71 @@ def _timeout(spec: ProviderSpec, timeout: float) -> float:
         return 30.0
 
 
-def _extra_chat_body(spec: ProviderSpec, *, fast_chat: bool = False) -> dict[str, Any] | None:
+# Reasoning-capable open models served by free OpenAI-compatible clouds. Left alone they can
+# spend seconds writing hidden thinking tokens before the first visible word.
+_REASONING_MODEL = re.compile(r"qwen-?3|qwq|deepseek-?r1|deepseek.*(reason|think)|kimi|thinking|reasoner", re.IGNORECASE)
+# (provider, model) pairs that answered 400/422 to our thinking-off option: never sent again.
+_THINKING_OFF_REJECTED: set[tuple[str, str]] = set()
+
+
+def fast_chat_thinking_off() -> bool:
+    """MEWLITH_FAST_CHAT_THINKING=on keeps hidden thinking on free cloud models during fast chat."""
+    return (config.env("MEWLITH_FAST_CHAT_THINKING", "off") or "off").strip().lower() not in ("on", "1", "true", "yes")
+
+
+def _cloud_thinking_off(spec: ProviderSpec, model: str) -> dict[str, Any] | None:
+    """Extra request fields that turn hidden thinking off for one free cloud model (or None)."""
+    if spec.local or spec.kind != "openai_compat" or spec.id in ("gemini", "openai", "claude"):
+        return None
+    if not fast_chat_thinking_off() or not _REASONING_MODEL.search(model or ""):
+        return None
+    if (spec.id, model) in _THINKING_OFF_REJECTED:
+        return None
+    if spec.id == "openrouter":
+        return {"reasoning": {"enabled": False}}
+    if spec.id == "groq":
+        return {"reasoning_effort": "none"}
+    # NVIDIA NIM, Cerebras, SambaNova, Z.ai, Kimi and custom OpenAI-compatible servers (vLLM style).
+    return {"chat_template_kwargs": {"enable_thinking": False}}
+
+
+def _extra_chat_body(spec: ProviderSpec, model: str = "", *, fast_chat: bool = False) -> dict[str, Any] | None:
     """Provider-specific low-latency options (e.g. disable thinking on local Qwen3 or Gemini Flash)."""
     if spec.local and spec.id == "local":
         return {"chat_template_kwargs": {"enable_thinking": False}}
     if fast_chat and spec.id == "gemini":
         return {"extra_body": {"google": {"thinking_config": {"thinking_budget": 0}}}}
+    if fast_chat:
+        extra = _cloud_thinking_off(spec, model)
+        if extra:
+            return {"extra_body": extra}
     return None
+
+
+def _status_of(exc: Exception) -> int | None:
+    return getattr(exc, "status_code", None) or getattr(getattr(exc, "response", None), "status_code", None)
+
+
+def _fast_chat_call(spec: ProviderSpec, model: str, send: Callable[..., Any], extra: dict[str, Any]) -> Any:
+    """Send a fast-chat request with the thinking-off option; if the provider rejects that option
+    (400/422) remember it and send the same request again without it."""
+    cloud = _cloud_thinking_off(spec, model)
+    added = {"extra_body": cloud} if cloud else None
+    if not added:
+        return send(**extra)
+    merged = dict(extra)
+    body = dict(merged.get("extra_body") or {})
+    body.update(added["extra_body"])
+    merged["extra_body"] = body
+    try:
+        return send(**merged)
+    except ProviderError:
+        raise
+    except Exception as exc:
+        if _status_of(exc) not in (400, 422):
+            raise
+        _THINKING_OFF_REJECTED.add((spec.id, model))
+        return send(**extra)
 
 
 def _openai_client(spec: ProviderSpec, key: str, timeout: float):
@@ -810,8 +868,9 @@ def _openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max
     extra: dict[str, Any] = {}
     if spec.id == "gemini" and "flash" in (model or "").lower():
         extra["extra_body"] = {"google": {"thinking_config": {"thinking_budget": 0}}}
-    resp = _openai_reply(spec, key, timeout, model=model, messages=messages,
-                         temperature=temperature, max_tokens=max_tokens, **extra)
+    resp = _fast_chat_call(spec, model, lambda **kw: _openai_reply(spec, key, timeout, **kw),
+                           {"model": model, "messages": messages,
+                            "temperature": temperature, "max_tokens": max_tokens, **extra})
     choice = resp.choices[0] if resp.choices else None
     text = _extract_message_text(choice.message) if choice else ""
     if spec.local:
@@ -998,6 +1057,12 @@ def complete(spec: ProviderSpec, messages, model: str, key: str, *, temperature:
     except Exception as exc:  # SDK errors: rate limit, 5xx, auth, timeout, connection
         raise _classify(spec.id, exc) from None
 
+def _chain_first(first: Any, rest: Any):
+    if first is not None:
+        yield first
+    yield from rest
+
+
 def _iter_openai_compat(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout):
     if spec.id == "local":
         from mewlith import gguf_runtime, local_llm
@@ -1009,11 +1074,23 @@ def _iter_openai_compat(spec: ProviderSpec, messages, model, key, *, temperature
     extra: dict[str, Any] = {}
     if spec.id == "gemini" and "flash" in (model or "").lower():
         extra["extra_body"] = {"google": {"thinking_config": {"thinking_budget": 0}}}
-    stream = _openai_reply(spec, key, timeout, model=model, messages=messages,
-                           temperature=temperature, max_tokens=max_tokens, stream=True, **extra)
+    base = {"model": model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens,
+            "stream": True, **extra}
+    send = lambda **kw: _openai_reply(spec, key, timeout, **kw)
+    added = _extra_chat_body(spec, model, fast_chat=True) if spec.id != "gemini" else None
+    try:
+        stream = _fast_chat_call(spec, model, send, base) if added else send(**base)
+        first = next(iter(stream), None) if added else None
+    except Exception as exc:
+        # Some servers accept the request and only reject the option when the stream starts.
+        if not added or _status_of(exc) not in (400, 422):
+            raise
+        _THINKING_OFF_REJECTED.add((spec.id, model))
+        stream, first, added = send(**base), None, None
     yielded = False
+    chunks = stream if not added else _chain_first(first, stream)
     reasoning_parts: list[str] = []
-    for chunk in stream:
+    for chunk in chunks:
         choices = getattr(chunk, "choices", None) or []
         if not choices:
             continue
@@ -1208,3 +1285,105 @@ def complete_turn(spec: ProviderSpec, messages, model: str, key: str, *, tools: 
         if text or calls:
             return text, calls
     raise ProviderError(spec.id, "empty response")
+
+
+def _iter_openai_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout):
+    """Streaming agent step. Yields {"type": "delta", "text"} for reply text as it arrives and
+    {"type": "tool"} as soon as a native tool call starts, then {"type": "result", "text", "calls"}."""
+    from mewlith import toolcalls as tc
+
+    kwargs: dict[str, Any] = {"model": model, "temperature": temperature, "max_tokens": max_tokens, "stream": True}
+    if native and tools:
+        kwargs["messages"] = tc.render_openai(messages, provider=spec.id)
+        kwargs["tools"] = tools
+        kwargs["tool_choice"] = "auto"
+    else:
+        kwargs["messages"] = tc.render_text(messages, tools)
+    stream = _openai_reply(spec, key, timeout, **kwargs)
+    parts: list[str] = []
+    reasoning: list[str] = []
+    slots: dict[int, dict[str, Any]] = {}
+    for chunk in stream:
+        choices = getattr(chunk, "choices", None) or []
+        if not choices:
+            continue
+        delta = getattr(choices[0], "delta", None)
+        if not delta:
+            continue
+        for i, tcd in enumerate(getattr(delta, "tool_calls", None) or []):
+            idx = getattr(tcd, "index", None)
+            idx = i if idx is None else int(idx)
+            slot = slots.setdefault(idx, {"id": "", "name": "", "arguments": "", "extra": None})
+            if not slots[idx].get("started"):
+                slot["started"] = True
+                yield {"type": "tool"}
+            if getattr(tcd, "id", None):
+                slot["id"] = tcd.id
+            fn = getattr(tcd, "function", None)
+            if fn is not None:
+                if getattr(fn, "name", None):
+                    slot["name"] += fn.name
+                if getattr(fn, "arguments", None):
+                    slot["arguments"] += fn.arguments
+            extra = getattr(tcd, "extra_content", None) or (getattr(tcd, "model_extra", None) or {}).get("extra_content")
+            if isinstance(extra, dict):
+                slot["extra"] = extra
+        tok = getattr(delta, "content", None)
+        if isinstance(tok, str) and tok:
+            parts.append(tok)
+            if not slots:
+                yield {"type": "delta", "text": tok}
+        else:
+            r = getattr(delta, "reasoning_content", None)
+            if isinstance(r, str) and r:
+                reasoning.append(r)
+    text = "".join(parts).strip()
+    if not text and not slots and reasoning:
+        text = "".join(reasoning).strip()
+    if spec.local and text:
+        from mewlith.local_llm import strip_thinking
+
+        text = strip_thinking(text)
+    calls = []
+    for idx in sorted(slots):
+        slot = slots[idx]
+        if not slot["name"]:
+            continue
+        call = {"id": slot["id"] or tc.new_id(), "name": slot["name"], "arguments": tc._args(slot["arguments"]),
+                "provider": spec.id}
+        if isinstance(slot.get("extra"), dict):
+            call["extra"] = slot["extra"]
+        calls.append(call)
+    if not text and not calls:
+        raise ProviderError(spec.id, "empty response", retryable=True)
+    yield {"type": "result", "text": text, "calls": calls}
+
+
+def iter_complete_turn(spec: ProviderSpec, messages, model: str, key: str, *, tools: list[dict[str, Any]] | None,
+                       native: bool, temperature: float | None = None, max_tokens: int | None = None,
+                       timeout: float | None = None):
+    """Streaming version of complete_turn for OpenAI-compatible providers. Other providers (and a
+    stream the server refuses before sending anything) fall back to the normal non-streaming step,
+    so the result is always the same shape as complete_turn."""
+    temperature = config.temperature() if temperature is None else temperature
+    max_tokens = config.agent_max_tokens() if max_tokens is None else max_tokens
+    timeout = config.timeout_s() if timeout is None else timeout
+    if spec.kind == "openai_compat":
+        sent = False
+        try:
+            for ev in _iter_openai_turn(spec, messages, model, key, tools=tools, native=native,
+                                        temperature=temperature, max_tokens=max_tokens, timeout=timeout):
+                sent = True
+                yield ev
+            return
+        except ProviderError:
+            if sent:
+                raise
+        except Exception as exc:
+            if sent:
+                raise _classify(spec.id, exc) from None
+    text, calls = complete_turn(spec, messages, model, key, tools=tools, native=native, temperature=temperature,
+                                max_tokens=max_tokens, timeout=timeout)
+    if text:
+        yield {"type": "delta", "text": text}
+    yield {"type": "result", "text": text, "calls": calls}

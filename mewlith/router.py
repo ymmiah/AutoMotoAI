@@ -709,3 +709,85 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                 return tc.Turn(text=text, tool_calls=calls, provider=spec.id, model=model,
                                mode="native" if native else "text", tried=tried)
     raise AllProvidersFailed(tried)
+
+
+def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, known: set[str],
+                 need_vision: bool = False, prefer: str | None = None, keys: dict[str, str] | None = None,
+                 task_hint: str | None = None, exclude: set[str] | None = None, ai_task: str | None = "agent",
+                 **gen: Any):
+    """Streaming agent step for live replies.
+
+    Tries the first choice of :func:`ask_turn` (same provider order, same model, same native/text
+    mode order) with a streaming request and yields:
+      - {"type": "delta", "text": str}   reply text as it arrives
+      - {"type": "tool"}                 a native tool call started (the reply is not final text)
+      - {"type": "done", "turn": Turn}
+    If that first streaming attempt fails before anything usable arrives, the normal ``ask_turn``
+    runs with its full retry and failover rules, so behaviour on errors is unchanged.
+    """
+    from mewlith import providers as prov
+    from mewlith import toolcalls as tc
+
+    def fallback():
+        turn = ask_turn(messages, tools, known=known, need_vision=need_vision, prefer=prefer, keys=keys,
+                        task_hint=task_hint, exclude=exclude, ai_task=ai_task, **gen)
+        return turn
+
+    need_vision = need_vision or has_images(messages)
+    if task_hint is None:
+        last_user = next((m for m in reversed(messages) if m.get("role") == "user"), {})
+        c = last_user.get("content", "")
+        task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
+    task = "vision" if need_vision else classify_task(task_hint)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
+                       local_first=_ai_tasks_local_first(ai_task))
+    if exclude and any(p.id not in exclude for p in order):
+        order = [p for p in order if p.id not in exclude]
+    spec = order[0] if order else None
+    models = _with_model(spec.agent_models(vision=need_vision), spec, first_model, prefer) if spec else []
+    if spec is None or not models:
+        yield {"type": "done", "turn": fallback()}
+        return
+    mode_cfg = tool_mode()
+    native_ok = spec.supports_tools and mode_cfg != "text"
+    if native_ok and spec.local and spec.id == "ollama":
+        from mewlith import local_llm
+
+        native_ok = local_llm.supports(models[0], "tools") is not False
+    modes = [True, False] if native_ok and mode_cfg == "auto" else [native_ok]
+    model = models[0]
+    for native in modes:
+        t0 = time.monotonic()
+        result = None
+        started = False
+        try:
+            for ev in prov.iter_complete_turn(spec, messages, model, spec.key(keys), tools=tools, native=native, **gen):
+                if ev["type"] == "result":
+                    result = ev
+                else:
+                    started = True
+                    yield ev
+        except Exception:  # noqa: BLE001 - any streaming failure falls back to the normal path
+            if started:
+                # Text already reached the screen: do not silently restart on another AI.
+                raise
+            break
+        if result is None:
+            break
+        text, calls = result["text"], result["calls"]
+        if not native:
+            text, calls = tc.parse_text_calls(text, known)
+        else:
+            calls = [c for c in calls if c.get("name")]
+            if not calls and text:
+                text, calls = tc.parse_text_calls(text, known)
+        if not text and not calls and native and False in modes:
+            continue
+        _count(spec, True)
+        tried = [{"provider": spec.id, "model": model, "ok": True, "mode": "native" if native else "text",
+                  "ms": int((time.monotonic() - t0) * 1000)}]
+        yield {"type": "done", "turn": tc.Turn(text=text, tool_calls=calls, provider=spec.id, model=model,
+                                              mode="native" if native else "text", tried=tried)}
+        return
+    yield {"type": "done", "turn": fallback()}

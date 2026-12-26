@@ -127,6 +127,67 @@ def deny_all(call: dict[str, Any], decision: policy.Decision) -> bool:
     return False
 
 
+
+_ASK_TURN_ORIGINAL = router.ask_turn
+_TOOLISH = ("{", "[", "`", "<tool", "<|", "tool_call")
+
+
+class _LiveText:
+    """Decides which streamed pieces of an agent step are safe to show live.
+
+    Private thinking and anything that may be a tool call (JSON, fenced blocks, tool tags) is held
+    back; normal prose is released as soon as its first characters show it is prose."""
+
+    def __init__(self) -> None:
+        self.buf = ""
+        self.live = False
+        self.blocked = False
+        self.shown = ""
+        self.reset = False
+
+    def block(self) -> bool:
+        """Stop live text (a tool call started). Returns True if live text was already shown."""
+        self.blocked = True
+        return bool(self.shown)
+
+    def feed(self, piece: str) -> str:
+        if self.blocked:
+            return ""
+        if self.live:
+            self.shown += piece
+            if "```tool" in self.shown or "<tool_call>" in self.shown:
+                # A tool call written as text after some prose: withdraw the live draft.
+                self.blocked = True
+                self.reset = True
+                return ""
+            return piece
+        self.buf += piece
+        s = self.buf.lstrip()
+        if s.startswith("<think>"):
+            if "</think>" not in s:
+                return ""
+            self.buf = s.split("</think>", 1)[1]
+            s = self.buf.lstrip()
+        elif "</think>" in s:
+            self.buf = s.split("</think>", 1)[1]
+            s = self.buf.lstrip()
+        if not s:
+            return ""
+        if any(s.startswith(m) for m in _TOOLISH):
+            self.blocked = True
+            return ""
+        if len(s) < 12 and any(m.startswith(s[:len(m)]) and len(s) < len(m) for m in ("<think>", "```tool", "<tool_call>")):
+            return ""
+        self.live = True
+        out, self.buf = self.buf, ""
+        self.shown += out
+        return out
+
+
+def live_streaming_enabled() -> bool:
+    """MEWLITH_AGENT_STREAM=off turns live Agent-mode reply text off (replies still arrive at the end)."""
+    return (config.env("MEWLITH_AGENT_STREAM", "on") or "on").strip().lower() not in ("off", "0", "false", "no")
+
 @dataclass
 class AgentResult:
     text: str
@@ -173,6 +234,44 @@ class Agent:
         self.coding_budget = coding_budget  # V52: optional local Developer Studio session limits
         self._ledger = guard.Ledger()  # what tools really did in the current run (artifact_guard)
         self._artifact_dir = ""
+
+    def _turn(self, history, schemas, kw, emit, step):
+        """One agent step. Streams reply text live as ``token`` events when the provider supports it;
+        falls back to the unchanged ``router.ask_turn`` for custom transports, patched routers,
+        or when live streaming is turned off."""
+        streamer = getattr(router, "iter_ask_turn", None)
+        if (self.transport is not None or streamer is None or not live_streaming_enabled()
+                or router.ask_turn is not _ASK_TURN_ORIGINAL):
+            return router.ask_turn(history, schemas, **kw)
+        live = _LiveText()
+        turn = None
+        try:
+            for ev in streamer(history, schemas, **kw):
+                if ev["type"] == "delta":
+                    shown = live.feed(ev.get("text") or "")
+                    if live.reset:
+                        live.reset = False
+                        emit({"type": "token_reset", "step": step})
+                    elif shown:
+                        emit({"type": "token", "step": step, "text": shown})
+                elif ev["type"] == "tool":
+                    if live.block():
+                        emit({"type": "token_reset", "step": step})
+                elif ev["type"] == "done":
+                    turn = ev["turn"]
+        except (router.NoProviderError, router.AllProvidersFailed):
+            raise
+        except Exception:  # noqa: BLE001 - stream broke midway: use the normal path
+            if live.shown:
+                emit({"type": "token_reset", "step": step})
+            turn = None
+        if turn is None:
+            if live.shown and not live.blocked:
+                emit({"type": "token_reset", "step": step})
+            return router.ask_turn(history, schemas, **kw)
+        if turn.tool_calls and live.shown and not live.blocked:
+            emit({"type": "token_reset", "step": step})
+        return turn
 
     def _route(self, plan: Any, goal: str, emit: Callable[[dict[str, Any]], None]) -> Any:
         """Pick who leads this turn among the active agents (agents.route), who helps, and whether to
@@ -314,10 +413,10 @@ class Agent:
             begun = time.monotonic()
             try:
                 options = {"transport": self.transport} if self.transport else {}
-                answer = router.ask_turn(
+                answer = self._turn(
                     [{"role": "system", "content": "Reply to this greeting naturally in one short sentence."},
-                     *history], [], known=set(), prefer=prefer, keys=keys, ai_task="chat", max_tokens=96, **options,
-                )
+                     *history], [], {"known": set(), "prefer": prefer, "keys": keys, "ai_task": "chat",
+                                     "max_tokens": 96, **options}, emit, 1)
             except (router.NoProviderError, router.AllProvidersFailed) as exc:
                 self._meter(time.monotonic() - begun, history, "", "model", "failed")
                 emit({"type": "error", "step": 1, "error": str(exc),
@@ -402,7 +501,7 @@ class Agent:
                                       "exclude": dead}
                 if self.transport:
                     kw["transport"] = self.transport
-                turn = router.ask_turn(history, schemas, **kw)
+                turn = self._turn(history, schemas, kw, emit, step)
             except (router.NoProviderError, router.AllProvidersFailed) as exc:
                 self._meter(time.monotonic() - t_model, history, "", "model", "failed")
                 # An error event (never a final/"done") so the UI clears any plan

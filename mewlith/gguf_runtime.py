@@ -592,6 +592,58 @@ def _asset_dir(asset: str) -> Path:
     return runtime_dir()
 
 
+
+def speed_diagnostics() -> dict[str, Any]:
+    """How fast the built-in offline engine can answer: acceleration backend, GPU offload and the
+    speculative-decoding draft model, plus a plain hint when replies will be slower than they could be."""
+    running = _PROC is not None and _PROC.poll() is None
+    backend = str((_LOAD.get("run_backend") if running else "") or (_LOAD.get("backend") if running else "") or "")
+    if not backend:
+        try:
+            backend = str(backend_memory().get("last_good") or "")
+            if not backend:
+                steps = plan_backends()
+                backend = str(steps[0]["backend"]) if steps else ""
+        except Exception:  # noqa: BLE001 - diagnostics must never fail
+            backend = ""
+    model_id = str(_LOAD.get("model") or _selected() or "")
+    model = by_id(model_id) if model_id else None
+    layers = int(_LOAD.get("gpu_layers") or 0) if running else None
+    on_cpu = (backend == "cpu") or (running and layers == 0)
+    draft_id = model.draft if model is not None and model.draft else ""
+    draft_available = bool(draft_id and _installed_path(draft_id))
+    draft_setting = (os.environ.get("MEWLITH_LLAMA_DRAFT") or "").strip().lower()
+    draft_active = bool(running and _LOAD.get("draft_active"))
+    hints: list[str] = []
+    command = ""
+    if on_cpu:
+        hints.append("The offline engine is using the CPU, so replies are much slower than on the GPU. "
+                     "In Settings > Offline AI set Processor to GPU (or Automatic) and pick a GPU engine build "
+                     "(CUDA or Vulkan), then send a message to reload the model.")
+    if draft_id and not draft_active:
+        if not draft_available:
+            hints.append(f"The small draft model {draft_id} is not downloaded. Speculative decoding is optional "
+                         "and off by default; download it in Settings > Offline AI if you want to try it.")
+        elif draft_setting not in ("1", "on", "true", "yes"):
+            hints.append(f"The draft model {draft_id} is downloaded but speculative decoding is off "
+                         "(it is opt-in because it can be slower on some GPUs). Set MEWLITH_LLAMA_DRAFT=1 "
+                         "and reload the model to turn it on.")
+            command = "MEWLITH_LLAMA_DRAFT=1"
+    return {
+        "running": running,
+        "backend": backend or None,
+        "backend_label": str(_LOAD.get("backend_label") or "") or None,
+        "gpu_offload": (not on_cpu) if (running or backend) else None,
+        "gpu_layers": layers,
+        "model": model_id or None,
+        "draft_model": draft_id or None,
+        "draft_available": draft_available,
+        "draft_active": draft_active,
+        "hints": hints,
+        "command": command,
+    }
+
+
 def runtime_status() -> dict[str, Any]:
     try:
         asset, digest = _asset()
@@ -623,7 +675,7 @@ def runtime_status() -> dict[str, Any]:
             "processor": proc, "backend_choice": back, "backends": BACKENDS,
             "last_good": backend_memory().get("last_good"),
             "supported": supported, "message": message, "port": _PROC_PORT if running else None,
-            "load": load_state()}
+            "load": load_state(), "speed": _speed_safe()}
 
 
 def _find_binary(root: Path) -> Path | None:
@@ -1659,6 +1711,9 @@ def _start_once(binary: Path, model: Path, spec: dict[str, Any], attempt: str) -
             try:
                 with _local_open(health, timeout=2) as response:
                     if response.status == 200:
+                        _LOAD["gpu_layers"] = int(spec.get("gpu_layers") or 0)
+                        _LOAD["draft_active"] = bool(spec.get("draft_model"))
+                        _LOAD["run_backend"] = str(spec.get("backend") or "")
                         return url, ""
             except urllib.error.HTTPError as exc:
                 if exc.code != 503:  # 503 = still loading the model
@@ -2110,3 +2165,10 @@ def reset_for_tests() -> None:
     _GEN_CANCEL.clear()
     _LAST_FAIL.clear()
     _SHAPES.clear()
+
+
+def _speed_safe() -> dict[str, Any]:
+    try:
+        return speed_diagnostics()
+    except Exception:  # noqa: BLE001 - status must never fail
+        return {}

@@ -348,6 +348,31 @@ def full_scan(*, quick: bool = True) -> dict[str, Any]:
             eng_summary = f"Offline engine binary ready (backend: {worked})."
     checks.append({"category": "engine", "label": "Local Engine", "status": eng_status, "summary": eng_summary})
 
+    # 1b. Offline reply speed: backend, GPU offload and speculative-decoding draft model
+    try:
+        speed = gguf.speed_diagnostics()
+    except Exception:
+        speed = {}
+    if speed:
+        where = speed.get("backend") or "unknown"
+        offload = speed.get("gpu_layers")
+        bits = [f"Backend: {where}"]
+        if speed.get("running"):
+            bits.append("GPU offload: " + (f"{offload} layers" if offload else "off (CPU)"))
+        else:
+            bits.append("engine not loaded yet")
+        if speed.get("draft_model"):
+            bits.append(f"draft model {speed['draft_model']}: " + (
+                "active" if speed.get("draft_active") else ("downloaded, off" if speed.get("draft_available")
+                                                          else "not downloaded")))
+        summary = "; ".join(bits) + "."
+        if speed.get("hints"):
+            summary += " " + " ".join(speed["hints"])
+        eng_summary = f"{eng_summary} Offline reply speed: {summary}"
+        checks[-1]["summary"] = eng_summary
+        checks[-1]["speed"] = speed
+
+
     # 2. Installed & selected GGUF models
     selected = gguf._selected()
     installed = []

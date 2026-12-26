@@ -36,7 +36,25 @@ export function createChatRun(ctx) {
     const steps = $(".steps", ctx.el), st = $(".st-text", ctx.el);
     const card = () => ev.id && $$(".step", steps).find((c) => c.dataset.id === ev.id);
     switch (ev.type) {
-      case "thinking": if (st) st.textContent = ev.step > 1 ? "Continuing…" : "Working on it…"; break;
+      case "thinking":
+        if (ctx.draft) { ctx.draft = ""; const a0 = $(".answer", ctx.el); if (a0 && ctx.live) a0.textContent = ""; }
+        if (st) st.textContent = ev.step > 1 ? "Continuing…" : "Working on it…";
+        break;
+      case "token": {
+        // Live Agent-mode reply text (final/direct answers stream as the model writes them).
+        if (!ctx.live || !ev.text) break;
+        ctx.draft = (ctx.draft || "") + ev.text;
+        const ans = $(".answer", ctx.el);
+        if (ans) ans.textContent = ctx.draft;
+        if (st) st.textContent = "Writing…";
+        break;
+      }
+      case "token_reset": {
+        ctx.draft = "";
+        const ans = $(".answer", ctx.el);
+        if (ans && ctx.live) ans.textContent = "";
+        break;
+      }
       case "model":
         ctx.provider = ev.provider; ctx.model = ev.model; ctx.step = ev.step;
         if (ev.switched?.length) ctx.switched.push(...ev.switched);
@@ -47,6 +65,7 @@ export function createChatRun(ctx) {
       }
       case "agents": if (ctx.live) orbSignal({ type: "run-agents", el: ctx.el, agents: ev.team || [ev.lead] }); break;
       case "tool_call": {
+        if (ctx.draft) { ctx.draft = ""; const a1 = $(".answer", ctx.el); if (a1 && ctx.live) a1.textContent = ""; }
         if (ctx.live && ev.agent) orbSignal({ type: "run-step", el: ctx.el, agent: ev.agent });
         const c = stepCard(ev); steps.appendChild(c);
         ctx.steps.push({ id: ev.id, name: ev.name, label: ev.label, cls: "run" });
