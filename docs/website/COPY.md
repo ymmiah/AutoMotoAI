@@ -328,3 +328,30 @@ sudo dnf install ./Mewlith-5.7.2-Linux-x86_64.rpm
 ```
 
 Every command box on the site should keep its **Copy** button, as the docs site and the app do.
+
+## 8. Update for Mewlith 5.7.3 (26 December 2026)
+
+5.7.3 is the stable release. Every URL and SHA-256 below comes from the published
+[v5.7.3 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.3); replace the 5.7.2
+download block (section 7) with these values. Headlines: faster Assistant and agent replies that
+stream live with a Stop button, slow models no longer cut off, API Forge, optional Enterprise
+licensing. The Microsoft Store copy is signed by Microsoft; the direct `.exe`/`.msi` are unsigned
+and the macOS `.dmg` files are not notarised.
+
+| File | SHA-256 |
+| --- | --- |
+| [`Mewlith-Setup-5.7.3-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-Setup-5.7.3-Windows-x64.exe) | `d701b2463dcb63b1d4a79b0a76b6786faabecb643883f956f04e8d13844e5485` |
+| [`Mewlith-5.7.3-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Windows-x64.msi) | `a96e102829aac005c5cdb4fd37531d041f0cdfd23c7d0413c836bdb37d7d643d` |
+| [`Mewlith-5.7.3-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-macOS-arm64.dmg) | `3b7c0124c6b5ec76ab01c6c3331515e7735f66ed7bd66a78c09075ae5d4391ae` |
+| [`Mewlith-5.7.3-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-macOS-x64.dmg) | `a1c3f59674b8169e89e37ae854e34c3a55081efb248db8297bb49b0e976c80fb` |
+| [`Mewlith-5.7.3-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-x86_64.AppImage) | `e861e34f2c11704f8c65365e82b37379be7be44f295d801684d547104df6a3b2` |
+| [`Mewlith-5.7.3-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-aarch64.AppImage) | `6d2adc7bf1ff01802857957ac51701285fc944a523d10634cd5b3b769160471f` |
+| [`Mewlith-5.7.3-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-amd64.deb) | `520e6f8d2183acd4b2bd0df0216efcc94254292d08bde6f991ad017c69608242` |
+| [`Mewlith-5.7.3-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-arm64.deb) | `ee9926662fe764974c930b263e8d0ac702582dfd06384ea6f7874a7f0b280f93` |
+| [`Mewlith-5.7.3-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-x86_64.rpm) | `12169697e49e649c179ac70682d57beef4eb19efa3d4af2c2ab37b078e997283` |
+| [`Mewlith-5.7.3-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-aarch64.rpm) | `a083d0d68ff64b024b40c7720c4f7b544fcafe1ca2261a1bb8be717733e51b60` |
+| [`Mewlith-5.7.3-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-VSCode.vsix) | `af635ee562d470aaad0ac2b9faaeab4eb87ee404e2c46da0df4701d7ec07275e` |
+| [`mewlith-5.7.3-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/mewlith-5.7.3-py3-none-any.whl) | `800d745ac039fb43413f92e5694e545a1942d1b5cbc081ccac1bd691277f9006` |
+| [`mewlith-5.7.3.tar.gz`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/mewlith-5.7.3.tar.gz) | `5479783c582ae9ed6bad83d248b3f30c7a47302632b9022bca8daada01eb76f1` |
+
+Also on the release: `SHA256SUMS.txt`, `latest.json` and the updater `.sig` files. People don't need those.
