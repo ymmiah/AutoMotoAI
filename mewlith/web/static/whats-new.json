@@ -24,7 +24,7 @@
           "id": "api-forge",
           "icon": "sparkle",
           "title": "API Forge",
-          "body": "Turn a website browser capture into a typed API client and a reusable skill. Secrets are scrubbed before anything is saved or sent to an AI.",
+          "body": "Turn a website browser capture into a typed client and a reusable skill. Secrets are scrubbed before anything is saved or sent to an AI.",
           "why": "Build your own integrations from sites you already use."
         },
         {
