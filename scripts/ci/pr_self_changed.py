@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """Decide whether a CI event should run heavy macOS / real-toolchain jobs.
 
-Non-pull_request events (push to main, schedule, workflow_dispatch) always
-qualify. A pull request qualifies only when it touches one of the
-version-specific path patterns. Shared files such as mewlith/server.py or
-developer-studio.js are deliberately excluded from those patterns so that a
-new Developer Studio version does not re-queue every older version's macOS
-jobs. Ubuntu jobs still run because the workflow-level path filters include
-the shared files.
+Scheduled and manually dispatched runs always qualify, so the staggered
+weekly macOS coverage is kept. A pull request or a push to main qualifies
+only when it touches one of the version-specific path patterns. Shared files
+such as mewlith/server.py or developer-studio.js are deliberately excluded
+from those patterns so that a change to a shared file does not re-queue
+every older version's macOS jobs. Ubuntu and Windows jobs still run because
+the workflow-level path filters include the shared files.
 
-If the pull-request file list cannot be retrieved, this script reports
+If the changed-file list cannot be retrieved, this script reports
 self=true so coverage is not silently dropped.
 """
 from __future__ import annotations
@@ -104,6 +104,60 @@ def fetch_pr_files(repo: str, number: int, token: str) -> List[str]:
     return files
 
 
+_SHA_RE = re.compile(r"^[0-9a-fA-F]{7,64}$")
+_ZERO_SHA_RE = re.compile(r"^0+$")
+# The compare API lists at most 300 files; a longer push cannot be judged safely.
+COMPARE_FILE_LIMIT = 300
+
+
+def fetch_push_files(repo: str, before: str, after: str, token: str) -> List[str]:
+    """List files changed by a push, using the compare API (checkout is shallow)."""
+    before = (before or "").strip()
+    after = (after or "").strip()
+    if not repo or not _SHA_RE.match(before) or not _SHA_RE.match(after) or _ZERO_SHA_RE.match(before):
+        raise RuntimeError("push event needs --repo and valid --before/--after commit SHAs")
+    url = f"https://api.github.com/repos/{repo}/compare/{before}...{after}"
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "mewlith-ci-pr-self-changed",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
+    last_exc: Optional[Exception] = None
+    payload = None
+    for attempt in range(FETCH_ATTEMPTS):
+        try:
+            with urllib.request.urlopen(request, timeout=30) as response:
+                payload = json.load(response)
+            last_exc = None
+            break
+        except urllib.error.HTTPError as exc:
+            last_exc = exc
+            if exc.code < 500 and exc.code != 429:
+                break
+        except (urllib.error.URLError, TimeoutError, OSError, ValueError) as exc:
+            last_exc = exc
+        if attempt + 1 < FETCH_ATTEMPTS:
+            time.sleep(FETCH_BACKOFF_SECONDS * (attempt + 1))
+    if last_exc is not None:
+        raise RuntimeError(f"could not compare pushed commits: {last_exc}") from last_exc
+    entries = payload.get("files") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise RuntimeError("compare response did not include a file list")
+    if len(entries) >= COMPARE_FILE_LIMIT:
+        raise RuntimeError("push changed 300 or more files; file list may be truncated")
+    files: List[str] = []
+    for item in entries:
+        if not isinstance(item, dict):
+            continue
+        for key in ("filename", "previous_filename"):
+            if item.get(key):
+                files.append(item[key])
+    return files
+
+
 def decide(
     event: str,
     files: Optional[Sequence[str]],
@@ -112,8 +166,17 @@ def decide(
     repo: str = "",
     pr: Optional[int] = None,
     token: str = "",
+    before: str = "",
+    after: str = "",
 ) -> bool:
     event = (event or "").strip()
+    if event == "push":
+        # Main pushes are filtered like pull requests so a shared-file change
+        # (for example mewlith/server.py) keeps Ubuntu/Windows coverage without
+        # queueing every Developer Studio macOS job.
+        if files is None:
+            files = fetch_push_files(repo, before, after, token)
+        return any_path_matches(files, patterns)
     if event != "pull_request":
         return True
     if files is None:
@@ -142,6 +205,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument("--files-file", default="")
     parser.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT", ""))
     parser.add_argument("--token", default=os.environ.get("GITHUB_TOKEN", ""))
+    parser.add_argument("--before", default=os.environ.get("PUSH_BEFORE", ""), help="Push event: previous commit SHA")
+    parser.add_argument("--after", default=os.environ.get("PUSH_AFTER", ""), help="Push event: new commit SHA")
     args = parser.parse_args(argv)
 
     if args.patterns_file:
@@ -171,6 +236,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             repo=args.repo,
             pr=pr_number,
             token=args.token,
+            before=args.before,
+            after=args.after,
         )
     except Exception as exc:  # noqa: BLE001 — fail closed toward running macOS
         sys.stderr.write(f"pr_self_changed: {exc}; defaulting to self=true so coverage is kept\n")

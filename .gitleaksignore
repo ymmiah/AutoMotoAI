@@ -1,0 +1,29 @@
+# Individual, reviewed Gitleaks findings that are dummy values in tests.
+# Each entry is one exact finding (file:rule:line, plus commit for history scans).
+# Do not add real credentials here: rotate and remove them instead.
+
+# tests/test_api_forge.py: public jwt.io example token used to test secret scrubbing.
+836545e6034d23452539d15b1e19fb97f5dec4d5:tests/test_api_forge.py:jwt:20
+d036ce03ae76f32ca175f5b98b6915f4c04f0390:tests/test_api_forge.py:jwt:20
+tests/test_api_forge.py:jwt:20
+# apps/desktop/test/ai-providers-layout.cjs: fake 'test-groq...' provider key.
+1766a0fdbc2fdb878a460b6c160265c027726a98:apps/desktop/test/ai-providers-layout.cjs:generic-api-key:23
+apps/desktop/test/ai-providers-layout.cjs:generic-api-key:23
+# tests/test_free_router.py: fake 'gsk_te...' key set via monkeypatch.
+311f935fff60360c7916041d3ab702bb1740a720:tests/test_free_router.py:generic-api-key:251
+tests/test_free_router.py:generic-api-key:251
+# tests/test_doctor.py: fake secrets that the doctor redaction tests must catch.
+2ebe51da647f87b214945aa81da65725756800fc:tests/test_doctor.py:generic-api-key:63
+2ebe51da647f87b214945aa81da65725756800fc:tests/test_doctor.py:generic-api-key:65
+2ebe51da647f87b214945aa81da65725756800fc:tests/test_doctor.py:generic-api-key:82
+tests/test_doctor.py:generic-api-key:63
+tests/test_doctor.py:generic-api-key:65
+tests/test_doctor.py:generic-api-key:82
+# tests/test_accounts.py: list of common weak passwords that must be rejected.
+e0d12e6a6f13aa14d41418657775921c9fbca91d:tests/test_accounts.py:generic-api-key:6
+tests/test_accounts.py:generic-api-key:6
+# tests/test_developer_infra.py: fake tokens in an inspection fixture.
+f83eefaefa9379185948b3f106403e042a569c5f:tests/test_developer_infra.py:generic-api-key:35
+f83eefaefa9379185948b3f106403e042a569c5f:tests/test_developer_infra.py:generic-api-key:149
+tests/test_developer_infra.py:generic-api-key:35
+tests/test_developer_infra.py:generic-api-key:149

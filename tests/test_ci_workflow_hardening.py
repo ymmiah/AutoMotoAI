@@ -171,7 +171,7 @@ def test_shared_server_change_does_not_qualify_as_own_files():
 
 
 def test_non_pull_request_events_always_run_macos(tmp_path: Path):
-    assert decide("push", [], ["mewlith/developer_logic.py"]) is True
+    """Scheduled and manual runs always keep macOS; pushes are filtered like PRs."""
     assert decide("schedule", [], ["mewlith/developer_logic.py"]) is True
     assert decide("workflow_dispatch", [], ["mewlith/developer_logic.py"]) is True
     assert (
@@ -182,6 +182,77 @@ def test_non_pull_request_events_always_run_macos(tmp_path: Path):
         )
         is False
     )
+
+
+def test_main_push_touching_only_shared_files_skips_macos():
+    """A main push that only changes mewlith/server.py must not queue macOS jobs."""
+    patterns = ["mewlith/developer_logic.py", "mewlith/web/static/developer-logic.js"]
+    assert decide("push", ["mewlith/server.py"], patterns) is False
+    assert decide("push", ["mewlith/server.py", "mewlith/web/static/developer-studio.js"], patterns) is False
+    assert decide("push", ["mewlith/server.py", "mewlith/developer_logic.py"], patterns) is True
+    assert decide("push", ["mewlith/web/static/developer-logic.js"], patterns) is True
+
+
+def test_main_push_without_commit_range_keeps_macos(monkeypatch, tmp_path: Path):
+    """If the pushed commit range is unknown, keep macOS coverage (self=true)."""
+    monkeypatch.delenv("PUSH_BEFORE", raising=False)
+    monkeypatch.delenv("PUSH_AFTER", raising=False)
+    out = tmp_path / "out"
+    rc = _HELPER.main([
+        "--event", "push", "--repo", "o/r",
+        "--patterns", "mewlith/developer_logic.py", "--github-output", str(out),
+    ])
+    assert rc == 0
+    assert "self=true" in out.read_text(encoding="utf-8")
+
+
+def test_main_push_compare_api_lists_changed_files(monkeypatch, tmp_path: Path):
+    import io
+    import json
+
+    seen = {}
+
+    class Resp(io.BytesIO):
+        headers = {}
+        def __enter__(self):
+            return self
+        def __exit__(self, *exc):
+            return False
+
+    def fake_urlopen(request, timeout=30):
+        seen["url"] = request.full_url
+        return Resp(json.dumps({"files": [{"filename": "mewlith/server.py"}]}).encode())
+
+    monkeypatch.setattr(_HELPER.urllib.request, "urlopen", fake_urlopen)
+    before, after = "a" * 40, "b" * 40
+    out = tmp_path / "out"
+    rc = _HELPER.main([
+        "--event", "push", "--repo", "o/r", "--before", before, "--after", after,
+        "--patterns", "mewlith/developer_logic.py", "--github-output", str(out),
+    ])
+    assert rc == 0
+    assert seen["url"].endswith(f"/repos/o/r/compare/{before}...{after}")
+    assert "self=false" in out.read_text(encoding="utf-8")
+
+    def renamed(request, timeout=30):
+        return Resp(json.dumps({"files": [
+            {"filename": "mewlith/developer_logic_new.py", "previous_filename": "mewlith/developer_logic.py"}
+        ]}).encode())
+
+    monkeypatch.setattr(_HELPER.urllib.request, "urlopen", renamed)
+    out2 = tmp_path / "out2"
+    _HELPER.main([
+        "--event", "push", "--repo", "o/r", "--before", before, "--after", after,
+        "--patterns", "mewlith/developer_logic.py", "--github-output", str(out2),
+    ])
+    assert "self=true" in out2.read_text(encoding="utf-8")
+
+
+def test_path_filter_workflow_passes_push_commit_range():
+    text = (WORKFLOWS / "ci-path-filter.yml").read_text(encoding="utf-8")
+    assert "PUSH_BEFORE: ${{ github.event.before }}" in text
+    assert "PUSH_AFTER: ${{ github.event.after }}" in text
+
 
 
 def test_pr_self_changed_cli_writes_github_output(tmp_path: Path):
@@ -215,6 +286,17 @@ def test_developer_workflows_gate_macos_and_keep_ubuntu_on_shared_paths():
     for path in sorted(WORKFLOWS.glob("developer-*.yml")):
         text = path.read_text(encoding="utf-8")
         assert "mewlith/server.py" in text
+        # Shared server.py changes must still start the workflow so the Ubuntu
+        # (and Windows) jobs run; macOS is kept off by the path filter below.
+        import yaml
+
+        data = yaml.safe_load(text)
+        on_block = data.get("on") or data.get(True) or {}
+        for event in ("pull_request", "push"):
+            paths = (on_block.get(event) or {}).get("paths") or []
+            assert "mewlith/server.py" in paths, (
+                f"{path.name} no longer runs Ubuntu jobs when {event} changes mewlith/server.py"
+            )
         assert "uses: ./.github/workflows/ci-path-filter.yml" in text
         assert "needs: paths" in text
         assert "needs.paths.outputs.self == 'true'" in text

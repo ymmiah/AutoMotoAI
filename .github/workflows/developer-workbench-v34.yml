@@ -3,6 +3,7 @@ name: Developer Studio V34 guided workbench
 on:
   pull_request:
     paths:
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-workbench.js"
       - "mewlith/web/static/developer-studio.js"
       - "mewlith/web/static/developer-studio.css"

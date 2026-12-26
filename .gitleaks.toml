@@ -1,0 +1,14 @@
+# Gitleaks configuration for the Security & Pipeline Guard.
+# Uses every default Gitleaks rule. The only allowlist is the vendored
+# swift-rcodesign upstream test fixtures, which intentionally contain
+# throw-away keys (the same allowlist as scripts/ci/pipeline_guard.py).
+# Known dummy values in our own unit tests are listed individually in
+# .gitleaksignore instead of allowlisting whole test files.
+title = "Mewlith gitleaks config"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Vendored swift-rcodesign upstream test fixtures (throw-away keys)."
+paths = ['''^third_party/ios-toolchain/Vendor/swift-rcodesign/Tests/fixtures/''']

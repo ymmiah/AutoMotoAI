@@ -10,7 +10,7 @@ on:
         type: string
     outputs:
       self:
-        description: true when this is not a pull_request, or the pull request touches a version-specific path
+        description: true for schedule/dispatch runs, or when a pull request or push touches a version-specific path
         value: ${{ jobs.filter.outputs.self }}
 
 permissions:
@@ -49,6 +49,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           PATTERNS: ${{ inputs.patterns }}
+          # Push events: compare these commits to see whether own files changed.
+          PUSH_BEFORE: ${{ github.event.before }}
+          PUSH_AFTER: ${{ github.event.after }}
         run: |
           printf '%s\n' "$PATTERNS" > "$RUNNER_TEMP/own-patterns.txt"
           python3 scripts/ci/pr_self_changed.py \

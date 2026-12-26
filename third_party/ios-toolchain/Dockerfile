@@ -111,3 +111,7 @@ RUN (cd /xtool && ./xtool.AppImage --appimage-extract) \
     && mv /xtool/squashfs-root /usr/local/xtool \
     && rm -rf /xtool \
     && ln -s /usr/local/xtool/AppRun /usr/local/bin/xtool
+
+# Run the shipped CLI as an unprivileged user (Trivy DS-0002).
+RUN useradd --create-home --uid 10001 xtool
+USER xtool

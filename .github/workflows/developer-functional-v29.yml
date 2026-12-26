@@ -18,6 +18,7 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_functional.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-functional.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_functional.py"

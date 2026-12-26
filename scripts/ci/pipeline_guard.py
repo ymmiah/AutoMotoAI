@@ -174,7 +174,7 @@ def retry_findings(root: Path) -> list[str]:
 
 
 def _looks_like_placeholder(token: str) -> bool:
-    """Test fixtures use obviously fake values such as ghp_abcdefghijklmnopqrstuvwxyz0123456789."""
+    """Test fixtures use obviously fake values built from ascending letter and digit sequences."""
     body = token.split("_", 1)[-1].lower()
     if "abcdefghij" in body or "0123456789abcdef" in body:
         return True

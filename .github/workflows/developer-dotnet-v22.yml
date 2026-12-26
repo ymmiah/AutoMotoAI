@@ -17,6 +17,7 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_dotnet.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-dotnet.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_dotnet.py"

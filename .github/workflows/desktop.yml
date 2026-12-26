@@ -56,18 +56,16 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri -> target
+          # Release (tag) builds never restore caches written by other runs.
+          lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          package-manager-cache: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            pyproject.toml
-            requirements.lock
+          package-manager-cache: false
       - name: Versions agree (pyproject, app, Cargo, package.json)
         shell: pwsh
         run: |
@@ -320,19 +318,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri -> target
+          # Release (tag) builds never restore caches written by other runs.
+          lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
           prefix-key: macos-${{ matrix.target }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: "20"
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          package-manager-cache: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            pyproject.toml
-            requirements.lock
+          package-manager-cache: false
       - name: Versions agree (pyproject, app, Cargo, package.json)
         run: |
           python3 <<'PY'
@@ -505,19 +501,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           workspaces: apps/desktop/src-tauri -> target
+          # Release (tag) builds never restore caches written by other runs.
+          lookup-only: ${{ startsWith(github.ref, 'refs/tags/') }}
           prefix-key: linux-${{ matrix.arch }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "20"
-          cache: npm
-          cache-dependency-path: apps/desktop/package-lock.json
+          package-manager-cache: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            pyproject.toml
-            requirements.lock
+          package-manager-cache: false
       - name: System libraries for Tauri (WebKitGTK 4.1) and the package tools
         run: |
           bash scripts/ci/apt-install.sh libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev \
@@ -637,10 +631,7 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-          cache: pip
-          cache-dependency-path: |
-            pyproject.toml
-            requirements.lock
+          package-manager-cache: false
       - name: Merge latest.json (Windows + Linux + macOS)
         run: |
           mkdir -p assets

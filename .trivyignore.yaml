@@ -1,0 +1,17 @@
+# Narrow, documented Trivy exceptions for the Security & Pipeline Guard.
+# Every entry names the exact advisory and the exact vendored file.
+# Review whenever third_party/ios-toolchain is synced (see UPSTREAM.json).
+vulnerabilities:
+  - id: CVE-2026-115905
+    paths:
+      - "third_party/ios-toolchain/Vendor/swift-rcodesign/Cargo.lock"
+    statement: >-
+      Vendored swift-rcodesign pins apple-codesign 0.29.0 (latest upstream release,
+      Nov 2024), which requires zip ^2.2.1. The fix is zip >= 9.0.5, a major-version
+      jump that apple-codesign does not accept. The crate only reads Apple code
+      signature bundles produced by our own build. Remove when upstream updates.
+  - id: CVE-2026-115909
+    paths:
+      - "third_party/ios-toolchain/Vendor/swift-rcodesign/Cargo.lock"
+    statement: >-
+      Same vendored zip 2.6.1 constraint as CVE-2026-115905 (fix in zip >= 9.0.0).
