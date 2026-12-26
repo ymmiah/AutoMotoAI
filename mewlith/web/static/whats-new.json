@@ -3,6 +3,40 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
+      "version": "5.7.3",
+      "title": "What's new in Mewlith 5.7.3",
+      "cards": [
+        {
+          "id": "streaming-replies",
+          "icon": "gauge",
+          "title": "Replies appear while they are written",
+          "body": "Assistant and Agent answers now stream live, and Stop ends a reply part-way. Plain questions take a short fast path instead of loading every tool.",
+          "why": "Less waiting, and no more staring at a silent screen."
+        },
+        {
+          "id": "slow-models",
+          "icon": "chip",
+          "title": "Slow models are not cut off",
+          "body": "Timeouts now measure silence, not the whole reply, so a model that is still writing keeps going. Local replies get 120 seconds before timing out.",
+          "why": "Fewer lost answers and fewer repeated questions."
+        },
+        {
+          "id": "api-forge",
+          "icon": "sparkle",
+          "title": "API Forge",
+          "body": "Turn a website browser capture into a typed client and a reusable skill. Secrets are scrubbed before anything is saved or sent to an AI.",
+          "why": "Build your own integrations from sites you already use."
+        },
+        {
+          "id": "enterprise-licence",
+          "icon": "shield",
+          "title": "Optional Enterprise licensing",
+          "body": "Organisations can activate a signed Enterprise licence in Settings. It is checked offline, and no existing free feature is locked.",
+          "why": "Teams get a supported route without changing the free app."
+        }
+      ]
+    },
+    {
       "version": "5.7.2",
       "title": "What's new in Mewlith 5.7.2",
       "cards": [
