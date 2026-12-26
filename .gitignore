@@ -114,3 +114,7 @@ keys.json
 
 # MkDocs build output
 site/
+
+# Enterprise licence issuer private keys must never be committed
+mewlith-enterprise-private*.pem
+*-private.pem

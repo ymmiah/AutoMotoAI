@@ -29,6 +29,7 @@ import { createSettingsModels } from "./app-settings-models.js";
 import { createSettingsProviders } from "./app-settings-providers.js";
 import { createSettingsOffline } from "./app-settings-offline.js";
 import { createSettings } from "./app-settings.js";
+import { mewlithEnterpriseHas, refreshEnterpriseStatus } from "./app-settings-enterprise.js";
 import { createRouter } from "./app-router.js";
 import { createPalette } from "./app-palette.js";
 
@@ -61,6 +62,10 @@ ctx.wireQuickTheme();
 window.__mewlithOpenExternal = ctx.openExternalWithPrompt;
 window.mewlithAbout = ctx.openAbout;
 window.mewlithUpdates = ctx.openUpdates;
+// Enterprise feature gate for future panels: false until a verified licence unlocks the feature.
+window.mewlithEnterpriseHas = mewlithEnterpriseHas;
+void refreshEnterpriseStatus(ctx.api);
+window.addEventListener("mewlith-enterprise-changed", () => { void refreshEnterpriseStatus(ctx.api); });
 
 // ---------------------------------------------------------------- background
 async function refreshBadge() {

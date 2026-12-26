@@ -33,7 +33,7 @@ from mewlith import CODENAME, __version__, accounts, brand, config, policy, sand
 from mewlith import mcp as mcp_mod
 from mewlith import routines as routines_mod
 from mewlith.routes import _common
-from mewlith.routes import auth, chat, doctor, files, library, local, settings, studios
+from mewlith.routes import auth, chat, doctor, enterprise_license, files, library, local, settings, studios
 from mewlith.routes._common import (  # noqa: F401  (re-export surface)
     COOKIE, CSP, EXPENSIVE, LOCAL_HOSTS, LOCKED_PAGE, MAX_IMAGES, MAX_UPLOAD,
     MCP_ERRORS, MCP_TOOLS, PLATFORM_HOST_VARS, SESSION_TOKEN, STUDIO_REVIEW_TOOLS,
@@ -76,7 +76,7 @@ def create_app() -> FastAPI:
     # added first and the guard second, so the guard stays the outer layer.
     app.add_middleware(_BodyLimitMiddleware)
     app.middleware("http")(guard)
-    for module in (auth, doctor, settings, chat, studios, local, library, files):
+    for module in (auth, doctor, settings, chat, studios, local, library, files, enterprise_license):
         app.include_router(module.router)
     app.mount("/static", VersionedStaticFiles(directory=WEB_DIR / "static", version=__version__), name="static")
     return app
