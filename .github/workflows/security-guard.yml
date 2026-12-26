@@ -101,8 +101,12 @@ jobs:
       - name: pip-audit (newly disclosed Python CVEs)
         shell: bash
         run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip-audit -r requirements.lock
-          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip-audit -r requirements.txt
+          # Temporary, documented exception (added 26 Dec 2026): Pillow 13.0.0 is affected by
+          # CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (ImageMath INT32_MIN / -1 crash) and no fixed
+          # Pillow release exists yet. Mewlith never calls PIL.ImageMath. Remove this ignore as
+          # soon as a fixed Pillow is published. Every other advisory still fails the audit.
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip-audit -r requirements.lock --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: bandit (medium+ severity)
         run: bandit -q -r mewlith -ll
       - name: npm audit (desktop, VS Code extension, Monaco vendor)
