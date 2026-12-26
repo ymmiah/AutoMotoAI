@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - "mewlith/developer_go.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-go.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_go.py"

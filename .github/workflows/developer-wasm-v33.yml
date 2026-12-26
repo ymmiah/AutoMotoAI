@@ -17,7 +17,6 @@ on:
     paths:
       - "mewlith/developer_wasm.py"
       - ".github/workflows/developer-wasm-v33.yml"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-wasm.js"
       - "mewlith/web/static/developer-workbench.js"
       - "mewlith/web/static/developer-studio.js"

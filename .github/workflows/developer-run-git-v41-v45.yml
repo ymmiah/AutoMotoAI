@@ -20,7 +20,6 @@ on:
       - "mewlith/developer_run.py"
       - "mewlith/developer_git.py"
       - ".github/workflows/developer-run-git-v41-v45.yml"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-run.js"
       - "mewlith/web/static/developer-git.js"
       - "mewlith/web/static/developer-beginner.js"

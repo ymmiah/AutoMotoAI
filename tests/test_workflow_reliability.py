@@ -402,16 +402,17 @@ def test_dependency_caches_are_configured():
 
 
 def test_developer_workflows_do_not_trigger_on_server_py_pull_requests():
-    """Unrelated PRs touching mewlith/server.py must not flood the 5-runner macOS queue."""
+    """Unrelated PRs or main pushes touching mewlith/server.py must not flood the 5-runner macOS queue."""
     import yaml
 
     for wf in sorted(Path(".github/workflows").glob("developer-*.yml")):
         data = yaml.safe_load(wf.read_text(encoding="utf-8"))
         on_block = data.get("on") or data.get(True) or {}
-        pr_paths = (on_block.get("pull_request") or {}).get("paths") or []
-        assert "mewlith/server.py" not in pr_paths, (
-            f"{wf.name} still triggers on mewlith/server.py in pull_request.paths"
-        )
+        for event in ("pull_request", "push"):
+            paths = (on_block.get(event) or {}).get("paths") or []
+            assert "mewlith/server.py" not in paths, (
+                f"{wf.name} still triggers on mewlith/server.py in {event}.paths"
+            )
 
 
 def test_pipeline_guard_blocks_pil_imagemath_usage(tmp_path):

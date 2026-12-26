@@ -10,7 +10,6 @@ on:
       - "docs/DEVELOPER-STUDIO-V43.md"
       - ".github/workflows/developer-devices-v43.yml"
       - "mewlith/developer_phone.py"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-studio.js"
       - "mewlith/web/static/developer-simple.js"
       - "scripts/ci/pr_self_changed.py"

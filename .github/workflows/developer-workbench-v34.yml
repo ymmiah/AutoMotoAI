@@ -15,7 +15,6 @@ on:
     paths:
       - "mewlith/web/static/developer-workbench.js"
       - ".github/workflows/developer-workbench-v34.yml"
-      - "mewlith/server.py"
       - "mewlith/web/static/developer-studio.js"
       - "mewlith/web/static/developer-studio.css"
       - "apps/desktop/test/ui-smoke.cjs"
