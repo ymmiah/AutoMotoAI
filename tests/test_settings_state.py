@@ -217,12 +217,12 @@ def _flatten(routes):
 
 
 def test_route_table_snapshot_equivalence():
-    # 81 external routers first, then the split routers (eight, plus Mewlith API Forge), then static.
+    # 81 external routers first, then the ten split routers (incl. API Forge and Enterprise licence), then static.
     kinds = [type(r).__name__ for r in server.app.routes]
     assert kinds[:81] == ["_IncludedRouter"] * 81
-    assert kinds[81:90] == ["_IncludedRouter"] * 9
-    assert kinds[90] == "Mount" and server.app.routes[90].name == "static"
-    assert len(kinds) == 91
+    assert kinds[81:91] == ["_IncludedRouter"] * 10
+    assert kinds[91] == "Mount" and server.app.routes[91].name == "static"
+    assert len(kinds) == 92
     # External routers keep their original order (first route and size each).
     external = []
     for route in server.app.routes[:81]:
@@ -233,10 +233,16 @@ def test_route_table_snapshot_equivalence():
     internal = {(tuple(sorted(r.methods or [])), r.path, r.name)
                 for r in _flatten(server.app.routes)
                 if getattr(getattr(r, "endpoint", None), "__module__", "").startswith("mewlith.routes.")}
+    enterprise = {
+        (("GET",), "/api/enterprise/status", "enterprise_status"),
+        (("GET",), "/api/enterprise/machine-id", "enterprise_machine_id"),
+        (("POST",), "/api/enterprise/activate", "enterprise_activate"),
+        (("POST",), "/api/enterprise/deactivate", "enterprise_deactivate"),
+    }
     forge = {(("GET",), "/api/forge/status", "forge_status"), (("POST",), "/api/forge/inspect", "forge_inspect"),
              (("POST",), "/api/forge/generate", "forge_generate")}
-    assert internal == EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")} | forge
-    assert len(internal) == 106
+    assert internal == EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")} | enterprise | forge
+    assert len(internal) == 110
 
 
 def test_server_delegates_mutable_state_to_common(monkeypatch):

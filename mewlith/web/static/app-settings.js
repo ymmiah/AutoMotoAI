@@ -4,6 +4,7 @@
 // in app-settings-offline.js, AI models/Free/Video in app-settings-models.js.
 import { configureOrb, orbSetting, rememberOrbSetting } from "./orb-bridge.js";
 import { $, $$, h, frag, iconNode, statusPillNode, recPillNode, optionNode } from "./app-dom.js";
+import { enterpriseSection } from "./app-settings-enterprise.js";
 import { state, PAGES, BRAND, BRAND_SHORT, VERSION, HOSTED, isMac, keys } from "./app-state.js";
 
 /** @param {any} ctx late-bound helpers @returns {any} */
@@ -224,7 +225,8 @@ export function createSettings(ctx) {
                 h("dt", null, h("kbd", null, `${mod}+B`)), h("dd", null, "Toggle sidebar"),
                 h("dt", null, h("kbd", null, "Enter")),
                 h("dd", null, "Send · ", h("kbd", null, "Shift+Enter"), " new line"),
-                h("dt", null, h("kbd", null, "Esc")), h("dd", null, "Stop a run / close dialogs")))))));
+                h("dt", null, h("kbd", null, "Esc")), h("dd", null, "Stop a run / close dialogs")),
+            enterpriseSection(ctx))))));
     window.__mewlithSettingsShellMs = Math.round(performance.now() - shellAt);
     const showSettingsPanel = (id) => {
       const panels = $$("[data-set-panel]");
