@@ -166,3 +166,236 @@ def test_skipped_release_channels_are_reported_in_job_summaries():
 def test_v27_ubuntu_installs_bundler():
     text = (WORKFLOWS / "developer-scripting-v27.yml").read_text(encoding="utf-8")
     assert "apt-install.sh ruby-full bundler" in text
+
+
+# -- Security, speed and self-healing pipeline guardrails ---------------------------
+import os
+import re
+import shutil
+import subprocess
+import sys
+
+RETRY = ROOT / "scripts" / "ci" / "retry.sh"
+DIAGNOSE = ROOT / "scripts" / "ci" / "diagnose.sh"
+GUARD = ROOT / "scripts" / "ci" / "pipeline_guard.py"
+RETRY_ACTION = ROOT / ".github" / "actions" / "retry-step" / "action.yml"
+SECURITY_GUARD = WORKFLOWS / "security-guard.yml"
+
+_GUARD_SPEC = importlib.util.spec_from_file_location("pipeline_guard", GUARD)
+_GUARD = importlib.util.module_from_spec(_GUARD_SPEC)
+assert _GUARD_SPEC is not None and _GUARD_SPEC.loader is not None
+_GUARD_SPEC.loader.exec_module(_GUARD)
+
+_BASH = shutil.which("bash")
+needs_bash = pytest.mark.skipif(
+    _BASH is None or sys.platform == "win32",
+    reason="bash helper scripts are exercised on Linux/macOS (GitHub runs them with shell: bash everywhere)",
+)
+
+
+def _steps(data: dict):
+    for job_id, job in (data.get("jobs") or {}).items():
+        for step in (job or {}).get("steps") or []:
+            if isinstance(step, dict):
+                yield job_id, step
+
+
+@pytest.mark.parametrize("workflow", _workflow_files(), ids=lambda p: p.name)
+def test_every_workflow_declares_least_privilege_permissions(workflow: Path):
+    data = _load(workflow)
+    assert "permissions" in data, f"{workflow.name} has no top-level permissions"
+    perms = data["permissions"]
+    assert perms != "write-all", workflow.name
+    if isinstance(perms, dict):
+        assert perms.get("contents", "read") == "read", (
+            f"{workflow.name} top-level contents permission must stay read; elevate per job only"
+        )
+
+
+@pytest.mark.parametrize("workflow", _workflow_files(), ids=lambda p: p.name)
+def test_every_job_has_a_timeout(workflow: Path):
+    data = _load(workflow)
+    for job_id, job in data["jobs"].items():
+        if "uses" in job and "steps" not in job:
+            continue  # reusable workflow call: timeout lives in the called workflow
+        timeout = job.get("timeout-minutes")
+        assert isinstance(timeout, int) and 0 < timeout <= 120, (workflow.name, job_id, timeout)
+
+
+@pytest.mark.parametrize("workflow", _workflow_files(), ids=lambda p: p.name)
+def test_checkouts_do_not_persist_credentials(workflow: Path):
+    for job_id, step in _steps(_load(workflow)):
+        if str(step.get("uses", "")).startswith("actions/checkout@"):
+            assert (step.get("with") or {}).get("persist-credentials") is False, (workflow.name, job_id)
+
+
+_UNSAFE = re.compile(
+    r"\$\{\{\s*github\.event\.(?:issue\.(?:title|body)|pull_request\.(?:title|body)|comment\.body)"
+)
+
+
+@pytest.mark.parametrize("workflow", _workflow_files(), ids=lambda p: p.name)
+def test_no_untrusted_text_interpolated_into_run_blocks(workflow: Path):
+    for job_id, step in _steps(_load(workflow)):
+        run = step.get("run")
+        if isinstance(run, str):
+            assert not _UNSAFE.search(run), (workflow.name, job_id, step.get("name"))
+            assert not _GUARD.UNTRUSTED_EXPR.search(run) or any(
+                run and b in run for b in ("inputs.open_pr", "inputs.store_upload")
+            ), (workflow.name, job_id, step.get("name"))
+
+
+def test_pipeline_guard_passes_on_this_repository():
+    assert _GUARD.workflow_findings(WORKFLOWS) == []
+    assert _GUARD.retry_findings(ROOT) == []
+    assert _GUARD.secret_findings(ROOT) == []
+
+
+def test_pipeline_guard_detects_script_injection_and_missing_permissions(tmp_path: Path):
+    wf = tmp_path / "wf"
+    wf.mkdir()
+    (wf / "bad.yml").write_text(
+        "name: bad\non: [issues]\njobs:\n  x:\n    runs-on: ubuntu-latest\n"
+        "    steps:\n      - run: echo \"${{ github.event.issue.title }}\"\n",
+        encoding="utf-8",
+    )
+    problems = _GUARD.workflow_findings(wf)
+    assert any("no top-level permissions" in p for p in problems), problems
+    assert any("timeout-minutes" in p for p in problems), problems
+    assert any("script injection" in p for p in problems), problems
+
+
+def test_pipeline_guard_detects_secrets_and_unredacted_har(tmp_path: Path):
+    leak = tmp_path / "leak.txt"
+    leak.write_text("token = ghp_" + "Z9x8Qw7" * 6 + "\n", encoding="utf-8")
+    har = tmp_path / "capture.har"
+    har.write_text(
+        '{"log": {"entries": [{"request": {"headers": [{"name": "Authorization", "value": "Bearer abc123"}],'
+        ' "cookies": []}, "response": {"headers": [{"name": "Set-Cookie", "value": "[REDACTED]"}], "cookies": []}}]}}',
+        encoding="utf-8",
+    )
+    clean = tmp_path / "clean.har"
+    clean.write_text(
+        '{"log": {"entries": [{"request": {"headers": [{"name": "Cookie", "value": "[REDACTED]"}], "cookies": []}}]}}',
+        encoding="utf-8",
+    )
+    found = _GUARD.secret_findings(tmp_path, ["leak.txt", "capture.har", "clean.har"])
+    assert any("GitHub token" in p for p in found), found
+    assert any("Authorization" in p for p in found), found
+    assert not any(p.startswith("clean.har") for p in found), found
+
+
+def test_retry_helper_and_composite_action_are_bounded():
+    text = RETRY.read_text(encoding="utf-8")
+    assert "attempts=5" in text, "retry helper must cap attempts"
+    assert "delay * 2" in text, "retry helper must back off exponentially"
+    action = _load(RETRY_ACTION)
+    assert action["runs"]["using"] == "composite"
+    step = action["runs"]["steps"][0]
+    assert step["shell"] == "bash"
+    assert "inputs.command" not in step["run"]
+    assert "inputs.command" in step["env"]["MEWLITH_RETRY_COMMAND"]
+
+
+def test_network_install_steps_use_the_retry_helper_under_bash():
+    install = re.compile(r"^\s*(?:python -m pip install|pip install|npm ci|npm install|npx playwright install|flutter pub get)\b", re.MULTILINE)
+    wrapped = 0
+    for workflow in _workflow_files():
+        for job_id, step in _steps(_load(workflow)):
+            run = step.get("run")
+            if not isinstance(run, str):
+                continue
+            assert not install.search(run), (workflow.name, job_id, "network install without retry helper")
+            if "scripts/ci/retry.sh" in run:
+                wrapped += 1
+                assert step.get("shell") == "bash", (workflow.name, job_id)
+    assert wrapped >= 20, wrapped
+
+
+@needs_bash
+def test_retry_helper_succeeds_after_transient_failures(tmp_path: Path):
+    counter = tmp_path / "n"
+    script = tmp_path / "flaky.sh"
+    script.write_text(
+        f'#!/usr/bin/env bash\nn=$(cat "{counter}" 2>/dev/null || echo 0)\nn=$((n+1))\necho $n > "{counter}"\n[ $n -ge 3 ]\n',
+        encoding="utf-8",
+    )
+    env = {**os.environ, "MEWLITH_RETRY_DELAY": "0", "RUNNER_TEMP": str(tmp_path)}
+    result = subprocess.run([_BASH, str(RETRY), "--", _BASH, str(script)], env=env, capture_output=True, text=True, check=False)
+    assert result.returncode == 0, result.stderr
+    assert counter.read_text().strip() == "3"
+    assert not (tmp_path / "mewlith-retry-exhausted.txt").exists()
+
+
+@needs_bash
+def test_retry_helper_gives_up_after_bounded_attempts(tmp_path: Path):
+    counter = tmp_path / "n"
+    script = tmp_path / "always.sh"
+    script.write_text(f'#!/usr/bin/env bash\necho x >> "{counter}"\nexit 7\n', encoding="utf-8")
+    env = {**os.environ, "MEWLITH_RETRY_DELAY": "0", "RUNNER_TEMP": str(tmp_path)}
+    result = subprocess.run(
+        [_BASH, str(RETRY), "--attempts", "3", "--", _BASH, str(script)], env=env, capture_output=True, text=True, check=False
+    )
+    assert result.returncode == 7
+    assert counter.read_text().count("x") == 3
+    assert (tmp_path / "mewlith-retry-exhausted.txt").exists()
+
+
+@needs_bash
+def test_diagnostics_classify_network_and_test_failures(tmp_path: Path):
+    summary = tmp_path / "summary.md"
+    env = {**os.environ, "RUNNER_TEMP": str(tmp_path), "GITHUB_STEP_SUMMARY": str(summary), "MEWLITH_CI_JOB": "test"}
+    subprocess.run([_BASH, str(DIAGNOSE)], env=env, check=True, capture_output=True)
+    text = summary.read_text(encoding="utf-8")
+    assert "Lint, test or build failure" in text
+    assert "python -m pytest -q" in text
+    (tmp_path / "mewlith-retry-exhausted.txt").write_text("npm ci\n", encoding="utf-8")
+    summary.write_text("", encoding="utf-8")
+    subprocess.run([_BASH, str(DIAGNOSE)], env=env, check=True, capture_output=True)
+    assert "Transient network" in summary.read_text(encoding="utf-8")
+
+
+def test_core_ci_jobs_write_failure_diagnostics():
+    data = _load(WORKFLOWS / "ci.yml")
+    for job_id, job in data["jobs"].items():
+        last = job["steps"][-1]
+        assert last.get("if") == "failure()", job_id
+        assert "scripts/ci/diagnose.sh" in last.get("run", ""), job_id
+        assert last["env"]["MEWLITH_CI_JOB"] == job_id
+
+
+def test_security_guard_is_read_only_and_runs_weekly():
+    data = _load(SECURITY_GUARD)
+    triggers = _on(data)
+    assert "schedule" in triggers and "workflow_dispatch" in triggers
+    assert "pull_request" in triggers
+    assert data["permissions"] == {"contents": "read"}
+    for job_id, job in data["jobs"].items():
+        assert "permissions" not in job, job_id
+    text = SECURITY_GUARD.read_text(encoding="utf-8")
+    assert "scripts/ci/pipeline_guard.py" in text
+    assert "tests/test_workflow_reliability.py" in text
+    assert "git push" not in text and "git commit" not in text
+    block = data["concurrency"]
+    assert block["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
+
+
+def test_dependency_caches_are_configured():
+    missing = []
+    for workflow in _workflow_files():
+        for job_id, step in _steps(_load(workflow)):
+            uses = str(step.get("uses", ""))
+            if (
+                uses.startswith("actions/setup-python@")
+                and (step.get("with") or {}).get("cache") != "pip"
+            ):
+                    missing.append((workflow.name, job_id, "pip"))
+    assert missing == [], missing
+    ci = _load(WORKFLOWS / "ci.yml")
+    node_cached = [
+        step for _, step in _steps(ci)
+        if str(step.get("uses", "")).startswith("actions/setup-node@") and (step.get("with") or {}).get("cache") == "npm"
+    ]
+    assert len(node_cached) >= 4
+    desktop = (WORKFLOWS / "desktop.yml").read_text(encoding="utf-8")
+    assert desktop.count("Swatinem/rust-cache@") >= 3
