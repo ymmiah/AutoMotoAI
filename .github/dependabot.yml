@@ -8,4 +8,8 @@ updates:
     directory: "/"
     schedule:
       interval: "weekly"
+    # Wait at least 7 days before proposing a new action release, so a
+    # compromised or broken release is likely caught before we pin it.
+    cooldown:
+      default-days: 7
     open-pull-requests-limit: 10

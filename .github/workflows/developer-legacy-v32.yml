@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_legacy.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-legacy.js"
       - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"
@@ -15,6 +16,7 @@ on:
     branches: [main]
     paths:
       - "mewlith/developer_legacy.py"
+      - "mewlith/server.py"
       - ".github/workflows/developer-legacy-v32.yml"
       - "mewlith/web/static/developer-legacy.js"
       - "mewlith/web/static/developer-studio.js"

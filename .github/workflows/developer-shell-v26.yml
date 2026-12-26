@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "mewlith/developer_shell.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-shell.js"
       - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_shell.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-shell.js"
       - "mewlith/web/static/developer-studio.js"
       - "apps/desktop/test/ui-smoke.cjs"

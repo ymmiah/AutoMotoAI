@@ -385,11 +385,17 @@ def test_dependency_caches_are_configured():
     for workflow in _workflow_files():
         for job_id, step in _steps(_load(workflow)):
             uses = str(step.get("uses", ""))
-            if (
-                uses.startswith("actions/setup-python@")
-                and (step.get("with") or {}).get("cache") != "pip"
-            ):
-                    missing.append((workflow.name, job_id, "pip"))
+            if not uses.startswith("actions/setup-python@"):
+                continue
+            with_ = step.get("with") or {}
+            if with_.get("cache") == "pip":
+                continue
+            # Release workflows must not restore dependency caches (zizmor
+            # cache-poisoning): publish.yml only runs for tags, and desktop.yml
+            # also builds tagged releases. Both must disable the cache explicitly.
+            if workflow.name in {"desktop.yml", "publish.yml"} and with_.get("package-manager-cache") is False:
+                continue
+            missing.append((workflow.name, job_id, "pip"))
     assert missing == [], missing
     ci = _load(WORKFLOWS / "ci.yml")
     node_cached = [
@@ -401,18 +407,27 @@ def test_dependency_caches_are_configured():
     assert desktop.count("Swatinem/rust-cache@") >= 3
 
 
-def test_developer_workflows_do_not_trigger_on_server_py_pull_requests():
-    """Unrelated PRs or main pushes touching mewlith/server.py must not flood the 5-runner macOS queue."""
-    import yaml
-
+def test_developer_workflows_keep_ubuntu_on_server_py_but_gate_macos():
+    """Shared mewlith/server.py changes still start every developer workflow so
+    Ubuntu/Windows jobs run, but the own-file path filter must keep macOS jobs
+    off unless that version's own files changed (PRs and main pushes alike)."""
     for wf in sorted(Path(".github/workflows").glob("developer-*.yml")):
         data = yaml.safe_load(wf.read_text(encoding="utf-8"))
         on_block = data.get("on") or data.get(True) or {}
         for event in ("pull_request", "push"):
             paths = (on_block.get(event) or {}).get("paths") or []
-            assert "mewlith/server.py" not in paths, (
-                f"{wf.name} still triggers on mewlith/server.py in {event}.paths"
+            assert "mewlith/server.py" in paths, (
+                f"{wf.name} no longer runs Ubuntu jobs when {event} changes mewlith/server.py"
             )
+        text = wf.read_text(encoding="utf-8")
+        assert "uses: ./.github/workflows/ci-path-filter.yml" in text, wf.name
+        assert "needs.paths.outputs.self" in text, f"{wf.name} does not gate macOS on the path filter"
+        block = text.split("patterns: |", 1)[1].split("\n\n", 1)[0]
+        assert "mewlith/server.py" not in block, f"{wf.name} treats server.py as an own file"
+    # Pushes to main are filtered by the commits they changed, not always macOS.
+    assert _HELPER.decide("push", ["mewlith/server.py"], ["mewlith/developer_go.py"]) is False
+    assert _HELPER.decide("push", ["mewlith/developer_go.py"], ["mewlith/developer_go.py"]) is True
+    assert _HELPER.decide("schedule", None, ["mewlith/developer_go.py"]) is True
 
 
 def test_pipeline_guard_blocks_pil_imagemath_usage(tmp_path):

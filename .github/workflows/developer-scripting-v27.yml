@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "mewlith/developer_scripting.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-scripting.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_scripting.py"
@@ -17,6 +18,7 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_scripting.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-scripting.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_scripting.py"

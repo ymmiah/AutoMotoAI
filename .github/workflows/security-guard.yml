@@ -53,15 +53,12 @@ jobs:
             exit 1
           fi
           bash -n scripts/ci/retry.sh scripts/ci/diagnose.sh
-      - name: actionlint (when available on the runner)
+      - name: Install pinned, checksum-verified actionlint
         shell: bash
-        run: |
-          if command -v actionlint >/dev/null 2>&1; then
-            actionlint -color=never
-          else
-            echo "::notice::actionlint is not installed on this runner; the Python workflow checks above still ran."
-            echo "actionlint not installed on this runner; Python workflow checks ran instead." >> "$GITHUB_STEP_SUMMARY"
-          fi
+        run: bash scripts/ci/install-security-scanners.sh "$RUNNER_TEMP/scanners"
+      - name: actionlint (always runs, with shellcheck)
+        shell: bash
+        run: '"$RUNNER_TEMP/scanners/actionlint" -no-color'
 
   dependency-audit:
     name: Weekly dependency and lockfile audit
@@ -116,3 +113,50 @@ jobs:
             echo "== $dir"
             (cd "$dir" && bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --ignore-scripts --no-fund --no-audit && bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm audit --audit-level=moderate)
           done
+
+  scanners:
+    name: Zizmor, Gitleaks and Trivy scanners
+    # Runs on pull requests, pushes to main, the weekly schedule and manual runs.
+    # Ubuntu only, so these scanners never use the limited macOS runner pool.
+    # Read-only: no secrets are passed, so fork pull requests are scanned safely.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Full history so Gitleaks can scan every commit, not just the tip.
+          fetch-depth: 0
+      - name: Install pinned, checksum-verified scanners
+        shell: bash
+        run: bash scripts/ci/install-security-scanners.sh "$RUNNER_TEMP/scanners"
+      - name: Zizmor (GitHub Actions security audit, medium severity and above)
+        shell: bash
+        run: |
+          # Low-severity results are style hints only: the "self-repository" hint asks
+          # for `$/` reusable-workflow syntax, which actionlint 1.7.12 rejects.
+          "$RUNNER_TEMP/scanners/zizmor" --no-progress --min-severity medium .github/
+      - name: Gitleaks (secrets in full git history, redacted output)
+        shell: bash
+        run: '"$RUNNER_TEMP/scanners/gitleaks" git . --redact --no-banner --exit-code 1 --verbose'
+      - name: Gitleaks (secrets in the checked-out files, redacted output)
+        shell: bash
+        run: '"$RUNNER_TEMP/scanners/gitleaks" dir . --redact --no-banner --exit-code 1 --verbose'
+      - name: Trivy (dependency vulnerabilities, misconfigurations, secrets)
+        shell: bash
+        run: |
+          "$RUNNER_TEMP/scanners/trivy" fs --scanners vuln,misconfig,secret \
+            --severity HIGH,CRITICAL --include-dev-deps --ignorefile .trivyignore.yaml \
+            --exit-code 1 --no-progress .
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            pyproject.toml
+            requirements.lock
+      - name: Bandit (medium+ severity Python security lint)
+        shell: bash
+        run: |
+          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- pip install "bandit>=1.8"
+          bandit -q -r mewlith -ll

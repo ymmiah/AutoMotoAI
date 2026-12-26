@@ -377,7 +377,7 @@ jobs:
       - name: Run and smoke-test hosted mode
         run: |
           docker run -d --name am -p 8765:8765 -e MEWLITH_ADMIN_USER=owner -e MEWLITH_ADMIN_PASSWORD=ci-only-pass-123 -e MEWLITH_COOKIE_SECURE=0 mewlith:ci
-          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
           curl -fs http://127.0.0.1:8765/api/auth/info | grep -q '"signup":"invite"'
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8765/api/settings)" = "401"
           test "$(docker exec am id -u)" = "10001"
@@ -387,18 +387,18 @@ jobs:
       - name: Single-user mode in Docker (host network) and Docker Compose
         run: |
           docker run -d --name solo --network host -e MEWLITH_MODE=local -e MEWLITH_HOST=127.0.0.1 -e PORT=8766 mewlith:ci
-          for i in $(seq 1 30); do curl -fs http://127.0.0.1:8766/api/health && break; sleep 1; done
+          for _ in $(seq 1 30); do curl -fs http://127.0.0.1:8766/api/health && break; sleep 1; done
           link=$(docker exec solo python -m mewlith open --print)
           test "$(curl -s -o /dev/null -c jar -w '%{http_code}' "$link")" = "303"
           test "$(curl -s -o /dev/null -b jar -w '%{http_code}' http://127.0.0.1:8766/api/agent/info)" = "200"
           docker rm -f solo am
           printf 'MEWLITH_ADMIN_USER=owner\nMEWLITH_ADMIN_PASSWORD=ci-only-pass-123\n' > .env
           docker compose up -d --build
-          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
+          for _ in $(seq 1 60); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: http://127.0.0.1:8765' -H 'Content-Type: application/json' -d '{"username":"owner","password":"ci-only-pass-123"}' http://127.0.0.1:8765/api/auth/login)" = "200"
           docker compose down
           docker compose up -d
-          for i in $(seq 1 60); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
+          for _ in $(seq 1 60); do curl -fs http://127.0.0.1:8765/api/health && break; sleep 1; done
           docker compose exec -T mewlith python -m mewlith admin list | grep -q owner
           docker compose down -v
 
@@ -460,7 +460,7 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           ~/.local/bin/mewlith serve --no-browser --port 8799 > serve.log 2>&1 &
-          for i in $(seq 1 40); do curl -fs http://127.0.0.1:8799/api/health && break; sleep 1; done
+          for _ in $(seq 1 40); do curl -fs http://127.0.0.1:8799/api/health && break; sleep 1; done
           link=$(~/.local/bin/mewlith open --print)
           test "$(curl -s -o /dev/null -c jar -w '%{http_code}' "$link")" = "303"
           test "$(curl -s -o /dev/null -b jar -w '%{http_code}' http://127.0.0.1:8799/api/status)" = "200"

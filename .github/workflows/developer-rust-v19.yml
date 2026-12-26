@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - "mewlith/developer_rust.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-rust.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_rust.py"
@@ -15,6 +16,7 @@ on:
   pull_request:
     paths:
       - "mewlith/developer_rust.py"
+      - "mewlith/server.py"
       - "mewlith/web/static/developer-rust.js"
       - "mewlith/web/static/developer-studio.js"
       - "tests/test_developer_rust.py"
