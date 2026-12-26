@@ -415,6 +415,25 @@ def plan(goal: str, available: dict[str, Any], *, files: Iterable[str] = (), ext
     return Plan(caps, names, chosen_skills[:2], files[:10], guide, (goal or "")[:300])
 
 
+# A general-knowledge question, and the words that mean it may need the user's files, memory, the web or an action.
+_QUESTION = re.compile(r"\s*(please\s+)?((can|could) you (explain|tell me)|tell me about|what|why|how|when|where|which|"
+                       r"explain|define|describe|compare|is|are|do|does|did|was|were)\b", re.I)
+_NEEDS_MORE = re.compile(
+    r"\b(my|our|we|i|you|your|yourself|this|these|those|here|above|attached|earlier|previous|today|tonight|yesterday|"
+    r"tomorrow|now|still|alive|current(ly)?|latest|newest|recent(ly)?|news|prices?|cost|how much|cheap(est)?|best|weather|"
+    r"forecast|scores?|won|winning|releases?d?|versions?|stocks?|rates?|president|minister|ceo|law|legal|open|run|find|"
+    r"search|look up|check|links?|sources?|cite|citations?|references?|websites?|url|download|install|remember|"
+    r"files?|folders?|computer|pc|laptop|mewlith|automoto|20[2-9]\d)\b|https?:|[\\/]\w", re.I)
+
+
+def answers_directly(p: Plan, goal: str) -> bool:
+    """True for a plain question the model can answer from what it knows, so no tools need to be sent.
+    Deliberately narrow: anything doubtful keeps its tools."""
+    asked = _QUESTION.match(goal)
+    return (not p.capabilities and not p.files and not any(n.startswith("mcp__") for n in p.tools)
+            and len(goal) <= 240 and bool(asked) and not _NEEDS_MORE.search(goal, asked.end()))
+
+
 def prompt_block(p: Plan, skills: dict[str, Any] | None = None, *, max_chars: int = 3500) -> str:
     """System-prompt section: what this task needs, the skill to follow, and the other skills by name only."""
     sync_studios()
