@@ -153,11 +153,11 @@ def test_sign_in_page_no_longer_says_offline_ai_needs_ollama():
 
 
 
-def test_install_scripts_pin_the_5_7_2_wheel():
-    # 5.7.2 is the default release of the installers; the pin is the wheel's line in the v5.7.2 SHA256SUMS.txt.
-    pin = "78230ae41886a99ff5bdca94591f1c61994e05402fbe08b1b83d17e07db59fad"  # mewlith-5.7.2 wheel
+def test_install_scripts_pin_the_5_7_3_wheel():
+    # 5.7.3 is the default release of the installers; the pin is the wheel's line in the v5.7.3 SHA256SUMS.txt.
+    pin = "800d745ac039fb43413f92e5694e545a1942d1b5cbc081ccac1bd691277f9006"  # mewlith-5.7.3 wheel
     sh = (ROOT / "scripts" / "install.sh").read_text(encoding="utf-8")
     ps = (ROOT / "scripts" / "install.ps1").read_text(encoding="utf-8")
     assert pin in sh and pin in ps
-    assert 'VERSION="5.7.2"' in sh
-    assert '[string]$Version = "5.7.2"' in ps
+    assert 'VERSION="5.7.3"' in sh
+    assert '[string]$Version = "5.7.3"' in ps
