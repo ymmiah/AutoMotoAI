@@ -32,6 +32,15 @@ def scripted(rules, log):
     return t
 
 
+def all_fail(rules):
+    """rules plus a failure for every keyless public provider, which otherwise answer with no key."""
+    from mewlith import keyless
+
+    out = {pid: ProviderError(pid, "503", status=503) for pid in keyless.KEYLESS_ORDER}
+    out.update(rules)
+    return out
+
+
 def e404(pid="nim"):
     return ProviderError(pid, "NotFoundError: Error code: 404 - 404 page not found", status=404)
 
@@ -96,7 +105,7 @@ def test_every_provider_has_fallbacks_for_free_tiers():
 def test_all_nim_models_404_message_lists_models_and_hints(monkeypatch):
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
     with pytest.raises(router.AllProvidersFailed) as ei:
-        router.ask("hello", transport=scripted({"nim": e404()}, []))
+        router.ask("hello", transport=scripted(all_fail({"nim": e404()}), []))
     msg = str(ei.value)
     assert "model not available to this key (404)" in msg
     for m in NIM.all_models("text")[:3]:
@@ -107,7 +116,7 @@ def test_all_nim_models_404_message_lists_models_and_hints(monkeypatch):
     # next request: everything is known-missing, so no network call at all
     log = []
     with pytest.raises(router.AllProvidersFailed) as ei:
-        router.ask("hello", transport=scripted({}, log))
+        router.ask("hello", transport=scripted(all_fail({}), log))
     assert log == [] and "skipped" in str(ei.value)
 
 
@@ -116,8 +125,9 @@ def test_403_stops_that_provider_and_says_get_a_new_key(monkeypatch):
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
     log = []
     with pytest.raises(router.AllProvidersFailed) as ei:
-        router.ask("hello", transport=scripted({"nim": ProviderError("nim", "PermissionDeniedError: 403", status=403)}, log))
-    assert len(log) == 1  # no point trying the other models with a rejected key
+        router.ask("hello", transport=scripted(all_fail({"nim": ProviderError("nim", "PermissionDeniedError: 403", status=403)}), log))
+    assert [c for c in log if c[0] == "nim"] == [("nim", NIM.all_models("text")[0])]  # rejected key: one NIM probe only
+    assert {c[0] for c in log} <= {"nim", "kilo", "ovh", "llm7", "aihorde"}  # then the keyless last resort
     msg = str(ei.value)
     assert "key was rejected (403)" in msg and "build.nvidia.com" in msg and "NVIDIA_API_KEY" in msg
     assert NIM.all_models("text")[0] in msg
@@ -193,14 +203,14 @@ def test_retry_budget_caps_total_waiting(monkeypatch, fast_retries):
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     monkeypatch.setenv("MEWLITH_RETRY_BUDGET_S", "1")
     with pytest.raises(router.AllProvidersFailed):
-        router.ask("hello", transport=scripted({"gemini": ProviderError("gemini", "503", status=503)}, []))
+        router.ask("hello", transport=scripted(all_fail({"gemini": ProviderError("gemini", "503", status=503)}), []))
     assert sum(fast_retries) <= 1
 
 
 def test_yasins_case_gemini_503_and_nim_404(monkeypatch):
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
-    rules = {"gemini": ProviderError("gemini", "InternalServerError: Error code: 503", status=503), "nim": e404()}
+    rules = all_fail({"gemini": ProviderError("gemini", "InternalServerError: Error code: 503", status=503), "nim": e404()})
     log = []
     with pytest.raises(router.AllProvidersFailed) as ei:
         router.ask("hello", transport=scripted(rules, log))
@@ -278,7 +288,11 @@ def test_doctor_rejected_key_probes_once(monkeypatch):
         raise ProviderError("nim", "403", status=403)
 
     rep = doctor.run(transport=t)
-    assert len(calls) == 1 and rep["providers"][0]["key_ok"] is False
+    nim_calls = [m for m in calls if m in NIM.all_models("text") + NIM.all_models("agent")]
+    assert len(nim_calls) == 1  # a rejected key is probed once, not once per model
+    nim = next(p for p in rep["providers"] if p["id"] == "nim")
+    assert nim["key_ok"] is False
+    assert "keyless" not in {p["id"] for p in rep["providers"]}  # the menu alias is not probed separately
     assert any("build.nvidia.com" in h for h in rep["hints"])
 
 

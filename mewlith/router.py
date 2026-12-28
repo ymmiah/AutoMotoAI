@@ -331,7 +331,9 @@ def _no_provider_message() -> str:
 
 def plan_order(*, need_vision: bool, prefer: str | None, task: str,
                keys: dict[str, str] | None = None, local_first: bool = False) -> list[ProviderSpec]:
-    configured = [p for p in REGISTRY.values() if p.key(keys)]
+    from mewlith import keyless
+
+    configured = [p for p in REGISTRY.values() if p.key(keys) and p.id != keyless.AUTO_ID]
     from mewlith import local_llm
 
     if local_llm.offline():  # Offline mode: only AI that runs on this computer
@@ -364,8 +366,8 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if local_first:  # built-in, Ollama, LM Studio / custom, then free cloud, then paid (ai_tasks.LOCAL_FIRST)
         from mewlith import ai_tasks
 
-        return _free_router_shape(order + [p for p in sorted(configured, key=ai_tasks.picker_key) if p not in order],
-                                  pinned=len(order), local_first=True)
+        return _place_keyless(_free_router_shape(order + [p for p in sorted(configured, key=ai_tasks.picker_key) if p not in order],
+                                                pinned=len(order), local_first=True), prefer)
 
     custom = any(_order_index(p.id) < 100 for p in configured)
     rec_pool = sorted(configured, key=lambda p: _rank(p, task))
@@ -373,7 +375,35 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if rec_pool and rec_pool[0] not in order and not custom:  # a saved provider order wins over the heuristic
         order.append(rec_pool[0])
     order += [p for p in by_priority if p not in order]
-    return _free_router_shape(order, pinned=pinned, saved_order=custom, local_first=False)
+    shaped = _free_router_shape(order, pinned=pinned, saved_order=custom, local_first=False)
+    return _place_keyless(shaped, prefer)
+
+
+def _place_keyless(order: list[ProviderSpec], prefer: str | None) -> list[ProviderSpec]:
+    """Keyless public providers are a last resort, unless the user picked one (or Free Keyless).
+
+    They stay after the user's own providers and local models so existing routing is unchanged,
+    and they are dropped while cooling down after a rate limit or outage, unless nothing else
+    is left (then they are tried anyway).
+    """
+    from mewlith import keyless
+
+    keyed = [p for p in order if keyless.is_keyless(p.id)]
+    if not keyed:
+        return order
+    rest = [p for p in order if not keyless.is_keyless(p.id)]
+    rank = {pid: i for i, pid in enumerate(keyless.KEYLESS_ORDER)}
+    keyed.sort(key=lambda p: rank.get(p.id, 99))
+    pref = (prefer or "").lower()
+    if pref == keyless.AUTO_ID:
+        return keyed + rest
+    if pref in rank:
+        keyed.sort(key=lambda p: (p.id != pref, rank.get(p.id, 99)))
+        return keyed + rest
+    fresh = [p for p in keyed if not keyless.provider_cooling(p.id)]
+    if not rest:
+        return fresh or keyed
+    return rest + fresh
 
 
 def _free_router_shape(order: list[ProviderSpec], *, pinned: int, saved_order: bool = False,
@@ -458,6 +488,23 @@ def task_choice(ai_task: str | None, need_vision: bool, prefer: str | None,
     return prov, chosen
 
 
+
+def _keyless_rotate(spec: ProviderSpec, exc: Exception) -> bool:
+    from mewlith import keyless
+
+    return spec.id in keyless.ROTATE_ON_429 and getattr(exc, "status", None) == 429
+
+
+def _keyless_failed(spec: ProviderSpec, model: str, exc: Exception) -> None:
+    from mewlith import keyless
+
+    if not keyless.is_keyless(spec.id):
+        return
+    status = getattr(exc, "status", None)
+    if status == 429 or status is None or (isinstance(status, int) and status >= 500) or status in (401, 403):
+        keyless.cool_down(spec.id, model, status=status, retry_after=getattr(exc, "retry_after", None))
+
+
 def _with_model(models: list[str], spec: ProviderSpec, first: str | None, pref: str | None) -> list[str]:
     if first and pref == spec.id and not _prov.is_unavailable(spec.id, first):
         return [first, *[m for m in models if m != first]]
@@ -529,7 +576,10 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
                               "attempts": getattr(exc, "attempts", 1), "error": str(exc).split(": ", 1)[-1][:200],
                               "ms": int((time.monotonic() - t0) * 1000)})
                 log.warning("provider %s/%s failed (%s); trying next", spec.id, model, exc.status or "error")
+                _keyless_failed(spec, model, exc)
                 if _prov.key_rejected(exc) or exc.status == 429:
+                    if _keyless_rotate(spec, exc):
+                        continue  # OVH anonymous limits are per model: rotate to the next model
                     break  # bad key / rate-limited key: this provider's other models won't help
                 continue  # missing or busy (5xx/timeout) model: try this provider's next model
             except Exception as exc:  # defensive: a transport bug must not stop failover
@@ -609,7 +659,10 @@ def iter_ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False,
                               "ms": int((time.monotonic() - t0) * 1000)})
                 if parts:
                     raise AllProvidersFailed(tried) from exc
+                _keyless_failed(spec, model, exc)
                 if _prov.key_rejected(exc) or exc.status == 429:
+                    if _keyless_rotate(spec, exc):
+                        continue
                     break
                 continue
             except Exception as exc:
@@ -707,7 +760,10 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
         _switch_gate(tried, spec)
         for model in models:
             if tried and tried[-1]["provider"] == spec.id and tried[-1].get("status") in (401, 403, 429):
-                break  # bad or rate-limited key: don't try this provider's other models
+                from mewlith import keyless
+
+                if not (spec.id in keyless.ROTATE_ON_429 and tried[-1].get("status") == 429):
+                    break  # bad or rate-limited key: don't try this provider's other models
             native_ok = native_first
             if native_ok and spec.local and spec.id == "ollama":
                 from mewlith import local_llm
@@ -732,6 +788,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                                   "transient": bool(getattr(exc, "transient", False)),
                                   "attempts": getattr(exc, "attempts", 1),
                                   "error": str(exc).split(": ", 1)[-1][:200], "ms": int((time.monotonic() - t0) * 1000)})
+                    _keyless_failed(spec, model, exc)
                     if retry_text:
                         continue  # retry this model without native tools
                     break  # next model / provider

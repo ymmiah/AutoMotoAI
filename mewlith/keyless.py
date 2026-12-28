@@ -1,0 +1,196 @@
+"""Zero-signup, no-API-key public LLM providers with automatic failover.
+
+Verified live on 28 Dec 2026 (anonymous, per-IP free quota):
+
+* Kilo AI Gateway   https://ai-gateway.kilo.ai/api/v1          no Authorization header
+* OVH AI Endpoints  https://oai.endpoints.kepler.ai.cloud.ovh.net/v1  no Authorization header
+* LLM7.io           https://api.llm7.io/v1                    Authorization: Bearer unused
+* AI Horde          https://oai.aihorde.net/v1                Authorization: Bearer 0000000000
+
+ch.at answered HTTP 500 upstream errors, so it is not included.
+
+These are public anonymous services: they may log prompts. They are only used when
+Offline only is off, and they are tried after the user's own providers and local models.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+KEYLESS_ORDER: tuple[str, ...] = ("kilo", "ovh", "llm7", "aihorde")
+AUTO_ID = "keyless"  # the chat model menu's "Free Keyless (automatic)" choice
+
+# Providers that reject a dummy bearer token (401 / 403), so no Authorization header is sent.
+NO_AUTH_HEADER = frozenset({"kilo", "ovh"})
+PLACEHOLDER_KEYS = {"kilo": "unused", "ovh": "unused", "llm7": "unused", "aihorde": "0000000000"}
+
+# OVH anonymous limits are per model, so a 429 rotates to the next OVH model.
+ROTATE_ON_429 = frozenset({"ovh"})
+
+VERIFIED_MODELS: dict[str, tuple[str, ...]] = {
+    "kilo": ("kilo-auto/free", "liquid/lfm-3-1.7b:free", "nvidia/nemotron-3.5-lightning:free"),
+    "ovh": ("Mistral-Small-3.2-24B-Instruct-2506", "gpt-oss-20b", "gemma-4-26b-a4b", "gpt-oss-120b",
+            "Qwen3.5-9B", "Qwen3.6-27B", "Meta-Llama-3_3-70B-Instruct", "Olala-v1.0-mini-7A1B",
+            "Olala-v1.0-summarise"),
+    "llm7": ("gpt-oss:20b", "gemma4:31b", "mistral-Nemo-Instruct-2407"),
+    "aihorde": ("Qwen/Qwen3.8-Flash-Next", "koboldcpp/Qwen3-8B", "koboldcpp/Llama-3.2-3B-Instruct"),
+}
+# OVH models that are not plain chat (translate needs source_language).
+OVH_EXCLUDE = frozenset({"Olala-v1.0-translate"})
+
+PRIVACY_NOTE = ("Public anonymous service with a free per-IP allowance and no sign-up or API key. "
+                "It may log prompts, so do not send private information.")
+
+COOLDOWN_DEFAULT_S = 120.0
+COOLDOWN_MAX_S = 900.0
+DISCOVERY_TTL_S = 1800.0
+
+_lock = threading.Lock()
+_cooldown: dict[tuple[str, str], float] = {}
+_discovered: dict[str, tuple[float, tuple[str, ...]]] = {}
+
+
+def is_keyless(provider_id: str | None) -> bool:
+    return provider_id in KEYLESS_ORDER
+
+
+def placeholder_key(provider_id: str) -> str:
+    return PLACEHOLDER_KEYS.get(provider_id, "unused")
+
+
+def _model_ok(provider_id: str, model: str) -> bool:
+    from mewlith.ai_tasks import MODEL_RE
+
+    if not model or not MODEL_RE.fullmatch(model):
+        return False
+    if provider_id == "kilo":
+        return model == "kilo-auto/free" or model.endswith(":free")
+    if provider_id == "ovh":
+        return model in VERIFIED_MODELS["ovh"] and model not in OVH_EXCLUDE
+    if provider_id == "llm7":
+        return model in VERIFIED_MODELS["llm7"]
+    return True
+
+
+def _parse_models(provider_id: str, data: Any) -> tuple[str, ...]:
+    items = data.get("data") if isinstance(data, dict) else data
+    out: list[str] = []
+    for item in items or []:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            continue
+        mid = item["id"]
+        if provider_id == "llm7" and item.get("tier") != "turbo":
+            continue
+        if _model_ok(provider_id, mid) and mid not in out:
+            out.append(mid)
+    return tuple(out)
+
+
+def discover(provider_id: str, *, timeout: float = 6.0, force: bool = False) -> tuple[str, ...]:
+    """Live model list (cached), filtered to models that work without a key. Falls back to the verified list."""
+    from mewlith.providers import REGISTRY
+
+    now = time.monotonic()
+    with _lock:
+        hit = _discovered.get(provider_id)
+    if hit and not force and now - hit[0] < DISCOVERY_TTL_S:
+        return hit[1]
+    spec = REGISTRY[provider_id]
+    headers = {"Accept": "application/json", "User-Agent": "Mewlith"}
+    if provider_id not in NO_AUTH_HEADER:
+        headers["Authorization"] = "Bearer " + placeholder_key(provider_id)
+    found: tuple[str, ...] = ()
+    try:
+        req = urllib.request.Request((spec.base_url or "").rstrip("/") + "/models", headers=headers)
+        with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - fixed https registry URLs
+            found = _parse_models(provider_id, json.loads(resp.read(4_000_000).decode("utf-8", "replace") or "{}"))
+    except (urllib.error.URLError, TimeoutError, OSError, ValueError):
+        found = ()
+    if provider_id == "aihorde" and found:
+        verified = [m for m in VERIFIED_MODELS["aihorde"] if m in found]
+        found = tuple(verified + [m for m in found if m not in verified])
+    if provider_id == "kilo" and found:
+        verified = [m for m in VERIFIED_MODELS["kilo"] if m in found]
+        found = tuple(verified + [m for m in found if m not in verified])
+    result = found or VERIFIED_MODELS[provider_id]
+    with _lock:
+        _discovered[provider_id] = (now, result)
+    return result
+
+
+def models_for(provider_id: str) -> list[str]:
+    """Models to offer/try: the verified list first; discovery refreshes it in the background."""
+    with _lock:
+        hit = _discovered.get(provider_id)
+    if hit and time.monotonic() - hit[0] < DISCOVERY_TTL_S:
+        return list(hit[1])
+    _refresh_async(provider_id)
+    return list(VERIFIED_MODELS[provider_id])
+
+
+def _refresh_async(provider_id: str) -> None:
+    with _lock:
+        hit = _discovered.get(provider_id)
+        if hit and hit[0] == -1.0:
+            return
+        _discovered[provider_id] = (-1.0, VERIFIED_MODELS[provider_id])
+
+    def run() -> None:
+        try:
+            discover(provider_id, force=True)
+        except Exception:  # noqa: BLE001 - discovery is best effort
+            with _lock:
+                _discovered[provider_id] = (time.monotonic(), VERIFIED_MODELS[provider_id])
+
+    threading.Thread(target=run, name=f"keyless-discover-{provider_id}", daemon=True).start()
+
+
+def cool_down(provider_id: str, model: str, *, status: int | None, retry_after: float | None = None) -> None:
+    """Skip a rate-limited / failing keyless provider (or OVH model) for a short while."""
+    if not is_keyless(provider_id):
+        return
+    ttl = COOLDOWN_DEFAULT_S
+    if retry_after:
+        ttl = min(max(float(retry_after), 15.0), COOLDOWN_MAX_S)
+    target = model if provider_id in ROTATE_ON_429 and status == 429 else "*"
+    with _lock:
+        _cooldown[(provider_id, target)] = time.monotonic() + ttl
+
+
+def cooling(provider_id: str, model: str | None = None) -> bool:
+    now = time.monotonic()
+    with _lock:
+        for key in ((provider_id, "*"), (provider_id, model or "")):
+            until = _cooldown.get(key)
+            if until is None:
+                continue
+            if until <= now:
+                _cooldown.pop(key, None)
+                continue
+            return True
+    return False
+
+
+def provider_cooling(provider_id: str) -> bool:
+    """Whole provider cooling, or (for OVH) every one of its models cooling."""
+    if cooling(provider_id):
+        return True
+    if provider_id in ROTATE_ON_429:
+        return all(cooling(provider_id, m) for m in models_for(provider_id))
+    return False
+
+
+def clear_cooldowns() -> None:
+    with _lock:
+        _cooldown.clear()
+        _discovered.clear()
+
+
+def strip_auth_hook(request: Any) -> None:
+    request.headers.pop("authorization", None)
+    request.headers.pop("Authorization", None)

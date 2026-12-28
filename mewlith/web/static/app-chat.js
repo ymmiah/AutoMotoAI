@@ -216,7 +216,7 @@ export function createChat(ctx) {
     $("#view").replaceChildren(chatViewNode(isHero));
     const thread = $("#thread");
     if (isHero) {
-      const ready = state.providers.filter((p) => p.configured).length;
+      const ready = state.providers.filter((p) => p.configured && !["keyless", "kilo", "ovh", "llm7", "aihorde"].includes(p.id)).length;
       $("#msgs").replaceChildren(heroNode(ready));
       $$(".idea-filters button").forEach((btn) => btn.onclick = () => {
         $$(".idea-filters button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));

@@ -619,24 +619,33 @@ export async function fillComposerModels() {
     catalog = cat.providers || [];
   } catch { catalog = []; }
   const byId = Object.fromEntries(catalog.map((p) => [p.id, p]));
+  const KEYLESS = ["kilo", "ovh", "llm7", "aihorde"];
+  const offlineOnly = !ctx.HOSTED && !!ctx.state.offline;
   const rows = ctx.state.providers || [];
+  const configured = rows.filter((p) => p.configured && p.id !== "keyless" && !(offlineOnly && KEYLESS.includes(p.id)));
   const opts = [modelOption("auto", "Auto")];
-  for (const p of rows) {
-    // Built-in stays in the menu when no model is installed, disabled, so Offline AI can say so.
-    if (!p.configured && p.id !== "local") continue;
-    const choice = modelOption(p.id, p.configured ? `${p.label} · default` : `${p.label} · not set up`);
-    if (!p.configured) choice.disabled = true;
-    opts.push(choice);
-    if (!p.configured) continue;
+  const keylessReady = !offlineOnly && KEYLESS.some((id) => configured.some((p) => p.id === id));
+  if (keylessReady) opts.push(modelOption("keyless", "Free Keyless · automatic failover (no key)"));
+  const ordered = [...configured.filter((p) => !KEYLESS.includes(p.id)),
+    ...KEYLESS.map((id) => configured.find((p) => p.id === id)).filter(Boolean)];
+  for (const p of ordered) {
+    opts.push(modelOption(p.id, `${p.label} · default`));
     const listed = (byId[p.id]?.models || []).filter(Boolean);
     const models = [...new Set([p.text_model, p.agent_model, ...listed].filter(Boolean))].slice(0, 40);
     for (const m of models) opts.push(modelOption(`${p.id}::${m}`, `${p.label} · ${m}`));
+  }
+  // Built-in stays in the menu when no model is installed, disabled, so Offline AI can say so.
+  const localRow = rows.find((p) => p.id === "local");
+  if (localRow && !localRow.configured) {
+    const off = modelOption("local", `${localRow.label} · not set up`);
+    off.disabled = true;
+    opts.push(off);
   }
   dst.replaceChildren(...opts);
   const want = savedProv === "auto" ? "auto" : (savedModel ? `${savedProv}::${savedModel}` : savedProv);
   const values = [...dst.options].map((o) => o.value);
   dst.value = values.includes(want) ? want : (values.includes(savedProv) ? savedProv : "auto");
-  dst.title = "Which model answers. Auto follows Settings, then the next provider if one fails.";
+  dst.title = "Which model answers. Auto follows Settings, then the next provider if one fails. Free Keyless uses public anonymous providers (Kilo, OVH, LLM7, AI Horde) that may log prompts.";
 }
 async function loadApproval() {
   try {

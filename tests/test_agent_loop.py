@@ -147,10 +147,21 @@ def test_unknown_tool_is_reported_not_crashing():
     assert res.text == "sorry"
 
 
-def test_no_keys_gives_error_result(monkeypatch):
+def test_no_keys_uses_free_keyless_providers(monkeypatch):
     monkeypatch.delenv("NVIDIA_API_KEY")
+    log = []
+    res = agent(scripted(("hi from kilo", []), log=log)).run("hi")
+    assert res.stopped == "done" and res.text == "hi from kilo"
+    assert log[0]["provider"] == "kilo"
+
+
+def test_no_keys_and_offline_only_gives_error_result(monkeypatch):
+    from mewlith import settings
+
+    monkeypatch.delenv("NVIDIA_API_KEY")
+    settings.update({"offline": True})
     res = agent(scripted()).run("hi")
-    assert res.stopped == "error" and "No AI provider key" in res.text
+    assert res.stopped == "error" and ("Offline mode" in res.text or "No AI provider key" in res.text)
 
 
 def test_memory_and_skills_are_in_system_prompt(tmp_path):

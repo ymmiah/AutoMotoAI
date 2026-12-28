@@ -79,6 +79,15 @@ export function createSettingsModels(ctx) {
           h("button", { type: "button", class: "btn sm ghost", dataset: { check: "local" } }, "Test local server")),
         h("pre", null, "ollama pull qwen3:8b"),
         h("pre", null, "llama-server -m ./model.gguf --port 8080")),
+      h("h4", { id: "keylessTitle" }, "Free Keyless AI (no sign-up, no API key)"),
+      h("p", "set-hint", "Mewlith can answer with public anonymous providers, each with its own free allowance per internet address: Kilo AI Gateway, then OVH AI Endpoints, then LLM7.io, then AI Horde. If one is busy or rate-limited, the next one answers. They are used after your own providers and offline models, and never while Offline only is on. These public services may log prompts, so do not send private information. Choose “Free Keyless” in the chat model menu to use them first."),
+      h("ul", { class: "set-hint", id: "keylessList" },
+        ...["kilo", "ovh", "llm7", "aihorde"].map((id) => {
+          const p = byId[id];
+          if (!p) return null;
+          const models = (p.models || []).slice(0, 6).join(", ");
+          return h("li", null, `${p.label}${models ? ": " + models : ""}`);
+        }).filter(Boolean)),
       h("h4", { id: "freellmTitle" }, "FreeLLMApi"),
       h("p", "set-hint", "Connect a FreeLLMApi gateway. It speaks the OpenAI chat API. The key is saved in your password store, not in settings, and is never shown again."),
       h("div", { class: "ai-custom", id: "freellmBox" },
@@ -236,6 +245,11 @@ export function createSettingsModels(ctx) {
   const PROVIDER_ABOUT = Object.freeze({
     local: "Built-in AI that runs on this computer (or a llama.cpp / LM Studio server you point it at). No key and no internet needed, and your chats stay on this computer. Pick it first for private, offline answers.",
     ollama: "Ollama installed on this computer. Free and private, works offline, no key. Pick it if you already run models in Ollama.",
+    keyless: "Free Keyless tries public anonymous providers in order: Kilo AI Gateway, OVH AI Endpoints, LLM7.io, then AI Horde. No sign-up and no API key. They may log prompts, so do not send private information.",
+    kilo: "Kilo AI Gateway's anonymous free models (kilo-auto/free and models ending in :free). No sign-up and no API key; free allowance per internet address. A public service that may log prompts.",
+    ovh: "OVHcloud AI Endpoints anonymous tier. No sign-up and no API key; about 2 requests a minute per model, so Mewlith moves to another OVH model when one is rate-limited. May log prompts.",
+    llm7: "LLM7.io anonymous turbo models, used with a placeholder key. No sign-up; free allowance per internet address. A public service that may log prompts.",
+    aihorde: "AI Horde anonymous text workers run by volunteers. No sign-up and no API key. It can be slow while a request waits in the queue, so it is the last resort. May log prompts.",
     freellmapi: "A FreeLLMApi gateway on this computer (or another OpenAI-compatible address you set). Default http://localhost:3001/v1, model auto. The key stays in your password store. Pick it in the chat model menu to use it for answers and assistant steps.",
     custom: "Any server that speaks the OpenAI chat API: LM Studio, llama.cpp, vLLM, LiteLLM or your own router. Set its address and model in AI models. Pick it to use a model you host yourself; many local servers need no key.",
     gemini: "Google's Gemini cloud API, with a free tier through AI Studio. Needs your own key; reads images and can call tools. A good free cloud choice, but the terms restrict unpaid-tier use, so read them first.",

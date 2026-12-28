@@ -90,9 +90,16 @@ def check_provider(spec: ProviderSpec, key: str, *, transport: Callable[..., str
 def run(keys: dict[str, str] | None = None, *, only: str | None = None,
         transport: Callable[..., str] = prov.complete, timeout: float = 25.0) -> dict[str, Any]:
     out = []
+    from mewlith import keyless, local_llm
+
+    offline = local_llm.offline()
     for spec in sorted(REGISTRY.values(), key=lambda p: p.priority):
         if only and spec.id != only:
             continue
+        if spec.id == keyless.AUTO_ID:
+            continue  # a menu alias for the keyless providers below, not a provider of its own
+        if offline and keyless.is_keyless(spec.id):
+            continue  # Offline only: never contact the public keyless services
         key = spec.key(keys)
         if not key:
             continue

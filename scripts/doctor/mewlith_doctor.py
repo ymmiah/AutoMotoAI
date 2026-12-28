@@ -63,6 +63,11 @@ PROVIDERS: List[Tuple[str, str, Tuple[str, ...], str, bool, bool, bool]] = [
     ("sambanova", "SambaNova", ("SAMBANOVA_API_KEY",), "api.sambanova.ai", True, False, False),
     ("mistral", "Mistral", ("MISTRAL_API_KEY",), "api.mistral.ai", True, True, False),
     ("freellmapi", "FreeLLMApi", ("FREELLMAPI_API_KEY",), "", True, True, True),
+    ("kilo", "Kilo AI Gateway (free, no key)", (), "ai-gateway.kilo.ai", True, False, False),
+    ("ovh", "OVH AI Endpoints (free, no key)", (), "oai.endpoints.kepler.ai.cloud.ovh.net", True, False, False),
+    ("llm7", "LLM7.io (free, no key)", (), "api.llm7.io", True, False, False),
+    ("aihorde", "AI Horde (free, no key)", (), "oai.aihorde.net", False, False, False),
+    ("keyless", "Free Keyless (automatic failover)", (), "ai-gateway.kilo.ai", True, False, True),
     ("custom", "Custom OpenAI-compatible endpoint", ("CUSTOM_LLM_API_KEY",), "", True, False, True),
     ("ollama", "Ollama", (), "", True, False, True),
     ("local", "Built-in / local server", (), "", True, False, True),
@@ -1267,6 +1272,13 @@ def check_config(ctx: Ctx, f: Facts, r: Report) -> None:
     for pid, _label, _keys, _host, _tools, _vis, local in PROVIDERS:
         if not local:
             usable[pid] = provider_has_key(f, pid)
+    # Public keyless providers need no key. They are skipped while Offline only is on.
+    offline_only = bool(st.get("offline")) or (ctx.env.get("MEWLITH_OFFLINE", "").lower() in ("1", "true", "yes", "on"))
+    if not (f.settings_file and f.settings_file.is_file()):
+        offline_only = True  # a fresh install starts in Offline mode
+    if not offline_only:
+        for pid in ("kilo", "ovh", "llm7", "aihorde"):
+            usable[pid] = True
     usable["ollama"] = bool(f.configured.get("ollama_running") and f.hardware.get("ollama_models"))
     usable["local"] = bool(f.configured.get("builtin_ready") or f.configured.get("local_url") or f.configured.get("lmstudio_running"))
     f.configured.update({"p_" + k: v for k, v in usable.items()})
