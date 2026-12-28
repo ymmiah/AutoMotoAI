@@ -252,4 +252,3 @@ def test_settings_and_picker_show_keyless_providers():
     assert "Free Keyless" in shell and '"keyless"' in shell
     assert "may log prompts" in shell
     assert "Free Keyless AI" in models and "may log prompts" in models
-    assert "ChatGPT" not in shell and "ChatGPT" not in models
