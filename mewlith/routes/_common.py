@@ -139,7 +139,7 @@ MAX_REQUEST_BODY = MAX_UPLOAD * 2
 
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
-EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/local/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/v1/chat/completions",
+EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/local/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/api/freellmapi/test", "/api/freellmapi/models", "/v1/chat/completions",
              "/api/visual/studio/preview", "/api/visual/studio/export",
              "/api/visual/studio/repair", "/api/visual/studio/ai-review",
              "/api/visual/studio/animation-preview",
@@ -401,6 +401,7 @@ def _authorise(request: Request, *, local_only: bool = False) -> None:
 class ChatIn(BaseModel):
     messages: list[dict[str, Any]] = Field(..., min_length=1, max_length=60)
     prefer: str | None = None
+    model: str | None = Field(None, max_length=160)
     need_vision: bool = False
     keys: dict[str, str] | None = None  # BYOK, per request only
     client: str = "web"  # web | desktop | mobile | cli
@@ -434,7 +435,8 @@ def _count_images(messages: list[dict[str, Any]]) -> int:
     return n
 
 
-def _run_chat(messages, *, prefer, need_vision, keys, client, desktop: bool, meter: Any = None) -> dict[str, Any]:
+def _run_chat(messages, *, prefer, need_vision, keys, client, desktop: bool, meter: Any = None,
+              model: str | None = None) -> dict[str, Any]:
     msgs = [m for m in messages if m.get("role") in ("user", "assistant")]
     learnt = []
     if msgs and msgs[-1].get("role") == "user":
@@ -446,7 +448,7 @@ def _run_chat(messages, *, prefer, need_vision, keys, client, desktop: bool, met
             learnt = []
     t0 = time.monotonic()
     try:
-        ans = ask(msgs, need_vision=need_vision, prefer=prefer, keys=keys,
+        ans = ask(msgs, need_vision=need_vision, prefer=prefer, keys=keys, model=model,
                   system=system_prompt(desktop=desktop, client=client))
     except NoProviderError as exc:
         raise HTTPException(400, str(exc)) from None
@@ -476,6 +478,7 @@ class AgentIn(BaseModel):
     conversation_id: str | None = None  # GUI: server keeps the history
     message: Any = None  # GUI: the new user message (str or content parts)
     prefer: str | None = None
+    model: str | None = Field(None, max_length=160)  # tried first on prefer, for chat and assistant steps
     keys: dict[str, str] | None = None  # BYOK, kept only for the task's lifetime
     client: str = "web"
     max_steps: int | None = Field(None, ge=1, le=50)
@@ -489,6 +492,7 @@ class ChatConvIn(BaseModel):
     conversation_id: str
     message: Any
     prefer: str | None = None
+    model: str | None = Field(None, max_length=160)
     keys: dict[str, str] | None = None
     client: str = "web"
 

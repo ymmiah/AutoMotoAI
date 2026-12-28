@@ -92,13 +92,13 @@ export function createChat(ctx) {
       ...(recent.length ? recent.map(taskRow)
         : convs.length ? convs.map(convRow)
         : [h("p", "muted wb-empty", "No tasks yet — send a request to see progress here.")]),
-      waiting.length ? h("div", "wb-wait", h("b", null, "Waiting for you"),
+      ...(waiting.length ? [h("div", "wb-wait", h("b", null, "Waiting for you"),
         waiting.slice(0, 2).flatMap((t) => [
           h("p", null, t.pending.name || t.title || "Approval needed"),
           h("div", "row",
             h("button", { class: "btn primary sm", dataset: { approve: t.id, call: t.pending.id } }, "Approve"),
             h("button", { class: "btn sm", dataset: { deny: t.id, call: t.pending.id } }, "Edit")),
-        ])) : null,
+        ]))] : []),
       h("h3", null, "Studios"),
       h("div", "wb-studios", WB_STUDIOS.filter(([r]) => !(HOSTED && r.startsWith("storyboard")))
         .map(([r, i, l]) => h("a", { class: "wb-studio", href: `#/${r}` }, iconNode(i), l))));
@@ -168,7 +168,7 @@ export function createChat(ctx) {
             h("div", { class: "attachments", id: "attachments", "aria-label": "Attachments" }),
             h("label", { class: "sr", for: "composerInput" }, "Message"),
             h("textarea", { id: "composerInput", rows: "1",
-              placeholder: state.mode === "agent" ? `Tell ${BRAND_SHORT} what to finish…` : `Message ${BRAND_SHORT}…` }),
+              placeholder: `Message ${BRAND_SHORT}…` }),
             h("div", "bar",
               h("input", { type: "file", id: "fileInput", multiple: true, hidden: true,
                 accept: "image/*,.docx,.doc,.odt,.rtf,.xlsx,.xls,.ods,.csv,.tsv,.pptx,.ppt,.odp,.pdf,.md,.txt,.log,.json,.jsonl,.yaml,.yml,.toml,.xml,.parquet,.sqlite,.db,.zip,.tar,.gz,.tgz,.bz2,.xz,.7z,.rar" }),
@@ -216,7 +216,7 @@ export function createChat(ctx) {
     $("#view").replaceChildren(chatViewNode(isHero));
     const thread = $("#thread");
     if (isHero) {
-      const ready = state.providers.filter((p) => p.configured).length;
+      const ready = state.providers.filter((p) => p.configured && !["keyless", "kilo", "ovh", "llm7", "aihorde"].includes(p.id)).length;
       $("#msgs").replaceChildren(heroNode(ready));
       $$(".idea-filters button").forEach((btn) => btn.onclick = () => {
         $$(".idea-filters button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));

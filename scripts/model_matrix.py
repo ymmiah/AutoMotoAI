@@ -82,7 +82,7 @@ def _declared_models(spec: prov.ProviderSpec) -> dict[str, list[str]]:
 def _cloud_rows() -> list[dict[str, Any]]:
     rows = []
     for spec in prov.REGISTRY.values():
-        if spec.local or spec.id == "custom":
+        if spec.local or spec.id in ("custom", "freellmapi"):
             continue
         for model, roles in _declared_models(spec).items():
             row = _row("cloud", spec.id, model, roles=roles, free_tier=spec.free_tier,
@@ -110,13 +110,14 @@ def _mode_rows() -> list[dict[str, Any]]:
     rows = []
     for pid, reason in (
         ("custom", "user-chosen endpoint and model; nothing fixed to verify"),
+        ("freellmapi", "user-run FreeLLMApi gateway; address and model are settings, default http://localhost:3001/v1"),
         ("ollama", "model is whichever Ollama catalogue row is installed (see ollama rows)"),
         ("local", "model is whichever built-in GGUF row is downloaded (see gguf rows)"),
     ):
         spec = prov.REGISTRY[pid]
         row = _row("mode", pid, spec.text_model, roles=["text"], free_tier=spec.free_tier,
                    signup_url=spec.signup_url, reason=reason)
-        _https(row, "signup_url", spec.signup_url)
+        _https(row, "signup_url", spec.signup_url, required=pid != "freellmapi")
         rows.append(row)
     return rows
 
@@ -195,7 +196,7 @@ def _free_catalog_rows(cloud: list[dict[str, Any]]) -> list[dict[str, Any]]:
                    reason=entry.get("wired_note") or "in the free catalogue but not wired into the router")
         rows.append(row)
     for spec in prov.REGISTRY.values():
-        if spec.free_tier and not spec.local and spec.id != "custom" and spec.id not in entries:
+        if spec.free_tier and not spec.local and spec.id not in ("custom", "freellmapi") and spec.id not in entries:
             row = _row("free-catalog", spec.id, "",
                        reason="free-tier provider missing from mewlith/data/free_providers.json, so it "
                               "cannot be added under Free AI (keychain) and its limits are not catalogued")

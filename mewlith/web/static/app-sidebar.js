@@ -28,6 +28,7 @@ export function createSidebar(ctx) {
         p.configured ? {} : { disabled: true })));
     pick.value = st.providers.some((p) => p.id === saved && p.configured) ? saved : "auto";
     pick.title = st.providers.filter((p) => p.configured).map((p) => `${p.label}: ${p.agent_model}`).join("\n") || "No keys yet";
+    await shell.fillComposerModels();
     shell.syncComposerChips();
     return st;
   }
@@ -66,7 +67,7 @@ export function createSidebar(ctx) {
     const active = state.cur?.id === c.id ? " active" : "";
     const act = (name, ico, label, title) => h("button", { class: "icon-btn sm", dataset: { act: name }, "aria-label": label, title }, iconNode(ico));
     return h("div", { class: `conv${active}`, role: "listitem", tabindex: "0", dataset: { id: c.id }, title: c.title },
-      state.running.has(c.id) ? h("span", { class: "running", "aria-label": "running" }) : iconNode(c.mode === "chat" ? "chat" : "bolt"),
+      state.running.has(c.id) ? h("span", { class: "running", "aria-label": "running" }) : iconNode("chat"),
       h("span", "t", c.title),
       shell.isUnread(c) ? h("span", { class: "unread", "aria-label": "new reply" }) : null,
       h("span", "acts",
@@ -212,22 +213,26 @@ export function createSidebar(ctx) {
   }
 
   function setMode(m, persist = true) {
-    state.mode = m;
-    $$("#modeSeg button").forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === m)));
+    state.mode = m === "chat" ? "chat" : "agent";
+    const seg = $("#modeSeg");
+    if (seg) $$("button", seg).forEach((b) => b.setAttribute("aria-checked", String(b.dataset.mode === state.mode)));
     if (persist) {
       // Hosted keeps the mode on this device; locally it is a server setting.
       if (HOSTED) { try { localStorage.setItem("mewlith_mode", m); } catch { /* storage unavailable */ } }
       else saveSetting({ mode: m });
     }
     const ta = $("#composerInput");
-    if (ta) ta.placeholder = m === "agent" ? `Tell ${BRAND_SHORT} what to finish…` : `Message ${BRAND_SHORT}…`;
-    if (persist && state.cur?.id) api(`/api/conversations/${state.cur.id}`, { mode: m }, "PATCH").catch(() => {});
+    if (ta) ta.placeholder = `Message ${BRAND_SHORT}…`;
+    if (persist && state.cur?.id) api(`/api/conversations/${state.cur.id}`, { mode: "agent" }, "PATCH").catch(() => {});
     shell.syncComposerChips();
   }
-  $("#modeSeg").addEventListener("click", (e) => { const b = e.target.closest("button[data-mode]"); if (b) setMode(b.dataset.mode); });
-  $("#modeSeg").addEventListener("keydown", (e) => {
-    if (["ArrowLeft", "ArrowRight"].includes(e.key)) { setMode(state.mode === "agent" ? "chat" : "agent"); $(`#modeSeg [data-mode="${state.mode}"]`).focus(); }
-  });
+  const modeSeg = $("#modeSeg");
+  if (modeSeg) {
+    modeSeg.addEventListener("click", (e) => { const b = e.target.closest("button[data-mode]"); if (b) setMode(b.dataset.mode); });
+    modeSeg.addEventListener("keydown", (e) => {
+      if (["ArrowLeft", "ArrowRight"].includes(e.key)) { setMode(state.mode === "agent" ? "chat" : "agent"); $(`#modeSeg [data-mode="${state.mode}"]`)?.focus(); }
+    });
+  }
 
 
   // ---------------------------------------------------------------- 5.6.2 UI refresh helpers

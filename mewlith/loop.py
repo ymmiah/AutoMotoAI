@@ -389,19 +389,19 @@ class Agent:
     def run(self, messages: list[dict[str, Any]] | str, *, max_steps: int | None = None,
             approver: Approver = deny_all, on_event: EventSink | None = None,
             keys: dict[str, str] | None = None, prefer: str | None = None,
-            cancel: threading.Event | None = None) -> AgentResult:
+            model: str | None = None, cancel: threading.Event | None = None) -> AgentResult:
         from mewlith import sandbox
 
         try:
             with sandbox.use_root(self.workspace):
                 return self._run(messages, max_steps=max_steps, approver=approver, on_event=on_event,
-                                 keys=keys, prefer=prefer, cancel=cancel)
+                                 keys=keys, prefer=prefer, model=model, cancel=cancel)
         except sandbox.SandboxError as exc:
             return AgentResult(f"✗ {exc}", 0, stopped="error")
         finally:
             self.ctx.keys = {}
 
-    def _run(self, messages, *, max_steps, approver, on_event, keys, prefer, cancel) -> AgentResult:
+    def _run(self, messages, *, max_steps, approver, on_event, keys, prefer, model, cancel) -> AgentResult:
         self.tainted = False
         self._t0 = time.time() - 1
         self._touched: list[str] = []
@@ -480,7 +480,7 @@ class Agent:
                 answer = self._turn(
                     [{"role": "system", "content": "Reply to this greeting naturally in one short sentence."},
                      *history], [], {"known": set(), "prefer": prefer, "keys": keys, "ai_task": "chat",
-                                     "max_tokens": 96, **options}, emit, 1)
+                                     "model": model, "max_tokens": 96, **options}, emit, 1)
             except TurnStopped:
                 emit({"type": "cancelled", "step": 1})
                 return AgentResult("Cancelled.", 0, stopped="cancelled", events=events, history=history)
@@ -569,7 +569,7 @@ class Agent:
             t_model = time.monotonic()
             try:
                 kw: dict[str, Any] = {"known": known, "prefer": prefer, "keys": keys, "task_hint": goal_text,
-                                      "exclude": dead}
+                                      "model": model, "exclude": dead}
                 if self.transport:
                     kw["transport"] = self.transport
                 else:
@@ -699,7 +699,7 @@ class Agent:
             emit({"type": "quota", "step": max_steps, "text": why})
             return AgentResult(why, max_steps, *last, stopped="quota", events=events, history=history)
         t_sum = time.monotonic()
-        summary = self._summarise(history, keys=keys, prefer=prefer)
+        summary = self._summarise(history, keys=keys, prefer=prefer, model=model)
         self._meter(time.monotonic() - t_sum, history, summary, "model", "summary")
         verdict = self._verify(summary)
         summary = self._finish_text(summary, verdict, emit, max_steps)
@@ -851,13 +851,13 @@ class Agent:
         except Exception:
             pass
 
-    def _summarise(self, history: list[dict[str, Any]], *, keys, prefer) -> str:
+    def _summarise(self, history: list[dict[str, Any]], *, keys, prefer, model=None) -> str:
         from mewlith import toolcalls as tc
 
         msgs = tc.render_text(history) + [{"role": "user", "content":
                                            "You ran out of steps. Summarise what you did, what is left, and stop."}]
         try:
-            kw: dict[str, Any] = {"keys": keys, "prefer": prefer}
+            kw: dict[str, Any] = {"keys": keys, "prefer": prefer, "model": model}
             return router.ask(msgs, **kw).text
         except Exception as exc:
             return f"Stopped after the step limit ({exc.__class__.__name__} while summarising)."

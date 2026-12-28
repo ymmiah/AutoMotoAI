@@ -16,6 +16,23 @@ def clean_env(monkeypatch):
     monkeypatch.setenv("AI_PROVIDER", "auto")
 
 
+def keyless_transport(fail=(), log=None):
+    """Like fake_transport, but keyless public providers carry their placeholder key."""
+    from mewlith import keyless
+
+    def _t(spec, messages, model, key, **_):
+        if log is not None:
+            log.append((spec.id, model))
+        if keyless.is_keyless(spec.id):
+            assert key == keyless.placeholder_key(spec.id)
+        else:
+            assert key and key.startswith("test-")
+        if spec.id in fail:
+            raise ProviderError(spec.id, "429 rate limited", status=429)
+        return f"hi from {spec.id}"
+    return _t
+
+
 def fake_transport(fail=(), log=None):
     def _t(spec, messages, model, key, **_):
         if log is not None:
@@ -27,10 +44,14 @@ def fake_transport(fail=(), log=None):
     return _t
 
 
+# Keyless public providers need no key and no env var; the virtual Free Keyless choice is a router alias.
+KEYLESS_NO_ENV = {"kilo", "ovh", "llm7", "aihorde", "keyless"}
+
+
 def test_registry_shape_and_vision_flags():
     assert {"nim", "gemini", "groq", "openrouter", "openai", "claude"} <= set(REGISTRY)
     for p in REGISTRY.values():
-        assert (p.env_keys or p.local) and p.text_model and isinstance(p.supports_vision, bool)
+        assert (p.env_keys or p.local or p.id in KEYLESS_NO_ENV) and p.text_model and isinstance(p.supports_vision, bool)
         if p.supports_vision:
             assert p.vision_model, f"{p.id} claims vision without a vision model"
     assert REGISTRY["nim"].supports_vision and "vision" in REGISTRY["nim"].vision_model
@@ -38,15 +59,27 @@ def test_registry_shape_and_vision_flags():
     assert len({p.priority for p in REGISTRY.values()}) == len(REGISTRY)
 
 
-def test_no_keys_gives_clear_error():
-    with pytest.raises(router.NoProviderError, match="No AI provider key"):
-        router.ask("hello", transport=fake_transport())
+def test_no_keys_uses_free_keyless_providers():
+    """With no key at all, the public keyless providers answer (Kilo first)."""
+    log = []
+    ans = router.ask("hello", transport=keyless_transport(log=log))
+    assert ans.provider == "kilo" and log[0][0] == "kilo"
+
+
+def test_no_keys_and_offline_only_gives_clear_error(monkeypatch):
+    from mewlith import settings
+
+    settings.update({"offline": True})
+    with pytest.raises(router.NoProviderError):
+        router.ask("hello", transport=keyless_transport())
 
 
 def test_placeholder_keys_are_ignored(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "your_openai_api_key_here")
-    with pytest.raises(router.NoProviderError):
-        router.ask("hello", transport=fake_transport())
+    log = []
+    ans = router.ask("hello", transport=keyless_transport(log=log))
+    assert "openai" not in {pid for pid, _ in log}
+    assert ans.provider == "kilo"
 
 
 def test_single_key_works(monkeypatch):
@@ -83,8 +116,8 @@ def test_all_fail_reports_every_attempt(monkeypatch):
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     with pytest.raises(router.AllProvidersFailed) as ei:
-        router.ask("hello", transport=fake_transport(fail={"nim", "gemini"}))
-    assert {t["provider"] for t in ei.value.tried} == {"nim", "gemini"}
+        router.ask("hello", transport=keyless_transport(fail={"nim", "gemini", "kilo", "ovh", "llm7", "aihorde"}))
+    assert {t["provider"] for t in ei.value.tried} == {"nim", "gemini", "kilo", "ovh", "llm7", "aihorde"}
 
 
 def test_need_vision_skips_non_vision(monkeypatch):

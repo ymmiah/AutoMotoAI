@@ -31,7 +31,7 @@ export const MAX_IMAGES = 4;
 export const state = {
   // mode/preferredProvider are filled from GET /api/state in boot(); "agent"
   // and "auto" are only the pre-boot paint defaults.
-  convs: [], cur: null, mode: "agent", preferredProvider: "auto",
+  convs: [], cur: null, mode: "agent", preferredProvider: "auto", preferredModel: "",
   providers: [], desktop: false, offline: false, settings: null, attachments: [], files: [], running: new Map(),
   route: "", pageTimer: null, busy: false, me: null, quota: null, drafts: new Map(),
 };

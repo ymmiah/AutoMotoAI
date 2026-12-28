@@ -21,6 +21,7 @@ from typing import Any, Callable
 from mewlith import brand, config
 
 
+_KEYLESS_IDS = frozenset({"kilo", "ovh", "llm7", "aihorde"})
 _FREE_ROUTER_IDS = frozenset({"groq", "gemini", "openrouter", "sambanova", "nim", "cerebras", "zai"})
 
 
@@ -61,6 +62,16 @@ class ProviderSpec:
 
     # -- resolved (env-overridable) values ---------------------------------
     def key(self, overrides: dict[str, str] | None = None) -> str | None:
+        if self.id in _KEYLESS_IDS or self.id == "keyless":
+            # Public anonymous providers: always available, no key. Offline only is enforced by the router.
+            from mewlith import keyless
+
+            return keyless.placeholder_key(self.id) if self.id != "keyless" else "unused"
+        if self.id == "freellmapi":
+            from mewlith import freellmapi
+
+            k = config.real_key((overrides or {}).get(self.id)) or config.real_key(config.env("FREELLMAPI_API_KEY"))
+            return k or freellmapi.get_key()
         if self.id == "custom":
             from mewlith import ai_tasks
 
@@ -92,6 +103,10 @@ class ProviderSpec:
             from mewlith import local_llm
 
             return local_llm.ollama_url() + "/v1"
+        if self.id == "freellmapi":
+            from mewlith import freellmapi
+
+            return freellmapi.base_url()
         if self.id == "custom":
             from mewlith import ai_tasks
 
@@ -106,6 +121,14 @@ class ProviderSpec:
         return self.base_url
 
     def model_for(self, *, vision: bool = False, strong: bool = False) -> str:
+        if self.id in _KEYLESS_IDS:
+            from mewlith import keyless
+
+            return keyless.models_for(self.id)[0]
+        if self.id == "freellmapi":
+            from mewlith import freellmapi
+
+            return (config.env(self.model_env) if self.model_env else None) or freellmapi.model() or self.text_model
         if self.id == "custom":
             from mewlith import ai_tasks
 
@@ -134,6 +157,13 @@ class ProviderSpec:
         Models currently marked unavailable are *not* filtered here - see :meth:`models`.
         """
         fb = self.fallbacks
+        if self.id in _KEYLESS_IDS:
+            from mewlith import keyless
+
+            live = keyless.models_for(self.id)
+            if role in ("vision", "agent_vision", "review") and not self.supports_vision:
+                return []
+            return live
         if role == "vision" or role == "agent_vision":
             if not self.supports_vision:
                 return self.all_models("agent" if role == "agent_vision" else "text")
@@ -154,7 +184,12 @@ class ProviderSpec:
 
     def models(self, role: str = "text") -> list[str]:
         """Like :meth:`all_models` but without models that recently returned 404/410 for us."""
-        return [m for m in self.all_models(role) if not is_unavailable(self.id, m)]
+        out = [m for m in self.all_models(role) if not is_unavailable(self.id, m)]
+        if self.id in _KEYLESS_IDS:
+            from mewlith import keyless
+
+            out = [m for m in out if not keyless.cooling(self.id, m)]
+        return out
 
     def agent_models(self, *, vision: bool = False) -> list[str]:
         """Models to try, in order, for an agent (tool-calling) step."""
@@ -545,6 +580,136 @@ REGISTRY.update({
             fallbacks={"text": ("open-mistral-nemo", "ministral-8b-latest"), "agent": ("mistral-medium-latest",)},
         ),
         ProviderSpec(
+            id="freellmapi",
+            label="FreeLLMApi",
+            env_keys=("FREELLMAPI_API_KEY",),
+            kind="openai_compat",
+            base_url="http://localhost:3001/v1",
+            text_model="auto",
+            vision_model="auto",
+            strong_model=None,
+            supports_vision=True,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=82,
+            speed=4,
+            strength=3,
+            model_env="FREELLMAPI_MODEL",
+            agent_env="FREELLMAPI_MODEL",
+            signup_url="",
+            notes="Your FreeLLMApi gateway (OpenAI-compatible /v1/chat/completions and /v1/models). "
+                  "Default address http://localhost:3001/v1. The model auto lets the gateway choose. "
+                  "The key stays in the OS keychain (Settings > AI models > FreeLLMApi), never in settings.",
+            fallbacks={"text": ("auto",), "agent": ("auto",)},
+        ),
+        ProviderSpec(
+            id="kilo",
+            label="Kilo AI Gateway (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://ai-gateway.kilo.ai/api/v1",
+            text_model="kilo-auto/free",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=96,
+            speed=5,
+            strength=3,
+            signup_url="https://kilo.ai/docs/gateway",
+            notes="Free anonymous models (kilo-auto/free and :free models), no sign-up and no API key. "
+                  "Public service: it may log prompts.",
+            fallbacks={"text": ("liquid/lfm-3-1.7b:free", "nvidia/nemotron-3.5-lightning:free"),
+                       "agent": ("liquid/lfm-3-1.7b:free", "nvidia/nemotron-3.5-lightning:free")},
+        ),
+        ProviderSpec(
+            id="ovh",
+            label="OVH AI Endpoints (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://oai.endpoints.kepler.ai.cloud.ovh.net/v1",
+            text_model="Mistral-Small-3.2-24B-Instruct-2506",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=97,
+            speed=4,
+            strength=3,
+            signup_url="https://endpoints.ai.cloud.ovh.net/",
+            notes="Anonymous tier, about 2 requests a minute per model. Mewlith rotates to another OVH model "
+                  "when one is rate-limited. Public service: it may log prompts.",
+            fallbacks={"text": ("gpt-oss-20b", "gemma-4-26b-a4b", "gpt-oss-120b"),
+                       "agent": ("gpt-oss-20b", "gemma-4-26b-a4b")},
+        ),
+        ProviderSpec(
+            id="llm7",
+            label="LLM7.io (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://api.llm7.io/v1",
+            text_model="gpt-oss:20b",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=98,
+            speed=3,
+            strength=3,
+            signup_url="https://llm7.io/",
+            notes="Anonymous turbo models with a placeholder key. Free per-IP quota. Public service: it may log prompts.",
+            fallbacks={"text": ("gemma4:31b", "mistral-Nemo-Instruct-2407"),
+                       "agent": ("gemma4:31b", "mistral-Nemo-Instruct-2407")},
+        ),
+        ProviderSpec(
+            id="aihorde",
+            label="AI Horde (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://oai.aihorde.net/v1",
+            text_model="Qwen/Qwen3.8-Flash-Next",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=False,
+            supports_streaming=True,
+            free_tier=True,
+            priority=99,
+            speed=1,
+            strength=2,
+            signup_url="https://aihorde.net/",
+            notes="Volunteer-run anonymous text workers. Slower because of the queue, so it is the last resort. "
+                  "Public service: it may log prompts.",
+            fallbacks={"text": ("koboldcpp/Qwen3-8B", "koboldcpp/Llama-3.2-3B-Instruct")},
+        ),
+        ProviderSpec(
+            id="keyless",
+            label="Free Keyless (automatic failover)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://ai-gateway.kilo.ai/api/v1",
+            text_model="kilo-auto/free",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=100,
+            speed=4,
+            strength=3,
+            signup_url="https://kilo.ai/docs/gateway",
+            notes="Tries Kilo AI Gateway, then OVH AI Endpoints, then LLM7.io, then AI Horde, with no sign-up "
+                  "and no API key. Public services: they may log prompts.",
+        ),
+        ProviderSpec(
             id="custom",
             label="Custom OpenAI-compatible endpoint",
             env_keys=("CUSTOM_LLM_API_KEY",),
@@ -733,20 +898,34 @@ def _pooled_http(spec: ProviderSpec, base_url: str, timeout: float):
         except ImportError:
             return None
 
-    cache_key = (spec.id, base_url or "", bool(spec.local))
+    # A user-run gateway must not leak its key through HTTP_PROXY or a redirect.
+    direct = spec.local or spec.id == "freellmapi"
+    cache_key = (spec.id, base_url or "", direct)
     with _CLIENT_LOCK:
         client = _HTTP_CLIENTS.get(cache_key)
         if client is not None and not getattr(client, "is_closed", False):
             return client
-        connect_t = 10.0 if not spec.local else 5.0
+        connect_t = 10.0 if not direct else 5.0
+        hooks = {}
+        if spec.id in keyless_no_auth():
+            from mewlith import keyless
+
+            hooks = {"request": [keyless.strip_auth_hook]}
         client = httpx.Client(
-            trust_env=not spec.local,
-            follow_redirects=not spec.local,
+            trust_env=not direct,
+            event_hooks=hooks,
+            follow_redirects=not direct,
             timeout=httpx.Timeout(connect=connect_t, read=max(timeout, 30.0), write=15.0, pool=10.0),
             limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
         )
         _HTTP_CLIENTS[cache_key] = client
         return client
+
+
+def keyless_no_auth() -> frozenset[str]:
+    from mewlith import keyless
+
+    return keyless.NO_AUTH_HEADER
 
 
 def reset_http_pool() -> None:

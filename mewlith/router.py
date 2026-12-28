@@ -331,7 +331,9 @@ def _no_provider_message() -> str:
 
 def plan_order(*, need_vision: bool, prefer: str | None, task: str,
                keys: dict[str, str] | None = None, local_first: bool = False) -> list[ProviderSpec]:
-    configured = [p for p in REGISTRY.values() if p.key(keys)]
+    from mewlith import keyless
+
+    configured = [p for p in REGISTRY.values() if p.key(keys) and p.id != keyless.AUTO_ID]
     from mewlith import local_llm
 
     if local_llm.offline():  # Offline mode: only AI that runs on this computer
@@ -364,8 +366,8 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if local_first:  # built-in, Ollama, LM Studio / custom, then free cloud, then paid (ai_tasks.LOCAL_FIRST)
         from mewlith import ai_tasks
 
-        return _free_router_shape(order + [p for p in sorted(configured, key=ai_tasks.picker_key) if p not in order],
-                                  pinned=len(order), local_first=True)
+        return _place_keyless(_free_router_shape(order + [p for p in sorted(configured, key=ai_tasks.picker_key) if p not in order],
+                                                pinned=len(order), local_first=True), prefer)
 
     custom = any(_order_index(p.id) < 100 for p in configured)
     rec_pool = sorted(configured, key=lambda p: _rank(p, task))
@@ -373,7 +375,35 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
     if rec_pool and rec_pool[0] not in order and not custom:  # a saved provider order wins over the heuristic
         order.append(rec_pool[0])
     order += [p for p in by_priority if p not in order]
-    return _free_router_shape(order, pinned=pinned, saved_order=custom, local_first=False)
+    shaped = _free_router_shape(order, pinned=pinned, saved_order=custom, local_first=False)
+    return _place_keyless(shaped, prefer)
+
+
+def _place_keyless(order: list[ProviderSpec], prefer: str | None) -> list[ProviderSpec]:
+    """Keyless public providers are a last resort, unless the user picked one (or Free Keyless).
+
+    They stay after the user's own providers and local models so existing routing is unchanged,
+    and they are dropped while cooling down after a rate limit or outage, unless nothing else
+    is left (then they are tried anyway).
+    """
+    from mewlith import keyless
+
+    keyed = [p for p in order if keyless.is_keyless(p.id)]
+    if not keyed:
+        return order
+    rest = [p for p in order if not keyless.is_keyless(p.id)]
+    rank = {pid: i for i, pid in enumerate(keyless.KEYLESS_ORDER)}
+    keyed.sort(key=lambda p: rank.get(p.id, 99))
+    pref = (prefer or "").lower()
+    if pref == keyless.AUTO_ID:
+        return keyed + rest
+    if pref in rank:
+        keyed.sort(key=lambda p: (p.id != pref, rank.get(p.id, 99)))
+        return keyed + rest
+    fresh = [p for p in keyed if not keyless.provider_cooling(p.id)]
+    if not rest:
+        return fresh or keyed
+    return rest + fresh
 
 
 def _free_router_shape(order: list[ProviderSpec], *, pinned: int, saved_order: bool = False,
@@ -404,18 +434,75 @@ def _ai_tasks_local_first(ai_task: str | None) -> bool:
     return ai_tasks.local_first(ai_task)
 
 
-def task_choice(ai_task: str | None, need_vision: bool, prefer: str | None) -> tuple[str | None, str | None]:
-    """The provider to try first and the model to try first for a job (Settings > AI models).
+def _model_id(model: str | None) -> str | None:
+    """A model id from the chat box, or None when it is blank or not an id."""
+    if not isinstance(model, str):
+        return None
+    from mewlith.ai_tasks import MODEL_RE
 
-    An explicit ``prefer`` (the chat box's provider menu) wins. Otherwise the job's pick; a request
-    with a picture uses the ``vision`` pick when one is set. A model override only applies to its
-    own provider."""
+    chosen = model.strip()
+    return chosen if chosen and MODEL_RE.fullmatch(chosen) else None
+
+
+def _resolved_job(ai_task: str | None, need_vision: bool) -> tuple[str | None, str | None]:
+    """Provider and model for a job.
+
+    Chat and Assistant are one box. When one of those jobs has a model and the other is still
+    Automatic, the chosen model is used for both, so a model saved under either name answers
+    the same conversation.
+    """
     from mewlith import ai_tasks
 
-    job_prov, job_model = ai_tasks.pick("vision" if need_vision and ai_tasks.pick("vision")[0] else ai_task)
+    if need_vision:
+        vision_prov, vision_model = ai_tasks.pick("vision")
+        if vision_prov:
+            return vision_prov, vision_model
+    prov, model = ai_tasks.pick(ai_task) if ai_task else (None, None)
+    if model or ai_task not in ("chat", "agent"):
+        return prov, model
+    other = "agent" if ai_task == "chat" else "chat"
+    other_prov, other_model = ai_tasks.pick(other)
+    if other_model and (prov in (None, other_prov) or other_prov is None):
+        return prov or other_prov, other_model
+    return prov, model
+
+
+def task_choice(ai_task: str | None, need_vision: bool, prefer: str | None,
+                model: str | None = None) -> tuple[str | None, str | None]:
+    """The provider to try first and the model to try first.
+
+    An explicit ``prefer`` (the chat box) wins for the provider. An explicit ``model`` is tried
+    first on that provider, for both a plain reply and an assistant step. Otherwise the job's
+    pick is used; a picture uses the vision pick when one is set.
+    """
+    explicit = _model_id(model)
+    prov, chosen = _resolved_job(ai_task, need_vision)
     if prefer and prefer.lower() != "auto":
-        return prefer, (job_model if job_prov == prefer else None)
-    return job_prov, job_model
+        if explicit:
+            return prefer, explicit
+        if chosen and prov in (None, prefer):
+            return prefer, chosen
+        return prefer, None
+    if explicit and prov:
+        return prov, explicit
+    return prov, chosen
+
+
+
+def _keyless_rotate(spec: ProviderSpec, exc: Exception) -> bool:
+    from mewlith import keyless
+
+    return spec.id in keyless.ROTATE_ON_429 and getattr(exc, "status", None) == 429
+
+
+def _keyless_failed(spec: ProviderSpec, model: str, exc: Exception) -> None:
+    from mewlith import keyless
+
+    if not keyless.is_keyless(spec.id):
+        return
+    status = getattr(exc, "status", None)
+    if status == 429 or status is None or (isinstance(status, int) and status >= 500) or status in (401, 403):
+        keyless.cool_down(spec.id, model, status=status, retry_after=getattr(exc, "retry_after", None))
 
 
 def _with_model(models: list[str], spec: ProviderSpec, first: str | None, pref: str | None) -> list[str]:
@@ -427,7 +514,7 @@ def _with_model(models: list[str], spec: ProviderSpec, first: str | None, pref: 
 def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, prefer: str | None = None,
         task_hint: str | None = None, keys: dict[str, str] | None = None, system: str | None = None,
         transport: Callable[..., str] = complete, careful: bool = False, ai_task: str | None = "chat",
-        **gen: Any) -> Answer:
+        model: str | None = None, **gen: Any) -> Answer:
     """Send ``messages`` to the best available AI, failing over until one answers.
 
     ``keys`` lets a client pass per-request BYOK keys ({provider_id: key}); they are
@@ -447,7 +534,7 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
 
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
@@ -489,7 +576,10 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
                               "attempts": getattr(exc, "attempts", 1), "error": str(exc).split(": ", 1)[-1][:200],
                               "ms": int((time.monotonic() - t0) * 1000)})
                 log.warning("provider %s/%s failed (%s); trying next", spec.id, model, exc.status or "error")
+                _keyless_failed(spec, model, exc)
                 if _prov.key_rejected(exc) or exc.status == 429:
+                    if _keyless_rotate(spec, exc):
+                        continue  # OVH anonymous limits are per model: rotate to the next model
                     break  # bad key / rate-limited key: this provider's other models won't help
                 continue  # missing or busy (5xx/timeout) model: try this provider's next model
             except Exception as exc:  # defensive: a transport bug must not stop failover
@@ -507,7 +597,7 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
 
 def iter_ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, prefer: str | None = None,
              task_hint: str | None = None, keys: dict[str, str] | None = None, system: str | None = None,
-             careful: bool = False, ai_task: str | None = "chat", **gen: Any):
+             careful: bool = False, ai_task: str | None = "chat", model: str | None = None, **gen: Any):
     """Stream text tokens from the best available AI, failing over cleanly before the first token.
 
     Yields dicts:
@@ -527,7 +617,7 @@ def iter_ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False,
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
 
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
@@ -569,7 +659,10 @@ def iter_ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False,
                               "ms": int((time.monotonic() - t0) * 1000)})
                 if parts:
                     raise AllProvidersFailed(tried) from exc
+                _keyless_failed(spec, model, exc)
                 if _prov.key_rejected(exc) or exc.status == 429:
+                    if _keyless_rotate(spec, exc):
+                        continue
                     break
                 continue
             except Exception as exc:
@@ -625,7 +718,8 @@ def tool_mode() -> str:
 def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, known: set[str],
              need_vision: bool = False, prefer: str | None = None, keys: dict[str, str] | None = None,
              transport: Callable[..., tuple[str, list]] | None = None, task_hint: str | None = None,
-             exclude: set[str] | None = None, ai_task: str | None = "agent", **gen: Any):
+             exclude: set[str] | None = None, ai_task: str | None = "agent", model: str | None = None,
+             **gen: Any):
     """Ask the best available AI for the next agent step.
 
     Uses native tool calling when the provider supports it (``supports_tools``), else the
@@ -643,7 +737,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
     if exclude and any(p.id not in exclude for p in order):
@@ -666,7 +760,10 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
         _switch_gate(tried, spec)
         for model in models:
             if tried and tried[-1]["provider"] == spec.id and tried[-1].get("status") in (401, 403, 429):
-                break  # bad or rate-limited key: don't try this provider's other models
+                from mewlith import keyless
+
+                if not (spec.id in keyless.ROTATE_ON_429 and tried[-1].get("status") == 429):
+                    break  # bad or rate-limited key: don't try this provider's other models
             native_ok = native_first
             if native_ok and spec.local and spec.id == "ollama":
                 from mewlith import local_llm
@@ -691,6 +788,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
                                   "transient": bool(getattr(exc, "transient", False)),
                                   "attempts": getattr(exc, "attempts", 1),
                                   "error": str(exc).split(": ", 1)[-1][:200], "ms": int((time.monotonic() - t0) * 1000)})
+                    _keyless_failed(spec, model, exc)
                     if retry_text:
                         continue  # retry this model without native tools
                     break  # next model / provider
@@ -718,7 +816,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
 def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, known: set[str],
                  need_vision: bool = False, prefer: str | None = None, keys: dict[str, str] | None = None,
                  task_hint: str | None = None, exclude: set[str] | None = None, ai_task: str | None = "agent",
-                 **gen: Any):
+                 model: str | None = None, **gen: Any):
     """Streaming agent step for live replies.
 
     Tries the first choice of :func:`ask_turn` (same provider order, same model, same native/text
@@ -741,7 +839,7 @@ def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *
         if on_text is not None:
             extra["on_text"] = on_text
         turn = ask_turn(messages, tools, known=known, need_vision=need_vision, prefer=prefer, keys=keys,
-                        task_hint=task_hint, exclude=exclude, ai_task=ai_task, **extra)
+                        task_hint=task_hint, exclude=exclude, ai_task=ai_task, model=model, **extra)
         return turn
 
     need_vision = need_vision or has_images(messages)
@@ -750,7 +848,7 @@ def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
     if exclude and any(p.id not in exclude for p in order):

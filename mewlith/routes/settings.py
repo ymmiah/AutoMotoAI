@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 from fastapi import APIRouter, HTTPException, Request
+from pydantic import BaseModel, Field
 from mewlith import __version__, policy, settings as settings_mod, tenancy
 from mewlith.routes._common import _authorise
 
@@ -90,3 +91,64 @@ def settings_put(body: dict[str, Any], request: Request) -> dict[str, Any]:
         return {**updated, "effective_approval_mode": policy.mode()}
     except settings_mod.SettingsError as exc:
         raise HTTPException(400, str(exc)) from None
+
+
+class FreeLLMIn(BaseModel):
+    url: str | None = Field(None, max_length=300)
+    model: str | None = Field(None, max_length=160)
+    key: str | None = Field(None, max_length=300)
+    session_only: bool = False
+
+
+@router.get("/api/freellmapi")
+def freellmapi_get(request: Request) -> dict[str, Any]:
+    """Address and model only. The key is never included."""
+    _authorise(request, local_only=True)
+    from mewlith import freellmapi
+
+    return freellmapi.public()
+
+
+@router.put("/api/freellmapi")
+def freellmapi_put(body: FreeLLMIn, request: Request) -> dict[str, Any]:
+    _authorise(request, local_only=True)
+    from mewlith import freellmapi
+
+    try:
+        settings_mod.update({"freellmapi": {"url": body.url or "", "model": body.model or ""}})
+        if body.key and body.key.strip():
+            freellmapi.set_key(body.key, session_only=body.session_only)
+    except freellmapi.GatewayError as exc:
+        raise HTTPException(400, str(exc)) from None
+    except settings_mod.SettingsError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return freellmapi.public()
+
+
+@router.post("/api/freellmapi/models")
+def freellmapi_models(body: FreeLLMIn, request: Request) -> dict[str, Any]:
+    _authorise(request, local_only=True)
+    from mewlith import freellmapi
+
+    return freellmapi.list_models(body.url, body.key)
+
+
+@router.post("/api/freellmapi/test")
+def freellmapi_test(body: FreeLLMIn, request: Request) -> dict[str, Any]:
+    _authorise(request, local_only=True)
+    from mewlith import freellmapi
+
+    return freellmapi.test_connection(body.url, body.model, body.key)
+
+
+@router.post("/api/freellmapi/remove")
+def freellmapi_remove(request: Request) -> dict[str, Any]:
+    _authorise(request, local_only=True)
+    from mewlith import freellmapi
+
+    freellmapi.remove_key()
+    try:
+        settings_mod.update({"freellmapi": None})
+    except settings_mod.SettingsError as exc:
+        raise HTTPException(400, str(exc)) from None
+    return freellmapi.public()

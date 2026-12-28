@@ -102,6 +102,7 @@ function applyBootState(boot) {
   const mode = boot.mode ?? s.mode ?? boot.default_mode ?? s.default_mode;
   state.mode = mode === "chat" ? "chat" : "agent";
   state.preferredProvider = boot.provider?.preferred ?? s.preferred_provider ?? "auto";
+  state.preferredModel = s.preferred_model || "";
 }
 
 /**
@@ -119,6 +120,8 @@ async function migrateLocalPicks(boot) {
       if (mode === "agent" || mode === "chat") state.mode = mode;
       const prefer = localStorage.getItem("mewlith_prefer");
       if (prefer) state.preferredProvider = prefer;
+      const model = localStorage.getItem("mewlith_model");
+      if (model) state.preferredModel = model;
     } catch { /* storage unavailable */ }
     return;
   }

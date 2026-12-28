@@ -56,10 +56,18 @@ def fast_retries(monkeypatch):
 
     providers.clear_unavailable()
     local_llm.forget_installed()
+    from mewlith import keyless
+
+    # Keyless cooldowns and discovered model lists are process-wide: a timeout in one test
+    # must not hide the keyless providers from the next. Tests never contact the live
+    # keyless /models endpoints in the background (discovery tests call discover() mocked).
+    keyless.clear_cooldowns()
+    monkeypatch.setattr(keyless, "_refresh_async", lambda provider_id: None)
     monkeypatch.delenv("MEWLITH_RETRIES", raising=False)
     monkeypatch.delenv("MEWLITH_RETRY_BUDGET_S", raising=False)
     yield sleeps
     providers.clear_unavailable()
+    keyless.clear_cooldowns()
 
 
 @pytest.fixture(autouse=True)

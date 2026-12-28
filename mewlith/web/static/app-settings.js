@@ -75,7 +75,7 @@ export function createSettings(ctx) {
           panel("assistant", "Assistant",
             h("p", "set-lead", "You write the request. Mewlith does the files, research and steps, and asks before anything risky."),
             h("div", "set-now", h("span", null, "Approval"), " ", statusPillNode(s.effective_approval_mode),
-              h("span", null, "New chats"), " ", h("b", null, s.default_mode === "chat" ? "Chat" : "Assistant")),
+              h("span", null, "Chat"), " ", h("b", null, "One box")),
             h("label", { class: "field", dataset: { help: "approval" },
               title: "Ask stops before a risky step. Read-only looks but does not change files. Auto-approve skips the question. Passwords and system folders stay blocked." },
               h("span", null, "Approval"),
@@ -84,13 +84,10 @@ export function createSettings(ctx) {
                  ["readonly", "Read-only"], ["auto", "Auto-approve risky steps"]]
                   .map(([v, l]) => optionNode(v, l, (s.approval_mode || "") === v ? { selected: true } : {}))),
               h("span", "set-hint", "Blocked commands never run. Network tools refuse private and local addresses.")),
-            h("label", { class: "field", dataset: { help: "new-chats" },
-              title: "Assistant finishes the work. Chat only answers and does not change files or run tools." },
-              h("span", null, "New chats"),
-              h("select", { class: "input", id: "modeSel" },
-                optionNode("agent", "Assistant", s.default_mode === "agent" ? { selected: true } : {}),
-                optionNode("chat", "Chat", s.default_mode === "chat" ? { selected: true } : {})),
-              h("span", "set-hint", "Assistant finishes the work. Chat only answers, and does not change files or run tools."))),
+            h("div", { class: "field", dataset: { help: "new-chats" },
+              title: "One chat box answers questions and does the steps. Risky steps still ask first." },
+              h("span", null, "Chat"),
+              h("p", "set-hint", "One chat box. A question gets an answer. A task does the steps, and risky steps still ask first."))),
           HOSTED ? null : panel("offline", "Offline AI",
             h("p", { class: "set-lead", dataset: { help: "offline-ai" },
               title: "Download a model once. After that it answers with no internet and no extra program to install." },
@@ -323,7 +320,6 @@ export function createSettings(ctx) {
       if (v === "auto" && !(await confirmDialog("Let the agent run risky tools (shell commands, file writes) without asking?", { ok: "Yes, auto-approve" }))) { e.target.value = state.settings.approval_mode || ""; return; }
       if (await saveSetting({ approval_mode: v || null })) { toast("Approval mode saved"); PAGES.settings(); }
     };
-    $("#modeSel").onchange = (e) => saveSetting({ default_mode: e.target.value }).then((ok) => ok && toast("Saved"));
     wireProviders(s, st);
     const roots = [...(s.allowed_roots || [])];
     const drawRoots = () => {

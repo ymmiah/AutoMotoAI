@@ -217,12 +217,19 @@ def test_settings_unknown_provider_is_a_warning(tmp_path):
 
 def test_provider_for_each_task_depends_on_keys(tmp_path):
     ctx, data = make_ctx(tmp_path)
+    (data / "settings.json").write_text('{"offline": false}', encoding="utf-8")
     _r, _f, by = run_report(ctx, ["Settings"])
-    assert by["cfg.task.chat"].status == doc.FAIL  # no key and no local model at all
+    assert by["cfg.task.chat"].status == doc.PASS  # no key, but free keyless providers can answer online
+    assert "Kilo AI Gateway" in by["cfg.task.chat"].detail
+    (data / "settings.json").write_text('{"offline": true}', encoding="utf-8")
+    ctx_off, _ = make_ctx(tmp_path)
+    _r, _f, by = run_report(ctx_off, ["Settings"])
+    assert by["cfg.task.chat"].status == doc.FAIL  # offline only, no key and no local model
+    (data / "settings.json").write_text('{"offline": true}', encoding="utf-8")
     (data / ".env").write_text("GROQ_API_KEY=%s\nGEMINI_API_KEY=your_key_here\n" % FAKE_KEYS[4], encoding="utf-8")
     ctx2, _ = make_ctx(tmp_path)
     _r, _f, by = run_report(ctx2, ["Settings"])
-    assert by["cfg.task.chat"].status == doc.WARN  # one provider: works, but no failover
+    assert by["cfg.task.chat"].status == doc.WARN  # one keyed provider while offline: works, but no failover
 
 
 def test_keys_never_appear_in_any_output(tmp_path):

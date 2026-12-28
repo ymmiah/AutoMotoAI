@@ -67,7 +67,8 @@ class TaskManager:
         self._lock = threading.Lock()
 
     def start(self, messages: list[dict[str, Any]], *, title: str = "", source: str = "web",
-              keys: dict[str, str] | None = None, prefer: str | None = None, max_steps: int | None = None,
+              keys: dict[str, str] | None = None, prefer: str | None = None, model: str | None = None,
+              max_steps: int | None = None,
               agent_kwargs: dict[str, Any] | None = None, auto_deny: bool = False,
               conversation_id: str | None = None, on_done: Callable[[Task], None] | None = None,
               owner: str | None = None, coding_budget: Any = None) -> Task:
@@ -109,7 +110,7 @@ class TaskManager:
             try:
                 agent = self.agent_factory(**(agent_kwargs or {}))
                 res = agent.run(messages, approver=approver, on_event=task.push_event, keys=keys,
-                                prefer=prefer, max_steps=max_steps, cancel=task.cancel)
+                                prefer=prefer, model=model, max_steps=max_steps, cancel=task.cancel)
                 task.result = res.as_dict()
                 task.status = "cancelled" if res.stopped == "cancelled" else (
                     "limited" if res.stopped == "limited" else (

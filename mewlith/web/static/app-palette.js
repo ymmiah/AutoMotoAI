@@ -62,7 +62,7 @@ export function createPalette(ctx) {
     const q = $("#paletteInput").value.trim().toLowerCase();
     const cmds = COMMANDS.filter((c) => !q || c.t.toLowerCase().includes(q));
     const chats = state.convs.filter((c) => !q || c.title.toLowerCase().includes(q)).slice(0, 8);
-    palItems = [...cmds.map((c) => ({ ...c, sec: "Commands" })), ...chats.map((c) => ({ t: c.title, i: c.mode === "chat" ? "chat" : "bolt", sec: "Chats", run: () => (location.hash = `#/c/${c.id}`) }))];
+    palItems = [...cmds.map((c) => ({ ...c, sec: "Commands" })), ...chats.map((c) => ({ t: c.title, i: "chat", sec: "Chats", run: () => (location.hash = `#/c/${c.id}`) }))];
     palSel = Math.min(palSel, Math.max(0, palItems.length - 1));
     const nodes = [];
     let sec = "";

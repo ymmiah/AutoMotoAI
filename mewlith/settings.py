@@ -7,7 +7,9 @@ Settings that change behaviour:
   * ``approval_mode`` - ask | auto | readonly (overrides ``MEWLITH_APPROVAL`` when set)
   * ``provider_order`` - list of provider ids; reorders auto-mode failover priority
   * ``preferred_provider`` - the provider the user picked (a registry id or ``auto``), or null for no pick yet
-  * ``mode`` - the mode the user last chose (agent | chat), or null to fall back to ``default_mode``
+  * ``preferred_model`` - the model id picked in the chat box for that provider, or null for the provider default
+  * ``mode`` - kept for older conversations (agent | chat). The chat screen is one box: a question is
+    answered, and a task still runs assistant steps. Null falls back to ``default_mode``.
   * ``allowed_roots`` - extra folders (absolute paths) the agent may reach with approval,
     e.g. a VS Code project or ~/Documents. Sensitive folders are refused.
   * ``offline`` - Offline mode: only AI on this computer (Ollama / local server), no web tools.
@@ -22,6 +24,8 @@ Settings that change behaviour:
     or your network (LM Studio, llama.cpp ``llama-server``, vLLM) listen. Environment variables win.
   * ``custom_llm`` - ``{url, model, label}`` for any OpenAI-compatible endpoint (its key stays in the
     Keys panel or ``CUSTOM_LLM_API_KEY``, never here)
+  * ``freellmapi`` - ``{url, model}`` for a FreeLLMApi gateway (default http://localhost:3001/v1, model
+    ``auto``). The API key stays in the OS keychain, never in this file.
   * ``offline_processor`` - auto | gpu | cpu: where the built-in engine runs (default auto)
   * ``offline_backend`` - auto, or one llama.cpp build: cuda, vulkan, rocm, sycl, openvino, opencl-adreno, metal, cpu
 UI-only: ``theme`` (midnight | cloud | violet | system), ``accent`` (#rrggbb), ``default_mode`` (agent | chat),
@@ -106,6 +110,8 @@ class Settings(BaseModel):
     provider_order: list[str] = Field(default_factory=list)
     # The provider the user picked: a registry id, "auto", or null for no pick yet.
     preferred_provider: str | None = None
+    # Model id for that provider from the chat box, or null for the provider's own default.
+    preferred_model: str | None = None
     allowed_roots: list[str] = Field(default_factory=list)
     offline: StrictBool = False
     local_model: str | None = None
@@ -117,6 +123,7 @@ class Settings(BaseModel):
     orb_enabled: StrictBool = True
     ai_tasks: dict[str, Any] | None = None
     custom_llm: dict[str, Any] | None = None
+    freellmapi: dict[str, Any] | None = None
     ollama_url: str | None = None
     media_engines: dict[str, Any] | None = None
     media_label: Literal["off", "none", "start", "always"] = "start"
@@ -196,6 +203,17 @@ class Settings(BaseModel):
             raise ValueError("preferred_provider must be auto or a provider id")
         return v
 
+    @field_validator("preferred_model", mode="before")
+    @classmethod
+    def _preferred_model(cls, v: Any) -> Any:
+        from mewlith.ai_tasks import MODEL_RE
+
+        if v in (None, ""):
+            return None
+        if not isinstance(v, str) or not MODEL_RE.fullmatch(v.strip()):
+            raise ValueError("preferred_model must be a model id")
+        return v.strip()
+
     @field_validator("allowed_roots", mode="before")
     @classmethod
     def _allowed_roots(cls, v: Any) -> Any:
@@ -244,6 +262,17 @@ class Settings(BaseModel):
         try:
             return ai_tasks.validate_custom(v)
         except ai_tasks.TaskError as exc:
+            raise ValueError(str(exc)) from None
+
+    @field_validator("freellmapi", mode="before")
+    @classmethod
+    def _freellmapi(cls, v: Any) -> Any:
+        from mewlith import freellmapi
+        from mewlith.ai_tasks import TaskError
+
+        try:
+            return freellmapi.validate_config(v)
+        except TaskError as exc:
             raise ValueError(str(exc)) from None
 
     @field_validator("ollama_url", "local_llm_url", mode="before")
