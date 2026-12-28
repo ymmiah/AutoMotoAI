@@ -168,7 +168,7 @@ export function createChat(ctx) {
             h("div", { class: "attachments", id: "attachments", "aria-label": "Attachments" }),
             h("label", { class: "sr", for: "composerInput" }, "Message"),
             h("textarea", { id: "composerInput", rows: "1",
-              placeholder: state.mode === "agent" ? `Tell ${BRAND_SHORT} what to finish…` : `Message ${BRAND_SHORT}…` }),
+              placeholder: `Message ${BRAND_SHORT}…` }),
             h("div", "bar",
               h("input", { type: "file", id: "fileInput", multiple: true, hidden: true,
                 accept: "image/*,.docx,.doc,.odt,.rtf,.xlsx,.xls,.ods,.csv,.tsv,.pptx,.ppt,.odp,.pdf,.md,.txt,.log,.json,.jsonl,.yaml,.yml,.toml,.xml,.parquet,.sqlite,.db,.zip,.tar,.gz,.tgz,.bz2,.xz,.7z,.rar" }),

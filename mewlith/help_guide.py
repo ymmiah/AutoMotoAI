@@ -16,8 +16,8 @@ FEEDBACK_URL = "https://github.com/ymmiah/AutoMotoAI/issues/new/choose"
 SETTINGS: tuple[dict[str, str], ...] = (
     {"id": "approval", "title": "Approval",
      "text": "Ask means Mewlith stops before a risky step, such as running a command or writing outside its folder. Read-only lets it look but not change things. Auto-approve skips the question. Commands that touch passwords, keys or system folders stay blocked either way."},
-    {"id": "new-chats", "title": "New chats",
-     "text": "Assistant does the work: files, research and steps. Chat only answers and does not change files or run tools."},
+    {"id": "new-chats", "title": "Chat",
+     "text": "One chat box. A question gets an answer. When the request needs files or steps, the assistant does them and still asks before anything risky."},
     {"id": "offline-ai", "title": "Offline AI",
      "text": "Download a model onto this computer and chat without an API key. After the download, that model works with the internet off. You do not install Ollama or Python yourself. Mewlith tunes llama.cpp for this PC: one thread per physical core, a context size and batch that fit the memory, memory mapping, flash attention when the engine supports it, a smaller KV cache on a 16 GB PC, and GPU offload when a Vulkan, CUDA or Metal build is available. The model marked Recommended for this PC is the one that fits. The first reply loads it; later replies start straight away. Tokens stream with a tokens-per-second count, Stop cancels the reply, and the model unloads after it has been idle so the memory is free again."},
     {"id": "offline-only", "title": "Offline only",
@@ -52,7 +52,7 @@ SETTINGS: tuple[dict[str, str], ...] = (
 
 PAGES: tuple[dict[str, str], ...] = (
     {"id": "chat", "title": "Chat",
-     "text": "The home of the app. Type what you want finished. Assistant mode does the steps. Chat mode only replies. The list on the left is your saved conversations. New chat, search and Quick commands stay at the top. Studios, Library and chats scroll in the middle, including on a short window or a phone-width layout. Settings, Help and the version stay at the bottom. A long chat list only draws the rows you can see."},
+     "text": "The home of the app, and the only chat box. Type what you want. A question is answered in the same thread that can also finish files and steps. The list on the left is your saved conversations. New chat, search and Quick commands stay at the top. Studios, Library and chats scroll in the middle, including on a short window or a phone-width layout. Settings, Help and the version stay at the bottom. A long chat list only draws the rows you can see. The same screen is what the desktop app and the browser both open."},
     {"id": "tasks", "title": "Tasks",
      "text": "Runs that are still going, waiting for you to approve a step, or finished. Open one to see the plain-language progress. On a finished task, Save as skill turns its steps into a skill you check and edit first; AutoMoto then reuses it when you ask for something similar, and you can delete it on the Skills page."},
     {"id": "memory", "title": "Memory",

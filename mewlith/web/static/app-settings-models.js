@@ -24,9 +24,10 @@ export function createSettingsModels(ctx) {
   const AI_NEED = { agent: "tools", vision: "vision" };
   async function drawModels(tabKeys) {
     const box = $("#modelsBody"); if (!box) return;
-    let cat;
+    let cat, gate = { url: "http://localhost:3001/v1", model: "auto", configured: false, keychain: "" };
     try { cat = await api("/api/ai/catalog", { keys: tabKeys }); }
     catch (e) { box.removeAttribute("aria-busy"); box.className = ""; box.replaceChildren(h("p", "bad", `The AI list could not load: ${e.message}`)); return; }
+    try { gate = { ...gate, ...(await api("/api/freellmapi")) }; } catch { /* the box still offers the default address */ }
     box.removeAttribute("aria-busy"); box.className = "";
     const P = cat.providers || [];
     const byId = Object.fromEntries(P.map((p) => [p.id, p]));
@@ -78,6 +79,22 @@ export function createSettingsModels(ctx) {
           h("button", { type: "button", class: "btn sm ghost", dataset: { check: "local" } }, "Test local server")),
         h("pre", null, "ollama pull qwen3:8b"),
         h("pre", null, "llama-server -m ./model.gguf --port 8080")),
+      h("h4", { id: "freellmTitle" }, "FreeLLMApi"),
+      h("p", "set-hint", "Connect a FreeLLMApi gateway. It speaks the OpenAI chat API. The key is saved in your password store, not in settings, and is never shown again."),
+      h("div", { class: "ai-custom", id: "freellmBox" },
+        textField("Base URL", "freellmUrl", "http://localhost:3001/v1", gate.url || "http://localhost:3001/v1"),
+        textField("API key", "freellmKey", "freellmapi-...", "", { type: "password", autocomplete: "off" }),
+        field("Model", frag(
+          h("input", { class: "input", id: "freellmModel", list: "freellmModels", maxlength: "160", spellcheck: "false",
+            placeholder: "auto", value: gate.model || "auto", "aria-label": "FreeLLMApi model" }),
+          h("datalist", { id: "freellmModels" }, h("option", { value: "auto" }))))),
+      h("div", "row",
+        btn("freellmSave", "check", gate.configured ? "Update connection" : "Save connection", "btn primary sm"),
+        btn("freellmModelsBtn", "refresh", "List models", "btn sm"),
+        btn("freellmTest", null, "Test connection", "btn sm"),
+        gate.configured ? btn("freellmRemove", null, "Remove", "btn sm ghost") : null,
+        h("span", { class: "muted small", id: "freellmMsg", "aria-live": "polite" },
+          gate.configured ? "Key saved" + (gate.keychain ? " in " + gate.keychain : "") + "." : "Not connected yet.")),
       h("h4", null, "Custom endpoint"),
       h("p", "set-hint", "Any OpenAI-compatible API, on this computer or online (https). Self-hosted gateways that speak the OpenAI API work here too. Put its key, if it needs one, in AI providers under Custom."),
       h("div", "ai-custom",
@@ -123,6 +140,52 @@ export function createSettingsModels(ctx) {
       if (await saveSetting({ custom_llm: url ? { url, model: $("#custModel", box).value.trim(), label: $("#custLabel", box).value.trim() } : null })) { toast("Endpoint saved"); drawModels(tabKeys); }
     };
     $("#custClear", box).onclick = async () => { if (await saveSetting({ custom_llm: null })) { toast("Endpoint removed"); drawModels(tabKeys); } };
+    const freellmMsg = (text, bad) => { const el = $("#freellmMsg", box); if (!el) return; el.textContent = text; el.className = "muted small" + (bad ? " bad" : ""); };
+    const freellmBody = () => ({ url: $("#freellmUrl", box).value.trim(), model: $("#freellmModel", box).value.trim() || "auto", key: $("#freellmKey", box).value.trim() });
+    const fillFreellmModels = (models) => {
+      const list = $("#freellmModels", box); if (!list) return;
+      const ids = ["auto", ...(models || []).filter((m) => m && m !== "auto")];
+      list.replaceChildren(...ids.map((m) => optionNode(m, "")));
+    };
+    $("#freellmSave", box).onclick = async () => {
+      const body = freellmBody();
+      freellmMsg("Saving…");
+      try {
+        await api("/api/freellmapi", body, "PUT");
+        toast("FreeLLMApi saved");
+        $("#freellmKey", box).value = "";
+        if (typeof ctx.refreshStatus === "function") ctx.refreshStatus().catch(() => {});
+        drawModels(tabKeys);
+      } catch (err) {
+        if (/session only/.test(err.message) && body.key && await confirmDialog("No password store was found. Use this key for this session only?", { ok: "Use for this session", danger: false })) {
+          try { await api("/api/freellmapi", { ...body, session_only: true }, "PUT"); toast("Key kept until Mewlith closes"); $("#freellmKey", box).value = ""; if (typeof ctx.refreshStatus === "function") ctx.refreshStatus().catch(() => {}); drawModels(tabKeys); }
+          catch (err2) { freellmMsg(err2.message, true); }
+        } else freellmMsg(err.message, true);
+      }
+    };
+    $("#freellmModelsBtn", box).onclick = async () => {
+      const b = $("#freellmModelsBtn", box); b.disabled = true; freellmMsg("Listing models…");
+      try {
+        const r = await api("/api/freellmapi/models", freellmBody());
+        if (!r.ok) freellmMsg(r.error || "Could not list models", true);
+        else { fillFreellmModels(r.models); freellmMsg(`${(r.models || []).length} models`); }
+      } catch (err) { freellmMsg(err.message, true); }
+      finally { b.disabled = false; }
+    };
+    $("#freellmTest", box).onclick = async () => {
+      const b = $("#freellmTest", box); b.disabled = true; freellmMsg("Testing…");
+      try {
+        const r = await api("/api/freellmapi/test", freellmBody());
+        if (r.models) fillFreellmModels(r.models);
+        freellmMsg(r.message || (r.ok ? "Connected" : "Not answering"), !r.ok);
+      } catch (err) { freellmMsg(err.message, true); }
+      finally { b.disabled = false; }
+    };
+    const freellmRemove = $("#freellmRemove", box);
+    if (freellmRemove) freellmRemove.onclick = async () => {
+      try { await api("/api/freellmapi/remove", {}); toast("FreeLLMApi removed"); if (typeof ctx.refreshStatus === "function") ctx.refreshStatus().catch(() => {}); drawModels(tabKeys); }
+      catch (err) { freellmMsg(err.message, true); }
+    };
     const pg = $("#plannerGet", box);
     if (pg) pg.onclick = async () => {
       pg.disabled = true;
@@ -173,6 +236,7 @@ export function createSettingsModels(ctx) {
   const PROVIDER_ABOUT = Object.freeze({
     local: "Built-in AI that runs on this computer (or a llama.cpp / LM Studio server you point it at). No key and no internet needed, and your chats stay on this computer. Pick it first for private, offline answers.",
     ollama: "Ollama installed on this computer. Free and private, works offline, no key. Pick it if you already run models in Ollama.",
+    freellmapi: "A FreeLLMApi gateway on this computer (or another OpenAI-compatible address you set). Default http://localhost:3001/v1, model auto. The key stays in your password store. Pick it in the chat model menu to use it for answers and assistant steps.",
     custom: "Any server that speaks the OpenAI chat API: LM Studio, llama.cpp, vLLM, LiteLLM or your own router. Set its address and model in AI models. Pick it to use a model you host yourself; many local servers need no key.",
     gemini: "Google's Gemini cloud API, with a free tier through AI Studio. Needs your own key; reads images and can call tools. A good free cloud choice, but the terms restrict unpaid-tier use, so read them first.",
     groq: "Groq's cloud API, with a free tier. Needs your own key; reads images and can call tools. A free cloud option for chat and agent steps.",

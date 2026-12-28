@@ -1,10 +1,9 @@
 // @ts-check
 // Composer and sending (MEW-02): attachments, uploads, agent/chat send,
 // the Doctor error card and stopping a run.
-import { orbSignal } from "./orb-bridge.js";
 import { $, $$, h, iconNode, setIcon } from "./app-dom.js";
 import { mwToolbar, mwCopyBtn } from "./ui-kit.js";
-import { state, TOKEN, CSRF, HOSTED, MAX_IMAGES, keys } from "./app-state.js";
+import { state, HOSTED, MAX_IMAGES, keys } from "./app-state.js";
 
 /** @param {any} ctx late-bound helpers @returns {any} */
 
@@ -20,7 +19,6 @@ export function createChatComposer(ctx) {
   const addBot = (...a) => ctx.addBot(...a);
   const streamTask = (...a) => ctx.streamTask(...a);
   const finishBot = (...a) => ctx.finishBot(...a);
-  const renderActions = (...a) => ctx.renderActions(...a);
   const loadConvs = (...a) => ctx.loadConvs(...a);
   const renderTitle = (...a) => ctx.renderTitle(...a);
   const refreshBadge = (...a) => ctx.refreshBadge(...a);
@@ -106,7 +104,14 @@ export function createChatComposer(ctx) {
     $$("button[data-i]", box).forEach((b) => b.onclick = () => { state.attachments.splice(+b.dataset.i, 1); renderAttachments(); });
     $$("button[data-f]", box).forEach((b) => b.onclick = () => { state.files.splice(+b.dataset.f, 1); renderAttachments(); drawFileIdeas(); });
   }
-  function prefer() { const v = $("#providerPick").value; return v === "auto" ? null : v; }
+  function modelChoice() {
+    const v = $("#modelPick")?.value || $("#providerPick")?.value || "auto";
+    if (!v || v === "auto") return { prefer: null, model: null };
+    const cut = v.indexOf("::");
+    return cut === -1 ? { prefer: v, model: null } : { prefer: v.slice(0, cut), model: v.slice(cut + 2) || null };
+  }
+  function prefer() { return modelChoice().prefer; }
+  function chosenModel() { return modelChoice().model; }
   // Ask for output mode for every image-creation request, not only animations.
   // Both file format and editability are selected deliberately; no unwanted variants.
   function requestsVisualCreation(message) {
@@ -141,6 +146,14 @@ export function createChatComposer(ctx) {
       toast("No offline model is ready. Download and test a model in Offline AI. No API key is needed.", "warn");
       openOfflineSettings(); return;
     }
+    const picked = modelChoice();
+    if (!HOSTED && state.offline && picked.prefer) {
+      const chosen = state.providers.find((p) => p.id === picked.prefer);
+      if (chosen && !chosen.local) {
+        toast("Offline only is on, so that model stays off. Turn Offline only off in Settings, or choose Auto.", "warn");
+        openOfflineSettings(); return;
+      }
+    }
     if (!state.providers.some((p) => p.configured) && !Object.keys(keys()).length) {
       if (HOSTED) { toast("This server has no AI provider configured yet - tell the admin.", "bad"); return; }
       toast("No AI provider is configured. Add a key in Settings.", "bad");
@@ -169,7 +182,7 @@ export function createChatComposer(ctx) {
     let conv = state.cur;
     try {
       if (!conv) {
-        conv = await api("/api/conversations", { mode: state.mode });
+        conv = await api("/api/conversations", { mode: "agent" });
         conv.messages = []; state.cur = conv;
         history.replaceState(null, "", `#/c/${conv.id}`); state.route = location.hash;
       }
@@ -180,33 +193,20 @@ export function createChatComposer(ctx) {
     clearHero();
     addUser(message);
     const el = addBot();
-    if (state.mode === "agent") {
-      setBusy(true);
-      try {
-        const r = await api("/api/agent", { conversation_id: conv.id, message, keys: keys(), prefer: prefer(), client: "web" });
-        state.running.set(conv.id, r.task_id);
-        loadConvs().then(renderTitle); refreshBadge();
-        await streamTask(r.task_id, el, conv.id);
-      } catch (e) {
-        if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); }
-        else finishBot(el, `✗ ${e.message}`, {}, { error: true });
-        setBusy(false);
-      }
-      refreshMe();
-    } else {
-      setBusy(true); $(".st-text", el).textContent = "Writing…";
-      orbSignal({ type: "run-start", el, label: "Writing…" });
-      const ctrl = { cancelled: false, abort: null }; setActiveRun({ el, tid: null, steps: [], switched: [], chat: ctrl });
-      const wantLocal = !!(state.settings?.offline || ["local", "gguf"].includes(prefer()));
-      try {
-        await streamLocalChat(conv, message, el, ctrl, wantLocal);
-      } catch (e) {
-        if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); setActiveRun(null); setBusy(false); return; }
-        if (e.errorInfo || e.data?.error_info) { renderDoctorErrorCard(el, e.errorInfo || e.data.error_info, e.message); }
-        else { const tried = e.data?.tried?.map((t) => `${t.provider}: ${t.error || "failed"}`).join("\n"); renderDoctorErrorCard(el, { code: "all_providers_failed", title: "AI request failed", cause: e.message, detail: tried || e.message, fix_id: "repair_settings", fix_label: "Run Mewlith Doctor" }, e.message); }
-      }
-      setActiveRun(null); setBusy(false); loadConvs().then(renderTitle); refreshMe();
+    // One chat box: a plain question is answered, and a task still runs assistant steps.
+    setBusy(true);
+    try {
+      const r = await api("/api/agent", { conversation_id: conv.id, message, keys: keys(), prefer: picked.prefer, model: picked.model, client: "web" });
+      state.running.set(conv.id, r.task_id);
+      loadConvs().then(renderTitle); refreshBadge();
+      await streamTask(r.task_id, el, conv.id);
+    } catch (e) {
+      if (e.status === 429 && e.data?.detail?.quota) { el.remove(); limitCard(e.data.detail); }
+      else if (e.errorInfo || e.data?.error_info) renderDoctorErrorCard(el, e.errorInfo || e.data.error_info, e.message);
+      else finishBot(el, `✗ ${e.message}`, {}, { error: true });
+      setBusy(false);
     }
+    refreshMe();
   }
 
   function renderDoctorErrorCard(el, errorInfo, fallbackMessage) {
@@ -267,64 +267,13 @@ export function createChatComposer(ctx) {
     };
   }
 
-  async function streamLocalChat(conv, message, el, ctrl, wantLocal = false) {
-    const headers = { "Content-Type": "application/json", ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}), ...(CSRF ? { "X-CSRF-Token": CSRF } : {}) };
-    const abort = new AbortController();
-    ctrl.abort = abort;
-    const chosenPrefer = prefer() || (wantLocal ? "local" : null);
-    const response = await fetch("/api/conversations/chat/stream", {
-      method: "POST", credentials: "same-origin", headers, signal: abort.signal,
-      body: JSON.stringify({ conversation_id: conv.id, message, keys: keys(), prefer: chosenPrefer, client: "web" }),
-    });
-    if (!response.ok || !response.body) {
-      const data = await response.json().catch(() => ({}));
-      throw new Error(typeof data.detail === "string" ? data.detail : "The offline model did not start.");
-    }
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder();
-    let buf = "", text = "", meta = null;
-    while (true) {
-      const step = await reader.read();
-      if (step.done) break;
-      buf += decoder.decode(step.value, { stream: true });
-      const parts = buf.split("\n\n");
-      buf = parts.pop() || "";
-      for (const part of parts) {
-        const line = part.split("\n").find((item) => item.startsWith("data:"));
-        if (!line) continue;
-        const data = JSON.parse(line.slice(5).trim() || "{}");
-        if (data.token) {
-          text += data.token;
-          const ans = $(".answer", el);
-          if (ans) ans.textContent = text;
-        }
-        if (data.tps) $(".st-text", el).textContent = `${data.tps} tokens/sec`;
-        if (data.error) { const err = /** @type {any} */ (new Error(data.error)); err.errorInfo = data.error_info || null; err.data = data; throw err; }
-        if (data.cancelled) { finishBot(el, text || "Stopped.", { mode: "chat" }); return; }
-        if (data.done) meta = data;
-      }
-    }
-    if (ctrl.cancelled) return;
-    if (!meta || !(meta.text || text).trim()) throw new Error("The model stopped before finishing its reply.");
-    const finalText = meta.text || text;
-    finishBot(el, finalText, { ...meta, mode: "chat", tps: meta.tps });
-    if (meta?.notice) toast(meta.notice, "warn", { copy: true });
-    if (meta?.actions?.length) renderActions(el, meta.actions);
-  }
   async function stopRun() {
     const ctx = activeRun(); if (!ctx) return;
-    if (ctx.chat) {
-      ctx.chat.cancelled = true;
-      ctx.chat.abort?.abort();
-      api("/api/local/gguf/cancel", {}).catch(() => {});
-      finishBot(ctx.el, "Stopped. (The reply was discarded.)", {});
-      setActiveRun(null); setBusy(false); return;
-    }
     $("#sendBtn").disabled = true;
     try { await api(`/api/tasks/${ctx.tid}/cancel`, {}); toast("Stopping after the current step…"); }
     catch (e) { toast(e.message, "bad"); }
   }
 
 
-  return { autosize, rememberDraft, setBusy, wireComposer, uploadFile, renderAttachments, prefer, openOfflineSettings, send, stopRun };
+  return { autosize, rememberDraft, setBusy, wireComposer, uploadFile, renderAttachments, prefer, chosenModel, openOfflineSettings, send, stopRun };
 }

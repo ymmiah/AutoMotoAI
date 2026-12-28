@@ -590,21 +590,48 @@ const APPROVALS = [["ask", "Ask before risky steps", "Stops and asks before anyt
   ["readonly", "Read-only", "Looks at files but never changes them."], ["auto", "Auto-approve", "Risky steps run without asking. Passwords and system folders stay blocked."]];
 let approvalNow = null;
 function chipLabel() {
-  const mode = ctx.state.mode === "chat" ? "Chat" : "Assistant";
   const a = APPROVALS.find((x) => x[0] === approvalNow);
-  return ctx.state.mode === "chat" ? "Chat only" : `${mode} · ${a ? a[1].replace(" before risky steps", " first") : "Ask first"}`;
+  return a ? a[1].replace(" before risky steps", " first") : "Ask first";
 }
 export function syncComposerChips() {
   const chip = $("#approvalChip");
   if (chip) {
     $(".cmp-label", chip).textContent = chipLabel();
-    chip.classList.toggle("auto", approvalNow === "auto" && ctx.state.mode !== "chat");
+    chip.classList.toggle("auto", approvalNow === "auto");
   }
-  const src = $("#providerPick"), dst = $("#modelPick");
-  if (src && dst) {
-    dst.innerHTML = src.innerHTML.replace("Auto · best available", "Auto");
-    dst.value = src.value; dst.title = src.title;
+}
+function modelOption(value, label) {
+  const o = document.createElement("option");
+  o.value = value;
+  o.textContent = label;
+  return o;
+}
+/** Fill the composer model menu from the provider catalogue. Safe to call before the chat view exists. */
+export async function fillComposerModels() {
+  const dst = $("#modelPick");
+  if (!dst || !ctx?.api || !ctx.state) return;
+  const savedProv = ctx.state.preferredProvider || "auto";
+  const savedModel = ctx.state.preferredModel || "";
+  let catalog = [];
+  try {
+    const { keys } = await import("./app-state.js");
+    const cat = await ctx.api("/api/ai/catalog", { keys: keys() });
+    catalog = cat.providers || [];
+  } catch { catalog = []; }
+  const byId = Object.fromEntries(catalog.map((p) => [p.id, p]));
+  const configured = (ctx.state.providers || []).filter((p) => p.configured || (p.local && p.id === "local"));
+  const opts = [modelOption("auto", "Auto")];
+  for (const p of configured) {
+    const listed = (byId[p.id]?.models || []).filter(Boolean);
+    const models = [...new Set([p.text_model, p.agent_model, ...listed].filter(Boolean))].slice(0, 40);
+    opts.push(modelOption(p.id, `${p.label} · default`));
+    for (const m of models) opts.push(modelOption(`${p.id}::${m}`, `${p.label} · ${m}`));
   }
+  dst.replaceChildren(...opts);
+  const want = savedProv === "auto" ? "auto" : (savedModel ? `${savedProv}::${savedModel}` : savedProv);
+  const values = [...dst.options].map((o) => o.value);
+  dst.value = values.includes(want) ? want : (values.includes(savedProv) ? savedProv : "auto");
+  dst.title = "Which model answers. Auto follows Settings, then the next provider if one fails.";
 }
 async function loadApproval() {
   try {
@@ -618,29 +645,39 @@ export function wireComposerExtras() {
   if (chip && menu) {
     wireDDKeys(menu);
     chip.addEventListener("click", () => {
-      const m = ctx.state.mode;
-      menu.innerHTML = `<div class="dd-label">How it works</div>
-        <button type="button" role="menuitemradio" class="dd-rich" data-cmp-mode="agent" aria-checked="${m !== "chat"}">${icon("bolt")}<span>Assistant<span class="dd-sub">Does the steps and makes the files.</span></span></button>
-        <button type="button" role="menuitemradio" class="dd-rich" data-cmp-mode="chat" aria-checked="${m === "chat"}">${icon("chat")}<span>Chat<span class="dd-sub">An answer only, no files or tools.</span></span></button>
-        <div role="separator"></div><div class="dd-label">Approvals</div>` +
+      menu.innerHTML = `<div class="dd-label">Approvals</div>` +
         APPROVALS.map(([v, l, d]) => `<button type="button" role="menuitemradio" class="dd-rich" data-appr="${v}" aria-checked="${approvalNow === v}">${icon(v === "auto" ? "alert" : v === "readonly" ? "eye" : "shield")}<span>${esc(l)}<span class="dd-sub">${esc(d)}</span></span></button>`).join("");
       showDD(chip, menu);
     });
     menu.addEventListener("click", async (e) => {
-      const b = e.target.closest("[data-cmp-mode], [data-appr]"); if (!b) return;
+      const b = e.target.closest("[data-appr]"); if (!b) return;
       closeDD(true);
-      if (b.dataset.cmpMode) { ctx.setMode(b.dataset.cmpMode); syncComposerChips(); return; }
       const v = b.dataset.appr;
       if (await ctx.saveSetting({ approval_mode: v })) { approvalNow = v; syncComposerChips(); ctx.toast(`Approvals: ${APPROVALS.find((x) => x[0] === v)[1]}`); }
     });
   }
   const model = $("#modelPick");
   if (model) model.addEventListener("change", () => {
-    const src = $("#providerPick"); src.value = model.value; src.dispatchEvent(new Event("change", { bubbles: true }));
+    const v = model.value || "auto";
+    let provider = "auto", chosen = "";
+    if (v !== "auto") {
+      const cut = v.indexOf("::");
+      provider = cut === -1 ? v : v.slice(0, cut);
+      chosen = cut === -1 ? "" : v.slice(cut + 2);
+    }
+    ctx.state.preferredProvider = provider;
+    ctx.state.preferredModel = chosen;
+    const src = $("#providerPick");
+    if (src) src.value = provider;
+    const patch = { preferred_provider: provider, preferred_model: chosen || null };
+    if (ctx.HOSTED) {
+      try { localStorage.setItem("mewlith_prefer", provider); localStorage.setItem("mewlith_model", chosen); } catch { /* storage unavailable */ }
+    } else ctx.saveSetting(patch);
   });
   const mic = $("#micBtn");
   if (mic) mic.addEventListener("click", () => dictate(mic));
   if (approvalNow == null) loadApproval(); else syncComposerChips();
+  fillComposerModels();
 }
 let recog = null;
 function dictate(btn) {

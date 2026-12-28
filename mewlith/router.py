@@ -404,18 +404,58 @@ def _ai_tasks_local_first(ai_task: str | None) -> bool:
     return ai_tasks.local_first(ai_task)
 
 
-def task_choice(ai_task: str | None, need_vision: bool, prefer: str | None) -> tuple[str | None, str | None]:
-    """The provider to try first and the model to try first for a job (Settings > AI models).
+def _model_id(model: str | None) -> str | None:
+    """A model id from the chat box, or None when it is blank or not an id."""
+    if not isinstance(model, str):
+        return None
+    from mewlith.ai_tasks import MODEL_RE
 
-    An explicit ``prefer`` (the chat box's provider menu) wins. Otherwise the job's pick; a request
-    with a picture uses the ``vision`` pick when one is set. A model override only applies to its
-    own provider."""
+    chosen = model.strip()
+    return chosen if chosen and MODEL_RE.fullmatch(chosen) else None
+
+
+def _resolved_job(ai_task: str | None, need_vision: bool) -> tuple[str | None, str | None]:
+    """Provider and model for a job.
+
+    Chat and Assistant are one box. When one of those jobs has a model and the other is still
+    Automatic, the chosen model is used for both, so a model saved under either name answers
+    the same conversation.
+    """
     from mewlith import ai_tasks
 
-    job_prov, job_model = ai_tasks.pick("vision" if need_vision and ai_tasks.pick("vision")[0] else ai_task)
+    if need_vision:
+        vision_prov, vision_model = ai_tasks.pick("vision")
+        if vision_prov:
+            return vision_prov, vision_model
+    prov, model = ai_tasks.pick(ai_task) if ai_task else (None, None)
+    if model or ai_task not in ("chat", "agent"):
+        return prov, model
+    other = "agent" if ai_task == "chat" else "chat"
+    other_prov, other_model = ai_tasks.pick(other)
+    if other_model and (prov in (None, other_prov) or other_prov is None):
+        return prov or other_prov, other_model
+    return prov, model
+
+
+def task_choice(ai_task: str | None, need_vision: bool, prefer: str | None,
+                model: str | None = None) -> tuple[str | None, str | None]:
+    """The provider to try first and the model to try first.
+
+    An explicit ``prefer`` (the chat box) wins for the provider. An explicit ``model`` is tried
+    first on that provider, for both a plain reply and an assistant step. Otherwise the job's
+    pick is used; a picture uses the vision pick when one is set.
+    """
+    explicit = _model_id(model)
+    prov, chosen = _resolved_job(ai_task, need_vision)
     if prefer and prefer.lower() != "auto":
-        return prefer, (job_model if job_prov == prefer else None)
-    return job_prov, job_model
+        if explicit:
+            return prefer, explicit
+        if chosen and prov in (None, prefer):
+            return prefer, chosen
+        return prefer, None
+    if explicit and prov:
+        return prov, explicit
+    return prov, chosen
 
 
 def _with_model(models: list[str], spec: ProviderSpec, first: str | None, pref: str | None) -> list[str]:
@@ -427,7 +467,7 @@ def _with_model(models: list[str], spec: ProviderSpec, first: str | None, pref: 
 def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, prefer: str | None = None,
         task_hint: str | None = None, keys: dict[str, str] | None = None, system: str | None = None,
         transport: Callable[..., str] = complete, careful: bool = False, ai_task: str | None = "chat",
-        **gen: Any) -> Answer:
+        model: str | None = None, **gen: Any) -> Answer:
     """Send ``messages`` to the best available AI, failing over until one answers.
 
     ``keys`` lets a client pass per-request BYOK keys ({provider_id: key}); they are
@@ -447,7 +487,7 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
 
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
@@ -507,7 +547,7 @@ def ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, pref
 
 def iter_ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False, prefer: str | None = None,
              task_hint: str | None = None, keys: dict[str, str] | None = None, system: str | None = None,
-             careful: bool = False, ai_task: str | None = "chat", **gen: Any):
+             careful: bool = False, ai_task: str | None = "chat", model: str | None = None, **gen: Any):
     """Stream text tokens from the best available AI, failing over cleanly before the first token.
 
     Yields dicts:
@@ -527,7 +567,7 @@ def iter_ask(messages: list[dict[str, Any]] | str, *, need_vision: bool = False,
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
 
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
@@ -625,7 +665,8 @@ def tool_mode() -> str:
 def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, known: set[str],
              need_vision: bool = False, prefer: str | None = None, keys: dict[str, str] | None = None,
              transport: Callable[..., tuple[str, list]] | None = None, task_hint: str | None = None,
-             exclude: set[str] | None = None, ai_task: str | None = "agent", **gen: Any):
+             exclude: set[str] | None = None, ai_task: str | None = "agent", model: str | None = None,
+             **gen: Any):
     """Ask the best available AI for the next agent step.
 
     Uses native tool calling when the provider supports it (``supports_tools``), else the
@@ -643,7 +684,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
     if exclude and any(p.id not in exclude for p in order):
@@ -718,7 +759,7 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
 def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, known: set[str],
                  need_vision: bool = False, prefer: str | None = None, keys: dict[str, str] | None = None,
                  task_hint: str | None = None, exclude: set[str] | None = None, ai_task: str | None = "agent",
-                 **gen: Any):
+                 model: str | None = None, **gen: Any):
     """Streaming agent step for live replies.
 
     Tries the first choice of :func:`ask_turn` (same provider order, same model, same native/text
@@ -741,7 +782,7 @@ def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *
         if on_text is not None:
             extra["on_text"] = on_text
         turn = ask_turn(messages, tools, known=known, need_vision=need_vision, prefer=prefer, keys=keys,
-                        task_hint=task_hint, exclude=exclude, ai_task=ai_task, **extra)
+                        task_hint=task_hint, exclude=exclude, ai_task=ai_task, model=model, **extra)
         return turn
 
     need_vision = need_vision or has_images(messages)
@@ -750,7 +791,7 @@ def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *
         c = last_user.get("content", "")
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
-    prefer, first_model = task_choice(ai_task, need_vision, prefer)
+    prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
                        local_first=_ai_tasks_local_first(ai_task))
     if exclude and any(p.id not in exclude for p in order):

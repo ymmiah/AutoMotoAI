@@ -17,6 +17,20 @@ import secrets
 import time
 
 
+def _model_arg(model: str | None) -> str | None:
+    """The chat box's model id, or None. A bad id is refused before it reaches a provider."""
+    if model is None:
+        return None
+    chosen = model.strip()
+    if not chosen:
+        return None
+    from mewlith.ai_tasks import MODEL_RE
+
+    if not MODEL_RE.fullmatch(chosen):
+        raise HTTPException(422, "model must be a model id")
+    return chosen
+
+
 def _chat_history_limit() -> int:
     """How many recent messages a streamed chat turn sends (MEWLITH_CHAT_HISTORY_LIMIT, default 20)."""
     try:
@@ -129,7 +143,8 @@ def chat(body: ChatIn, request: Request):
     meter = _hosted_gate(request)
     desktop = config.desktop_enabled() and _local(request) and body.client != "mobile"
     return _run_chat(body.messages, prefer=body.prefer, need_vision=body.need_vision,
-                     keys=None if meter else body.keys, client=body.client, desktop=desktop, meter=meter)
+                     keys=None if meter else body.keys, client=body.client, desktop=desktop, meter=meter,
+                     model=_model_arg(body.model))
 
 
 # -- v5 agent --------------------------------------------------------------------
@@ -205,7 +220,8 @@ def agent_start(body: AgentIn, request: Request) -> dict[str, Any]:
         ):
             raise HTTPException(409, "Another bounded coding task is still active.")
         task = _common.TASKS.start(msgs, source="web" if meter else body.client, keys=None if meter else body.keys,
-                           prefer=body.prefer, max_steps=coding_budget.max_steps if coding_budget else body.max_steps,
+                           prefer=body.prefer, model=_model_arg(body.model),
+                           max_steps=coding_budget.max_steps if coding_budget else body.max_steps,
                            agent_kwargs={"desktop": desktop, "client": body.client, "workspace": workspace,
                                          "local_apps": _local_apps_ok(request, body.client), "meter": meter,
                                          "coding_budget": coding_budget, "agent_id": agent_id,
@@ -353,7 +369,7 @@ def conv_chat(body: ChatConvIn, request: Request):
     desktop = config.desktop_enabled() and _local(request) and body.client != "mobile"
     msgs = convs.history(body.conversation_id)
     res = _run_chat(msgs, prefer=body.prefer, need_vision=False, keys=None if meter else body.keys,
-                    client=body.client, desktop=desktop, meter=meter)
+                    client=body.client, desktop=desktop, meter=meter, model=_model_arg(body.model))
     if isinstance(res, JSONResponse):
         return res
     convs.add_message(body.conversation_id, "assistant", res["text"],
@@ -375,6 +391,7 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
         raise HTTPException(404, "no such conversation")
     _check_message(body.message)
     meter = _hosted_gate(request)
+    chosen_model = _model_arg(body.model)
     convs.add_message(body.conversation_id, "user", body.message)
     desktop = config.desktop_enabled() and _local(request) and body.client != "mobile"
     history = convs.history(body.conversation_id, limit=_chat_history_limit())
@@ -451,14 +468,14 @@ def conv_chat_stream(body: ChatConvIn, request: Request):
         try:
             if _common.ask is not _router.ask:
                 ans = _common.ask(msgs, need_vision=False, prefer=body.prefer,
-                          keys=None if meter else body.keys,
+                          keys=None if meter else body.keys, model=chosen_model,
                           system=system_prompt(desktop=desktop, client=body.client))
                 if ans.text:
                     yield "data: " + json.dumps({"token": ans.text, "provider": ans.provider,
                                                  "model": ans.model}) + "\n\n"
             else:
                 for ev in iter_ask(msgs, need_vision=False, prefer=body.prefer,
-                                   keys=None if meter else body.keys,
+                                   keys=None if meter else body.keys, model=chosen_model,
                                    system=system_prompt(desktop=desktop, client=body.client)):
                     if ev["type"] == "token":
                         yield "data: " + json.dumps({"token": ev["token"], "provider": ev["provider"],

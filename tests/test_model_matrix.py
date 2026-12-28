@@ -33,8 +33,8 @@ def test_matrix_covers_every_advertised_catalogue(rows):
     assert counts["by_kind"]["gguf"]["advertised"] == len(gguf_runtime.CATALOG)
     assert counts["by_kind"]["ollama"]["advertised"] == len(local_llm.CATALOG)
     cloud_providers = {r["provider"] for r in rows if r["kind"] == "cloud"}
-    assert cloud_providers == {p.id for p in prov.REGISTRY.values() if not p.local and p.id != "custom"}
-    assert {r["provider"] for r in rows if r["kind"] == "mode"} == {"custom", "ollama", "local"}
+    assert cloud_providers == {p.id for p in prov.REGISTRY.values() if not p.local and p.id not in ("custom", "freellmapi")}
+    assert {r["provider"] for r in rows if r["kind"] == "mode"} == {"custom", "freellmapi", "ollama", "local"}
     # Default run verifies nothing and says why for every row.
     assert counts["verified"] == 0 and counts["failed"] == 0
     assert all(r["reason"] for r in rows)

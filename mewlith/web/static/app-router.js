@@ -82,8 +82,10 @@ export function createRouter(ctx) {
     $$(".nav a").forEach((a) => a.classList.toggle("active", a.dataset.page === pg));
     syncRail(pg);
     const chatish = pg === "c" || pg === "new" || !PAGES[pg];
-    $("#modeSeg").style.visibility = chatish ? "" : "hidden";
-    $(".picker").style.visibility = chatish ? "" : "hidden";
+    const modeSeg = $("#modeSeg");
+    if (modeSeg) modeSeg.style.visibility = chatish ? "" : "hidden";
+    const picker = $(".picker");
+    if (picker) picker.style.visibility = chatish ? "" : "hidden";
     closeSidebarMobile();
     if (pg === "c" && id) return openConv(id);
     state.cur = null; renderConvs();

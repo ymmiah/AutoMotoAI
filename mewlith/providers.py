@@ -61,6 +61,11 @@ class ProviderSpec:
 
     # -- resolved (env-overridable) values ---------------------------------
     def key(self, overrides: dict[str, str] | None = None) -> str | None:
+        if self.id == "freellmapi":
+            from mewlith import freellmapi
+
+            k = config.real_key((overrides or {}).get(self.id)) or config.real_key(config.env("FREELLMAPI_API_KEY"))
+            return k or freellmapi.get_key()
         if self.id == "custom":
             from mewlith import ai_tasks
 
@@ -92,6 +97,10 @@ class ProviderSpec:
             from mewlith import local_llm
 
             return local_llm.ollama_url() + "/v1"
+        if self.id == "freellmapi":
+            from mewlith import freellmapi
+
+            return freellmapi.base_url()
         if self.id == "custom":
             from mewlith import ai_tasks
 
@@ -106,6 +115,10 @@ class ProviderSpec:
         return self.base_url
 
     def model_for(self, *, vision: bool = False, strong: bool = False) -> str:
+        if self.id == "freellmapi":
+            from mewlith import freellmapi
+
+            return (config.env(self.model_env) if self.model_env else None) or freellmapi.model() or self.text_model
         if self.id == "custom":
             from mewlith import ai_tasks
 
@@ -545,6 +558,30 @@ REGISTRY.update({
             fallbacks={"text": ("open-mistral-nemo", "ministral-8b-latest"), "agent": ("mistral-medium-latest",)},
         ),
         ProviderSpec(
+            id="freellmapi",
+            label="FreeLLMApi",
+            env_keys=("FREELLMAPI_API_KEY",),
+            kind="openai_compat",
+            base_url="http://localhost:3001/v1",
+            text_model="auto",
+            vision_model="auto",
+            strong_model=None,
+            supports_vision=True,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=82,
+            speed=4,
+            strength=3,
+            model_env="FREELLMAPI_MODEL",
+            agent_env="FREELLMAPI_MODEL",
+            signup_url="",
+            notes="Your FreeLLMApi gateway (OpenAI-compatible /v1/chat/completions and /v1/models). "
+                  "Default address http://localhost:3001/v1. The model auto lets the gateway choose. "
+                  "The key stays in the OS keychain (Settings > AI models > FreeLLMApi), never in settings.",
+            fallbacks={"text": ("auto",), "agent": ("auto",)},
+        ),
+        ProviderSpec(
             id="custom",
             label="Custom OpenAI-compatible endpoint",
             env_keys=("CUSTOM_LLM_API_KEY",),
@@ -733,15 +770,17 @@ def _pooled_http(spec: ProviderSpec, base_url: str, timeout: float):
         except ImportError:
             return None
 
-    cache_key = (spec.id, base_url or "", bool(spec.local))
+    # A user-run gateway must not leak its key through HTTP_PROXY or a redirect.
+    direct = spec.local or spec.id == "freellmapi"
+    cache_key = (spec.id, base_url or "", direct)
     with _CLIENT_LOCK:
         client = _HTTP_CLIENTS.get(cache_key)
         if client is not None and not getattr(client, "is_closed", False):
             return client
-        connect_t = 10.0 if not spec.local else 5.0
+        connect_t = 10.0 if not direct else 5.0
         client = httpx.Client(
-            trust_env=not spec.local,
-            follow_redirects=not spec.local,
+            trust_env=not direct,
+            follow_redirects=not direct,
             timeout=httpx.Timeout(connect=connect_t, read=max(timeout, 30.0), write=15.0, pool=10.0),
             limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
         )

@@ -330,11 +330,13 @@ def tier_of(spec: Any, *, local_first: bool = False) -> int:
     from mewlith import local_llm
 
     if local_first or local_llm.offline():
-        if spec.local or spec.id == "custom":
+        if spec.local or spec.id in ("custom", "freellmapi"):
             return 0
         return 1 if spec.id in added() and headroom(spec.id) else 2
     if spec.local or spec.id == "custom":
         return 2
+    if spec.id == "freellmapi":
+        return 0  # a configured gateway is tried with free cloud, not after a local model load
     return 0 if spec.id in added() and headroom(spec.id) else 1
 
 

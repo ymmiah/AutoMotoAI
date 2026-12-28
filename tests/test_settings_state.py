@@ -43,6 +43,7 @@ EXPECTED_INTERNAL = {
 (('GET',), '/api/memory', 'memory_get'),
 (('GET',), '/api/routines', 'routines_list'),
 (('GET',), '/api/services', 'services_list'),
+(('GET',), '/api/freellmapi', 'freellmapi_get'),
 (('GET',), '/api/settings', 'settings_get'),
 (('GET',), '/api/skills', 'skills_list'),
 (('GET',), '/api/skills/{name}', 'skills_get'),
@@ -83,6 +84,9 @@ EXPECTED_INTERNAL = {
 (('POST',), '/api/free/settings', 'free_settings'),
 (('POST',), '/api/free/test', 'free_test'),
 (('POST',), '/api/free/token', 'free_token'),
+(('POST',), '/api/freellmapi/models', 'freellmapi_models'),
+(('POST',), '/api/freellmapi/remove', 'freellmapi_remove'),
+(('POST',), '/api/freellmapi/test', 'freellmapi_test'),
 (('POST',), '/api/ideas', 'ideas'),
 (('POST',), '/api/local/doctor', 'local_ai_doctor'),
 (('POST',), '/api/local/gguf/cancel', 'local_gguf_cancel'),
@@ -118,6 +122,7 @@ EXPECTED_INTERNAL = {
 (('POST',), '/v1/chat/completions', 'v1_chat'),
 (('PUT',), '/api/agents/selection', 'agents_select'),
 (('PUT',), '/api/memory/{fact_id}', 'memory_edit'),
+(('PUT',), '/api/freellmapi', 'freellmapi_put'),
 (('PUT',), '/api/settings', 'settings_put'),
 (('PUT',), '/api/skills/{name}', 'skills_put'),
 }
@@ -242,7 +247,7 @@ def test_route_table_snapshot_equivalence():
     forge = {(("GET",), "/api/forge/status", "forge_status"), (("POST",), "/api/forge/inspect", "forge_inspect"),
              (("POST",), "/api/forge/generate", "forge_generate")}
     assert internal == EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")} | enterprise | forge
-    assert len(internal) == 110
+    assert len(internal) == 115
 
 
 def test_server_delegates_mutable_state_to_common(monkeypatch):
@@ -287,7 +292,8 @@ def test_validate_mode_and_preferred_provider():
 
 def test_validate_explicit_null_only_for_nullable_fields():
     for ok in ("mode", "preferred_provider", "approval_mode", "local_model", "gguf_model",
-               "intro_seen_version", "ai_tasks", "custom_llm", "ollama_url", "local_llm_url",
+               "intro_seen_version", "ai_tasks", "custom_llm", "freellmapi", "preferred_model",
+               "ollama_url", "local_llm_url",
                "media_engines", "media_langs"):
         assert settings.validate({ok: None}) == {ok: None}
     for bad in ("theme", "layout", "accent", "default_mode", "provider_order", "allowed_roots",
