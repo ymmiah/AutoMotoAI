@@ -1,5 +1,8 @@
 # Changelog
 
+## 5.7.4 (stable, part of Mewlith 5.7.4)
+- Packaged as `mewlith-5.7.4.vsix`. Includes the 5.7.4 engine improvements: the model chosen in the chat box is sent and used, Settings can connect a FreeLLMApi gateway, free keyless providers answer with no sign-up when your own providers are unavailable, and Chat and Assistant share one composer.
+
 ## 5.7.3 (stable, part of Mewlith 5.7.3)
 - Packaged as `mewlith-5.7.3.vsix`. Includes the 5.7.3 engine improvements: Assistant and Agent replies stream live with a Stop button, plain questions take a short fast path, slow models are no longer cut off and asked again, API Forge turns a website capture into a typed client and skill, and optional Enterprise licensing can be activated in Settings. No existing free feature is locked.
 

@@ -2,6 +2,17 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
+## 5.7.4 — the model you choose is used, FreeLLMApi, free keyless providers and one chat box
+
+Patch release after 5.7.3, published 28 December 2026 (tag v5.7.4). Covers pull requests #222 and #225. The Microsoft Store package and website follow the GitHub release and may lag briefly.
+
+- **The model you choose is now used (#225).** The composer control labelled Model listed providers, so changing it never sent a model id, and a model saved under Settings > AI models for Chat was ignored on Assistant steps. The menu now lists real models, saves the choice, and sends both the provider and the model. A model chosen for Chat is used for Assistant steps when the assistant job is still Automatic, and the reverse. If Offline only is on, picking a cloud model says so instead of failing quietly.
+- **FreeLLMApi (#225).** Settings > AI models has a FreeLLMApi connection box with an editable base URL (default `http://localhost:3001/v1`), an API key kept in the OS keychain, a model (default `auto`) with List models, and Test connection. Once connected, FreeLLMApi appears in the chat model menu and works for streaming replies and assistant tool turns.
+- **Free keyless providers (#225).** Kilo AI Gateway, OVH AI Endpoints, LLM7.io and AI Horde can answer with no sign-up and no API key. They are tried after your own providers and local models, never while Offline only is on, and they cool down after a rate limit or outage.
+- **One chat box (#225).** The desktop app and the browser share one chat screen with one composer, which answers a question and still runs assistant steps when the request needs files or tools. Approvals stay on the composer chip. The older chat routes still work for other callers and accept a model id too.
+- **Quieter build pipelines (#222).** Changes to shared files no longer re-queue every older Developer Studio macOS job, which keeps macOS runner capacity free.
+- **Known limits, unchanged.** The direct Windows `.exe` / `.msi` are still unsigned (SmartScreen may warn; the Microsoft Store copy is signed by Microsoft) and the macOS `.dmg` is still not notarised.
+
 ## 5.7.3 — faster replies that stream, API Forge and Enterprise licensing
 
 Patch release after 5.7.2, published 26 December 2026 (tag v5.7.3). Covers pull requests #217, #218, #219, #220 and #221. The Microsoft Store package and website follow the GitHub release and may lag briefly.

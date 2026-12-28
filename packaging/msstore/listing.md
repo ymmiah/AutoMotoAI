@@ -1,4 +1,4 @@
-# Store listing for Mewlith 5.7.3 (English, United Kingdom / United States)
+# Store listing for Mewlith 5.7.4 (English, United Kingdom / United States)
 
 Limits in Partner Center: description 10,000 characters, short description 1,000, "What's new" 1,500, up to 20
 features (200 characters each), up to 7 search terms.
@@ -78,14 +78,12 @@ automation
 ## What's new in this version
 
 ```
-Mewlith 5.7.3.
+Mewlith 5.7.4.
 
-- Replies stream live: Assistant and Agent answers appear while they are being written, and Stop ends a reply part-way.
-- Faster plain questions: simple questions take a short fast path instead of loading every tool.
-- Slow models are no longer cut off and asked again; local replies get more time before timing out.
-- API Forge: turn a website capture into a typed API client and a reusable skill, with secrets scrubbed first.
-- Optional Enterprise licensing can be activated in Settings. No existing free feature is locked.
-- Security and reliability fixes, including a raised pypdf floor for crafted-PDF issues.
+- The model you choose in the chat box is now sent and used for replies.
+- Settings can connect a FreeLLMApi gateway; its key is kept in the OS keychain.
+- Free keyless providers can answer with no sign-up, after your own providers and local models.
+- Chat and Assistant now share one chat box, and approvals stay on the composer.
 ```
 
 ## Other fields

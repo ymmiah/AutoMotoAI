@@ -3,6 +3,40 @@
   "about": "Plain-words release notes for the in-app 'What's new' tour. One idea per card. Each release adds a block; changes merged to main but not yet released go in the 'unreleased' block, which the release PR renames to the new version. Only list things that are in main. Checked by apps/desktop/test/intro-logic.cjs and tests/test_whats_new.py.",
   "releases": [
     {
+      "version": "5.7.4",
+      "title": "What's new in Mewlith 5.7.4",
+      "cards": [
+        {
+          "id": "chosen-model",
+          "icon": "chip",
+          "title": "The model you pick is the one that answers",
+          "body": "The Model menu in the chat box now lists real models and sends your choice with every request. A model saved for Chat is also used for Assistant steps.",
+          "why": "No more answers from a different model than the one you selected."
+        },
+        {
+          "id": "freellmapi",
+          "icon": "sparkle",
+          "title": "Connect FreeLLMApi",
+          "body": "The AI models page in Settings can connect a FreeLLMApi gateway. Its key is kept in your OS keychain, and Test connection checks it before you use it.",
+          "why": "Use your own FreeLLMApi gateway as another model source."
+        },
+        {
+          "id": "keyless-providers",
+          "icon": "gauge",
+          "title": "Free providers with no sign-up",
+          "body": "Kilo AI Gateway, OVH AI Endpoints, LLM7.io and AI Horde can answer without any key or account. They are only tried after your own providers and local models, and never in Offline only mode.",
+          "why": "You can still get an online answer when you have not added a key."
+        },
+        {
+          "id": "one-chat-box",
+          "icon": "shield",
+          "title": "One chat box",
+          "body": "Chat and Assistant now share one composer. It answers questions and still runs assistant steps when a request needs files or tools, and approvals stay on the composer.",
+          "why": "One place to type, with no switch to choose first."
+        }
+      ]
+    },
+    {
       "version": "5.7.3",
       "title": "What's new in Mewlith 5.7.3",
       "cards": [
