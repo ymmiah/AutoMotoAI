@@ -3,7 +3,7 @@
 <a href="https://github.com/ymmiah/AutoMotoAI">
   <picture>
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/hero-static.webp">
-    <img src="docs/assets/readme/hero.webp" alt="Mewlith. Build. Automate. Evolve. AutoMoto, the AI agent by Mewlith. Mew, the Mewlith cat, walks across a glowing hexagon floor beside the black cat with violet eyes." width="100%">
+    <img src="docs/assets/readme/hero.webp" alt="Hexagon tiles fly together into the Mewlith cat, which turns into the Mewlith logo with the words Build. Automate. Evolve. above a glowing hexagon floor." width="100%">
   </picture>
 </a>
 
@@ -33,11 +33,11 @@ on this computer — no extra installs.
 <p>
   <sub>
     <strong>Advanced:</strong>
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-Setup-5.7.3-Windows-x64.exe">direct installer (.exe)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-Setup-5.7.4-Windows-x64.exe">direct installer (.exe)</a>
     ·
-    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Windows-x64.msi">direct installer (.msi)</a>
+    <a href="https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Windows-x64.msi">direct installer (.msi)</a>
     — may show a SmartScreen warning until signed.
-    See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.3">v5.7.3 release</a>.
+    See the <a href="https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.4">v5.7.4 release</a>.
   </sub>
 </p>
 
@@ -45,9 +45,44 @@ on this computer — no extra installs.
 
 </div>
 
+## See it in action
+
+<div align="center">
+
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/readme/tour-static.webp">
+  <img src="docs/assets/readme/tour.webp" alt="Animated tour of four Mewlith screens: ask in one box, choose who answers, turn an idea into a video, and build and fix code" width="100%">
+</picture>
+
+</div>
+
+<table>
+<tr>
+<td width="40%" valign="top">
+<a href="docs/assets/media/mewlith-ad.mp4"><img src="docs/assets/media/mewlith-ad.jpg" alt="Play the 38-second Mewlith film: a cat walks across a glowing circuit floor under the words This one can run on yours" width="100%"></a>
+</td>
+<td width="60%" valign="middle">
+
+### Mewlith in 38 seconds
+
+Most AI runs on someone else's computer. This one can run on yours.
+
+**Now we need you.** Test it on real work, try to break it, and tell us what you think:
+
+- **Get it:** [mewlith.com](https://mewlith.com) or the [Microsoft Store](https://apps.microsoft.com/detail/9N9J7FLSSFG8)
+- **Tell us:** [open an issue](https://github.com/ymmiah/AutoMotoAI/issues/new/choose)
+
+<sub>Click the picture to open the film (MP4, with sound).</sub>
+
+</td>
+</tr>
+</table>
+
 ## Contents
 
+- [See it in action](#see-it-in-action)
 - [Why Mewlith](#why-mewlith)
+- [What's new in 5.7.4](#whats-new-in-574)
 - [Key features](#key-features)
 - [Director: make a video](#director-make-a-video)
 - [Screenshots](#screenshots)
@@ -73,6 +108,98 @@ in-app help (press <kbd>F1</kbd>).
 
 New here? **[Start here: pick your device](docs/START.md)**
 ([docs site](https://ymmiah.github.io/AutoMotoAI/START.html)).
+
+## What's new in 5.7.4
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-chosen-model.svg" alt="" width="100%">
+
+**The model you pick is the one that answers.** The Model menu in the chat box now lists real models and sends your choice with every request. A model saved for Chat is also used for Assistant steps.
+
+<sub>No more answers from a different model than the one you selected.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-freellmapi.svg" alt="" width="100%">
+
+**Connect FreeLLMApi.** The AI models page in Settings can connect a FreeLLMApi gateway. Its key is kept in your OS keychain, and Test connection checks it before you use it.
+
+<sub>Use your own FreeLLMApi gateway as another model source.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-keyless-providers.svg" alt="" width="100%">
+
+**Free providers with no sign-up.** Kilo AI Gateway, OVH AI Endpoints, LLM7.io and AI Horde can answer without any key or account. They are only tried after your own providers and local models, and never in Offline only mode.
+
+<sub>You can still get an online answer when you have not added a key.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-one-chat-box.svg" alt="" width="100%">
+
+**One chat box.** Chat and Assistant now share one composer. It answers questions and still runs assistant steps when a request needs files or tools, and approvals stay on the composer.
+
+<sub>One place to type, with no switch to choose first.</sub>
+
+</td>
+</tr>
+</table>
+
+**Added in 5.7.3**
+
+<table>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-streaming-replies.svg" alt="" width="100%">
+
+**Replies appear while they are written.** Assistant and Agent answers now stream live, and Stop ends a reply part-way. Plain questions take a short fast path instead of loading every tool.
+
+<sub>Less waiting, and no more staring at a silent screen.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-slow-models.svg" alt="" width="100%">
+
+**Slow models are not cut off.** Timeouts now measure silence, not the whole reply, so a model that is still writing keeps going. Local replies get 120 seconds before timing out.
+
+<sub>Fewer lost answers and fewer repeated questions.</sub>
+
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-api-forge.svg" alt="" width="100%">
+
+**API Forge.** Turn a website browser capture into a typed client and a reusable skill. Secrets are scrubbed before anything is saved or sent to an AI.
+
+<sub>Build your own integrations from sites you already use.</sub>
+
+</td>
+<td width="50%" valign="top">
+
+<img src="docs/assets/readme/new-enterprise-licence.svg" alt="" width="100%">
+
+**Optional Enterprise licensing.** Organisations can activate a signed Enterprise licence in Settings. It is checked offline, and no existing free feature is locked.
+
+<sub>Teams get a supported route without changing the free app.</sub>
+
+</td>
+</tr>
+</table>
+
+Every release, in full: [Changelog](CHANGELOG.md) · [GitHub releases](https://github.com/ymmiah/AutoMotoAI/releases).
 
 ## Key features
 
@@ -111,7 +238,7 @@ as a download. A model that will not fit this computer says why.
 [Research Studio](docs/RESEARCH-STUDIO-V10.md),
 [Visual Studio](docs/VISUAL-STUDIO.md),
 and [Developer Studio](docs/DEVELOPER-STUDIO-V1.md) through
-[V54](docs/DEVELOPER-STUDIO-V54.md) (V41–V54 are on `main`, in the next release). An overview is in
+[V54](docs/DEVELOPER-STUDIO-V54.md). An overview is in
 [Studios the assistant can use](docs/STUDIO-ASSISTANT.md), and every
 version is listed in [Studio version notes](docs/STUDIO-VERSIONS.md).
 
@@ -232,19 +359,19 @@ Full-size screenshots of the current build (web UI, dark theme). Click any image
 (Store ID `9N9J7FLSSFG8`). Microsoft signs this copy, so Windows does not show an
 unknown-publisher warning, and the Store updates the app for you.
 
-**Advanced — direct installers** from the [v5.7.3 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.3).
+**Advanced — direct installers** from the [v5.7.4 GitHub release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.4).
 These may show a SmartScreen warning until they are Authenticode-signed. Since 5.6.1 the files are named
 Mewlith-… (older releases used the pre-rename AutoMoto-AI names).
 
 | You have | Get | Notes |
 |---|---|---|
 | **Windows 10/11** | **[Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)** | Recommended |
-| **Advanced — exe** | [`Mewlith-Setup-5.7.3-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-Setup-5.7.3-Windows-x64.exe) | Per-user, no admin |
-| **Advanced — msi** | [`Mewlith-5.7.3-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
-| **VS Code** | [`Mewlith-5.7.3-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
-| **Python 3.11+** (any OS) | [`mewlith-5.7.3-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/mewlith-5.7.3-py3-none-any.whl) | Command-line engine and web UI |
-| **Mac** (Apple Silicon / Intel) | [`Mewlith-5.7.3-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-macOS-arm64.dmg) / [`Mewlith-5.7.3-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-macOS-x64.dmg) | Unsigned: right-click → Open the first time. A Mac on 5.6.2 or older must download this once; from 5.7.0 the app updates itself |
-| **Linux** (x64 / Arm64) | [`Mewlith-5.7.3-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-x86_64.AppImage) / [`Mewlith-5.7.3-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-amd64.deb) / [`Mewlith-5.7.3-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-x86_64.rpm); Arm64: [`-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-aarch64.AppImage) / [`-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-arm64.deb) / [`-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/Mewlith-5.7.3-Linux-aarch64.rpm) | AppImage: any distro, updates itself. `.deb`: Ubuntu/Debian. `.rpm`: Fedora/openSUSE. [Steps](docs/START.md#c3-linux-desktop-app) |
+| **Advanced — exe** | [`Mewlith-Setup-5.7.4-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-Setup-5.7.4-Windows-x64.exe) | Per-user, no admin |
+| **Advanced — msi** | [`Mewlith-5.7.4-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Windows-x64.msi) | IT / all users, `msiexec /i <file> /qn` |
+| **VS Code** | [`Mewlith-5.7.4-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-VSCode.vsix) | Extensions → ⋯ → Install from VSIX |
+| **Python 3.11+** (any OS) | [`mewlith-5.7.4-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/mewlith-5.7.4-py3-none-any.whl) | Command-line engine and web UI |
+| **Mac** (Apple Silicon / Intel) | [`Mewlith-5.7.4-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-macOS-arm64.dmg) / [`Mewlith-5.7.4-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-macOS-x64.dmg) | Unsigned: right-click → Open the first time. A Mac on 5.6.2 or older must download this once; from 5.7.0 the app updates itself |
+| **Linux** (x64 / Arm64) | [`Mewlith-5.7.4-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-x86_64.AppImage) / [`Mewlith-5.7.4-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-amd64.deb) / [`Mewlith-5.7.4-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-x86_64.rpm); Arm64: [`-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-aarch64.AppImage) / [`-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-arm64.deb) / [`-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-aarch64.rpm) | AppImage: any distro, updates itself. `.deb`: Ubuntu/Debian. `.rpm`: Fedora/openSUSE. [Steps](docs/START.md#c3-linux-desktop-app) |
 | **Phone or tablet** | [Start here: pick your device](docs/START.md) | Android and iOS apps: **under development**. Phones sign in from the browser for now |
 
 Step-by-step for every OS, Docker, hosting and troubleshooting:
@@ -357,8 +484,8 @@ Details, sizes and troubleshooting: **[Offline AI](docs/OFFLINE.md)**.
 
 | Platform | Status |
 |---|---|
-| **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.7.3** (`.exe` / `.msi`). |
-| **VS Code** | Extension on the [v5.7.3 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.3). |
+| **Windows 10/11** (64-bit) | Stable app. Recommended from the Microsoft Store. The latest GitHub release is **5.7.4** (`.exe` / `.msi`). |
+| **VS Code** | Extension on the [v5.7.4 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.4). |
 | **Python engine** | Command line and web UI on Windows, macOS and Linux (Python 3.11+). |
 | **Android / iOS** | **Under development.** The layout fits phone screens. CI builds an Android APK/AAB and an iOS simulator build when a Mac runner is free. They are not on the Play Store or App Store yet. Phones can sign in to an account server from the browser. See [iPhone apps](docs/IOS.md). |
 | **macOS** (Apple Silicon and Intel) | Unsigned `.dmg` installers are built in CI and attached to each GitHub release from 5.7.0. First launch: right-click → Open (no Apple signing). The app updates itself from a signed update in the release (Tauri updater signature; no Apple notarisation). See [Start here](docs/START.md#c1-mac-desktop-app-unsigned). |
