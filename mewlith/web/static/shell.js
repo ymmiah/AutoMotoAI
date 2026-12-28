@@ -619,12 +619,17 @@ export async function fillComposerModels() {
     catalog = cat.providers || [];
   } catch { catalog = []; }
   const byId = Object.fromEntries(catalog.map((p) => [p.id, p]));
-  const configured = (ctx.state.providers || []).filter((p) => p.configured || (p.local && p.id === "local"));
+  const rows = ctx.state.providers || [];
   const opts = [modelOption("auto", "Auto")];
-  for (const p of configured) {
+  for (const p of rows) {
+    // Built-in stays in the menu when no model is installed, disabled, so Offline AI can say so.
+    if (!p.configured && p.id !== "local") continue;
+    const choice = modelOption(p.id, p.configured ? `${p.label} · default` : `${p.label} · not set up`);
+    if (!p.configured) choice.disabled = true;
+    opts.push(choice);
+    if (!p.configured) continue;
     const listed = (byId[p.id]?.models || []).filter(Boolean);
     const models = [...new Set([p.text_model, p.agent_model, ...listed].filter(Boolean))].slice(0, 40);
-    opts.push(modelOption(p.id, `${p.label} · default`));
     for (const m of models) opts.push(modelOption(`${p.id}::${m}`, `${p.label} · ${m}`));
   }
   dst.replaceChildren(...opts);

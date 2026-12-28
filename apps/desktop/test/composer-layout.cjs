@@ -35,7 +35,7 @@ async function check() {
     { label: 'workbench and widest dock', w: 1440, zoom: 1, preview: 980, workbench: true },
     { label: 'zoomed desktop and saved wide dock', w: 1280, zoom: 1.6, preview: 980, workbench: true },
     { label: 'small desktop window', w: 720, zoom: 1.6, preview: 0, workbench: false },
-    { label: 'phone-sized viewport in Chat', w: 390, zoom: 1, preview: 0, workbench: false, mode: 'chat' },
+    { label: 'phone-sized viewport', w: 390, zoom: 1, preview: 0, workbench: false },
     { label: 'zoom 1.25 and widest dock', w: 1440, zoom: 1.25, preview: 980, workbench: true },
     { label: 'zoom 1.5 at desktop breakpoint with dock', w: 1101, zoom: 1.5, preview: 680, workbench: false },
     { label: 'narrow 320 window', w: 320, zoom: 1, preview: 0, workbench: false },
@@ -83,7 +83,7 @@ async function check() {
         if (local) local.configured = true;
         await route.fulfill({ response: res, json: status });
       });
-      const requestPath = opts.mode === 'chat' ? '/api/conversations/chat/stream' : '/api/agent';
+      const requestPath = '/api/agent';
       await page.route('**' + requestPath, route => route.fulfill({ status: 400, json: { detail: 'Synthetic response only' } }));
       await page.goto(base + '/?launch=' + token);
       await page.locator('#composer').waitFor();

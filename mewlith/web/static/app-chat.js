@@ -92,13 +92,13 @@ export function createChat(ctx) {
       ...(recent.length ? recent.map(taskRow)
         : convs.length ? convs.map(convRow)
         : [h("p", "muted wb-empty", "No tasks yet — send a request to see progress here.")]),
-      waiting.length ? h("div", "wb-wait", h("b", null, "Waiting for you"),
+      ...(waiting.length ? [h("div", "wb-wait", h("b", null, "Waiting for you"),
         waiting.slice(0, 2).flatMap((t) => [
           h("p", null, t.pending.name || t.title || "Approval needed"),
           h("div", "row",
             h("button", { class: "btn primary sm", dataset: { approve: t.id, call: t.pending.id } }, "Approve"),
             h("button", { class: "btn sm", dataset: { deny: t.id, call: t.pending.id } }, "Edit")),
-        ])) : null,
+        ]))] : []),
       h("h3", null, "Studios"),
       h("div", "wb-studios", WB_STUDIOS.filter(([r]) => !(HOSTED && r.startsWith("storyboard")))
         .map(([r, i, l]) => h("a", { class: "wb-studio", href: `#/${r}` }, iconNode(i), l))));
