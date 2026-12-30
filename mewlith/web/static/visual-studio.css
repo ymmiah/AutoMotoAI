@@ -56,7 +56,7 @@
   .vs-name { min-width:120px; }
 }
 @media (prefers-reduced-motion:reduce) {
-  .vs-stage, .vs-over * { transition:none !important; }
+  .vs-stage, .vs-over * { transition:none; }
 }
 
 /* Visual Studio v2: compact layer stack, drag-resize controls and GIF scene timeline. */
@@ -323,9 +323,9 @@
   .vs-advanced { grid-template-columns:minmax(0,1fr); }
 }
 @media (prefers-reduced-motion:reduce) {
-  .vs-chip, .vs-rail-btn, .vs-adv > summary::after { transition:none !important; }
+  .vs-chip, .vs-rail-btn, .vs-adv > summary::after { transition:none; }
 }
 
 /* Layout 10: canvas first — generic studio panels move out of the way. */
 .page-inner.vs-page .studio-agent-bridge,
-.page-inner.vs-page .studio-drop { display:none !important; }
+.page-inner.vs-page .studio-drop { display:none; }
