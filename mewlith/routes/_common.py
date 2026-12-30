@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 
 # CODENAME, OS_LABEL, TOOLS, classify_task, recommend_provider, status and execute
 # are re-exported here for the routers that used them from server.py.
-from mewlith import CODENAME, accounts, config, hosted, legacy, tenancy  # noqa: F401
+from mewlith import CODENAME, accounts, config, hosted, lan_access, legacy, tenancy  # noqa: F401
 from mewlith import routines as routines_mod
 from mewlith.conversations import Conversations
 from mewlith import tools as tools_mod
@@ -215,7 +215,10 @@ def _origin_ok(origin: str, host_header: str) -> bool:
     if not origin.startswith("http://") and not origin.startswith("https://"):
         return False
     netloc = origin.split("://", 1)[1].rstrip("/")
-    return netloc == (host_header or "").strip().lower() and _host_name(netloc) in _allowed_hosts()
+    if netloc != (host_header or "").strip().lower():
+        return False
+    name = _host_name(netloc)
+    return name in _allowed_hosts() or (lan_access.enabled() and lan_access.is_private_client(name.strip("[]")))
 
 
 def _bearer_ok(request: Request) -> bool:
@@ -308,8 +311,18 @@ async def guard(request: Request, call_next):
     elif hosted.is_hosted_only(request.url.path):  # local mode has no accounts
         return JSONResponse({"detail": "only in hosted mode (MEWLITH_MODE=multiuser)"}, status_code=404)
     host = request.headers.get("host", "")
+    client = request.client.host if request.client else ""
+    if not tenancy.multiuser() and not _is_loopback(request):
+        # Phone access is private-network only: even a forwarded port must
+        # never expose this server to the public internet.
+        if not lan_access.is_private_client(client):
+            return JSONResponse({"detail": "only your own network can reach this server"}, status_code=403)
+        public_paths = ("/pair", "/api/lan/pair", "/api/health")
+        if request.url.path not in public_paths and not _lan_ok(request) and not _bearer_ok(request):
+            return JSONResponse({"detail": "pair this phone first"}, status_code=401)
     # DNS rebinding: a web page that re-points its domain at 127.0.0.1 still sends its own Host header.
-    if _host_name(host) not in _allowed_hosts() and not _bearer_ok(request):
+    lan_host = lan_access.enabled() and lan_access.is_private_client(_host_name(host).strip("[]"))
+    if _host_name(host) not in _allowed_hosts() and not lan_host and not _bearer_ok(request):
         return JSONResponse({"detail": "unexpected Host header"}, status_code=421)
     if cors and request.method == "OPTIONS":
         return Response(status_code=204, headers=hosted.cors_headers(origin, preflight=True))  # type: ignore[arg-type]
@@ -367,6 +380,19 @@ def _session_ok(request: Request) -> bool:
     return False
 
 
+def _lan_ok(request: Request) -> bool:
+    """A paired phone on a private network. Public clients are never accepted."""
+    client = request.client.host if request.client else ""
+    if tenancy.multiuser() or _is_loopback(request) or not lan_access.is_private_client(client):
+        return False
+    if not lan_access.device_for_token(request.cookies.get(lan_access.COOKIE, "")):
+        return False
+    if request.method in ("GET", "HEAD"):
+        return True
+    origin = request.headers.get("origin")
+    return bool(origin) and _origin_ok(origin, request.headers.get("host", ""))
+
+
 def _authorise(request: Request, *, local_only: bool = False) -> None:
     if tenancy.multiuser():
         if local_only:
@@ -392,6 +418,10 @@ def _authorise(request: Request, *, local_only: bool = False) -> None:
                                  "or run `python -m mewlith open`)")
     if local_only:
         raise HTTPException(403, "desktop tools are only available on this computer")
+    if _lan_ok(request):
+        return
+    if not lan_access.is_private_client(request.client.host if request.client else ""):
+        raise HTTPException(403, "remote access is only for your own network")
     api_tok = config.env("MEWLITH_API_TOKEN")
     bearer = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
     if not api_tok or not hmac.compare_digest(bearer, api_tok):
