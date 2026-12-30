@@ -12,7 +12,7 @@ import json
 import re
 import secrets
 from pathlib import Path
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -64,7 +64,7 @@ class GenerateIn(BaseModel):
     """
     prompt: str = Field(..., min_length=1, max_length=500)
     kind: Literal["logo", "image", "gif", "svg"] = "image"
-    variation: bool | int | str | None = None
+    variation: bool | Annotated[int, Field(ge=-1_000_000, le=1_000_000)] | Annotated[str, Field(max_length=64)] | None = None
     seed: int | None = Field(None, ge=-1_000_000, le=1_000_000)
 
 

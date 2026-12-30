@@ -104,6 +104,22 @@ def test_generate_rejects_bad_input(client):
         assert client.post(URL, headers=H, json=body).status_code == 422, body
 
 
+@pytest.mark.parametrize("variation", ["--1", "\u00b2", "1" * 5000, "1000001", 1000001, -1000001])
+def test_invalid_variation_is_a_clean_client_error(client, variation):
+    result = client.post(URL, headers=H, json={"prompt": PROMPT, "kind": "logo", "variation": variation})
+    assert result.status_code == 422
+
+
+def test_visual_generation_uses_expensive_rate_limit(client, monkeypatch):
+    from mewlith.routes import _common
+
+    monkeypatch.setattr(_common, "_HITS", {})
+    monkeypatch.setenv("MEWLITH_RATE_LIMIT", "100")  # expensive bucket = 5 per minute
+    for _ in range(5):
+        assert client.post(URL, headers=H, json={"prompt": PROMPT, "kind": "logo"}).status_code == 200
+    assert client.post(URL, headers=H, json={"prompt": PROMPT, "kind": "logo"}).status_code == 429
+
+
 def test_generate_writes_no_files(client):
     root = sandbox.default_root()
     before = set(root.rglob("*")) if root.exists() else set()

@@ -17,31 +17,31 @@ FONTS: dict[str, dict] = {
         "label": "Default (DejaVu Sans)",
         "svg_family": "DejaVu Sans, Arial, sans-serif",
         "pptx_family": "Aptos",
-        "raster": ["DejaVuSans.ttf", "LiberationSans-Regular.ttf", "Arial.ttf"],
-        "raster_bold": ["DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "Arial Bold.ttf"],
+        "raster": ["DejaVuSans.ttf", "LiberationSans-Regular.ttf", "Arial.ttf", "arial.ttf"],
+        "raster_bold": ["DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "Arial Bold.ttf", "arialbd.ttf"],
     },
     "serif": {
         "label": "Serif (DejaVu Serif)",
         "svg_family": "DejaVu Serif, Liberation Serif, Georgia, serif",
         "pptx_family": "Georgia",
-        "raster": ["DejaVuSerif.ttf", "LiberationSerif-Regular.ttf", "Georgia.ttf"],
-        "raster_bold": ["DejaVuSerif-Bold.ttf", "LiberationSerif-Bold.ttf", "Georgia Bold.ttf"],
+        "raster": ["DejaVuSerif.ttf", "LiberationSerif-Regular.ttf", "Georgia.ttf", "georgia.ttf"],
+        "raster_bold": ["DejaVuSerif-Bold.ttf", "LiberationSerif-Bold.ttf", "Georgia Bold.ttf", "georgiab.ttf"],
     },
     "mono": {
         "label": "Monospace (DejaVu Sans Mono)",
         "svg_family": "DejaVu Sans Mono, Liberation Mono, monospace",
         "pptx_family": "Consolas",
-        "raster": ["DejaVuSansMono.ttf", "LiberationMono-Regular.ttf", "Courier New.ttf"],
-        "raster_bold": ["DejaVuSansMono-Bold.ttf", "LiberationMono-Bold.ttf", "Courier New Bold.ttf"],
+        "raster": ["DejaVuSansMono.ttf", "LiberationMono-Regular.ttf", "Courier New.ttf", "consola.ttf", "cour.ttf"],
+        "raster_bold": ["DejaVuSansMono-Bold.ttf", "LiberationMono-Bold.ttf", "Courier New Bold.ttf", "consolab.ttf", "courbd.ttf"],
     },
     "display": {
         "label": "Display (Noto Sans Display)",
         "svg_family": "Noto Sans Display, Noto Sans, DejaVu Sans, sans-serif",
         "pptx_family": "Calibri",
         "raster": ["NotoSansDisplay-Regular.ttf", "NotoSans-Regular.ttf",
-                   "DejaVuSans.ttf", "LiberationSans-Regular.ttf"],
+                   "DejaVuSans.ttf", "LiberationSans-Regular.ttf", "calibri.ttf", "arial.ttf"],
         "raster_bold": ["NotoSansDisplay-Bold.ttf", "NotoSans-Bold.ttf",
-                        "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf"],
+                        "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf", "calibrib.ttf", "arialbd.ttf"],
     },
 }
 
@@ -60,15 +60,17 @@ def default_font_id() -> str:
 def raster_font(font_id: str, size: float, bold: bool = False):
     """Resolve a PIL font for a registry id, trying each candidate in order.
 
-    Falls back to PIL's default bitmap font only when no candidate file can
-    be opened, so rendering never invents glyphs or fails on a missing face.
+    Falls back to Pillow's scalable default at the requested size only when
+    no candidate file can be opened; a fixed tiny font would mislead the
+    layout validator and make exports unreadable.
     """
     from PIL import ImageFont
     entry = font_for(font_id)
     names = entry["raster_bold"] if bold else entry["raster"]
+    requested_size = max(8, round(float(size)))
     for name in names:
         try:
-            return ImageFont.truetype(name, max(8, round(float(size))))
+            return ImageFont.truetype(name, requested_size)
         except OSError:
             continue
-    return ImageFont.load_default()
+    return ImageFont.load_default(size=requested_size)

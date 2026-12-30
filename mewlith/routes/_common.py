@@ -140,7 +140,7 @@ MAX_REQUEST_BODY = MAX_UPLOAD * 2
 
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1", "[::1]"}
 EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/explain", "/api/doctor", "/api/local/doctor", "/api/ai/models", "/api/media/test", "/api/media/catalog", "/api/free/test", "/api/freellmapi/test", "/api/freellmapi/models", "/v1/chat/completions",
-             "/api/visual/studio/preview", "/api/visual/studio/export",
+             "/api/visual/studio/preview", "/api/visual/studio/export", "/api/visual/studio/generate",
              "/api/visual/studio/repair", "/api/visual/studio/ai-review",
              "/api/visual/studio/animation-preview",
              "/api/visual/studio/document/export",
@@ -313,12 +313,18 @@ async def guard(request: Request, call_next):
     host = request.headers.get("host", "")
     client = request.client.host if request.client else ""
     if not tenancy.multiuser() and not _is_loopback(request):
-        # Phone access is private-network only: even a forwarded port must
-        # never expose this server to the public internet.
+        # Reject non-private direct socket peers. Local mode ignores forwarded
+        # headers; private addresses alone cannot prove same-Wi-Fi membership.
         if not lan_access.is_private_client(client):
             return JSONResponse({"detail": "only your own network can reach this server"}, status_code=403)
-        public_paths = ("/pair", "/api/lan/pair", "/api/health")
-        if request.url.path not in public_paths and not _lan_ok(request) and not _bearer_ok(request):
+        # Only the pairing page and its exact static script are available
+        # before pairing; never make the rest of the app's assets public.
+        pairing_request = lan_access.enabled() and (
+            (request.method in ("GET", "HEAD") and request.url.path in ("/pair", "/static/lan-pair.js"))
+            or (request.method == "POST" and request.url.path == "/api/lan/pair")
+        )
+        health_request = request.method in ("GET", "HEAD") and request.url.path == "/api/health"
+        if not (pairing_request or health_request) and not _lan_ok(request) and not _bearer_ok(request):
             return JSONResponse({"detail": "pair this phone first"}, status_code=401)
     # DNS rebinding: a web page that re-points its domain at 127.0.0.1 still sends its own Host header.
     lan_host = lan_access.enabled() and lan_access.is_private_client(_host_name(host).strip("[]"))

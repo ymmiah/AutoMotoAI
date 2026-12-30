@@ -1598,19 +1598,31 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     make.textContent=variation?"Making a variation…":"Making it…";
     status((variation?"Making a variation of":"Making")+" your "+promptKind+"…");
     try{
+      // Generation replaces the document. Do not silently discard unsaved work
+      // or a multipage design (only a single page can be restored by Undo).
+      if((pages.length>1||(dirty&&!variation))&&!await mwConfirm(
+        "Replace this design with a new generated canvas? Save your draft first if you want to keep it.")){
+        status("Generation cancelled. Your design is unchanged.");
+        return;
+      }
+      const original=JSON.stringify(documentPages()),originalName=name,originalPage=activePage;
       if(variation)promptSeed+=1;
       const data=await api("/api/visual/studio/generate",
         {prompt,kind:promptKind,variation:!!variation,seed:promptSeed});
+      if(JSON.stringify(documentPages())!==original||name!==originalName||activePage!==originalPage){
+        status("Your design changed while generating. Nothing was replaced; try again.",true);
+        return;
+      }
       const incoming=generatedDocument(data);
       if(!incoming)throw Error("the generator returned no editable design");
-      // Keep one Undo step back to the design this replaces (single-page
-      // documents only; setDocument clears history, so restore it after).
-      const previous=pages.length===1?copy(spec):null;
+      // Preserve the existing single-page Undo chain, including the design
+      // this replaces. Multipage replacement always needs confirmation.
+      const previous=pages.length===1?[...undoStack,copy(spec)].slice(-40):null;
       if(incoming.pages)
         setDocument({pages:incoming.pages.map(p=>
           ({name:p.name||"Page",spec:normaliseGeneratedSpec(p.spec)}))});
       else setDocument({spec:normaliseGeneratedSpec(incoming.spec)});
-      if(previous&&pages.length===1)undoStack=[previous];
+      if(previous&&pages.length===1)undoStack=previous;
       dirty=true;closeRepair();
       lastPrompt=prompt;
       const newName=incoming.name||spec.title;

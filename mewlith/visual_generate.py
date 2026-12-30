@@ -158,12 +158,21 @@ def effective_variation(variation: Any, seed: Any) -> int:
     if variation is None:
         return int(seed) if isinstance(seed, int) else 0
     if isinstance(variation, int):
-        return variation
-    text = str(variation).strip()
-    if text.lstrip("-").isdigit():
-        return int(text)
-    # A named variation ("alt", "b") is still deterministic.
-    return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:4], "big") % 100_000
+        number = variation
+    else:
+        text = str(variation).strip()
+        if len(text) > 64:
+            raise VisualError("variation must be at most 64 characters")
+        if text.lstrip("-").isdigit():
+            if not re.fullmatch(r"-?[0-9]+", text):
+                raise VisualError("variation must be a valid ASCII integer")
+            number = int(text)
+        else:
+            # A named variation ("alt", "b") is still deterministic.
+            return int.from_bytes(hashlib.sha256(text.encode("utf-8")).digest()[:4], "big") % 100_000
+    if not -1_000_000 <= number <= 1_000_000:
+        raise VisualError("numeric variation must be between -1000000 and 1000000")
+    return number
 
 
 def _clean_prompt(prompt: Any) -> str:
