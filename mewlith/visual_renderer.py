@@ -181,8 +181,18 @@ def _icon_png(draw,e,scale=1):
         line([(.86,.50),(.59,.76)],.09)
     elif name in {"idea","lightbulb"}:
         circle(.26,.10,.50);rect(.40,.65,.20,.18,fill=c)
-    elif name in {"sparkle","star"}:
-        line([(.5,.07),(.5,.91)],.1);line([(.11,.49),(.89,.49)],.1)
+    elif name=="sparkle":
+        # Four-point sparkle, matching the SVG exporter's path; a plain
+        # plus read as a medical cross in previews.
+        draw.polygon([xy(.5,.05),xy(.57,.42),xy(.95,.5),xy(.57,.58),
+                      xy(.5,.95),xy(.43,.58),xy(.05,.5),xy(.43,.42)],fill=c)
+    elif name=="star":
+        points=[]
+        for i in range(10):
+            angle=-math.pi/2+i*math.pi/5
+            radius=.46 if i%2==0 else .19
+            points.append(xy(.5+radius*math.cos(angle),.5+radius*math.sin(angle)))
+        draw.polygon(points,fill=c)
     else:
         circle(.12,.12,.76);circle(.38,.38,.24,fill=c)
 
@@ -344,6 +354,12 @@ def _svg_icon(e):
       "lock":"<rect x='19' y='45' width='62' height='42' rx='7'/><path d='M31 45 V29 A19 19 0 0 1 69 29 V45'/>",
       "globe":"<circle cx='50' cy='50' r='40'/><path d='M10 50 H90 M50 10 V90 M29 20 Q50 50 29 80 M71 20 Q50 50 71 80'/>",
       "sparkle":"<path d='M50 5 L56 42 L95 50 L56 57 L50 95 L43 57 L5 50 L43 42 Z'/>",
+      "star":"<path d='M50 6 L61 38 L95 38 L67 58 L78 92 L50 71 L22 92 L33 58 L5 38 L39 38 Z'/>",
+      "growth":"<path d='M12 88 H90'/><path d='M20 86 V58 M42 86 V42 M64 86 V28'/><path d='M16 52 L46 30 L66 36 L86 14 M72 13 H87 V28'/>",
+      "person":"<circle cx='50' cy='30' r='16'/><path d='M20 86 V66 Q20 50 50 50 Q80 50 80 66 V86 Z'/>",
+      "folder":"<path d='M12 24 Q12 16 20 16 H42 L50 26 H80 Q88 26 88 34 V78 Q88 86 80 86 H20 Q12 86 12 78 Z'/>",
+      "lightbulb":"<circle cx='50' cy='39' r='27'/><path d='M37 71 H63 M40 82 H60'/>",
+      "settings":"<circle cx='50' cy='50' r='15'/><path d='M50 8 V24 M50 76 V92 M8 50 H24 M76 50 H92 M20 20 L31 31 M69 69 L80 80 M80 20 L69 31 M31 69 L20 80'/>",
       "idea":"<circle cx='50' cy='39' r='27'/><path d='M37 71 H63 M40 82 H60'/>",
     }.get(name,"<circle cx='50' cy='50' r='35'/><circle cx='50' cy='50' r='13'/>")
     return (f'<g transform="translate({x:g},{y:g}) scale({s/100:g})" stroke="{c}" '

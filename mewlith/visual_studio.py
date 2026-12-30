@@ -12,7 +12,7 @@ import json
 import re
 import secrets
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -53,6 +53,19 @@ class ExportIn(DesignIn):
 
 class ImportIn(BaseModel):
     path: str = Field(..., min_length=1, max_length=1000)
+
+
+class GenerateIn(BaseModel):
+    """Layout-10 prompt bar: describe it, pick a kind, Make it / Variation.
+
+    ``variation`` accepts the frontend's boolean (with its incrementing
+    ``seed``) or a direct integer/numeric string from API callers; see
+    :func:`mewlith.visual_generate.effective_variation`.
+    """
+    prompt: str = Field(..., min_length=1, max_length=500)
+    kind: Literal["logo", "image", "gif", "svg"] = "image"
+    variation: bool | int | str | None = None
+    seed: int | None = Field(None, ge=-1_000_000, le=1_000_000)
 
 
 class PreviewIn(DesignIn):
@@ -347,6 +360,27 @@ def ai_review(body: DesignIn, request: Request):
     except (VisualError, ValueError, TypeError, OSError) as exc:
         raise HTTPException(422, str(exc)[:800]) from None
 
+
+@router.post("/generate")
+def generate(body: GenerateIn, request: Request):
+    """Generate an editable layered design from a prompt, locally.
+
+    Deterministic procedural composition (no model call, no network, no
+    files written): the returned ``spec`` is the same canvas schema the
+    editor already loads, with grouped movable layers, and it is put
+    through the same compile/quality gate as preview/save/export before
+    it is returned. ``kind="gif"`` specs carry group keyframes, so the
+    animation preview and GIF export work on them unchanged.
+    """
+    _auth(request)
+    from mewlith.visual_generate import generate_design
+    try:
+        result = generate_design(body.prompt, body.kind, body.variation,
+                                 body.seed)
+    except VisualError as exc:
+        raise HTTPException(422, str(exc)[:1000]) from None
+    _compiled(result["spec"])
+    return result
 
 
 @router.post("/save")
