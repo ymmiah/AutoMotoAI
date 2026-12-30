@@ -26,16 +26,7 @@ background:#8b5cf6;color:#fff}.err{color:#fda4af;min-height:24px}</style></head>
 and you can remove this phone at any time in Settings.</p>
 <form id="f"><input id="code" inputmode="numeric" autocomplete="one-time-code"
 placeholder="000000" aria-label="Pairing code"><p class="err" id="err"></p>
-<button type="submit">Connect this phone</button></form></main><script>
-const t=new URLSearchParams(location.search).get("t");
-async function pair(secret){const r=await fetch("/api/lan/pair",{method:"POST",
-headers:{"Content-Type":"application/json"},body:JSON.stringify({secret})});
-if(r.ok){location.href="/";}else{document.getElementById("err").textContent=
-"That code did not work. Check the code on your computer and try again.";}}
-if(t){pair(t);}
-document.getElementById("f").addEventListener("submit",e=>{e.preventDefault();
-pair(document.getElementById("code").value);});
-</script></body></html>"""
+<button type="submit">Connect this phone</button></form></main><script src="/static/lan-pair.js" defer></script></body></html>"""
 
 
 class PairIn(BaseModel):

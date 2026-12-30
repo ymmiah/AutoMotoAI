@@ -5,8 +5,9 @@ Security model
 * Binds to 127.0.0.1 by default.
 * Browser requests must carry the per-launch session token that is injected into the
   served page (``X-Mewlith-Token``), so other websites can't drive your local API.
-* Non-loopback clients (e.g. the mobile app on your LAN) must send
-  ``Authorization: Bearer $MEWLITH_API_TOKEN``; without that env var remote access is off.
+* Local mode defaults to loopback. Optional private network access requires explicit
+  enablement and a paired phone cookie or a configured API bearer token.
+  Local-mode network decisions use the actual socket peer, not proxy headers.
 * Desktop actions and screen capture are loopback-only and always need ``confirmed: true``.
 * BYOK keys sent by a client are used for that request / agent task only - never stored,
   logged or echoed back in task events.
@@ -23,6 +24,7 @@ seen here and by every handler.
 
 from __future__ import annotations
 
+import ipaddress
 import time  # re-exported: tests patch server.time.monotonic
 from pathlib import Path
 from typing import Any
@@ -71,7 +73,7 @@ def create_app() -> FastAPI:
     docs = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
     app = FastAPI(title=brand.name(), version=__version__, docs_url="/api/docs" if docs else None,
                   redoc_url=None, openapi_url="/api/openapi.json" if docs else None)
-    studios.register_external(app)  # the 81 external studio routers, in their original order
+    studios.register_external(app)  # external studio routers in their registered order
     # Middleware order is preserved from the pre-split server: the body cap is
     # added first and the guard second, so the guard stays the outer layer.
     app.add_middleware(_BodyLimitMiddleware)
@@ -136,6 +138,14 @@ def remove_session_file() -> None:
         pass
 
 
+def _is_unspecified_address(host: str) -> bool:
+    """Identify a wildcard address for the displayed URL, not for binding."""
+    try:
+        return ipaddress.ip_address(host).is_unspecified
+    except ValueError:
+        return False
+
+
 def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) -> None:
     import threading
     import webbrowser
@@ -151,12 +161,13 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
         raise SystemExit("Refusing to listen on a network interface: turn on phone access in "
                          "Settings first, or set MEWLITH_API_TOKEN.")
     check_port(host, port)
-    url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}/"  # nosec B104 - display URL only
+    wildcard = _is_unspecified_address(host)
+    display_host = "127.0.0.1" if wildcard else host
+    url = f"http://{display_host}:{port}/"
     launch = f"{url}?launch={new_launch_token(ttl=3600)}"
     write_session_file(url, port)
     print(f"{brand.name()} {__version__} is ready: {url}", flush=True)
-    if host in ("0.0.0.0", "::"):
-        from mewlith import lan_access
+    if wildcard and lan_access.enabled():
         for ip in lan_access.lan_addresses():
             print(f"Phone (same Wi-Fi): http://{ip}:{port}/pair  - pair in Settings > Phone", flush=True)
     print(f"Open (one-time link): {launch}", flush=True)
@@ -173,7 +184,8 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
     if open_browser:
         threading.Timer(1.2, lambda: webbrowser.open(launch)).start()
     try:
-        uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False)
+        uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False,
+                    proxy_headers=False)
     finally:
         remove_session_file()
 

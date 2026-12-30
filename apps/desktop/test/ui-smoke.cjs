@@ -80,13 +80,23 @@ let browser;
   };
   // Phase 4.1: starter templates load from the server, so choosing one is
   // asynchronous. Wait for the Studio's completion signal instead of racing it.
+  const openVisualSection = async id => {
+    const section = page.locator('#' + id);
+    await section.waitFor();
+    if (!await section.evaluate(el => el.open)) {
+      await section.locator('summary').click();
+    }
+    assert.equal(await section.evaluate(el => el.open), true, id + ' must open via its visible summary');
+  };
   const chooseVisualTemplate = async id => {
+    await openVisualSection('vsAdvDesign');
     const select = page.locator('#vsTemplate');
     await select.evaluate(el => { delete el.dataset.applied; });
     await select.selectOption(id);
     await page.waitForFunction(want => document.querySelector('#vsTemplate')?.dataset.applied === want, id);
   };
   const addVisualPage = async expected => {
+    await openVisualSection('vsAdvPages');
     await page.locator('#vsPageAdd').click();
     await page.waitForFunction(n => document.querySelectorAll('#vsPageTabs [data-page-index]').length === n, expected);
   };
@@ -903,6 +913,10 @@ let browser;
   assert.ok(widthAfter > widthBefore, 'drag-resize must update native element width');
   await page.screenshot({ path: path.join(output, 'visual-studio-layers-resize.png') });
   // v10: real keyframe motion on native groups, not CSS-only fake playback.
+  assert.equal(await page.locator('#vsAdvExport').evaluate(el => el.open), false, 'advanced export is collapsed by default');
+  await openVisualSection('vsAdvExport');
+  await openVisualSection('vsAdvDesign');
+  await openVisualSection('vsAdvAdd');
   await page.locator('#vsFormat').selectOption('gif');
   await page.locator('#vsEffect').selectOption('keyframes');
   assert.equal(await page.locator('#vsTimeline').isVisible(),true);
@@ -966,6 +980,7 @@ let browser;
   await page.locator('[data-dir="artifacts/visual-studio"]').first().click();
   await page.locator('[data-studio-image$=".gif"]').first().click();
   try {
+    await openVisualSection('vsAdvExport');
     await page.locator('#vsOutputMode').waitFor({ timeout: 10000 });
   } catch (err) {
     const state = await page.evaluate(() => ({
@@ -984,6 +999,8 @@ let browser;
     'native generated GIF must reopen its independently editable source layers');
   await page.screenshot({ path: path.join(output, 'visual-studio-reopen-layers.png') });
   // Inspection is always review-first: a valid scene is not silently mutated.
+  await openVisualSection('vsAdvDesign');
+  await openVisualSection('vsAdvAdd');
   await page.locator('#vsInspect').click();
   await page.locator('#vsRepairReview:not([hidden])').waitFor();
   assert.match(await page.locator('#vsRepairSummary').innerText(), /proposed field changes/);
@@ -1173,6 +1190,7 @@ let browser;
   assert.match(await page.locator('#vsPageExportHint').innerText(),/Only page/);
   // v9: Save a brand kit, reload it and prove that one explicit approval
   // can validate and restyle both native pages without flattening them.
+  await openVisualSection('vsAdvBrand');
   await page.locator('#vsBrandCapture').click();
   await page.locator('#vsBrandName').fill('QA visual identity');
   const kitSaving=page.waitForResponse(r=>r.url().includes('/api/visual/studio/brand-kits/save')&&
@@ -1187,6 +1205,7 @@ let browser;
     r.request().method()==='GET');
   await page.locator('#vsBrandLoad').click();
   assert.equal((await kitLoading).status(),200);
+  await page.waitForFunction(() => document.querySelector('#vsBrandName')?.value === 'QA visual identity');
   assert.equal(await page.locator('#vsBrandName').inputValue(),'QA visual identity');
   await page.locator('#vsBrandHeading').fill('30');
   acceptMwDialog();
@@ -1213,6 +1232,39 @@ let browser;
     r.request().method()==='POST');
   await page.locator('#vsBrandDelete').click();
   assert.equal((await deletingKit).status(),200);
+
+  // Layout 10: exercise the actual prompt rail and deterministic generator.
+  // A generated canvas must never discard a multi-page project without consent.
+  await page.locator('#vsPrompt').fill('a minimal paw mark for a pet bakery');
+  await page.locator('[data-vs-kind="logo"]').click();
+  const cancelGeneration = dismissMwDialog();
+  await page.locator('#vsMakeIt').click();
+  await cancelGeneration;
+  await page.waitForFunction(() => !document.querySelector('#vsMakeIt')?.disabled);
+  assert.equal(await page.locator('#vsPageTabs [data-page-index]').count(),2);
+  assert.match(await page.locator('#vsStatus').innerText(), /Generation cancelled/);
+  const confirmGeneration = acceptMwDialog();
+  const generation = page.waitForResponse(r => r.url().includes('/api/visual/studio/generate') &&
+    r.request().method() === 'POST');
+  await page.locator('#vsMakeIt').click();
+  await confirmGeneration;
+  const generatedResponse = await generation;
+  assert.equal(generatedResponse.status(), 200);
+  const generated = await generatedResponse.json();
+  assert.equal(generated.editable, true);
+  assert.ok(generated.groups.includes('mark'));
+  await page.locator('#vsLayers [data-layer-key="group:mark"][data-layer-act="select"]').waitFor();
+  await page.waitForFunction(() => !document.querySelector('#vsMakeIt')?.disabled &&
+    document.querySelector('#vsStage')?.getAttribute('aria-busy') === 'false');
+  await page.screenshot({path:path.join(output,'visual-studio-layout10-generated-logo.png')});
+  const variation = page.waitForResponse(r => r.url().includes('/api/visual/studio/generate') &&
+    r.request().method() === 'POST');
+  await page.locator('#vsVariation').click();
+  const variationResponse = await variation;
+  assert.equal(variationResponse.status(), 200);
+  assert.notDeepEqual((await variationResponse.json()).spec, generated.spec);
+  await page.waitForFunction(() => !document.querySelector('#vsVariation')?.disabled &&
+    document.querySelector('#vsStage')?.getAttribute('aria-busy') === 'false');
 
   // Dedicated Research Studio V1: sources are existing private saved docs;
   // evidence must be hash-pinned and saved as a new immutable project.

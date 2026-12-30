@@ -129,7 +129,7 @@ EXPECTED_INTERNAL = {
 
 EXPECTED_EXTERNAL = [
 ('/api/auth/info', 'auth_info', 29),
-('/api/visual/studio/presets', 'presets', 13),
+('/api/visual/studio/presets', 'presets', 14),
 ('/api/developer/studio/roots', 'roots', 5),
 ('/api/developer/studio/file', 'open_file', 2),
 ('/api/developer/studio/snapshot', 'snapshot', 8),
@@ -225,18 +225,21 @@ def _flatten(routes):
 
 
 def test_route_table_snapshot_equivalence():
-    # 84 external routers first, then the ten split routers (incl. API Forge and Enterprise licence), then static.
+    # 84 external routers first, then eleven internal routers (including LAN), then static.
     kinds = [type(r).__name__ for r in server.app.routes]
     assert kinds[:84] == ["_IncludedRouter"] * 84
-    assert kinds[84:94] == ["_IncludedRouter"] * 10
-    assert kinds[94] == "Mount" and server.app.routes[94].name == "static"
-    assert len(kinds) == 95
+    assert kinds[84:95] == ["_IncludedRouter"] * 11
+    assert kinds[95] == "Mount" and server.app.routes[95].name == "static"
+    assert len(kinds) == 96
     # External routers keep their original order (first route and size each).
     external = []
     for route in server.app.routes[:84]:
         flat = _flatten(route.original_router.routes)
         external.append((flat[0].path, flat[0].name, len(flat)))
     assert external == EXPECTED_EXTERNAL
+    visual = _flatten(server.app.routes[1].original_router.routes)
+    assert [(tuple(sorted(r.methods)), r.name) for r in visual
+            if r.path == "/api/visual/studio/generate"] == [(("POST",), "generate")]
     # Internal routes are exactly the pre-split table plus /api/state.
     internal = {(tuple(sorted(r.methods or [])), r.path, r.name)
                 for r in _flatten(server.app.routes)
@@ -249,8 +252,16 @@ def test_route_table_snapshot_equivalence():
     }
     forge = {(("GET",), "/api/forge/status", "forge_status"), (("POST",), "/api/forge/inspect", "forge_inspect"),
              (("POST",), "/api/forge/generate", "forge_generate")}
-    assert internal == EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")} | enterprise | forge
-    assert len(internal) == 115
+    lan = {
+        (("GET",), "/pair", "pair_page"),
+        (("POST",), "/api/lan/pair", "pair"),
+        (("GET",), "/api/lan/status", "status"),
+        (("POST",), "/api/lan/enable", "enable"),
+        (("POST",), "/api/lan/pairing", "pairing"),
+        (("POST",), "/api/lan/revoke/{device_id}", "revoke"),
+    }
+    assert internal == EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")} | enterprise | forge | lan
+    assert len(internal) == 121
 
 
 def test_server_delegates_mutable_state_to_common(monkeypatch):

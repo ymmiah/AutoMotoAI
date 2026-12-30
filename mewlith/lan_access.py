@@ -3,9 +3,9 @@
 Security model: enabling is a loopback-only settings action; pairing uses a
 short-lived one-time token (QR/link) or 6-digit code; each phone gets its own
 revocable token, stored only as a SHA-256 hash. Only private/loopback client
-addresses are ever accepted, so a forwarded port cannot expose this to the
-public internet. Traffic is plain HTTP on the local network (no certificate
-exists for a bare LAN address), so the UI warns to use a trusted network only.
+addresses are accepted directly. An address does not prove the device is on
+the same Wi-Fi; do not forward ports or put the desktop server behind a proxy.
+Traffic is plain HTTP on the local network, so use a trusted network only.
 """
 from __future__ import annotations
 
@@ -27,6 +27,12 @@ COOKIE = "mewlith_lan"
 _LOCK = threading.Lock()
 PAIR_TTL = 600
 MAX_ATTEMPTS = 5
+# Restrict phone access to actual private unicast ranges, not every address
+# that Python classifies as non-global (e.g. reserved/documentation ranges).
+_PRIVATE_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
+    "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16",
+    "169.254.0.0/16", "fc00::/7", "fe80::/10",
+))
 
 
 def _path() -> Path:
@@ -84,7 +90,9 @@ def is_private_client(host: str) -> bool:
         ip = ipaddress.ip_address(host)
     except ValueError:
         return False
-    return bool(ip.is_private or ip.is_loopback or ip.is_link_local)
+    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
+        ip = ip.ipv4_mapped
+    return ip.is_loopback or any(ip in network for network in _PRIVATE_NETWORKS)
 
 
 def lan_addresses() -> list[str]:
@@ -139,7 +147,7 @@ def qr_svg(url: str) -> str | None:
 
 def pair(secret: str, device_name: str) -> str | None:
     """Exchange a pairing token/code for a per-phone token (returned once)."""
-    secret = (secret or "").strip().replace(" ", "").replace("-", "")
+    secret = (secret or "").strip()
     if not secret:
         return None
     with _LOCK:
@@ -151,8 +159,13 @@ def pair(secret: str, device_name: str) -> str | None:
             data["pairing"] = None
             _save(data)
             return None
-        ok = hmac.compare_digest(_hash(secret), pairing.get("token_hash", "")) or \
-            hmac.compare_digest(_hash(secret), pairing.get("code_hash", ""))
+        # Preserve URL-safe random tokens exactly (hyphens are valid).
+        # Only normalise spacing/dashes for the user-entered numeric code.
+        code = secret.replace(" ", "").replace("-", "")
+        ok = hmac.compare_digest(_hash(secret), pairing.get("token_hash", "")) or (
+            len(code) == 6 and code.isascii() and code.isdigit() and
+            hmac.compare_digest(_hash(code), pairing.get("code_hash", ""))
+        )
         if not ok:
             pairing["attempts"] = pairing.get("attempts", 0) + 1
             _save(data)

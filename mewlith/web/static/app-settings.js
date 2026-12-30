@@ -234,10 +234,10 @@ export function createSettings(ctx) {
       const kids = [];
       kids.push(h("label", "switch-row",
         h("span", null, h("b", null, "Phone access on this Wi-Fi"),
-          h("span", "set-hint", "Only paired phones on your own network. Never the public internet.")),
+          h("span", "set-hint", "Only paired phones from private network addresses. Do not forward ports or use a reverse proxy.")),
         h("input", { type: "checkbox", id: "lanOn", ...(st.enabled ? { checked: "" } : {}) })));
       if (st.enabled) {
-        kids.push(h("p", "set-hint", "Warning: use your trusted home Wi-Fi only. Anyone with the code can use Mewlith as you until you remove their phone."));
+        kids.push(h("p", "set-hint", "Warning: use your trusted home Wi-Fi only. The connection is not encrypted. Anyone with the code can use Mewlith as you until you remove their phone."));
         kids.push(h("p", null, st.addresses.length
           ? `On your phone open: ${st.addresses.map((a) => `http://${a}:${st.port}/pair`).join("  or  ")}`
           : "No Wi-Fi address found. Connect this computer to Wi-Fi, then reopen this section."));

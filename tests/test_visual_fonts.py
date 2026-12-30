@@ -36,6 +36,24 @@ def test_every_font_resolves_to_a_real_truetype_file():
         for bold in (False, True):
             font = raster_font(font_id, 20, bold)
             assert isinstance(font, ImageFont.FreeTypeFont)
+            larger = raster_font(font_id, 60, bold)
+            assert larger.size == 60
+            assert larger.getlength("Readable heading") > 2 * font.getlength("Readable heading")
+
+
+def test_missing_installed_fonts_fallback_keeps_requested_size(monkeypatch):
+    original = ImageFont.truetype
+
+    def no_installed_fonts(file, *args, **kwargs):
+        if isinstance(file, str):
+            raise OSError("synthetic missing system font")
+        return original(file, *args, **kwargs)
+
+    monkeypatch.setattr(ImageFont, "truetype", no_installed_fonts)
+    small = raster_font("display", 20, True)
+    large = raster_font("display", 60, True)
+    assert large.size == 60
+    assert large.getlength("Readable heading") > 2 * small.getlength("Readable heading")
 
 
 def test_canvas_text_accepts_a_font_and_defaults_without_one():

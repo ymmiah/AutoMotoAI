@@ -74,7 +74,82 @@ function relink(spec){
 }
 
 export async function mountVisualStudio({api,page,toast,esc,icon}){
-  const html='<div class="vs-studio">'+
+  /* Layout 10 (soft rounded): prompt bar on top, CREATE rail on the left,
+     canvas first and large in the centre, Layers then the selected-object
+     inspector on the right. Every pre-existing control keeps its id and
+     handler; the advanced groups (template/size/theme/title, add/upload,
+     brand, pages, export) live in collapsible <details> below, opened by
+     the rail buttons that proxy them. */
+  const html='<div class="vs-studio vs-layout10">'+
+    '<section class="vs-promptbar" aria-label="Generate a design">'+
+    '<div class="vs-prompt-main">'+
+    '<label class="sr" for="vsPrompt">Describe what to make</label>'+
+    '<input class="input vs-prompt-input" id="vsPrompt" maxlength="500" autocomplete="off" '+
+    'placeholder="Describe what to make… e.g. a bold poster for a coffee shop opening">'+
+    '<button type="button" class="btn primary vs-make" id="vsMakeIt">'+icon("sparkle")+' Make it</button>'+
+    '<button type="button" class="btn vs-variation" id="vsVariation" title="Make another version of the same prompt">'+icon("refresh")+' Variation</button></div>'+
+    '<div class="vs-prompt-chips" role="group" aria-label="Design type">'+
+    '<button type="button" class="vs-chip" data-vs-kind="logo" aria-pressed="false">Logo</button>'+
+    '<button type="button" class="vs-chip" data-vs-kind="image" aria-pressed="true">Image</button>'+
+    '<button type="button" class="vs-chip" data-vs-kind="gif" aria-pressed="false">GIF</button>'+
+    '<button type="button" class="vs-chip" data-vs-kind="svg" aria-pressed="false">SVG</button>'+
+    '<span class="vs-prompt-hint">Describe it, pick a type, then Make it. Everything stays editable on the canvas.</span></div>'+
+    '</section>'+
+    '<div class="vs-shell">'+
+    '<nav class="vs-create-rail" aria-label="Create">'+
+    '<span class="vs-rail-title" aria-hidden="true">CREATE</span>'+
+    '<button type="button" class="vs-rail-btn active" data-vs-rail="generate">'+icon("sparkle")+'<span>Generate</span></button>'+
+    '<button type="button" class="vs-rail-btn" data-vs-rail="text">'+icon("pencil")+'<span>Text</span></button>'+
+    '<button type="button" class="vs-rail-btn" data-vs-rail="shapes">'+icon("grid")+'<span>Shapes</span></button>'+
+    '<button type="button" class="vs-rail-btn" data-vs-rail="icons">'+icon("star")+'<span>Icons</span></button>'+
+    '<button type="button" class="vs-rail-btn" data-vs-rail="templates">'+icon("slides")+'<span>Templates</span></button>'+
+    '<button type="button" class="vs-rail-btn" data-vs-rail="brand">'+icon("shield")+'<span>Brand</span></button>'+
+    '<button type="button" class="vs-rail-btn" data-vs-rail="upload">'+icon("upload")+'<span>Upload</span></button>'+
+    '</nav>'+
+    '<section class="vs-workspace"><div class="vs-stage" id="vsStage" aria-busy="true">'+
+    '<img id="vsPreview" class="vs-preview" alt="Actual rendered design preview" draggable="false">'+
+    '<svg class="vs-over" id="vsOverlay" aria-label="Drag an object to reposition it"></svg></div>'+
+    '<div class="vs-summary"><span>Select an object or drag it. Preview updates after edits.</span><span id="vsCount"></span></div>'+
+    '<p id="vsStatus" class="vs-status" role="status">Preparing preview…</p>'+
+    '<div id="vsRepairReview" class="vs-repair-review" hidden role="region" aria-label="Proposed layout changes">'+
+    '<h3 id="vsReviewHeading">Review proposed changes</h3><p id="vsRepairSummary" class="vs-inspector-note"></p>'+
+    '<div class="vs-repair-compare">'+
+    '<figure><figcaption>Before · original</figcaption><img id="vsRepairOriginal" class="vs-repair-image" alt="Original design before repairs" hidden></figure>'+
+    '<figure><figcaption>After · selected changes</figcaption><img id="vsRepairImage" class="vs-repair-image" alt="Proposed design with selected repairs" hidden></figure></div>'+
+    '<div class="vs-toolbar vs-repair-controls"><span id="vsRepairSelectionCount" class="vs-small" role="status"></span>'+
+    '<button type="button" class="btn" id="vsRepairAll">Select all</button>'+
+    '<button type="button" class="btn" id="vsRepairNone">Clear selection</button></div>'+
+    '<ul id="vsRepairList" class="vs-repair-list"></ul>'+
+    '<p id="vsRepairRemaining" class="vs-inspector-note" role="status"></p>'+
+    '<h4 class="vs-repair-note-head">Design review notes (advisory)</h4><ul id="vsRepairNotes" class="vs-repair-list"></ul>'+
+    '<div class="vs-toolbar"><button id="vsApplyRepair" class="btn primary">Apply selected repair</button>'+
+    '<button id="vsDismissRepair" class="btn">Keep original</button></div></div></section>'+
+    '<aside class="vs-inspector">'+
+    '<h3 class="vs-layer-heading">Layers <span class="vs-small">Front → back</span></h3>'+
+    '<div id="vsLayers" class="vs-layers" aria-label="Visual design layers"></div>'+
+    '<div class="vs-toolbar vs-multi-controls"><button class="btn" id="vsSelectAll">Select unlocked</button>'+
+    '<button class="btn" id="vsClearSelection">Clear selection</button>'+
+    '<span id="vsSelectedCount" class="vs-small" role="status"></span></div>'+
+    '<div class="vs-toolbar vs-multi-controls">'+
+    '<label>Align <select class="input" id="vsAlignMode" aria-label="Align selected layers">'+
+    '<option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option>'+
+    '<option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label>'+
+    '<button class="btn" id="vsAlign">Align</button>'+
+    '<label>Distribute <select class="input" id="vsDistributeMode" aria-label="Distribute selected layers">'+
+    '<option value="horizontal">Horizontally</option><option value="vertical">Vertically</option></select></label>'+
+    '<button class="btn" id="vsDistribute">Distribute</button></div>'+
+    '<div class="vs-toolbar vs-multi-controls"><button class="btn" id="vsGroup">Group</button>'+
+    '<button class="btn" id="vsUngroup">Ungroup</button>'+
+    '<label class="vs-snap-toggle"><input type="checkbox" id="vsSnap" checked> Snap on drag</label></div>'+
+    '<div class="vs-toolbar" style="margin-top:12px"><button class="btn" id="vsDuplicate">Duplicate</button>'+
+    '<button class="btn danger" id="vsDelete">Delete</button></div>'+
+    '<h3 class="vs-selected-heading">Selected object</h3>'+
+    '<label for="vsElement" class="vs-inspector-note">Choose an element to edit</label>'+
+    '<select class="input" id="vsElement" style="width:100%;margin:9px 0"></select>'+
+    '<div id="vsProperties" class="vs-fields"></div>'+
+    '<p class="vs-inspector-note">Grouped components move together. Exact text stays editable. Original uploaded imagery is not AI-redrawn.</p></aside></div>'+
+    '<div class="vs-advanced">'+
+    '<details class="vs-adv" id="vsAdvDesign"><summary>Template, size &amp; theme</summary><div class="vs-adv-body">'+
     '<div class="vs-toolbar"><input class="input vs-name" id="vsName" value="My visual design" maxlength="100" aria-label="Design name">'+
     '<label>Template <select class="input" id="vsTemplate" aria-label="Template library"></select></label>'+
     '<label>Size <select class="input" id="vsSize" aria-label="Canvas size preset"></select></label>'+
@@ -83,6 +158,14 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<button class="btn" id="vsInspect">'+icon("check")+' Inspect & repair</button>'+
     '<button class="btn" id="vsAIReview" title="Explicitly review with a downloaded local Ollama vision model; no cloud fallback">'+icon("sparkle")+' Local AI design review</button>'+
     '<button class="btn primary" id="vsSave">Save draft</button></div>'+
+    '<div class="vs-toolbar"><span class="spacer"></span><select class="input vs-asset" id="vsDraft" aria-label="Saved designs"><option value="">Saved designs…</option></select>'+
+    '<button class="btn" id="vsLoad">Open</button>'+
+    '<input class="input" id="vsTemplateName" maxlength="80" placeholder="Template name" aria-label="New template name" style="max-width:170px">'+
+    '<button class="btn" id="vsSaveTemplate">Save as template</button></div>'+
+    '<div class="vs-toolbar"><input id="vsTitle" class="input" aria-label="Design title" maxlength="130" placeholder="Title" style="flex:1;min-width:160px">'+
+    '<input id="vsSubtitle" class="input" aria-label="Design subtitle" maxlength="250" placeholder="Subtitle" style="flex:1;min-width:160px"></div>'+
+    '</div></details>'+
+    '<details class="vs-adv" id="vsAdvAdd"><summary>Add &amp; upload</summary><div class="vs-adv-body">'+
     '<div class="vs-toolbar"><button class="btn" id="vsAddText">'+icon("edit")+' Text</button>'+
     '<button class="btn" id="vsAddShape">'+icon("plus")+' Shape</button>'+
     '<button class="btn" id="vsAddIcon">'+icon("sparkle")+' Icon</button>'+
@@ -90,13 +173,10 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<button class="btn" id="vsAddImage">'+icon("image")+' Place image</button>'+
     '<select class="input vs-asset" id="vsIllustration" aria-label="Built-in illustration"></select>'+
     '<button class="btn" id="vsAddIllustration">'+icon("sparkle")+' Illustration</button>'+
-    '<a class="btn" href="#/files">'+icon("folder")+' Files</a>'+
-    '<span class="spacer"></span><select class="input vs-asset" id="vsDraft" aria-label="Saved designs"><option value="">Saved designs…</option></select>'+
-    '<button class="btn" id="vsLoad">Open</button>'+
-    '<input class="input" id="vsTemplateName" maxlength="80" placeholder="Template name" aria-label="New template name" style="max-width:170px">'+
-    '<button class="btn" id="vsSaveTemplate">Save as template</button></div>'+
-    '<div class="vs-toolbar"><input id="vsTitle" class="input" aria-label="Design title" maxlength="130" placeholder="Title" style="flex:1;min-width:160px">'+
-    '<input id="vsSubtitle" class="input" aria-label="Design subtitle" maxlength="250" placeholder="Subtitle" style="flex:1;min-width:160px"></div>'+
+    '<a class="btn" href="#/files">'+icon("folder")+' Files</a></div>'+
+    '<p class="vs-inspector-note">Upload pictures under Files first, then choose and place them here. The CREATE rail adds text, shapes and icons in one tap.</p>'+
+    '</div></details>'+
+    '<details class="vs-adv" id="vsAdvBrand"><summary>Brand kits</summary><div class="vs-adv-body">'+
     '<section class="vs-brands" aria-label="Reusable brand kits">'+
     '<div class="vs-brands-head"><strong>Brand kits</strong><span class="vs-small">Private to your workspace · review before applying</span></div>'+
     '<div class="vs-toolbar vs-brand-controls">'+
@@ -120,6 +200,8 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<button type="button" class="btn" id="vsBrandPlaceLogo">Place logo on this page</button></div>'+
     '<p class="vs-inspector-note">Only palette-linked colours and explicitly assigned heading/body styles are updated. Manual colours, locked layers, wording and image pixels are preserved.</p>'+
     '</section>'+
+    '</div></details>'+
+    '<details class="vs-adv" id="vsAdvPages"><summary>Document pages</summary><div class="vs-adv-body">'+
     '<section class="vs-pages" aria-label="Document pages">'+
     '<div class="vs-pages-head"><strong>Document pages</strong><span id="vsPageCount" class="vs-small" role="status"></span></div>'+
     '<div id="vsPageTabs" class="vs-page-tabs" role="navigation" aria-label="Choose document page"></div>'+
@@ -130,47 +212,8 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<button type="button" class="btn" id="vsPageUp">Move earlier</button>'+
     '<button type="button" class="btn" id="vsPageDown">Move later</button>'+
     '<button type="button" class="btn danger" id="vsPageDelete">Remove page</button></div></section>'+
-    '<div class="vs-shell"><section class="vs-workspace"><div class="vs-stage" id="vsStage" aria-busy="true">'+
-    '<img id="vsPreview" class="vs-preview" alt="Actual rendered design preview" draggable="false">'+
-    '<svg class="vs-over" id="vsOverlay" aria-label="Drag an object to reposition it"></svg></div>'+
-    '<div class="vs-summary"><span>Select an object or drag it. Preview updates after edits.</span><span id="vsCount"></span></div>'+
-    '<p id="vsStatus" class="vs-status" role="status">Preparing preview…</p>'+
-    '<div id="vsRepairReview" class="vs-repair-review" hidden role="region" aria-label="Proposed layout changes">'+
-    '<h3 id="vsReviewHeading">Review proposed changes</h3><p id="vsRepairSummary" class="vs-inspector-note"></p>'+
-    '<div class="vs-repair-compare">'+
-    '<figure><figcaption>Before · original</figcaption><img id="vsRepairOriginal" class="vs-repair-image" alt="Original design before repairs" hidden></figure>'+
-    '<figure><figcaption>After · selected changes</figcaption><img id="vsRepairImage" class="vs-repair-image" alt="Proposed design with selected repairs" hidden></figure></div>'+
-    '<div class="vs-toolbar vs-repair-controls"><span id="vsRepairSelectionCount" class="vs-small" role="status"></span>'+
-    '<button type="button" class="btn" id="vsRepairAll">Select all</button>'+
-    '<button type="button" class="btn" id="vsRepairNone">Clear selection</button></div>'+
-    '<ul id="vsRepairList" class="vs-repair-list"></ul>'+
-    '<p id="vsRepairRemaining" class="vs-inspector-note" role="status"></p>'+
-    '<h4 class="vs-repair-note-head">Design review notes (advisory)</h4><ul id="vsRepairNotes" class="vs-repair-list"></ul>'+
-    '<div class="vs-toolbar"><button id="vsApplyRepair" class="btn primary">Apply selected repair</button>'+
-    '<button id="vsDismissRepair" class="btn">Keep original</button></div></div></section>'+
-    '<aside class="vs-inspector"><h3>Object inspector</h3>'+
-    '<label for="vsElement" class="vs-inspector-note">Choose an element to edit</label>'+
-    '<select class="input" id="vsElement" style="width:100%;margin:9px 0"></select>'+
-    '<div id="vsProperties" class="vs-fields"></div>'+
-    '<h3 class="vs-layer-heading">Layers <span class="vs-small">Front → back</span></h3>'+
-    '<div id="vsLayers" class="vs-layers" aria-label="Visual design layers"></div>'+
-    '<div class="vs-toolbar vs-multi-controls"><button class="btn" id="vsSelectAll">Select unlocked</button>'+
-    '<button class="btn" id="vsClearSelection">Clear selection</button>'+
-    '<span id="vsSelectedCount" class="vs-small" role="status"></span></div>'+
-    '<div class="vs-toolbar vs-multi-controls">'+
-    '<label>Align <select class="input" id="vsAlignMode" aria-label="Align selected layers">'+
-    '<option value="left">Left</option><option value="center">Centre</option><option value="right">Right</option>'+
-    '<option value="top">Top</option><option value="middle">Middle</option><option value="bottom">Bottom</option></select></label>'+
-    '<button class="btn" id="vsAlign">Align</button>'+
-    '<label>Distribute <select class="input" id="vsDistributeMode" aria-label="Distribute selected layers">'+
-    '<option value="horizontal">Horizontally</option><option value="vertical">Vertically</option></select></label>'+
-    '<button class="btn" id="vsDistribute">Distribute</button></div>'+
-    '<div class="vs-toolbar vs-multi-controls"><button class="btn" id="vsGroup">Group</button>'+
-    '<button class="btn" id="vsUngroup">Ungroup</button>'+
-    '<label class="vs-snap-toggle"><input type="checkbox" id="vsSnap" checked> Snap on drag</label></div>'+
-    '<div class="vs-toolbar" style="margin-top:12px"><button class="btn" id="vsDuplicate">Duplicate</button>'+
-    '<button class="btn danger" id="vsDelete">Delete</button></div>'+
-    '<p class="vs-inspector-note">Grouped components move together. Exact text stays editable. Original uploaded imagery is not AI-redrawn.</p></aside></div>'+
+    '</div></details>'+
+    '<details class="vs-adv" id="vsAdvExport"><summary>Export</summary><div class="vs-adv-body">'+
     '<section class="vs-export"><label>Output <select id="vsOutputMode" aria-label="Image delivery type">'+
     '<option value="flat">Single finished file</option><option value="layered">Editable layers + file</option></select></label>'+
     '<label>Format <select id="vsFormat"><option value="png">PNG image</option><option value="svg">Editable SVG</option>'+
@@ -188,6 +231,8 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<p id="vsPageExportHint" class="vs-page-export-hint" role="status">Exporting current page.</p>'+
     '<span class="spacer"></span><button class="btn primary" id="vsExport">'+icon("download")+' Export</button>'+
     '<div id="vsOutput" class="vs-output" hidden></div></section>'+
+    '</div></details>'+
+    '</div>'+
     '<section class="vs-timeline" id="vsTimeline" hidden aria-label="Animated layer timeline">'+
     '<div class="vs-time-head"><strong id="vsTimeTitle">GIF scene timeline</strong>'+
     '<span id="vsTimeHelp">Set when each group appears; export keeps the exact timing.</span></div>'+
@@ -1464,6 +1509,150 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       e.preventDefault();
       change(()=>{if(translateLayerUnits(spec,[...selectionKeys],delta[0]*amount,delta[1]*amount))relink(spec);});
     }
+  });
+  /* Layout 10: prompt bar + CREATE rail. The rail only proxies the existing
+     controls above (their ids/handlers are untouched); Make it / Variation
+     post to the generate endpoint and load the returned spec into the same
+     document state setDocument() already manages. */
+  let promptKind="image",promptSeed=0,lastPrompt="",generating=false;
+  const PROMPT_HINTS={
+    logo:"Describe your logo… e.g. a minimal paw mark for a pet bakery",
+    image:"Describe what to make… e.g. a bold poster for a coffee shop opening",
+    gif:"Describe the animation… e.g. a bouncing star announcing a sale",
+    svg:"Describe the vector artwork… e.g. a clean mountain line icon set"};
+  QA("[data-vs-kind]",root).forEach(chip=>{
+    chip.onclick=()=>{
+      promptKind=chip.dataset.vsKind;
+      QA("[data-vs-kind]",root).forEach(other=>
+        other.setAttribute("aria-pressed",String(other===chip)));
+      at("vsPrompt").placeholder=PROMPT_HINTS[promptKind]||PROMPT_HINTS.image;
+      at("vsPrompt").focus();
+    };
+  });
+  function openAdvanced(detailsId,focusId){
+    const panel=at(detailsId);if(!panel)return;
+    panel.open=true;
+    panel.scrollIntoView({behavior:"smooth",block:"start"});
+    if(focusId)at(focusId)?.focus({preventScroll:true});
+  }
+  QA("[data-vs-rail]",root).forEach(button=>{
+    button.onclick=()=>{
+      QA("[data-vs-rail]",root).forEach(other=>
+        other.classList.toggle("active",other===button));
+      const action=button.dataset.vsRail;
+      if(action==="generate"){
+        at("vsPrompt").scrollIntoView({behavior:"smooth",block:"center"});
+        at("vsPrompt").focus({preventScroll:true});return;
+      }
+      if(action==="templates"){openAdvanced("vsAdvDesign","vsTemplate");return;}
+      if(action==="brand"){openAdvanced("vsAdvBrand","vsBrandName");return;}
+      if(action==="upload"){openAdvanced("vsAdvAdd","vsAssets");return;}
+      if(!spec){status("Preparing the canvas… try again in a moment.",true);return;}
+      // Text / Shapes / Icons proxy the existing add controls one-for-one.
+      const target={text:"vsAddText",shapes:"vsAddShape",icons:"vsAddIcon"}[action];
+      if(target)at(target).click();
+    };
+  });
+  /* The generate endpoint's exact envelope is the backend's to choose, so
+     unwrap defensively: {spec}, {pages:[{name,spec}]}, a bare spec, or any
+     of those nested under document/result/design/data. A candidate only
+     counts when it really looks like a spec (an elements array). */
+  function generatedDocument(data){
+    const seen=new Set(),queue=[data];
+    while(queue.length){
+      const node=queue.shift();
+      if(!node||typeof node!=="object"||seen.has(node))continue;
+      seen.add(node);
+      if(Array.isArray(node.pages)&&node.pages.length&&
+         node.pages.every(p=>p&&p.spec&&Array.isArray(p.spec.elements)))
+        return {pages:node.pages,name:node.name};
+      if(Array.isArray(node.elements))return {spec:node,name:node.name};
+      if(node.spec&&Array.isArray(node.spec.elements))
+        return {spec:node.spec,name:node.name};
+      for(const key of ["document","result","design","data"])
+        if(node[key]&&typeof node[key]==="object")queue.push(node[key]);
+    }
+    return null;
+  }
+  function normaliseGeneratedSpec(candidate){
+    const next=copy(candidate);
+    if(!Number.isFinite(next.width)||next.width<=0)next.width=spec?.width||1280;
+    if(!Number.isFinite(next.height)||next.height<=0)next.height=spec?.height||720;
+    if(typeof next.theme!=="string"||!next.theme)
+      next.theme=spec?.theme||"illustrated-workflow";
+    if(typeof next.title!=="string")next.title="";
+    if(typeof next.subtitle!=="string")next.subtitle="";
+    return next;
+  }
+  async function generateDesign(variation){
+    if(generating)return;
+    if(!spec){status("Preparing the canvas… try again in a moment.",true);return;}
+    const prompt=(at("vsPrompt").value.trim()||(variation?lastPrompt:"")).trim();
+    if(!prompt){
+      status("Describe what to make first, then press Make it.",true);
+      at("vsPrompt").focus();return;
+    }
+    generating=true;
+    const make=at("vsMakeIt"),vary=at("vsVariation"),makeLabel=make.innerHTML;
+    make.disabled=true;vary.disabled=true;
+    make.textContent=variation?"Making a variation…":"Making it…";
+    status((variation?"Making a variation of":"Making")+" your "+promptKind+"…");
+    try{
+      // Generation replaces the document. Do not silently discard unsaved work
+      // or a multipage design (only a single page can be restored by Undo).
+      if((pages.length>1||(dirty&&!variation))&&!await mwConfirm(
+        "Replace this design with a new generated canvas? Save your draft first if you want to keep it.")){
+        status("Generation cancelled. Your design is unchanged.");
+        return;
+      }
+      const original=JSON.stringify(documentPages()),originalName=name,originalPage=activePage;
+      if(variation)promptSeed+=1;
+      const data=await api("/api/visual/studio/generate",
+        {prompt,kind:promptKind,variation:!!variation,seed:promptSeed});
+      if(JSON.stringify(documentPages())!==original||name!==originalName||activePage!==originalPage){
+        status("Your design changed while generating. Nothing was replaced; try again.",true);
+        return;
+      }
+      const incoming=generatedDocument(data);
+      if(!incoming)throw Error("the generator returned no editable design");
+      // Preserve the existing single-page Undo chain, including the design
+      // this replaces. Multipage replacement always needs confirmation.
+      const previous=pages.length===1?[...undoStack,copy(spec)].slice(-40):null;
+      if(incoming.pages)
+        setDocument({pages:incoming.pages.map(p=>
+          ({name:p.name||"Page",spec:normaliseGeneratedSpec(p.spec)}))});
+      else setDocument({spec:normaliseGeneratedSpec(incoming.spec)});
+      if(previous&&pages.length===1)undoStack=previous;
+      dirty=true;closeRepair();
+      lastPrompt=prompt;
+      const newName=incoming.name||spec.title;
+      if(newName){name=String(newName).slice(0,100);at("vsName").value=name;}
+      if(promptKind==="gif"||promptKind==="svg"){
+        at("vsFormat").value=promptKind;
+        QA(".vs-gif-settings",root).forEach(el=>{el.hidden=promptKind!=="gif";});
+        syncExportOptions();
+      }
+      if(spec.animation){
+        at("vsEffect").value=spec.animation.effect||"flow";
+        at("vsFrames").value=spec.animation.frames||20;
+        at("vsDelay").value=spec.animation.duration_ms||110;
+        at("vsLoop").value=spec.animation.loop??0;
+      }
+      captureBrandForm();draw();schedule(0);
+      status("Your "+promptKind+" is on the canvas — every layer is editable. "+
+        "Press Variation for another version.");
+      toast(variation?"Variation ready":"Design ready");
+    }catch(e){
+      status("Could not make that design: "+e.message,true);
+    }finally{
+      generating=false;
+      make.disabled=false;vary.disabled=false;make.innerHTML=makeLabel;
+    }
+  }
+  at("vsMakeIt").onclick=()=>generateDesign(false);
+  at("vsVariation").onclick=()=>generateDesign(true);
+  at("vsPrompt").addEventListener("keydown",e=>{
+    if(e.key==="Enter"){e.preventDefault();generateDesign(false);}
   });
   await loadPresets();
   fillThemeSelect();fillTemplateSelect();fillSizeSelect();fillIllustrationSelect();

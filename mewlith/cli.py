@@ -62,8 +62,23 @@ def cmd_status(_args) -> int:
         t = Table(title=f"{brand.name()} v{__version__} — mode: {st['mode']}")
         for col in ("Provider", "Key", "Vision", "Free", "Text model", "Vision model"):
             t.add_column(col)
+        from mewlith import keyless
+
         for p in st["providers"]:
-            t.add_row(p["label"], "✅" if p["configured"] else ("— local, off" if p.get("local") else f"— {p['env_keys'][0]}"),
+            # Anonymous public providers deliberately have no environment key.
+            # They are not configured until explicit consent is given; never
+            # index an empty key list or imply they can be used without consent.
+            if p.get("configured"):
+                key_state = "✅"
+            elif p.get("local"):
+                key_state = "— local, off"
+            elif keyless.is_keyless(p.get("id")) or p.get("id") == keyless.AUTO_ID:
+                key_state = "— consent required"
+            elif p.get("env_keys"):
+                key_state = f"— {p['env_keys'][0]}"
+            else:
+                key_state = "— not ready"
+            t.add_row(p["label"], key_state,
                       "👁 yes" if p["supports_vision"] else "no", "yes" if p["free_tier"] else "paid",
                       p["text_model"], p["vision_model"] or "—")
         console.print(t)
@@ -584,6 +599,11 @@ def cmd_local(args) -> int:
 
 
 def cmd_serve(args) -> int:
+    from mewlith import tenancy
+
+    if getattr(args, "lan", False) and (getattr(args, "hosted", False) or tenancy.multiuser()):
+        print("Phone pairing is available only for the local desktop server.")
+        return 2
     if getattr(args, "hosted", False):
         import os
 
