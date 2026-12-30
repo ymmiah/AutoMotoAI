@@ -31,4 +31,4 @@ def test_no_product_names_in_files_ui():
     for rel in ("mewlith/web/static/document-simple.js",
                 "mewlith/web/static/spreadsheet-studio.js",
                 "mewlith/document_edit.py"):
-        assert not banned.search((ROOT / rel).read_text()), rel
+        assert not banned.search((ROOT / rel).read_text(encoding="utf-8")), rel

@@ -124,7 +124,8 @@ def test_word_and_draft_extracts_have_grounded_offsets_no_fabricated_page(client
     assert data["source_count"] == 2
     for evidence in data["evidence"]:
         assert evidence["page"] is None
-        assert evidence["section"] in ("Extracted Word text", "Editable draft")
+        sections = {sources[0]["path"]: "Extracted document text", sources[1]["path"]: "Editable draft"}
+        assert evidence["section"] == sections[evidence["source"]]
         assert evidence["quote"]
     assert hashlib.sha256(file.read_bytes()).hexdigest() == sources[0]["sha256"]
 

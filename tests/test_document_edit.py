@@ -460,6 +460,12 @@ class TestExportPublishChecks(unittest.TestCase):
         check = export_check("docx", b"PK\x03\x04garbage")
         self.assertFalse(check["ok"])
 
+    def test_utf16_doctype_rejected_by_parser(self):
+        from mewlith.edit_formats.common import parse_xml
+        raw = '<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE x><x/>'.encode("utf-16")
+        with self.assertRaisesRegex(EditError, "document type declarations"):
+            parse_xml(raw, "word/document.xml")
+
     def test_zip_safety_and_doctype_rejected(self):
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w") as zf:

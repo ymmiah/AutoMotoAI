@@ -1,0 +1,11 @@
+# PR 228 CI remediation — 30 December 2026
+
+Reviewed the failed jobs for head `78f24cc4f381fb717c0284a04a7721beacf412cb` (CI workflow run 52785319947, security run 52785319978, mobile run 52785319998).
+
+- **XML:** use the existing `defusedxml` dependency for workbook metadata, shared strings, worksheet streaming and editable Office parts, forbidding DTDs, entities and external references. Existing size and streaming bounds remain. Add UTF-16 declaration regressions because ASCII byte checks alone are insufficient.
+- **Secret scanner:** the single Gitleaks finding was in a mocked Groq failure test, an explicitly fake credential-shaped literal. Replace the current fixture with a simple placeholder and document the *exact historical fingerprint* in `.gitleaksignore`; no rule, path or scanner is disabled. No live key was tested or displayed.
+- **Install:** release 5.7.4 was already pinned in both installers, and the hosted Linux job downloaded/checksummed that wheel. Bring the Windows/Linux/macOS install assertions to the actual pinned release; retain install, settings, permissions and sign-in tests.
+- **API and documents:** preserve the full route-order/count check including the new Mewlith Review and document-edit routers. Assert each evidence source's actual neutral label and use explicit UTF-8 in the Windows naming test. Provide a visible Advanced editor link from the simple Documents screen; browser smoke verifies the simple front door then exercises the previous advanced workflow and queue.
+- **Visual:** compare all six theme/layout screenshots from the exact earlier hosted artifact `18254707947`, SHA-256 `b7f5962e8caef022c714f7b594bf423234df904db2a522369cfc7a28f46fb210`, with the committed images. Differences are the intentional generic report wording, composer labels, Doctor entry and 5.7.4 footer. Replace only the six reviewed theme/layout baselines using the actual hosted images. Preserve UI-kit baselines and pixel thresholds.
+
+Local targeted tests: **181 passed** against the locked dependencies. The initial local run exposed a sandbox-only SOCKS proxy dependency issue in a mocked test; using no proxy environment for that local mocked run reproduced the CI configuration and passed. No live provider calls. Native/hosted acceptance still requires the fresh CI run; no claim of green until observed.

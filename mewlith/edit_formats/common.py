@@ -12,6 +12,9 @@ import re
 import zipfile
 import xml.etree.ElementTree as ET
 
+from defusedxml import ElementTree as SafeET
+from defusedxml.common import DefusedXmlException
+
 MAX_FILE_BYTES = 64 * 1024 * 1024
 MAX_ZIP_ENTRIES = 5000
 MAX_UNCOMPRESSED = 256 * 1024 * 1024
@@ -447,9 +450,11 @@ def parse_xml(blob: bytes, part: str) -> ET.Element:
     if b"<!DOCTYPE" in blob or b"<!ENTITY" in blob:
         raise EditError(f"{part}: document type declarations are not allowed")
     try:
-        return ET.fromstring(blob)
+        return SafeET.fromstring(blob, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    except DefusedXmlException:
+        raise EditError(f"{part}: document type declarations are not allowed") from None
     except ET.ParseError as exc:
-        raise EditError(f"{part}: invalid XML ({exc})")
+        raise EditError(f"{part}: invalid XML ({exc})") from None
 
 
 def xml_bytes(root: ET.Element) -> bytes:

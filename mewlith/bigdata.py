@@ -1,10 +1,10 @@
-"""Streaming helpers for large tabular files (CSV and XLSX), standard library only.
+"""Bounded streaming helpers for large tabular files (CSV and XLSX).
 
 Design rules:
 
 * Nothing here loads a whole data file into memory. CSV is read with the
   :mod:`csv` module row by row; XLSX is read by streaming the sheet XML out
-  of the zip container with ``ElementTree.iterparse``. Callers consume rows
+  of the zip container with ``defusedxml.ElementTree.iterparse``. Callers consume rows
   in chunks, a window, or a single-pass summary (stats / group-by / dedupe).
 * Every unbounded structure (distinct-value counters, dedupe hashes, group
   table, join hash index, shared-string table) has an explicit cap in
@@ -37,6 +37,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, Iterator, Mapping, Sequence
 from xml.etree import ElementTree as ET
+
+from defusedxml import ElementTree as SafeET
+from defusedxml.common import DefusedXmlException
 
 __all__ = [
     "BigDataError",
@@ -396,7 +399,9 @@ def _read_small_xml(zf: zipfile.ZipFile, name: str) -> ET.Element:
     if b"<!doctype" in lowered or b"<!entity" in lowered:
         raise BigDataError("XML with DOCTYPE/ENTITY declarations is not accepted")
     try:
-        return ET.fromstring(data)
+        return SafeET.fromstring(data, forbid_dtd=True, forbid_entities=True, forbid_external=True)
+    except DefusedXmlException:
+        raise BigDataError("XML with DOCTYPE/ENTITY declarations is not accepted") from None
     except ET.ParseError as exc:
         raise BigDataError(f"malformed XML in {name}: {exc}") from None
 
@@ -448,7 +453,8 @@ def _load_shared_strings(zf: zipfile.ZipFile, limits: Limits) -> list[str]:
         raise BigDataError(f"cannot read shared strings: {exc}") from None
     with raw:
         try:
-            for _event, elem in ET.iterparse(_GuardedReader(raw), events=("end",)):
+            for _event, elem in SafeET.iterparse(_GuardedReader(raw), events=("end",),
+                                                 forbid_dtd=True, forbid_entities=True, forbid_external=True):
                 if _local(elem.tag) != "si":
                     continue
                 text = _rich_text(elem)
@@ -462,6 +468,8 @@ def _load_shared_strings(zf: zipfile.ZipFile, limits: Limits) -> list[str]:
                 if estimated > limits.max_memory_bytes:
                     raise CapExceededError("max_memory_bytes", limits.max_memory_bytes, estimated)
                 elem.clear()
+        except DefusedXmlException:
+            raise BigDataError("XML with DOCTYPE/ENTITY declarations is not accepted") from None
         except ET.ParseError as exc:
             raise BigDataError(f"malformed shared-strings XML: {exc}") from None
     return strings
@@ -542,7 +550,8 @@ def _xlsx_raw_rows(zf, member, shared, limits, state) -> Iterator[list[str | Non
         raise BigDataError(f"cannot read worksheet part {member}: {exc}") from None
     with raw:
         try:
-            for _event, elem in ET.iterparse(_GuardedReader(raw), events=("end",)):
+            for _event, elem in SafeET.iterparse(_GuardedReader(raw), events=("end",),
+                                                 forbid_dtd=True, forbid_entities=True, forbid_external=True):
                 name = _local(elem.tag)
                 if name == "dimension":
                     ref = elem.get("ref", "")
@@ -569,6 +578,8 @@ def _xlsx_raw_rows(zf, member, shared, limits, state) -> Iterator[list[str | Non
                     elem.clear()
                     if values and any(v is not None and v != "" for v in values):
                         yield values
+        except DefusedXmlException:
+            raise BigDataError("XML with DOCTYPE/ENTITY declarations is not accepted") from None
         except ET.ParseError as exc:
             raise BigDataError(f"malformed worksheet XML: {exc}") from None
 

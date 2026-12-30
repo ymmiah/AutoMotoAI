@@ -169,6 +169,24 @@ def test_xlsx_streaming_rows_chunks_sheets(tmp_path):
         list(bd.iter_xlsx_rows(path, sheet="Nope"))
 
 
+@pytest.mark.parametrize("part,root", [
+    ("xl/workbook.xml", "workbook"),
+    ("xl/sharedStrings.xml", "sst"),
+    ("xl/worksheets/sheet1.xml", "worksheet"),
+])
+def test_utf16_doctype_rejected_in_all_xlsx_parsers(tmp_path, part, root):
+    original = make_xlsx(tmp_path / "original.xlsx")
+    changed = tmp_path / "utf16-declaration.xlsx"
+    # UTF-16 is valid XML, but the legacy ASCII byte guard cannot recognise
+    # declarations encoded this way. The parser itself must reject them.
+    declaration = f'<?xml version="1.0" encoding="UTF-16"?><!DOCTYPE {root}><{root}/>'.encode("utf-16")
+    with zipfile.ZipFile(original) as src, zipfile.ZipFile(changed, "w") as dst:
+        for name in src.namelist():
+            dst.writestr(name, declaration if name == part else src.read(name))
+    with pytest.raises(bd.BigDataError, match="DOCTYPE"):
+        list(bd.iter_xlsx_rows(changed))
+
+
 def test_xlsx_caps_and_hostile_input(tmp_path):
     path = make_xlsx(tmp_path / "book.xlsx")
     with pytest.raises(bd.CapExceededError, match="max_rows"):

@@ -268,7 +268,7 @@ def test_not_asked_yet_means_public_services_are_never_used():
 
 def test_said_no_keeps_them_off_even_as_a_fallback(monkeypatch):
     settings.update({"free_public_ai": False})
-    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key_123456")
+    monkeypatch.setenv("GROQ_API_KEY", "fake")  # synthetic, mocked transport; not a credential
     log = []
     with pytest.raises(router.AllProvidersFailed):
         router.ask("hi", transport=transport(fail={"groq": 503}, log=log))

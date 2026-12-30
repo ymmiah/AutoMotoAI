@@ -235,6 +235,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
             h("span", null, label), h("small", null, sub)))),
       h("div", { class: "ds-starters" },
         ...STARTERS.map(([ic, label, text]) => h("button", { type: "button", class: "ds-chip", dataset: { text } }, iconNode(ic), h("span", null, label)))),
+      h("a", { class: "ds-ghost", href: "#/documents/advanced" }, iconNode("sliders"), h("span", null, "Advanced editor")),
       recent));
 
   /* ---------------- work view */

@@ -158,6 +158,10 @@ let browser;
   // Document Assistant v1: real Office publishing, editable draft roundtrip,
   // uploaded document inspection and a non-destructive DOCX revision.
   await page.locator('.nav [data-page="documents"]').click();
+  await page.locator('#dsHello').waitFor();
+  assert.equal(await page.locator('#dsHello').innerText(), 'All your files, one place');
+  await page.locator('.ds-drop').waitFor();
+  await page.getByRole('link', { name: 'Advanced editor' }).click();
   await page.locator('#daSource').waitFor();
   await page.waitForFunction(() =>
     document.querySelector('#daMode')?.textContent === 'Editable Markdown source');
@@ -3363,7 +3367,8 @@ let browser;
 
   // The queue stays on screen when the studio changes, and a second task waits.
   await page.locator('.nav [data-page="documents"]').click();
-  await page.locator('.studio-drop').waitFor();
+  await page.locator('#dsHello').waitFor();
+  await page.locator('.ds-drop').waitFor();
   await page.evaluate(() => {
     window.__queueHold = new Promise((resolve) => { window.__releaseQueue = resolve; });
     return window.mewlithQueue.enqueue({

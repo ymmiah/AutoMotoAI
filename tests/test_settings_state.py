@@ -168,6 +168,7 @@ EXPECTED_EXTERNAL = [
 ('/api/developer/studio/account/status', 'api_status', 10),
 ('/api/developer/studio/remote/status', 'api_status', 8),
 ('/api/developer/studio/remote/review/status', 'api_status', 6),
+('/api/developer/studio/mewreview/review', 'mewreview_review', 4),
 ('/api/developer/studio/polyglot/map', 'api_map', 7),
 ('/api/developer/studio/scripting/inspect', 'inspect', 2),
 ('/api/developer/studio/science/inspect', 'inspect', 2),
@@ -187,6 +188,7 @@ EXPECTED_EXTERNAL = [
 ('/api/visual/studio/brand-kits/validate', 'validate_kit', 5),
 ('/api/documents/list', 'list_documents', 8),
 ('/api/documents/write/ai', 'write_document', 2),
+('/api/documents/edit/formats', 'list_formats', 4),
 ('/api/documents/ai/review', 'review_document', 1),
 ('/api/documents/docx/structure', 'docx_structure', 2),
 ('/api/documents/research/source-info', 'source_info', 5),
@@ -223,15 +225,15 @@ def _flatten(routes):
 
 
 def test_route_table_snapshot_equivalence():
-    # 82 external routers first, then the ten split routers (incl. API Forge and Enterprise licence), then static.
+    # 84 external routers first, then the ten split routers (incl. API Forge and Enterprise licence), then static.
     kinds = [type(r).__name__ for r in server.app.routes]
-    assert kinds[:82] == ["_IncludedRouter"] * 82
-    assert kinds[82:92] == ["_IncludedRouter"] * 10
-    assert kinds[92] == "Mount" and server.app.routes[92].name == "static"
-    assert len(kinds) == 93
+    assert kinds[:84] == ["_IncludedRouter"] * 84
+    assert kinds[84:94] == ["_IncludedRouter"] * 10
+    assert kinds[94] == "Mount" and server.app.routes[94].name == "static"
+    assert len(kinds) == 95
     # External routers keep their original order (first route and size each).
     external = []
-    for route in server.app.routes[:82]:
+    for route in server.app.routes[:84]:
         flat = _flatten(route.original_router.routes)
         external.append((flat[0].path, flat[0].name, len(flat)))
     assert external == EXPECTED_EXTERNAL
