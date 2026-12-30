@@ -2,8 +2,8 @@
 
 **Mewlith** — Build. Automate. Evolve. ([mewlith.com](https://mewlith.com))
 
-AutoMoto, the AI agent by Mewlith, runs on your own computer: it researches the web, works on Word, Excel,
-PowerPoint, PDF, CSV and ZIP files in a sandbox, remembers what matters and asks before every risky step.
+AutoMoto, the AI agent by Mewlith, runs on your own computer: it researches the web, works on document, spreadsheet,
+slides, PDF, CSV and ZIP files in a sandbox, remembers what matters and asks before every risky step.
 Every command on this site has a **copy button** in the top-right corner of its box.
 
 > **Latest GitHub release: 5.7.4**. On Windows, [Get it from Microsoft](https://apps.microsoft.com/detail/9N9J7FLSSFG8)

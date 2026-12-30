@@ -1,12 +1,12 @@
 ---
 name: powerpoint-decks
-description: Create PowerPoint (.pptx) presentations with a clear storyline, one idea per slide, a consistent theme, charts/tables/images and speaker notes - then export and review as PDF.
+description: Create slide presentations (.pptx) with a clear storyline, one idea per slide, a consistent theme, charts/tables/images and speaker notes - then export and review as PDF.
 category: office
 tools: visual_create, visual_check, office_create_pptx, office_edit, read_file, office_convert, office_check, office_review
 optional_apps: libreoffice
 status: live
 ---
-# PowerPoint decks
+# Slide decks
 
 **Storyline first**
 1. Audience, goal (inform / persuade / decide), time slot (≈1 slide per minute), and the one sentence
@@ -17,10 +17,10 @@ status: live
    not topics ("Sales").
 
 **Build with `visual_create` (new designs first)**
-- A single design spec can create **editable PowerPoint slides**, SVG, PNG or real animated GIFs; use a `.pptx` path with `slides:[{layout,title,...}]` for multi-slide decks. Use `workflow` for connected process diagrams, `cards` for feature grids, `hero` for exact source imagery and `canvas` for precise positioned elements.
+- A single design spec can create **editable slides**, SVG, PNG or real animated GIFs; use a `.pptx` path with `slides:[{layout,title,...}]` for multi-slide decks. Use `workflow` for connected process diagrams, `cards` for feature grids, `hero` for exact source imagery and `canvas` for precise positioned elements.
 - Theme presets: `illustrated-workflow`, `editorial-light`, `premium-tech`, `commercial`.
 - PPTX remains genuine editable text and native shapes; photographs are kept as original embedded files with aspect-fit.
-- Animations are exported as separate GIF files, with frame duration, loop count, flow/reveal/pulse effects. A GIF is **not** embedded as a guaranteed animated PowerPoint slide; avoid claiming editable PPTX motion unless actual PowerPoint animations are built.
+- Animations are exported as separate GIF files, with frame duration, loop count, flow/reveal/pulse effects. A GIF is **not** embedded as a guaranteed animated slide; avoid claiming editable PPTX motion unless actual slide animations are built.
 - Validate exports with `visual_check`, then render a full presentation preview. For complex tables, data charts and existing decks use `office_create_pptx` and `office_edit`.
 
 **Build with `office_create_pptx`**
@@ -32,7 +32,7 @@ status: live
   `image`, `table`, `chart`, `statement`, `quote`.
 - **Icons:** add `icon:'shield'` or `'idea'`, `'chart'`, `'users'`, `'clock'`, `'target'`,
   `'cloud'`, `'file'`, `'image'`, `'sparkle'`, `'globe'`, `'check'`, etc. They're
-  editable PowerPoint vector shapes; no icon-font or network dependency.
+  editable slide vector shapes; no icon-font or network dependency.
 - Theme: readable `primary`, `accent`, `background`, `text`, `heading`, font and
   heading font. On dark backgrounds, use contrasting pale headings and body text.
 - Visual variety: establish an art direction, avoid identical layouts in sequence, show

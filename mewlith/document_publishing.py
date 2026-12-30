@@ -181,7 +181,7 @@ def publishing_spec(name: str, markdown: str, spec: dict[str, Any],
     if publication.contents_page and not any(b.get("type") == "heading" for b in blocks):
         warnings.append("Contents requested without headings.")
     if publication.contents_page and not office_build.lo_available():
-        warnings.append("Contents page numbers require a Word field update or local LibreOffice.")
+        warnings.append("Contents page numbers require a document field update or local LibreOffice.")
     # Citation markers are not template placeholders: strip the resolved
     # [@id] markers before looking for leftover bracketed template text,
     # so a correctly cited document is not falsely warned about.

@@ -1,4 +1,4 @@
-"""Rich Word copy editing without rewriting the original DOCX.
+"""Rich Document copy editing without rewriting the original DOCX.
 
 Operations target exact runs, stable paragraph indices or simple table cells,
 with checksum preconditions. The unchanged OOXML package parts remain in place
@@ -60,7 +60,7 @@ def _word_source(raw: str, digest: str | None = None) -> Path:
         raise HTTPException(422, "Rich copy editing supports DOCX documents only")
     meta = office.inspect_file(path)
     if meta["macros"]:
-        raise HTTPException(422, "Macro-containing Word files are not accepted")
+        raise HTTPException(422, "Macro-containing document files are not accepted")
     if path.stat().st_size > MAX_DOCUMENT_BYTES:
         raise HTTPException(413, "Document exceeds the 20 MB limit")
     with zipfile.ZipFile(path) as archive:
@@ -97,13 +97,13 @@ def _image_path(raw: str | None) -> Path:
 
 def _paragraph(doc: Any, index: int | None):
     if index is None or not 0 <= index < len(doc.paragraphs):
-        raise HTTPException(422, "Select an existing Word paragraph")
+        raise HTTPException(422, "Select an existing document paragraph")
     return doc.paragraphs[index]
 
 
 def _table(doc: Any, index: int | None):
     if index is None or not 0 <= index < len(doc.tables):
-        raise HTTPException(422, "Select an existing Word table")
+        raise HTTPException(422, "Select an existing document table")
     return doc.tables[index]
 
 
@@ -116,7 +116,7 @@ def _cell(table: Any, row: int | None, cell: int | None):
     selected = cells[cell]
     props = selected._tc.tcPr
     if props is not None and (props.gridSpan is not None or props.vMerge is not None):
-        raise HTTPException(422, "Merged table cells must be edited in the original Word editor")
+        raise HTTPException(422, "Merged table cells must be edited in the original document editor")
     return selected
 
 
@@ -137,11 +137,11 @@ def _apply(doc: Any, operation: RichOperation) -> str:
     if kind == "set_style":
         p = _paragraph(doc, operation.paragraph)
         if operation.style not in ALLOWED_STYLES:
-            raise HTTPException(422, "Unsupported Word paragraph style")
+            raise HTTPException(422, "Unsupported document paragraph style")
         if p.style.name == operation.style:
             raise HTTPException(422, "Paragraph already uses that style")
         if operation.style not in doc.styles:
-            raise HTTPException(422, "Selected style is unavailable in the Word document")
+            raise HTTPException(422, "Selected style is unavailable in the document")
         p.style = doc.styles[operation.style]
         return f"Set paragraph {operation.paragraph} style to {operation.style}"
     if kind == "table_cell":
@@ -184,14 +184,14 @@ def _apply(doc: Any, operation: RichOperation) -> str:
         paragraph._p.addnext(next_paragraph._p)
         next_paragraph.add_run().add_picture(str(image), width=width)
         return f"Inserted a real uploaded image after paragraph {operation.paragraph}"
-    raise HTTPException(422, "Unsupported Word editing action")
+    raise HTTPException(422, "Unsupported document editing action")
 
 
 def _read_docx(source: Path):
     try:
         return Document(str(source))
     except (OSError, ValueError, KeyError, zipfile.BadZipFile) as exc:
-        raise HTTPException(422, f"Could not parse this Word file: {str(exc)[:180]}") from None
+        raise HTTPException(422, f"Could not parse this document file: {str(exc)[:180]}") from None
 
 
 @router.get("/structure")
@@ -220,7 +220,7 @@ def docx_structure(path: str, request: Request):
         "sha256": _sha(source), "paragraphs": paragraphs, "tables": tables,
         "images": len(doc.inline_shapes), "sections": len(doc.sections),
         "truncated": len(doc.paragraphs) > MAX_PARAGRAPHS or len(doc.tables) > MAX_TABLES,
-        "limitations": "Run-level and simple-table copy editing only. Existing Word layout, fields and images are preserved where supported; inspect revised pages before sharing.",
+        "limitations": "Run-level and simple-table copy editing only. Existing document layout, fields and images are preserved where supported; inspect revised pages before sharing.",
     }
 
 
@@ -239,10 +239,10 @@ def revise_docx(body: RichCopyIn, request: Request):
     try:
         doc.save(stream)
     except (OSError, ValueError, TypeError) as exc:
-        raise HTTPException(422, f"Could not generate revised Word copy: {str(exc)[:180]}") from None
+        raise HTTPException(422, f"Could not generate revised document copy: {str(exc)[:180]}") from None
     bytes_data = stream.getvalue()
     if len(bytes_data) > MAX_DOCUMENT_BYTES:
-        raise HTTPException(413, "Revised Word copy is too large")
+        raise HTTPException(413, "Revised document copy is too large")
     from tempfile import TemporaryDirectory
     with TemporaryDirectory(prefix="mewlith-rich-word-") as td:
         verification = Path(td) / "revised.docx"
@@ -259,6 +259,6 @@ def revise_docx(body: RichCopyIn, request: Request):
         "path": new_path.relative_to(_root()).as_posix(),
         "source_sha256": body.sha256, "operations": len(changes),
         "changes": changes,
-        "message": "Saved a new editable Word file; the original source was not changed.",
-        "limitations": "Some advanced Word features may need manual review; this is a structured copy editor, not a lossless Word clone.",
+        "message": "Saved a new editable document file; the original source was not changed.",
+        "limitations": "Some advanced document features may need manual review; this is a structured copy editor, not a lossless document-editor clone.",
     }

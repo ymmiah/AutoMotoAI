@@ -3,7 +3,7 @@
 The simple Documents screen sends what the person asked for ("a one-page cover letter for…", "make it
 shorter") plus the current document. The AI the person set up answers (same routing, Offline only and
 free-public-AI rules as chat), and the reply comes back as a title, a short note and the full document in
-the small Markdown subset the Word export understands. Nothing is written until the browser saves.
+the small Markdown subset the document export understands. Nothing is written until the browser saves.
 """
 from __future__ import annotations
 

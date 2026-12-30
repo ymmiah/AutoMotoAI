@@ -281,7 +281,7 @@ def _tpl_comparison(theme):
               style_role="heading", auto_colour="ink"),
         _text("after", 690, 290, 498, 40, "One local workspace", 18, p["ink"], auto_colour="ink"),
         _text("after", 690, 345, 498, 40, "Originals always preserved", 18, p["ink"], auto_colour="ink"),
-        _text("after", 690, 400, 498, 40, "Editable PowerPoint and SVG", 18, p["ink"], auto_colour="ink"),
+        _text("after", 690, 400, 498, 40, "Editable slides and SVG", 18, p["ink"], auto_colour="ink"),
         _line(None, 640, 205, 640, 565, p["border"], 3),
     ]
     return _base(theme, "canvas", 1280, 720, "Before and after",

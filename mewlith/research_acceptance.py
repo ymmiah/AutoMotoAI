@@ -40,7 +40,7 @@ MANUAL_GATES = (
     "Original publication, journal and DOI metadata checked by the author",
     "Every consequential claim and quotation assessed in full source context",
     "Research methods, uncertainty, copyright and academic integrity reviewed",
-    "PDF/Word export, screen-reader and keyboard review on actual devices",
+    "PDF/document export, screen-reader and keyboard review on actual devices",
     "Large-document extraction gaps and performance reviewed with real sources",
     "Cross-platform installed-app and disaster-recovery exercises completed",
     "Microsoft Store release separately approved by the project owner",

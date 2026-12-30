@@ -1,6 +1,6 @@
-"""Editable visual building blocks for PowerPoint.
+"""Editable visual building blocks for slides.
 
-All icons are native DrawingML/PowerPoint shapes: no web calls, icon fonts or
+All icons are native DrawingML/slide shapes: no web calls, icon fonts or
 rasterisation. Photos and logos are inserted from their original files by the
 existing picture helper; this module never redraws or changes a supplied face.
 """
@@ -92,7 +92,7 @@ def _palette(theme):
 
 
 def add_icon(slide, name: str, x: float, y: float, size: float, colour="#2E75B6"):
-    """A small icon composed of editable PowerPoint vector shapes."""
+    """A small icon composed of editable slide vector shapes."""
     name = str(name or "sparkle").lower().replace("-", "_")
     if name not in ICONS:
         raise OfficeError("Unknown icon " + repr(name) + ". Use: " + ", ".join(sorted(ICONS)))

@@ -11,7 +11,7 @@ Visual Studio now treats a design as an ordered collection of **1–20 editable 
 3. Give each page a name. Select any tab to edit that page. **Move earlier/later** reorders pages without changing their native layer specifications; **Remove page** asks for confirmation and cannot delete the final page.
 4. Editing, grouping, AI inspection and undo actions operate on the selected page only. Page names and page ordering are document-level changes; they do not appear in per-page Undo.
 5. Select **Save draft** to save all current page definitions together. Previously saved `schema:1` single-canvas drafts remain readable, and are promoted into a one-page editing session when opened.
-6. For a multi-page project, select **Editable PowerPoint** or **PDF** to export **all pages** in their current order. PPTX contains native editable text and shapes; PDF is a separate *flattened* page per canvas. Enabling **Editable layers + file** additionally saves a reloadable multi-page `.design.json` draft.
+6. For a multi-page project, select **Editable slides** or **PDF** to export **all pages** in their current order. PPTX contains native editable text and shapes; PDF is a separate *flattened* page per canvas. Enabling **Editable layers + file** additionally saves a reloadable multi-page `.design.json` draft.
 7. PNG, JPEG, SVG and animated GIF continue to export the **currently selected page only**. The interface explicitly indicates when an export includes one page rather than the entire document.
 
 ## Guarantees and limits
@@ -34,6 +34,6 @@ Visual Studio now treats a design as an ordered collection of **1–20 editable 
 
 Run `python -m pytest -q tests/test_visual_documents.py tests/test_visual_studio.py tests/test_visual_repair.py` plus `cd apps/desktop && npm run test:ui`.
 
-Tests verify a real four-page PDF, native editable three-slide PowerPoint, all-page draft reopen, stable page order, original-image hashes, hidden/locked metadata, unauthorised requests, invalid secondary pages, forbidden paths and compatibility with legacy single-page draft files. Playwright exercises the real editor page tabs and multi-page export flow.
+Tests verify a real four-page PDF, native editable three-slide deck, all-page draft reopen, stable page order, original-image hashes, hidden/locked metadata, unauthorised requests, invalid secondary pages, forbidden paths and compatibility with legacy single-page draft files. Playwright exercises the real editor page tabs and multi-page export flow.
 
 **Release policy:** This increment is a GitHub development pull request only. Microsoft Store submission and public application publication remain deferred until the remaining Mewlith milestones are completed and accepted.

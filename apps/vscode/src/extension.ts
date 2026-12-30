@@ -230,9 +230,9 @@ export function activate(context: vscode.ExtensionContext): { getClient: typeof 
   reg("mewlith.createOffice", async () => {
     type OfficeKind = vscode.QuickPickItem & { docKind: string; ext: string; skill: string; tool: string };
     const kinds: OfficeKind[] = [
-      { label: "$(file-text) Word document (.docx)", docKind: "Word document", ext: "docx", skill: "word-documents", tool: "office_create_docx" },
-      { label: "$(table) Excel spreadsheet (.xlsx)", docKind: "Excel spreadsheet", ext: "xlsx", skill: "excel-spreadsheets", tool: "office_create_xlsx" },
-      { label: "$(preview) PowerPoint deck (.pptx)", docKind: "PowerPoint deck", ext: "pptx", skill: "powerpoint-decks", tool: "office_create_pptx" },
+      { label: "$(file-text) Document (.docx)", docKind: "Document", ext: "docx", skill: "word-documents", tool: "office_create_docx" },
+      { label: "$(table) Spreadsheet (.xlsx)", docKind: "Spreadsheet", ext: "xlsx", skill: "excel-spreadsheets", tool: "office_create_xlsx" },
+      { label: "$(preview) Slides (.pptx)", docKind: "Slide deck", ext: "pptx", skill: "powerpoint-decks", tool: "office_create_pptx" },
     ];
     const pick = await vscode.window.showQuickPick<OfficeKind>(kinds, { placeHolder: "What should Mewlith create?" });
     if (!pick) return;

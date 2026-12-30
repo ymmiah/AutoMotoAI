@@ -1,6 +1,6 @@
 ---
 name: document-assistant
-description: Write a thesis chapter or report in the Document Assistant, with Harvard or IEEE references, and export a new Word file.
+description: Write a thesis chapter or report in the Document Assistant, with Harvard or IEEE references, and export a new document file.
 category: office
 tools: document_open, document_preflight, document_save, document_export, document_revise, document_ai_review
 status: live

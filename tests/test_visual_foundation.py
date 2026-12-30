@@ -120,7 +120,7 @@ def test_original_pptx_editable_and_speaker_notes(work):
     assert sum(1 for sh in prs.slides[0].shapes if sh.has_text_frame and sh.text_frame.text.strip())>=6
     assert "Explain the connected process" in prs.slides[0].notes_slide.notes_text_frame.text
     assert any(sh.shape_type==1 for sh in prs.slides[1].shapes)
-    assert "2 editable PowerPoint" in visual_check(tools.ToolContext(),str(path))
+    assert "2 editable slide(s)" in visual_check(tools.ToolContext(),str(path))
 
 def test_visual_create_exposed_in_planner_and_registry(work):
     tl=tools.build(local_apps=False)

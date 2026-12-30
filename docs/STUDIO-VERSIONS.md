@@ -72,7 +72,7 @@ Related guides: [Connect GitHub or GitLab](GIT-SIGN-IN.md) and
 | [V2](DOCUMENT-ASSISTANT-V2.md) | Structured source editing and publication settings |
 | [V3](DOCUMENT-ASSISTANT-V3.md) | Offline AI review with explicit approval |
 | [V4](DOCUMENT-ASSISTANT-V4.md) | Professional Publishing |
-| [V5](DOCUMENT-ASSISTANT-V5.md) | Structure-Aware Word Copy Editing |
+| [V5](DOCUMENT-ASSISTANT-V5.md) | Structure-Aware Document Copy Editing |
 | [V6](DOCUMENT-ASSISTANT-V6.md) | Offline Academic Evidence and Research |
 | [V7](DOCUMENT-ASSISTANT-V7.md) | Final Reliability and Acceptance Milestone |
 
@@ -109,7 +109,7 @@ The [seven-version roadmap](RESEARCH-STUDIO-ROADMAP.md) sets out the plan these 
 | Guide | What it covers |
 |---|---|
 | [Overview](VISUAL-STUDIO.md) | Editable design editor |
-| [Design](VISUAL-DESIGN.md) | Visual design, PowerPoint and image fidelity |
+| [Design](VISUAL-DESIGN.md) | Visual design, slides and image fidelity |
 | [Foundation](VISUAL-FOUNDATION-GIF.md) | Visual design foundation and animated GIFs |
 | [Image output](IMAGE-OUTPUT-MODES.md) | Universal image output choices |
 | [V3](VISUAL-STUDIO-V3.md) | Layered projects and artwork import |

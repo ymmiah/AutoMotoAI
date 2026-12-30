@@ -5,8 +5,8 @@ file and change it with a dedicated editor for that format (see
 ``mewlith.edit_formats``): replace text, fill {{placeholders}}, set a cell,
 add a slide, append a PDF page, and so on. Every accepted edit is a validated
 structured operation (or a plain ask parsed deterministically into one), is
-checked for preservation, and is written as a *new* copy in the documents
-folder. The file the person opened is only read, is pinned by its SHA-256,
+checked for preservation, and updates the *same* edited file in the
+documents folder (version chain kept; never a new file per edit). The file the person opened is only read, is pinned by its SHA-256,
 and is re-hashed afterwards to prove it is unchanged.
 
 Legacy .doc, .xls and .ppt files are convert-only: they are recognised and
@@ -22,7 +22,8 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 
-from mewlith.document_workspace import _allowed_source, _atomic_file, _root, _unique
+from mewlith.document_workspace import _allowed_source, _folder, _root
+from mewlith.one_file import OneFileRegistry
 from mewlith.edit_formats import (
     ASK_EXAMPLES, FORMATS, LEGACY, MODERN, ConvertOnlyError, EditError,
     EditSession, detect_format_info, sha256,
@@ -33,11 +34,11 @@ from mewlith.visual_studio import _auth
 router = APIRouter(prefix="/api/documents/edit", tags=["document-edit"])
 
 LABELS = {
-    "docx": "Word document", "txt": "Text file", "md": "Markdown file",
-    "csv": "CSV spreadsheet", "xlsx": "Excel spreadsheet",
-    "pptx": "PowerPoint slides", "pdf": "PDF",
-    "doc": "Legacy Word document", "xls": "Legacy Excel spreadsheet",
-    "ppt": "Legacy PowerPoint slides",
+    "docx": "Document", "txt": "Text file", "md": "Markdown file",
+    "csv": "CSV spreadsheet", "xlsx": "Spreadsheet",
+    "pptx": "Slides", "pdf": "PDF",
+    "doc": "Legacy document", "xls": "Legacy spreadsheet",
+    "ppt": "Legacy slides",
 }
 NOTES = {
     "docx": "Edited in place in the package: styles, tables, headers and pictures are kept as they are.",
@@ -185,7 +186,11 @@ def check_document(body: CheckIn, request: Request) -> dict[str, Any]:
 
 @router.post("/apply")
 def apply_edit(body: ApplyIn, request: Request) -> dict[str, Any]:
-    """One edit -> one new copy. The original is read-only throughout."""
+    """One edit -> the same edited file, updated. Original stays read-only.
+
+    One-file rule: repeated edits update the same artifact (version chain
+    kept), never a new file each time, unless the person asks for a new one.
+    """
     _auth(request)
     if bool(body.ask) == bool(body.op):
         raise HTTPException(422, "Send exactly one of a plain ask or a structured operation.")
@@ -197,8 +202,10 @@ def apply_edit(body: ApplyIn, request: Request) -> dict[str, Any]:
                                   "message": str(exc)}) from None
     except EditError as exc:
         raise HTTPException(422, str(exc)) from None
-    target = _unique(source.stem + "-edited", "." + fmt)
-    _atomic_file(target, session.current)
+    stem = source.stem[:-7] if source.stem.endswith("-edited") else source.stem
+    artifact = OneFileRegistry(_folder(), "files").create_or_update(
+        EDITORS[fmt], stem + "-edited", session.current, ext="." + fmt)
+    target = artifact.path
     # Prove the original on disk is untouched before reporting success.
     if sha256(source.read_bytes()) != session.original_hash:
         raise HTTPException(409, "The original file changed on disk during editing; "
@@ -211,6 +218,7 @@ def apply_edit(body: ApplyIn, request: Request) -> dict[str, Any]:
         "op": result["op"], "detail": result["detail"],
         "preservation": result["preservation"],
         "source": result.get("source", "operation"),
-        "message": f"Saved a new .{fmt} copy with your change; the original was not modified.",
+        "message": f"Updated your .{fmt} file (version {artifact.version}); the original was not modified.",
+        "version": artifact.version, "same_file": not artifact.created,
     })
     return out

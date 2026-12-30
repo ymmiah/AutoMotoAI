@@ -1,4 +1,4 @@
-"""Office documents (Word, Excel, PowerPoint, OpenDocument, PDF) with free tools only.
+"""Office documents (document, spreadsheet, slides, OpenDocument, PDF) with free tools only.
 
 * Build and edit .docx / .xlsx / .pptx with python-docx, openpyxl and python-pptx (``office_build``).
 * Read anything, convert, export PDF and recalculate formulas through **LibreOffice headless**.

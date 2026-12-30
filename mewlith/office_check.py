@@ -161,7 +161,7 @@ def check_pptx(p: Path) -> list[Finding]:
                 out.append(("info", f"slide {i}: no title (screen readers and the outline use slide titles)"))
         for sh in s.shapes:
             if sh.is_placeholder and sh.has_text_frame and not sh.text_frame.text.strip():
-                out.append(("warn", f"slide {i}: empty placeholder '{sh.name}' (shows 'Click to add text' in PowerPoint)"))
+                out.append(("warn", f"slide {i}: empty placeholder '{sh.name}' (shows 'Click to add text' in a slides app)"))
             if sh.left is not None and sh.width is not None and (
                     sh.left < -Pt(2) or sh.top < -Pt(2) or sh.left + sh.width > W + Pt(2) or sh.top + sh.height > H + Pt(2)):
                 out.append(("warn", f"slide {i}: '{sh.name}' extends past the slide edge"))

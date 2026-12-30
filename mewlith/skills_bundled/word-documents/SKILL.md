@@ -1,12 +1,12 @@
 ---
 name: word-documents
-description: Write Word (.docx) reports, essays, dissertations and letters to publication standard - title page, contents, real heading styles, tables, figures with captions, page numbers and Harvard references.
+description: Write reports, essays, dissertations and letters (.docx) to publication standard - title page, contents, real heading styles, tables, figures with captions, page numbers and Harvard references.
 category: office
 tools: office_create_docx, office_edit, read_file, office_convert, office_check, office_review
 optional_apps: libreoffice
 status: live
 ---
-# Word documents
+# Documents
 
 **Plan before you build**
 1. Confirm the purpose, audience, length (words/pages), format rules (A4, font, spacing, referencing style)

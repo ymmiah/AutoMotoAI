@@ -6,7 +6,7 @@
 
 Document Assistant now offers opt-in **Proofread**, **Rewrite for clarity**, and **Source-grounded summary** actions. They use only an explicitly enabled, previously downloaded Ollama model on the user's computer. There is no cloud AI fallback and no new model download triggered by this workflow.
 
-The existing native editable Markdown, structured Word export, paper controls, tables, heading outline and Undo/Redo all remain intact. Imported DOCX, PDF, PowerPoint and spreadsheet files remain read-only.
+The existing native editable Markdown, structured document export, paper controls, tables, heading outline and Undo/Redo all remain intact. Imported DOCX, PDF, slides and spreadsheet files remain read-only.
 
 ## How to use
 
@@ -29,7 +29,7 @@ The existing native editable Markdown, structured Word export, paper controls, t
 
 ## Tests
 
-- `tests/test_document_ai.py`: session authorisation, hosted lockout, opt-in model availability, loopback validation, exact selected text, unchanged originals, stale checksums, hostile payload bounds, quote verification, actual imported Word checksum and read-only mode.
+- `tests/test_document_ai.py`: session authorisation, hosted lockout, opt-in model availability, loopback validation, exact selected text, unchanged originals, stale checksums, hostile payload bounds, quote verification, actual imported document checksum and read-only mode.
 - `apps/desktop/test/document-ai-review.cjs`: pure approval and stale-source boundaries, exact selection replacement, and verified evidence matching.
 - `apps/desktop/test/ui-smoke.cjs`: real browser interactions with a deterministic intercepted model response; imported summary remains read-only, editable suggestions need consent, approved changes support Undo/Redo and stale edits are refused.
 - Full CI across Linux, macOS, Windows, Office, security, desktop application and browser regressions.

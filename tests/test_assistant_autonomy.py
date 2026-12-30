@@ -102,5 +102,5 @@ def test_plan_summary_is_plain_language():
     plan = planner.plan("Make a Word report about exercise", tools.build())
     summary = plan.as_dict()["summary"]
     assert summary.startswith("I'll take this from here: ")
-    assert "Word documents" in summary
+    assert "Documents" in summary
     assert "office_" not in summary

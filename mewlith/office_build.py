@@ -1,4 +1,4 @@
-"""Builders for Word (.docx), Excel (.xlsx) and PowerPoint (.pptx) from a JSON spec.
+"""Builders for document (.docx), spreadsheet (.xlsx) and slides (.pptx) from a JSON spec.
 
 The agent describes the document as data (blocks, sheets, slides); these functions lay it out
 with sensible publication defaults (A4, real heading styles, captions, a working table of contents,
@@ -37,7 +37,7 @@ def _image(path: str) -> Path:
     return p
 
 
-# ======================================================================================= Word
+# ======================================================================================= Document
 def _field(paragraph, instr: str, placeholder: str = "1"):
     from docx.oxml import OxmlElement
     from docx.oxml.ns import qn
@@ -536,7 +536,7 @@ def create_docx(spec: dict[str, Any], out: Path) -> str:
         notes.append(f"table of contents filled with page numbers ({len(pages)}/{len(info['headings'])} headings found)"
                      + (f"; not found: {', '.join(missing[:5])}" if missing else ""))
     elif info["has_toc"]:
-        notes.append("TOC field inserted - Word fills page numbers when you press F9 (LibreOffice not found)")
+        notes.append("TOC field inserted - the document editor fills page numbers when you press F9 (LibreOffice not found)")
     return (f"wrote {sandbox.rel(out)}: {len(info['headings'])} headings, {info['tables']} table(s), "
             f"{info['figures']} figure(s)" + ("; " + "; ".join(notes) if notes else ""))
 
@@ -600,7 +600,7 @@ def markdown_to_spec(md: str) -> dict[str, Any]:
     return {"blocks": blocks}
 
 
-# ======================================================================================= Excel
+# ======================================================================================= Spreadsheet
 _RANGE = re.compile(r"^([A-Z]{1,3})(\d+)(:([A-Z]{1,3})(\d+))?$")
 
 
@@ -618,7 +618,7 @@ def _set_cell_literal(cell, value, *, formulas: bool = False):
 
     openpyxl stores any ``=``-prefixed string as a live formula; setting ``data_type = "s"``
     afterwards (the same trick the spreadsheet studio uses for user-controlled identifiers)
-    stores it as a plain string instead, so it can never execute on open in Excel.
+    stores it as a plain string instead, so it can never execute on open in a spreadsheet app.
     Literal is the default: cell text arriving from a document, a model reply or a user
     request is data, not code. Callers that deliberately build a formula workbook pass
     ``formulas=True`` — the same opt-in the spreadsheet studio's ``calculation_mode``
@@ -650,7 +650,7 @@ def create_xlsx(spec: dict[str, Any], out: Path, *, formulas: bool = False) -> s
     for sh in sheets:
         name = str(sh.get("name", f"Sheet{len(wb.sheetnames) + 1}"))[:31]
         if re.search(r"[\[\]:*?/\\]", name):
-            raise OfficeError(f"sheet name {name!r} has a character Excel doesn't allow")
+            raise OfficeError(f"sheet name {name!r} has a character a spreadsheet doesn't allow")
         ws = wb.create_sheet(name)
         rows = sh.get("rows") or []
         if len(rows) > 100000:
@@ -820,14 +820,14 @@ def create_xlsx(spec: dict[str, Any], out: Path, *, formulas: bool = False) -> s
     return f"wrote {sandbox.rel(out)} - " + "; ".join(report) + ". Run office_recalc to check every formula."
 
 
-# ==================================================================================== PowerPoint
+# ==================================================================================== Slides
 def _rgb(c):
     from pptx.dml.color import RGBColor
 
     return RGBColor.from_string(c)
 
 
-# Layout names models often use (PowerPoint's own names, plurals, synonyms) mapped to ours, so a
+# Layout names models often use (the slides format's own names, plurals, synonyms) mapped to ours, so a
 # reasonable deck is never refused for a naming slip. Unknown names still fail with the list.
 LAYOUT_ALIASES = {
     "title_slide": "title", "cover": "title", "intro": "title",

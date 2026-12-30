@@ -8,7 +8,7 @@ V6 transfers a fully human-labelled, original-source-verified V3 research compar
 
 | Destination | Actual V6 output | Behaviour |
 | --- | --- | --- |
-| Document Assistant | New native editable document draft in artifacts/documents | Full verbatim excerpts and provenance in Markdown; no overwrite or Word/PDF publication |
+| Document Assistant | New native editable document draft in artifacts/documents | Full verbatim excerpts and provenance in Markdown; no overwrite or document/PDF publication |
 | Visual Studio | New native editable cards design in artifacts/visual-studio | A concise maximum-four-excerpt visual; full quotation/offset/source hashes in the audit; manual design review and export remain necessary |
 | Developer review | New Markdown research brief in artifacts/research/handoffs | Available in Files and for later developer review; no command, file patch, build, CI trigger or developer-workspace execution |
 

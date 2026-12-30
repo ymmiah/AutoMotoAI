@@ -1,6 +1,6 @@
 // @ts-check
 /* Documents: say what you need, get a finished document, then ask for changes or edit the page directly.
-   One draft per document, saved as you go. Word and PDF come from the same source as before; the advanced
+   One draft per document, saved as you go. Document and PDF come from the same source as before; the advanced
    editor (#/documents/advanced) is still there for page styles, references and imported Office files. */
 import { h, iconNode } from "./app-dom.js";
 import { copyText } from "./copy.js";
@@ -21,9 +21,9 @@ const FILE_TYPES = ".docx,.doc,.odt,.rtf,.pdf,.md,.txt,.csv,.xlsx,.xls,.pptx,.pp
    convert-only and say so plainly. */
 const FORMAT_EXTS = new Set(["docx", "txt", "md", "csv", "xlsx", "pptx", "pdf", "doc", "xls", "ppt"]);
 const EDITOR_CARDS = Object.freeze([
-  ["file", "Document", "Word, text and notes", ".docx,.doc,.txt,.md,.odt,.rtf"],
-  ["sheet", "Spreadsheet", "Excel and CSV tables", ".xlsx,.xls,.csv"],
-  ["file", "Slides", "PowerPoint presentations", ".pptx,.ppt"],
+  ["file", "Document", "Documents, text and notes", ".docx,.doc,.txt,.md,.odt,.rtf"],
+  ["sheet", "Spreadsheet", "Spreadsheet and CSV tables", ".xlsx,.xls,.csv"],
+  ["file", "Slides", "Slide presentations", ".pptx,.ppt"],
   ["file", "PDF", "Read and add pages", ".pdf"],
 ]);
 const FORMAT_ASK_HINT = {
@@ -37,7 +37,7 @@ const FORMAT_ASK_HINT = {
 const MAX_CHARS = 120000;
 
 /* ------------------------------------------------------------------ Markdown <-> page
-   Only the small Markdown the Word export understands: headings, paragraphs, bullet and numbered lists,
+   Only the small Markdown the document export understands: headings, paragraphs, bullet and numbered lists,
    tables, quotes, **bold**, *italic*, `code`, links and --- page breaks. Everything is escaped first. */
 const ESC = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" };
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ESC[c]);
@@ -216,7 +216,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   const queue = h("div", { class: "ds-queue", "aria-label": "Files you added" });
   const dropZone = h("button", { type: "button", class: "ds-drop" },
     iconNode("upload"), h("strong", null, "Drop files here, or tap to choose"),
-    h("span", null, "Excel, Word, PowerPoint, PDF, CSV, text — we spot the type and open the right editor. Even if the name ends in the wrong letters."));
+    h("span", null, "Spreadsheet, document, slides, PDF, CSV, text — we spot the type and open the right editor. Even if the name ends in the wrong letters."));
   const attach = h("button", { type: "button", class: "ds-ghost" }, iconNode("clip"), h("span", null, "Choose files"));
   const recent = h("div", { class: "ds-recent", "aria-label": "Recent documents" });
   const start = h("section", { class: "ds-start", "aria-labelledby": "dsHello" },
@@ -247,12 +247,12 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   const sizeBtn = h("button", { type: "button", class: "ds-btn", title: "Text size" }, h("span", null, "Text size"));
   const dlBtn = h("button", { type: "button", class: "ds-btn ds-primary", "aria-haspopup": "menu", "aria-expanded": "false" }, iconNode("download"), h("span", null, "Download"));
   const dlMenu = h("div", { class: "ds-menu", role: "menu", hidden: true },
-    h("button", { type: "button", role: "menuitem", dataset: { fmt: "docx" } }, iconNode("file"), h("span", null, "Word document"), h("small", null, ".docx")),
+    h("button", { type: "button", role: "menuitem", dataset: { fmt: "docx" } }, iconNode("file"), h("span", null, "Document"), h("small", null, ".docx")),
     h("button", { type: "button", role: "menuitem", dataset: { fmt: "pdf" } }, iconNode("file"), h("span", null, "PDF"), h("small", null, ".pdf")),
     h("button", { type: "button", role: "menuitem", dataset: { fmt: "md" } }, iconNode("file"), h("span", null, "Markdown"), h("small", null, ".md")),
     h("button", { type: "button", role: "menuitem", dataset: { fmt: "txt" } }, iconNode("file"), h("span", null, "Plain text"), h("small", null, ".txt")),
     h("button", { type: "button", role: "menuitem", dataset: { fmt: "csv" } }, iconNode("file"), h("span", null, "Spreadsheet (CSV)"), h("small", null, ".csv")),
-    h("button", { type: "button", role: "menuitem", dataset: { fmt: "xlsx" } }, iconNode("file"), h("span", null, "Excel spreadsheet"), h("small", null, ".xlsx")),
+    h("button", { type: "button", role: "menuitem", dataset: { fmt: "xlsx" } }, iconNode("file"), h("span", null, "Spreadsheet"), h("small", null, ".xlsx")),
     h("button", { type: "button", role: "menuitem", dataset: { fmt: "pptx" } }, iconNode("file"), h("span", null, "Slides"), h("small", null, ".pptx")));
   const moreBtn = h("button", { type: "button", class: "ds-icon-btn", "aria-label": "More", title: "More", "aria-haspopup": "menu", "aria-expanded": "false" }, iconNode("more"));
   const moreMenu = h("div", { class: "ds-menu ds-menu-right", role: "menu", hidden: true },
@@ -709,7 +709,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     if (fmt === "md") return downloadBlob(doc.markdown, base + ".md", "text/markdown");
     if (fmt === "txt") return downloadBlob(page.innerText.trim() + "\n", base + ".txt", "text/plain");
     if (fmt === "csv") return downloadBlob(markdownToCsv(doc.markdown), base + ".csv", "text/csv");
-    if (fmt === "pdf" && !pdfOk) { toast("PDF needs LibreOffice on this computer. The Word download works now.", "bad"); return; }
+    if (fmt === "pdf" && !pdfOk) { toast("PDF needs LibreOffice on this computer. The document download works now.", "bad"); return; }
     setSaved(fmt === "pdf" ? "Making your PDF…" : "Making your file…");
     try {
       const r = (fmt === "xlsx" || fmt === "pptx")
@@ -720,7 +720,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
       setSaved("Downloaded");
     } catch (e) {
       setSaved("");
-      toast(e.status === 501 ? "PDF needs LibreOffice on this computer. The Word download works now."
+      toast(e.status === 501 ? "PDF needs LibreOffice on this computer. The document download works now."
         : fmt === "xlsx" ? "A spreadsheet needs a table in the document first. " + e.message
         : "Couldn't make the file: " + e.message, "bad");
     }

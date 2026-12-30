@@ -174,7 +174,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<section class="vs-export"><label>Output <select id="vsOutputMode" aria-label="Image delivery type">'+
     '<option value="flat">Single finished file</option><option value="layered">Editable layers + file</option></select></label>'+
     '<label>Format <select id="vsFormat"><option value="png">PNG image</option><option value="svg">Editable SVG</option>'+
-    '<option value="pptx">Editable PowerPoint</option><option value="pdf">PDF</option><option value="jpg">JPEG</option><option value="gif">Animated GIF</option></select></label>'+
+    '<option value="pptx">Editable slides</option><option value="pdf">PDF</option><option value="jpg">JPEG</option><option value="gif">Animated GIF</option></select></label>'+
     '<label class="vs-raster-settings">Scale <select id="vsScale" aria-label="Export scale"><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option></select></label>'+
     '<label class="vs-dpi-settings">Resolution <select id="vsDpi" aria-label="Export resolution"><option value="96">96 dpi</option><option value="150">150 dpi</option><option value="300">300 dpi</option></select></label>'+
     '<label class="vs-png-settings" style="display:none;align-items:center;gap:6px"><input type="checkbox" id="vsTransparent"> Transparent PNG</label>'+
@@ -200,7 +200,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     '<input id="vsPlayhead" type="range" min="0" max="99" step="1" value="0" aria-label="Preview timeline position"></label>'+
     '</section></div>';
   const root=page("Visual Studio",
-       "Edit a premium visual composition, keep source photographs intact, and export a genuine animated GIF or an editable PowerPoint.",html);
+       "Edit a premium visual composition, keep source photographs intact, and export a genuine animated GIF or editable slides.",html);
   root.classList.add("vs-page");
   const at=id=>Q("#"+id,root),overlay=at("vsOverlay"),stage=at("vsStage");
   let spec=null,name="My visual design",selected=-1,undoStack=[],redoStack=[],dirty=false;
@@ -282,9 +282,9 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     at("vsPageDown").disabled=activePage===pages.length-1;
     at("vsPageExportHint").textContent=pages.length>1
       ? (["pdf","pptx"].includes(at("vsFormat").value)
-        ? "All "+pages.length+" pages in order; PowerPoint keeps editable text and shapes."
+        ? "All "+pages.length+" pages in order; Slides keep editable text and shapes."
         : "Only page "+(activePage+1)+" exported as "+at("vsFormat").value.toUpperCase()+
-          "; choose PDF or PowerPoint to export every page.")
+          "; choose PDF or slides to export every page.")
       : "Exporting this single page.";
   }
   function openPage(index){

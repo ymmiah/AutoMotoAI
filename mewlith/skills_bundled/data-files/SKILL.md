@@ -1,6 +1,6 @@
 ---
 name: data-files
-description: Analyse and convert data files - CSV/TSV (any delimiter/encoding), Excel, JSON/JSONL, YAML, TOML, XML, Parquet, SQLite, logs, Markdown, images (EXIF) and PDF text - safely and at scale.
+description: Analyse and convert data files - CSV/TSV (any delimiter/encoding), spreadsheets, JSON/JSONL, YAML, TOML, XML, Parquet, SQLite, logs, Markdown, images (EXIF) and PDF text - safely and at scale.
 category: data
 tools: read_file, search_files, data_inspect, data_query, data_convert, office_create_xlsx
 optional_apps: pyarrow (Parquet), pdftotext (poppler)

@@ -50,7 +50,7 @@ def _sniff_text(data: bytes) -> str | None:
 def detect_format_info(path: str, data: bytes) -> dict:
     """Detect by magic bytes first, extension second.
 
-    A wrong extension never sends a file to the wrong editor: an Excel
+    A wrong extension never sends a file to the wrong editor: a spreadsheet
     package named ``report.docx`` is detected as xlsx (mismatch=True) and
     routed to the Spreadsheet editor.  Legacy OLE content keeps the legacy
     type its name claims (doc/xls/ppt share one container magic), and a
@@ -73,7 +73,7 @@ def detect_format_info(path: str, data: bytes) -> dict:
                 break
         if fmt is None:
             raise EditError(
-                "this packaged file is not a Word, Excel or PowerPoint "
+                "this packaged file is not a document, spreadsheet or slides "
                 "document we can edit here")
     elif data.startswith(OLE_MAGIC):
         if ext in LEGACY:

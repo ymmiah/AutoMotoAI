@@ -109,7 +109,7 @@ def _snapshot(source: PinnedSource) -> tuple[list[tuple[str, int | None, str]], 
             # Never execute, download or follow links in source documents.
             if facts["macros"]:
                 raise HTTPException(422, "Macro-containing sources are not accepted for research.")
-            sections = [("Extracted Word text", None, office.read_docx(path))]
+            sections = [("Extracted document text", None, office.read_docx(path))]
         else:
             from pypdf import PdfReader
             reader = PdfReader(str(path))

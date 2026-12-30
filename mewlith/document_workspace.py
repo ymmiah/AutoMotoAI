@@ -261,8 +261,8 @@ def _build_spec(body: DocumentSource) -> dict[str, Any]:
         raise HTTPException(413, "document exceeds 1000 content blocks")
     if any(b.get("type") == "image" for b in spec["blocks"]):
         raise HTTPException(422, "embedded image paths are not supported in v1; add images in the existing Office tools")
-    # The Word engine owns actual page layout. Markdown remains the editable
-    # source and is not misrepresented as a round-trip Word document editor.
+    # The document engine owns actual page layout. Markdown remains the editable
+    # source and is not misrepresented as a round-trip document editor.
     options = body.options or LayoutOptions()
     spec.update({
         "properties": {"title": name, "language": "en-GB"},
@@ -451,7 +451,7 @@ def list_document_templates(request: Request):
 
 @router.post("/preflight")
 def preflight_document(body: DocumentSource, request: Request):
-    """Real, read-only Word build validation before a user chooses to publish."""
+    """Real, read-only document build validation before a user chooses to publish."""
     _auth(request)
     spec = _build_spec(body)
     warnings: list[str] = []
@@ -496,12 +496,12 @@ def export_document(body: ExportIn, request: Request):
             info = office_build.build_docx(source, docx)
             if info["has_toc"] and office.lo_available():
                 # Populate a real TOC with measured page positions from the
-                # locally rendered temporary Word copy. No online service.
+                # locally rendered temporary document copy. No online service.
                 render = office.lo_convert(docx, "pdf", folder / "toc-preview")
                 pages = office_build.toc_page_numbers(render, info["headings"])
                 office_build.build_docx(source, docx, toc_pages=pages)
                 if len(pages) < len(info["headings"]):
-                    warnings.append("Some TOC page positions could not be verified; update fields in Word.")
+                    warnings.append("Some TOC page positions could not be verified; update fields in a document editor.")
             office.inspect_file(docx)
             if body.format == "pdf":
                 if not office.lo_available():

@@ -1,4 +1,4 @@
-"""Spreadsheet v3: bounded, declarative cell formatting and Excel validation.
+"""Spreadsheet v3: bounded, declarative cell formatting and spreadsheet validation.
 
 Formatting is metadata only: no macros, formulas as validation rules, external
 links or executable style expressions. Legacy workbook rows remain unchanged.
@@ -56,7 +56,7 @@ class ColumnValidation(BaseModel):
                    for item in self.options):
                 raise ValueError("List choices must be short, non-empty, and contain no commas or formulas.")
             if len(set(self.options)) != len(self.options) or len(",".join(self.options)) > 240:
-                raise ValueError("List choices must be unique and fit inside an Excel validation.")
+                raise ValueError("List choices must be unique and fit inside a spreadsheet validation.")
         else:
             if self.options or self.min_value is None or self.max_value is None or self.min_value > self.max_value:
                 raise ValueError("Numeric validation requires ordered min/max values.")
@@ -142,10 +142,71 @@ def apply_formatting(ws: Any, sheet: dict[str, Any]) -> None:
         validation.errorTitle = "Invalid worksheet value"
         ws.add_data_validation(validation)
         validation.add(f"{rule['column']}2:{rule['column']}100")
+    # Conditional highlighting, print setup and a chart from plain data.
+    try:
+        from openpyxl.formatting.rule import CellIsRule, ColorScaleRule, DataBarRule
+        for rule in sheet.get("conditional", [])[:16]:
+            rng = str(rule.get("range", ""))[:20]
+            if not re.fullmatch(r"[A-P][0-9]{1,3}:[A-P][0-9]{1,3}", rng):
+                continue
+            kind = rule.get("kind")
+            if kind == "color_scale":
+                ws.conditional_formatting.add(rng, ColorScaleRule(start_type="min", start_color="F8696B", end_type="max", end_color="63BE7B"))
+            elif kind == "data_bar":
+                ws.conditional_formatting.add(rng, DataBarRule(start_type="min", end_type="max", color="5B9BD5"))
+            elif kind == "cell_is" and rule.get("operator") in ("lessThan", "greaterThan", "equal", "notEqual"):
+                ws.conditional_formatting.add(rng, CellIsRule(operator=rule["operator"], formula=[str(float(rule.get("value", 0)))],
+                    fill=PatternFill("solid", fgColor="FFC7CE"), font=Font(color="9C0006")))
+    except Exception:
+        pass
+    print_setup = sheet.get("print") or {}
+    ws.page_setup.orientation = "landscape" if print_setup.get("landscape") else "portrait"
+    ws.page_setup.paperSize = ws.PAPERSIZE_A4
+    ws.page_setup.fitToWidth = 1
+    ws.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_title_rows = "1:1"
+    ws.oddHeader.center.text = str(print_setup.get("title", ""))[:80]
+    ws.oddFooter.center.text = "Page &P of &N"
+    chart = sheet.get("chart") or {}
+    if chart.get("data") and re.fullmatch(r"[A-P][0-9]{1,3}:[A-P][0-9]{1,3}", str(chart["data"])):
+        try:
+            from openpyxl.chart import BarChart, LineChart, PieChart, Reference
+            cls = {"bar": BarChart, "column": BarChart, "line": LineChart, "pie": PieChart}.get(chart.get("type", "column"), BarChart)
+            obj = cls(); obj.title = str(chart.get("title", "Chart"))[:80]
+            obj.add_data(Reference(ws, min_col=ord(chart["data"][0]) - 64, min_row=int(chart["data"].split(":")[0][1:]),
+                                   max_col=ord(chart["data"].split(":")[1][0]) - 64, max_row=int(chart["data"].split(":")[1][1:])),
+                         titles_from_data=True)
+            ws.add_chart(obj, str(chart.get("anchor", "A12"))[:8])
+        except Exception:
+            pass
+
+
+def pivot_summary(rows, group_col, value_col=None, agg="sum"):
+    """Group-by summary (pivot-style) over plain rows; header row first."""
+    if not rows:
+        return {"headers": [], "rows": []}
+    groups = {}
+    for row in rows[1:]:
+        key = str(row[group_col]) if group_col < len(row) and row[group_col] is not None else "(blank)"
+        val = row[value_col] if value_col is not None and value_col < len(row) else None
+        g = groups.setdefault(key, [])
+        if isinstance(val, (int, float)) and not isinstance(val, bool):
+            g.append(float(val))
+        elif agg == "count":
+            g.append(1.0)
+    out = []
+    for key in sorted(groups):
+        vals = groups[key]
+        total = {"sum": sum(vals), "count": float(len(vals)),
+                 "average": (sum(vals) / len(vals) if vals else 0.0),
+                 "min": (min(vals) if vals else 0.0), "max": (max(vals) if vals else 0.0)}[agg]
+        out.append([key, round(total, 6)])
+    return {"headers": [str(rows[0][group_col]) if group_col < len(rows[0]) else "Group", agg.title()], "rows": out}
+
 
 
 def import_cell_style(cell: Any, warnings: set[str]) -> dict[str, Any] | None:
-    """Safely extract visible bounded styles; unsupported Excel styles are never copied raw."""
+    """Safely extract visible bounded styles; unsupported spreadsheet styles are never copied raw."""
     if not getattr(cell, "has_style", False):
         return None
     result = CellFormat().model_dump()
@@ -162,5 +223,5 @@ def import_cell_style(cell: Any, warnings: set[str]) -> dict[str, Any] | None:
             break
     else:
         if cell.number_format not in ("General", "0"):
-            warnings.add("Some custom Excel number formats were not imported.")
+            warnings.add("Some custom spreadsheet number formats were not imported.")
     return result if result != CellFormat().model_dump() else None

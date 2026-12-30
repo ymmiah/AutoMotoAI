@@ -32,7 +32,7 @@ export function workbookPayload(book){
   const sheets=book.sheets.map(sheet=>{
     const label=String(sheet.name||"").trim();
     if(!label||label.length>31||/[\[\]:*?/\\]/.test(label)||seen.has(label.toLowerCase()))
-      throw Error("Worksheet names must be unique and valid for Excel.");
+      throw Error("Worksheet names must be unique and valid for a spreadsheet.");
     seen.add(label.toLowerCase());
     if(!Array.isArray(sheet.rows)||sheet.rows.length>MAX_ROWS)throw Error("Maximum 100 rows per sheet.");
     const rows=sheet.rows.map(row=>{

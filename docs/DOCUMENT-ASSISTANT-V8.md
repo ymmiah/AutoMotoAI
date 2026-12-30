@@ -11,7 +11,7 @@ Microsoft Store publication remains deferred.
 Issue #10, Phase 1 specified Document Assistant RAG with **local embeddings
 and a local vector index** (SQLite FTS5 or FAISS; Chroma/Qdrant optional
 adapters, never Pinecone), ranked retrieval, grounded answers with
-document/page citations, Word/PDF/PPTX exports, and ≥20 diverse fixture
+document/page citations, document/PDF/PPTX exports, and ≥20 diverse fixture
 files. V1–V7 shipped deterministic lexical retrieval only: no embeddings,
 no vector database, no persistent index, at most five documents per
 request, and every search re-extracted its sources.
@@ -58,7 +58,7 @@ engines could already build PPTX and XLSX — the agent tools exposed them,
 Document Assistant did not. Now one endpoint creates a new file from
 scratch in **DOCX, PPTX, XLSX, PDF, MD or TXT**:
 
-- DOCX: the existing Word engine and Markdown spec (same as export).
+- DOCX: the existing document engine and Markdown spec (same as export).
 - PPTX: Markdown headings become slides — H1 is the title slide, each H2
   a bullets slide, tables become table slides.
 - XLSX: explicit `rows`, or the first Markdown table in the source.

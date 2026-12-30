@@ -107,7 +107,7 @@ let browser;
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   assert.equal(await page.locator('.chip').count(), 3);
   await page.getByRole('button', { name: 'Make slides' }).click();
-  assert.match(await page.locator('#composerInput').inputValue(), /PowerPoint/);
+  assert.match(await page.locator('#composerInput').inputValue(), /6-slide presentation/);
   await page.locator('#composerInput').fill('Keep this draft while I check settings');
   await page.locator('.nav [data-page="settings"]').click();
   await page.locator('.set-nav').waitFor();
@@ -366,7 +366,7 @@ let browser;
   const richCopyDownload=await page.request.get(base+'/api/files/download?path='+encodeURIComponent(richCopyPath));
   assert.equal(richCopyDownload.status(),200);
   assert.equal((await richCopyDownload.body()).subarray(0,2).toString('ascii'),'PK');
-  assert.match(await page.locator('#daRichStatus').innerText(),/separate Word copy/i);
+  assert.match(await page.locator('#daRichStatus').innerText(),/separate document copy/i);
   const importPath=await page.locator('#daLibrary [data-da-open]')
     .filter({hasText:'review-import.docx'}).first().getAttribute('data-da-open');
   const untouchedOriginal=await page.request.get(base+'/api/files/download?path='+
@@ -1494,7 +1494,7 @@ let browser;
   assert.equal(v4Preflight.status(),200,await v4Preflight.text());
   assert.equal(v4PreflightRequests,1);
   await page.waitForFunction(()=>document.querySelector('#rpReviewStatus')?.textContent?.
-    includes('Word build passed'));
+    includes('Document build passed'));
   assert.equal(await page.locator('#rpReferences li').count(),2);
   assert.equal(await page.locator('#rpSaveDraft').isDisabled(),false);
   await page.locator('#rpSaveDraft').click();

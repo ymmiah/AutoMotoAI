@@ -1,12 +1,12 @@
-# Document Assistant v5 — Structure-Aware Word Copy Editing
+# Document Assistant v5 — Structure-Aware Document Copy Editing
 
 **Development milestone; no production or Microsoft Store release.**
 
 This milestone adds a non-destructive editing path for imported, genuine `.docx` files. Previous Markdown drafting, publishing templates, Harvard/IEEE references and local AI suggestions remain available.
 
-## Real Word editing actions
+## Real document-editing actions
 
-After opening a Word file in Document Assistant, expand **Advanced Word copy editing**. A structural inspector loads visible body paragraphs, individual text runs with bold/italic properties, Word style names, real table rows/cells, image count and section count.
+After opening a document file in Document Assistant, expand **Advanced document copy editing**. A structural inspector loads visible body paragraphs, individual text runs with bold/italic properties, document style names, real table rows/cells, image count and section count.
 
 The supported operations are deliberately explicit and bounded:
 
@@ -24,17 +24,17 @@ Every edit is copy-only. The client supplies the source file path and SHA-256 di
 
 The source remains byte-for-byte unchanged; revised `.docx` files receive unique, create-only paths. All operations are validated against the current original run/paragraph/table structure. A stale source, incorrect expected text or unsupported formatting is rejected before any output is published.
 
-The revision is saved only after `python-docx` successfully serialises a real Word package, the Office inspector passes again, and a second Word parse succeeds. It does not fetch external images, execute macros, contact AI models or write over an original document.
+The revision is saved only after `python-docx` successfully serialises a real document package, the Office inspector passes again, and a second document parse succeeds. It does not fetch external images, execute macros, contact AI models or write over an original document.
 
 ## Limitations
 
-This is **not** a 100% fidelity Microsoft Word clone or a desktop WYSIWYG document editor. Unsupported complex structures (tracked changes, fields, merged cells, content controls, signing metadata and advanced table layouts) need editing in Microsoft Word or other compatible office software. A simple run replacement preserves ordinary formatting but may affect field-heavy paragraphs; the user should check every revised copy before publishing. Page previews still require a local rendering engine such as LibreOffice/Poppler; layout comparison remains advisory, not a claim of pixel-exact fidelity. A `.docx` with third-party extensions may have compatibility issues even if it opens.
+This is **not** a 100% fidelity document-editor clone or a desktop WYSIWYG document editor. Unsupported complex structures (tracked changes, fields, merged cells, content controls, signing metadata and advanced table layouts) need editing in a document editor or other compatible office software. A simple run replacement preserves ordinary formatting but may affect field-heavy paragraphs; the user should check every revised copy before publishing. Page previews still require a local rendering engine such as LibreOffice/Poppler; layout comparison remains advisory, not a claim of pixel-exact fidelity. A `.docx` with third-party extensions may have compatibility issues even if it opens.
 
 ## Verification
 
 - `python -m pytest -q tests/test_document_rich.py tests/test_document_workspace.py tests/test_document_publishing.py tests/test_office.py`
 - `cd apps/desktop && npm run test:ui`
-- Full Windows/macOS/Linux Python regression matrix, real Word output and source checksum invariants, security checks, browser UI, installer and Windows app smoke.
+- Full Windows/macOS/Linux Python regression matrix, real document output and source checksum invariants, security checks, browser UI, installer and Windows app smoke.
 
 Tests cover genuine mixed bold/italic run editing, original header/footer and image preservation, table and style changes, image insertion, stale-source hashes, imported-file path restrictions, macro-laden OOXML refusal, invalid/broken image rejection, and unchanged source bytes.
 

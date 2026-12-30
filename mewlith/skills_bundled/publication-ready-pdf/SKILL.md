@@ -1,6 +1,6 @@
 ---
 name: publication-ready-pdf
-description: Export Word/Excel/PowerPoint/Markdown to a publication-ready PDF - tagged for accessibility, fonts embedded, bookmarks, metadata - and verify it page by page.
+description: Export document/spreadsheet/slides/Markdown to a publication-ready PDF - tagged for accessibility, fonts embedded, bookmarks, metadata - and verify it page by page.
 category: office
 tools: office_convert, office_check, office_review, read_file
 apps: libreoffice

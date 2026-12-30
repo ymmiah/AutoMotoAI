@@ -1,4 +1,4 @@
-# Visual design, PowerPoint and image fidelity
+# Visual design, slides and image fidelity
 
 The original visual-design upgrade was merged to `main` through PR #6.
 The subsequent shared visual engine, including GIF animation, was merged through PR #11.
@@ -7,7 +7,7 @@ For the newer shared architecture and GIF tools, see [Visual Foundation and GIF]
 
 ## What's changed
 
-Mewlith's PowerPoint builder now uses native **editable PowerPoint vector shapes**
+Mewlith's slides builder now uses native **editable slide vector shapes**
 for icons, cards, visual metrics, timelines and custom-positioned elements. No
 font downloads, subscription, remote icon set or screenshot-flattened decks.
 
@@ -43,7 +43,7 @@ reserved header and footer. For example:
 }
 ```
 
-All slide icons are PowerPoint shapes, not web images or icon fonts.
+All slide icons are slide shapes, not web images or icon fonts.
 Slides automatically use contrasting foreground colours if a dark background
 is selected and no explicit text colours are provided.
 
@@ -78,7 +78,7 @@ identity preservation from a generative edit.
 Use `image_compose` for supplied references. It creates a designed PNG from
 the **original file contents** (aspect-fitted; no crops, reshaping, retouching
 or generative reconstruction), optional unaltered logo and exactly supplied
-text, keeping the originals on disk unchanged. PowerPoint's `image_text`
+text, keeping the originals on disk unchanged. The slides format's `image_text`
 and `canvas` layouts can similarly embed the source picture without
 redrawing it.
 

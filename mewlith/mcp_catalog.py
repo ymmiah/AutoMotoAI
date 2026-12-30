@@ -63,7 +63,7 @@ CATALOG: list[Connector] = [
             "https://developers.google.com/workspace/drive", "Google may require a Workspace account or Cloud project."),
     Connector("onedrive", "OneDrive / Microsoft 365", "community", "stdio", "npx", ["-y", "@softeria/ms-365-mcp-server"],
               docs="https://github.com/Softeria/ms-365-mcp-server",
-              note="Device-code sign-in with your Microsoft account. Personal mode covers OneDrive files, Outlook, Excel."),
+              note="Device-code sign-in with your Microsoft account. Personal mode covers OneDrive files, Outlook and spreadsheets."),
     Connector("zotero", "Zotero", "community", "stdio", "uvx", ["zotero-mcp"], {"ZOTERO_LOCAL": "true"},
               docs="https://github.com/54yyyu/zotero-mcp",
               note="Uses the Zotero desktop app's local API (Settings → Advanced → allow other applications). "

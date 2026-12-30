@@ -196,7 +196,7 @@ FILTERS = {"type": "array", "items": OBJ, "description": "[{column, op, value}] 
 
 TOOLS: list[Tool] = [
     Tool("data_inspect", "Profile any data file before working on it: CSV/TSV (encoding, delimiter, rows, column types, "
-         "nulls, top values, preview), Excel, JSON/JSONL, YAML, TOML, XML, Parquet, SQLite (tables, row counts), "
+         "nulls, top values, preview), spreadsheets, JSON/JSONL, YAML, TOML, XML, Parquet, SQLite (tables, row counts), "
          "Markdown (outline), logs (levels, time range, last lines), images (size, EXIF, GPS warning), PDF (pages, metadata).",
          _obj({"path": S, "sheet": S, "table": S, "rows": I}, ["path"]), "safe", data_inspect, "data"),
     Tool("data_query", "Filter, select, group, aggregate, sort and de-duplicate a table (CSV/TSV/xlsx/JSON/JSONL/Parquet/"

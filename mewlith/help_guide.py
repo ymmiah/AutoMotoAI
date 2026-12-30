@@ -70,7 +70,7 @@ PAGES: tuple[dict[str, str], ...] = (
 )
 
 STUDIO_PLAIN: dict[str, str] = {
-    "document": "Write and edit documents. You keep the draft, export Word, and can ask a local model to suggest a proofread or a summary. Drop a file on the studio to import it. A task stays in the queue if another is already running, and the studio stays usable. With Offline on, the review uses the built-in engine on this PC. Nothing is sent to a cloud model unless you have chosen one for the chat.",
+    "document": "Write and edit documents. You keep the draft, export a document, and can ask a local model to suggest a proofread or a summary. Drop a file on the studio to import it. A task stays in the queue if another is already running, and the studio stays usable. With Offline on, the review uses the built-in engine on this PC. Nothing is sent to a cloud model unless you have chosen one for the chat.",
     "research": "Collect sources, compare quotes and keep the evidence next to the claim. Publishing a citation still asks you before it writes a file.",
     "spreadsheet": "Open a workbook, calculate, and export a spreadsheet or an invoice. The original file stays the source of truth until you export a new one.",
     "visual": "Make and edit images, simple layouts and exports such as PNG, PDF or slides. Brand colours and motion stay in this studio.",

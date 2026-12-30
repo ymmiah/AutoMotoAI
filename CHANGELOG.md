@@ -4,8 +4,8 @@ Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO
 
 ## Unreleased
 
-- **Documents edits every format in its own editor.** Opening a Word, text, Markdown, CSV, Excel, PowerPoint or PDF file now edits it in that format — replace text, fill {{placeholders}}, set a cell, add a slide, append a PDF page — always as a new copy, with the original preserved and proven unchanged by hash. Legacy .doc/.xls/.ppt files are convert-only and say so plainly. Publish checks block on unfilled placeholders, macros, external links and script content before sharing. The simple screen also gains Redo (typing is undoable too), clickable gaps with a count, Copy, a remembered text-size control, and Download as Word, PDF, Markdown, text, CSV, Excel or slides. New endpoints: `GET /api/documents/edit/formats`, `POST /api/documents/edit/inspect`, `POST /api/documents/edit/apply` and `POST /api/documents/edit/check`. Tests: `tests/test_document_edit.py`.
-- **Documents, rebuilt for everyone.** The Documents studio now opens on one question, “What would you like to write?”. Describe it (or pick A report, A letter, A CV, An essay, Meeting notes or A proposal, or start from a file), and Mew writes the whole document on a real page. Ask for changes in plain words or with one tap (Make it shorter, Make it more formal, Fix spelling and grammar, Add a short summary at the top), or click the page and type. Gaps to fill in, like [Your name], are highlighted. It saves as you go, Undo goes back one change, and Download gives a Word file or a PDF. On a phone, Chat and Document switch with one tap. The previous editor is still there as Advanced editor (page styles, references, imported Office files). New endpoints: `POST /api/documents/write/ai` and `POST /api/documents/write/save`. Tests: `tests/test_document_write.py`.
+- **Documents edits every format in its own editor.** Opening a document, text, Markdown, CSV, spreadsheet, slides or PDF file now edits it in that format — replace text, fill {{placeholders}}, set a cell, add a slide, append a PDF page — always as a new copy, with the original preserved and proven unchanged by hash. Legacy .doc/.xls/.ppt files are convert-only and say so plainly. Publish checks block on unfilled placeholders, macros, external links and script content before sharing. The simple screen also gains Redo (typing is undoable too), clickable gaps with a count, Copy, a remembered text-size control, and Download as document, PDF, Markdown, text, CSV, spreadsheet or slides. New endpoints: `GET /api/documents/edit/formats`, `POST /api/documents/edit/inspect`, `POST /api/documents/edit/apply` and `POST /api/documents/edit/check`. Tests: `tests/test_document_edit.py`.
+- **Documents, rebuilt for everyone.** The Documents studio now opens on one question, “What would you like to write?”. Describe it (or pick A report, A letter, A CV, An essay, Meeting notes or A proposal, or start from a file), and Mew writes the whole document on a real page. Ask for changes in plain words or with one tap (Make it shorter, Make it more formal, Fix spelling and grammar, Add a short summary at the top), or click the page and type. Gaps to fill in, like [Your name], are highlighted. It saves as you go, Undo goes back one change, and Download gives a document file or a PDF. On a phone, Chat and Document switch with one tap. The previous editor is still there as Advanced editor (page styles, references, imported Office files). New endpoints: `POST /api/documents/write/ai` and `POST /api/documents/write/save`. Tests: `tests/test_document_write.py`.
 - **Free public AI asks first.** Kilo AI Gateway, OVH AI Endpoints, LLM7.io and AI Horde may keep what is sent, so they are now used only after you say yes (asked once on the home screen when no other AI is set up, and a switch in Settings > AI providers), or when you pick Free Keyless yourself. Until then Mewlith does not contact them at all, and they are never a silent fallback from your own providers. Privacy policy updated.
 - **Fixed: turning on Offline only showed an error.** The setting was saved, but the reply was an error and the local model was not warmed up.
 - **Installers follow 5.7.4.** `install.ps1` and `install.sh` install 5.7.4 by default, pinned to the wheel hash in the v5.7.4 `SHA256SUMS.txt`; docs and winget drafts point at 5.7.4.
@@ -39,7 +39,7 @@ Patch release after 5.7.2, published 26 December 2026 (tag v5.7.3). Covers pull 
 
 Patch release after 5.7.1, built 19 December 2026 (tag v5.7.2). Covers pull requests #208, #209, #210, #211 and #212 plus Microsoft Store listing compliance for all OS channels (Windows Store MSIX, Windows installers, macOS, Linux, Android, iOS, PyPI and VS Code). The install scripts now install 5.7.2 by default, pinned to the wheel hash from the v5.7.2 SHA256SUMS.txt.
 
-- **Microsoft Store Policy 10.1.3 compliance.** Removed third-party product titles (`Word`, `Excel`, `PowerPoint`) from `packaging/msstore/listing.md` Search Terms, replaced them with 7 generic policy-safe terms, refreshed the Store What's new text for 5.7.2, and added regression tests in `tests/test_msstore_listing.py`.
+- **Microsoft Store Policy 10.1.3 compliance.** Removed third-party product titles from `packaging/msstore/listing.md` Search Terms, replaced them with 7 generic policy-safe terms, refreshed the Store What's new text for 5.7.2, and added regression tests in `tests/test_msstore_listing.py`.
 - **Faster AI streaming & resumable downloads (#208).** Improved online and offline AI streaming responsiveness, added resumable downloads, and moved in-app local engine updates to a headless flow without disruptive console windows.
 - **Full-authority Mewlith Doctor & structured errors (#208).** Upgraded Mewlith Doctor with broader diagnostics and repair, added structured error cards with flat high-contrast native Mewlith styling, and added an external browser prompt before opening external links.
 - **Cleaner upgrades and zero-trace uninstaller (#208).** Preserves the local engine virtual environment during silent `/S` NSIS upgrades and adds a clean zero-trace uninstall path.
@@ -77,7 +77,7 @@ Stable release after 5.6.2. Covers pull requests #179 to #199. Not yet released:
 - **Fixed: VS Code extension audit.** `@vscode/vsce` is 4.1.1, which clears the `css-what` advisories and needs Node 22; the CI and publish jobs that build the extension now use Node 22.
 - **CI: GitHub Actions bumps** (deploy-pages, setup-julia, setup-ruby, cache, setup-node, upload-pages-artifact), all pinned by SHA.
 
-- **No more fake "done" answers (any AI, offline or online).** The agent harness now keeps a ledger of what tools really did: every file a successful tool call produced is opened and checked (Office files must be valid zip packages with their main part, PDFs need a header and an end marker, pictures need their signature, text must decode, nothing empty). Before the final answer is shown, Mewlith compares it with that ledger. A claimed file that does not exist or does not open, or a tool named as done that never succeeded, sends the answer back to the AI with the real results and the right next step (for example "create it first with office_create_pptx"), up to twice. If the AI still claims it, the answer is shown with a **Not verified** banner, the real errors, and each unbacked line marked *(unverified)*. Root cause of the 11 Dec 2026 report: a bare output name ("Recreat in PowerPoint.pptx") was saved in the workspace root while the system prompt told the model to use `artifacts/<date>-<task>/`, so the follow-up check and PDF conversion looked in the folder and failed with "no such file", and the old unverified-work check only ran before the first tool call. Create tools now put a bare file name in the task's artifacts folder, a "no such file" error says where the real file is (or that nothing has made it yet), and common PowerPoint layout names ("Title Slide", "title_and_content") are accepted. Tests: `tests/test_artifact_guard.py` (scripted models that lie, offline and online).
+- **No more fake "done" answers (any AI, offline or online).** The agent harness now keeps a ledger of what tools really did: every file a successful tool call produced is opened and checked (Office files must be valid zip packages with their main part, PDFs need a header and an end marker, pictures need their signature, text must decode, nothing empty). Before the final answer is shown, Mewlith compares it with that ledger. A claimed file that does not exist or does not open, or a tool named as done that never succeeded, sends the answer back to the AI with the real results and the right next step (for example "create it first with office_create_pptx"), up to twice. If the AI still claims it, the answer is shown with a **Not verified** banner, the real errors, and each unbacked line marked *(unverified)*. Root cause of the 11 Dec 2026 report: a bare output name ("Recreat in a slides app.pptx") was saved in the workspace root while the system prompt told the model to use `artifacts/<date>-<task>/`, so the follow-up check and PDF conversion looked in the folder and failed with "no such file", and the old unverified-work check only ran before the first tool call. Create tools now put a bare file name in the task's artifacts folder, a "no such file" error says where the real file is (or that nothing has made it yet), and common slide layout names ("Title Slide", "title_and_content") are accepted. Tests: `tests/test_artifact_guard.py` (scripted models that lie, offline and online).
 - **Files made appear as cards in the chat.** Each file the agent made shows under the answer with an icon, name, type, size and a Checked mark when Mewlith opened it, plus **Preview** (pictures, PDF, Office, text, Markdown, CSV), **Open** (the computer's default app), **Save as…** (the computer's own Save dialog in the desktop app; a normal **Download** in a browser) and **Show in folder** (Explorer, Finder or the Linux file manager), and a copy button for the path. Open, Save as and Show in folder only work on the computer running Mewlith, with the session token, for real files inside the workspace (symlinks resolved, traversal refused), and **Open never runs programs, scripts or macro files** (`.exe`, `.bat`, `.ps1`, `.sh`, `.xlsm` and files that start like a program): it shows a safety warning instead. No shell is used, and file names reach the Save dialog through the environment, never the command line. Tests: `tests/test_file_actions.py`, `apps/desktop/test/output-files.cjs`.
 - **Mewlith Doctor.** A read-only health, system and security check for an installed Mewlith (Microsoft Store, Windows installer, macOS `.dmg`, pip and source), runnable today from `scripts/doctor/` with no new release: PowerShell for Windows, `sh` for macOS and Linux, and a standard-library Python file with the same checks. It reports PASS / WARN / FAIL with a one-line fix and a copyable command for each, a health score, system-settings advice (OS build, updates, power plan, graphics driver, page file, long paths, WebView2, locale, clock) and security warnings rated critical to low (network exposure, endpoints without sign-in, readable key files, outdated version, Defender / firewall / Gatekeeper / SIP, engine hash and licence mismatches). By default it changes nothing, uploads nothing and redacts keys; `--json` saves a shareable report. For non-technical users it adds a **What Mewlith needs** list (installed, missing or not running, with versions) and a simple local page opened by double-clicking `Mewlith Doctor.cmd` / `.command` / `.sh`: big health summary, Health / Security / Settings tabs, a traffic-light card and **Fix it** button per problem. A fix always shows what it will do and asks Fix / Not now, backs up first (`~/.mewlith/doctor/`), logs every change and offers Undo; installs use winget, Homebrew or the system package manager only, engine downloads are SHA-256 checked, and key values are never read or changed. The page listens on 127.0.0.1 only with a one-time token and CSRF checks. See `docs/DOCTOR.md`. Tests: `tests/test_doctor.py`.
 - **macOS desktop app.** CI builds unsigned `.dmg` installers for Apple Silicon (`Mewlith-<version>-macOS-arm64.dmg`) and Intel (`Mewlith-<version>-macOS-x64.dmg`) and attaches them to each GitHub release. There is no Apple signing or notarisation, so the first launch is right-click → Open (or System Settings → Privacy & Security → Open Anyway). From 5.7.0 the app updates itself (see the Linux and macOS self-update entry below); a 5.6.2 or older Mac copy has no updater, so download the 5.7.0 `.dmg` once.
@@ -203,7 +203,7 @@ Stable release of the 5.6.2 betas, plus Director (Make a video). Microsoft Store
 - Offline AI stays on this computer: hardware-honest model recommendations (8 GB graphics memory defaults to Qwen 3 8B), a longer context window on strong PCs, low temperature for tool calls, a short local-model task guide, and a visible warning when a weaker downloaded model is used instead of the one you picked. Thinking stays off unless `LOCAL_AI_THINK=1`.
 - The chat is one assistant. You write the request; it chooses the files, tools and steps, finishes the task, and shows plain-language progress instead of a tool menu.
 - The home screen loads again. A broken template in the Offline AI settings panel had stopped the whole interface script, so the assistant heading never appeared.
-- The Windows rate-limit test no longer depends on `/api/status` (that probe can outlast the limit window). The clock is frozen in the test. The premium PowerPoint CI sample is copied from the isolated pytest workspace, with a clear error if that file is missing.
+- The Windows rate-limit test no longer depends on `/api/status` (that probe can outlast the limit window). The clock is frozen in the test. The premium slides CI sample is copied from the isolated pytest workspace, with a clear error if that file is missing.
 
 ## Unreleased (on `main`, after 5.6.0-beta.3) — one central assistant, memory, artifacts, your own server
 **Coming in the next beta.** Not in a tagged build yet.
@@ -297,14 +297,14 @@ Stable release of the 5.6.2 betas, plus Director (Make a video). Microsoft Store
 ### New — the task planner picks the tools for you
 - **Automatic routing.** A built-in planner (`automoto/planner.py`, no extra AI call) reads your request and any
   attached or mentioned files (`.pptx/.docx/.xlsx/.pdf/.csv/.json/.zip/.php/.py/images/audio/video…`), recognises
-  the kind of task (Word, spreadsheet, slides, PDF, data, archive, WordPress, code, web research, images, media,
+  the kind of task (document, spreadsheet, slides, PDF, data, archive, WordPress, code, web research, images, media,
   terminal, apps, connectors, routines, memory) and offers the AI only the tools that task needs, plus the
   matching skill's instructions in the prompt. Typos are understood (*"presntation"*, *"spredsheet"*).
 - **Small prompts.** Before: all 48 tools (about 24 KB of tool descriptions) on every request. Now: 10-22 tools per
   task (median 13, about 4-10 KB). This helps every model and is designed for small local models next.
 - **`more_tools`.** If a task turns out to need something else (e.g. "read my notes, then make a spreadsheet"),
   the AI asks for it mid-run and gets those tools. Works with native tool calling and the JSON-in-text mode.
-- **Leaner tool set (48 → 41 offered).** `read_file` now reads anything: text and code, Word/Excel/PowerPoint/PDF
+- **Leaner tool set (48 → 41 offered).** `read_file` now reads anything: text and code, Document/spreadsheet/slides/PDF
   (`first`/`last` pages), JSON/YAML/XML (`select=`), archives (listing), images (size/EXIF), Parquet/SQLite
   (profile) and the end of a log (`tail=`). Also merged: `text_search` → `search_files` (inside one big file),
   `archive_inspect` → `archive_list check=true`, `office_render` → `office_review ai=false`, `sqlite_query` →
@@ -314,13 +314,13 @@ Stable release of the 5.6.2 betas, plus Director (Make a video). Microsoft Store
 - `AUTOMOTO_PLANNER=off` offers every tool again (the old behaviour), for debugging.
 
 ### Changed — a clean chat
-- **Idea cards instead of a tool list.** New chats show eight ideas (Summarise my file, Make a Word report, Analyse
+- **Idea cards instead of a tool list.** New chats show eight ideas (Summarise my file, Make a report, Analyse
   my spreadsheet or CSV, Fix my code, Research a topic, Make slides, Unzip & edit a WordPress plugin, Remember
   something). Attach a file and you get ideas for that file, e.g. *Summarise my slides*, *Speaker notes*,
   *Improve my deck* for a `.pptx`. New API: `POST /api/ideas`.
 - **Plain-language steps.** Step cards and the status line say *Reading your slides*, *Building your spreadsheet*,
-  *Writing your Word document*; the tool name and arguments are one click away. Approval cards say what will
-  happen (*Allow: Writing your Word document?*) with the arguments under **Details**. A short note shows what the
+  *Writing your document*; the tool name and arguments are one click away. Approval cards say what will
+  happen (*Allow: Writing your document?*) with the arguments under **Details**. A short note shows what the
   assistant is working with.
 - **Tools and Skills moved to Settings → Advanced** (and Account → Advanced on hosted servers). The sidebar is
   now Tasks · Memory · Routines · Files · Settings.
@@ -335,7 +335,7 @@ Stable release of the 5.6.2 betas, plus Director (Make a video). Microsoft Store
   and creates the output file's folder.
 - Connector (MCP) tools were never matched by the planner's connector group; tools of a connector named in the
   request (*"in Linear"*) are now offered.
-- "table of contents" no longer makes a Word report look like a data task; `rm`, `sudo`, `ls` etc. are terminal.
+- "table of contents" no longer makes a report look like a data task; `rm`, `sudo`, `ls` etc. are terminal.
 
 ### Tests and evaluation
 - **`python -m evals`**: 86 realistic scenarios (office, files, archives, data, coding, web, writing, images,
@@ -552,14 +552,14 @@ Beta tags build everything but publish nothing to the VS Code Marketplace, Open 
     detection.
   - **Querying:** dd/mm and ISO dates, and filter/sort/group/aggregate with pandas.
   - **Derived columns:** a safe expression language, e.g. `[Units] * [Price]` and `yearmonth(Date)`.
-  - **Other formats:** Excel, JSON/JSONL, YAML, TOML, XML, Parquet and read-only SQLite.
+  - **Other formats:** spreadsheets, JSON/JSONL, YAML, TOML, XML, Parquet and read-only SQLite.
   - **Text and media:** Markdown outline, log tail/grep/summary, image metadata and PDF text.
   - **Outputs:** CSV, TSV, xlsx, JSON, JSONL, Parquet and Markdown.
 - **Three skills:** `zip-archives`, `wordpress-plugins-themes` and `data-files`, for 42 skills in total.
 - **Web app:**
   - **Uploads:** the Files page and 📎 accept zip/tar/7z/csv/tsv/json/yaml/xml/parquet/sqlite/log/md files up to
     50 MB. Archives are inspected on upload and unsafe ones are refused.
-  - **Viewers:** an archive tree, a CSV/Excel table preview with row counts, a JSON/YAML outline and a text view.
+  - **Viewers:** an archive tree, a CSV/spreadsheet table preview with row counts, a JSON/YAML outline and a text view.
   - **Actions:** Extract, "Clean zip" (deterministic repack) and Zip-folder buttons.
   - **API:** `GET /api/files/inspect` and `POST /api/files/archive`.
 - **VS Code:** **AutoMoto: Repack folder as ZIP** and **AutoMoto: Validate WordPress plugin/theme** (command
@@ -612,22 +612,22 @@ Beta tags build everything but publish nothing to the VS Code Marketplace, Open 
 - Uploads are capped at 50 MB. Large data files are capped by size and rows (configurable).
 
 ## Version 5.3.0 "Agent" - 28/10/2026
-**A free Office suite: Word, Excel, PowerPoint and PDF, up to publication standard.**
+**A free Office suite: documents, spreadsheets, slides and PDF, up to publication standard.**
 
 ### New
 - **Office tools** (group `office`): `office_create_docx`, `office_create_xlsx`, `office_create_pptx`,
   `office_read`, `office_edit`, `office_convert`, `office_recalc`, `office_render`, `office_check` and
   `office_review`. They are built on python-docx, openpyxl, python-pptx and pypdf, with LibreOffice headless
   for PDF export, legacy `.doc/.xls/.ppt/.rtf` and OpenDocument, and formula recalculation, and poppler for
-  page renders. No Microsoft Office is needed.
-- **Word:** A4/Letter, title page, a contents page with real page numbers (two passes through LibreOffice,
+  page renders. No office suite is needed.
+- **Document:** A4/Letter, title page, a contents page with real page numbers (two passes through LibreOffice,
   headings matched as whole lines), Heading 1-3, lists, tables with numbered captions and repeating header rows,
   images with alt text and "Figure n" captions, header, "Page X of Y" footer, comments, and Harvard references
   (Cite Them Right style, sorted, hanging indent). Also a Markdown → docx/pdf fallback when pandoc is missing.
-- **Excel:** formulas, number formats, conditional formatting, validation lists, charts with explicit colours
+- **Spreadsheet:** formulas, number formats, conditional formatting, validation lists, charts with explicit colours
   (so LibreOffice draws them filled), frozen header, autofilter, named ranges and landscape fit-to-width printing.
   `office_recalc` recalculates every formula and lists values and errors.
-- **PowerPoint:** 16:9 with the template's placeholders widened correctly, one theme, ten layouts (title,
+- **Slides:** 16:9 with the template's placeholders widened correctly, one theme, ten layouts (title,
   section, bullets, two-content, comparison, image, table, chart, statement, quote), slide numbers, footer and
   speaker notes. Empty placeholders are removed.
 - **Lint (`office_check`):** heading hierarchy and duplicates, alt text, TOC placeholders, broken
@@ -669,7 +669,7 @@ Beta tags build everything but publish nothing to the VS Code Marketplace, Open 
   Harvard references) → PDF, a 12-month budget model (78 formulas, recalculated with 0 errors, chart) → PDF, and
   a 6-slide pitch deck with notes → PDF. Each was checked, vision-reviewed and rendered to PNG. Layout bugs found
   in those runs were fixed: duplicated "Figure 1:"/"Source:" labels, wrong TOC page when a heading word appeared
-  in body text, a duplicated References heading, unfilled Excel chart bars, zero-height slide placeholders, and
+  in body text, a duplicated References heading, unfilled spreadsheet chart bars, zero-height slide placeholders, and
   an invalid multi-image request to one-image vision models.
 
 ### Limitations
