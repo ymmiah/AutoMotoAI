@@ -3284,6 +3284,12 @@ let browser;
   await page.setViewportSize({width:1280,height:900});
   for(const name of ['documents','research','spreadsheets','visual','developer']){
     await page.locator('.nav [data-page="'+name+'"]').click();
+    if (name === 'documents') {
+      // The simple Files screen intentionally keeps ordinary document editing
+      // separate from the advanced review-only central-agent hand-off.
+      await page.locator('#dsHello').waitFor();
+      await page.getByRole('link', { name: 'Advanced editor' }).click();
+    }
     await page.locator('.studio-agent-bridge').waitFor();
     await page.waitForFunction(()=>document.querySelector('.studio-agent-state')?.textContent
       ==='Connected to central agent');
