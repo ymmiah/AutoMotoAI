@@ -177,3 +177,9 @@
 .ds-fmt-checks:empty{display:none}
 .ds-check-fail{color:var(--warn)}
 @media (forced-colors:active){.ds-page .ds-fill{border-bottom:2px dashed ButtonText}}
+
+.ds-sections{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 4px}
+.ds-section{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border:1px solid var(--border,#ccc);border-radius:12px;background:var(--surface,transparent);color:inherit;font:inherit;font-size:17px;cursor:pointer;min-height:88px}
+.ds-section small{opacity:.75;font-size:14px}
+.ds-section:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+@media(max-width:640px){.ds-sections{grid-template-columns:repeat(2,1fr)}}

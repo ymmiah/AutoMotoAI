@@ -217,6 +217,10 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
         h("label", { class: "ds-sr", for: "dsStartInput" }, "What would you like to write?"),
         startInput,
         h("div", { class: "ds-composer-row" }, attach, fileInput, h("span", { class: "ds-grow" }), startSend)),
+      h("nav", { class: "ds-sections", "aria-label": "Document sections" },
+        ...[["file","Document",".docx editor","docx"],["sheet","Spreadsheet",".xlsx editor","xlsx"],["file","Slides",".pptx editor","pptx"],["file","PDF",".pdf editor","pdf"]].map(([ic,label,sub,fmt]) =>
+          h("button", { type: "button", class: "ds-section", dataset: { section: fmt } }, iconNode(ic),
+            h("span", null, label), h("small", null, sub)))),
       h("div", { class: "ds-starters" },
         ...STARTERS.map(([ic, label, text]) => h("button", { type: "button", class: "ds-chip", dataset: { text } }, iconNode(ic), h("span", null, label)))),
       recent));
@@ -633,7 +637,12 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     const b = /** @type {HTMLElement} */ (e.target).closest("[data-path]"); if (!b) return;
     try { await openPath(b.dataset.path, b.querySelector(".ds-recent-name")?.textContent || ""); } catch (err) { toast(err.message, "bad"); }
   });
-  attach.addEventListener("click", () => fileInput.click());
+  attach.addEventListener("click", () => { fileInput.accept = FILE_TYPES; fileInput.click(); });
+  start.querySelector(".ds-sections").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-section]"); if (!b) return;
+    if (b.dataset.section === "xlsx") { location.hash = "#/spreadsheets"; return; }
+    fileInput.accept = "." + b.dataset.section; fileInput.click();
+  });
   fileInput.addEventListener("change", () => { fromFile(fileInput.files?.[0]); fileInput.value = ""; });
   quick.addEventListener("click", (e) => { const b = /** @type {HTMLElement} */ (e.target).closest("[data-quick]"); if (b) ask(b.dataset.quick); });
   log.addEventListener("click", (e) => { const b = /** @type {HTMLElement} */ (e.target).closest("[data-retry]"); if (b) { thread.pop(); thread.pop(); ask(b.dataset.retry || lastRequest); } });
