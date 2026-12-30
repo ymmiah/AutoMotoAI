@@ -2,6 +2,14 @@
 
 Entries below this rename keep the old names (AutoMoto AI, `automoto`, `AUTOMOTO_*`) as they were at the time.
 
+## Unreleased
+
+- **Documents edits every format in its own editor.** Opening a Word, text, Markdown, CSV, Excel, PowerPoint or PDF file now edits it in that format — replace text, fill {{placeholders}}, set a cell, add a slide, append a PDF page — always as a new copy, with the original preserved and proven unchanged by hash. Legacy .doc/.xls/.ppt files are convert-only and say so plainly. Publish checks block on unfilled placeholders, macros, external links and script content before sharing. The simple screen also gains Redo (typing is undoable too), clickable gaps with a count, Copy, a remembered text-size control, and Download as Word, PDF, Markdown, text, CSV, Excel or slides. New endpoints: `GET /api/documents/edit/formats`, `POST /api/documents/edit/inspect`, `POST /api/documents/edit/apply` and `POST /api/documents/edit/check`. Tests: `tests/test_document_edit.py`.
+- **Documents, rebuilt for everyone.** The Documents studio now opens on one question, “What would you like to write?”. Describe it (or pick A report, A letter, A CV, An essay, Meeting notes or A proposal, or start from a file), and Mew writes the whole document on a real page. Ask for changes in plain words or with one tap (Make it shorter, Make it more formal, Fix spelling and grammar, Add a short summary at the top), or click the page and type. Gaps to fill in, like [Your name], are highlighted. It saves as you go, Undo goes back one change, and Download gives a Word file or a PDF. On a phone, Chat and Document switch with one tap. The previous editor is still there as Advanced editor (page styles, references, imported Office files). New endpoints: `POST /api/documents/write/ai` and `POST /api/documents/write/save`. Tests: `tests/test_document_write.py`.
+- **Free public AI asks first.** Kilo AI Gateway, OVH AI Endpoints, LLM7.io and AI Horde may keep what is sent, so they are now used only after you say yes (asked once on the home screen when no other AI is set up, and a switch in Settings > AI providers), or when you pick Free Keyless yourself. Until then Mewlith does not contact them at all, and they are never a silent fallback from your own providers. Privacy policy updated.
+- **Fixed: turning on Offline only showed an error.** The setting was saved, but the reply was an error and the local model was not warmed up.
+- **Installers follow 5.7.4.** `install.ps1` and `install.sh` install 5.7.4 by default, pinned to the wheel hash in the v5.7.4 `SHA256SUMS.txt`; docs and winget drafts point at 5.7.4.
+
 ## 5.7.4 — the model you choose is used, FreeLLMApi, free keyless providers and one chat box
 
 Patch release after 5.7.3, published 28 December 2026 (tag v5.7.4). Covers pull requests #222 and #225. The Microsoft Store package and website follow the GitHub release and may lag briefly.

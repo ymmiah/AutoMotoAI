@@ -79,8 +79,11 @@ export function createSettingsModels(ctx) {
           h("button", { type: "button", class: "btn sm ghost", dataset: { check: "local" } }, "Test local server")),
         h("pre", null, "ollama pull qwen3:8b"),
         h("pre", null, "llama-server -m ./model.gguf --port 8080")),
-      h("h4", { id: "keylessTitle" }, "Free Keyless AI (no sign-up, no API key)"),
-      h("p", "set-hint", "Mewlith can answer with public anonymous providers, each with its own free allowance per internet address: Kilo AI Gateway, then OVH AI Endpoints, then LLM7.io, then AI Horde. If one is busy or rate-limited, the next one answers. They are used after your own providers and offline models, and never while Offline only is on. These public services may log prompts, so do not send private information. Choose “Free Keyless” in the chat model menu to use them first."),
+      h("h4", { id: "keylessTitle" }, "Free public AI (no sign-up, no API key)"),
+      h("p", "set-hint", "Mewlith can answer with public anonymous providers, each with its own free allowance per internet address: Kilo AI Gateway, then OVH AI Endpoints, then LLM7.io, then AI Horde. If one is busy or rate-limited, the next one answers. They are only used when this is on, after your own providers and offline models, and never while Offline only is on. These public services may keep what you send, so do not send private information. Choose “Free Keyless” in the chat model menu to use them first."),
+      h("label", { class: "set-row", for: "freeAiToggle" },
+        h("input", { type: "checkbox", id: "freeAiToggle", checked: state.settings?.free_public_ai === true }),
+        h("span", null, "Use free public AI")),
       h("ul", { class: "set-hint", id: "keylessList" },
         ...["kilo", "ovh", "llm7", "aihorde"].map((id) => {
           const p = byId[id];
@@ -142,6 +145,11 @@ export function createSettingsModels(ctx) {
       if (await saveSetting({ ai_tasks: out })) { toast("AI choices saved"); drawModels(tabKeys); }
     };
     $("#jobsAuto", box).onclick = async () => { if (await saveSetting({ ai_tasks: null })) { toast("Back to the defaults"); drawModels(tabKeys); } };
+    const fa = $("#freeAiToggle", box);
+    if (fa) fa.onchange = async () => {
+      if (await answerFreeAI(fa.checked)) toast(fa.checked ? "Free public AI is on" : "Free public AI is off");
+      else fa.checked = !fa.checked;
+    };
     const ls = $("#localSave", box);
     if (ls) ls.onclick = async () => { if (await saveSetting({ ollama_url: $("#ollamaUrl", box).value.trim() || null, local_llm_url: $("#localUrl", box).value.trim() || null })) { toast("Addresses saved"); drawModels(tabKeys); } };
     $("#custSave", box).onclick = async () => {
@@ -235,6 +243,40 @@ export function createSettingsModels(ctx) {
         h("button", { class: "btn primary", dataset: { fo: "1" } }, "Yes, switch automatically"),
         h("button", { class: "btn", dataset: { fo: "0" } }, "No, ask me first")));
     c.addEventListener("click", async (e) => { const b = (/** @type {any} */ (e.target)).closest("[data-fo]"); if (!b) return; if (await answerFailover(b.dataset.fo === "1")) { c.remove(); toast(b.dataset.fo === "1" ? "Automatic switching is on" : "Mewlith will ask before switching"); } });
+    const hero = document.querySelector(".hero"); // inline on the home screen only: it never covers a workspace
+    if (!hero) return;
+    hero.appendChild(c);
+  }
+  // ---------------------------------------------------------------- Free public AI: asked once, never assumed
+  // Public services (Kilo, OVH, LLM7, AI Horde) may keep what is sent, so Mewlith uses them only after a yes.
+  async function answerFreeAI(yes) {
+    try {
+      state.settings = await api("/api/settings", { free_public_ai: !!yes }, "PUT");
+      try { await ctx.refreshStatus(); } catch { /* the status line catches up on the next refresh */ }
+      return true;
+    } catch (e) { toast(e.message, "bad"); return false; }
+  }
+  function askFreeAIOnce() {
+    if (HOSTED || !state.settings || $("#freeAiAsk")) return;
+    if (state.settings.free_public_ai === true || state.settings.free_public_ai === false) return;
+    if (document.querySelector(".mi-intro")) { setTimeout(askFreeAIOnce, 1500); return; }
+    if (!state.providers) { setTimeout(askFreeAIOnce, 1500); return; }
+    if (state.offline || state.providers.some((p) => p.configured)) return; // they already have AI of their own
+    const c = document.createElement("div"); c.id = "freeAiAsk"; c.className = "fo-ask"; c.setAttribute("role", "region"); c.setAttribute("aria-label", "Free AI");
+    c.append(
+      h("p", null, h("b", null, "Start for free, with no sign-up?")),
+      h("p", "set-hint", "Mewlith can answer using free public AI services. They may keep what you send, so please don't share anything private with them. You can change this any time in Settings > AI providers."),
+      h("div", "fo-btns",
+        h("button", { class: "btn primary", type: "button", dataset: { free: "1" } }, "Use free AI"),
+        h("button", { class: "btn", type: "button", dataset: { free: "0" } }, "I'll set up my own")));
+    c.addEventListener("click", async (e) => {
+      const b = (/** @type {any} */ (e.target)).closest("[data-free]"); if (!b) return;
+      const yes = b.dataset.free === "1";
+      if (!(await answerFreeAI(yes))) return;
+      c.remove();
+      if (yes) toast("Free AI is on. Ask away.");
+      else { toast("No problem. Add your own AI in Settings."); location.hash = "#/settings"; }
+    });
     const hero = document.querySelector(".hero"); // inline on the home screen only: it never covers a workspace
     if (!hero) return;
     hero.appendChild(c);
@@ -486,5 +528,5 @@ export function createSettingsModels(ctx) {
     if (focus === "media") $("#mediaGroup")?.scrollIntoView({ block: "start" });
   }
 
-  return { ACCENTS, drawModels, drawFree, drawMedia, askFailoverOnce, provAboutNode };
+  return { ACCENTS, drawModels, drawFree, drawMedia, askFailoverOnce, askFreeAIOnce, provAboutNode };
 }

@@ -403,7 +403,7 @@ cd AutoMotoAI
 ```
 
 Then add a provider key to `~/.mewlith/.env` and run `mewlith serve`.
-Pin a release with `-Version 5.7.3` / `--version 5.7.3`.
+Pin a release with `-Version 5.7.4` / `--version 5.7.4`.
 Docker and hosted mode: [Install](docs/INSTALL.md) · [Hosting](docs/HOSTING.md).
 
 </details>

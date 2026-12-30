@@ -55,6 +55,16 @@ _cooldown: dict[tuple[str, str], float] = {}
 _discovered: dict[str, tuple[float, tuple[str, ...]]] = {}
 
 
+def allowed() -> bool:
+    """True only after the person has said yes to free public AI (they may keep prompts)."""
+    try:
+        from mewlith import settings
+
+        return settings.get("free_public_ai") is True
+    except Exception:  # noqa: BLE001 - unreadable settings mean "not allowed"
+        return False
+
+
 def is_keyless(provider_id: str | None) -> bool:
     return provider_id in KEYLESS_ORDER
 
@@ -129,7 +139,8 @@ def models_for(provider_id: str) -> list[str]:
         hit = _discovered.get(provider_id)
     if hit and time.monotonic() - hit[0] < DISCOVERY_TTL_S:
         return list(hit[1])
-    _refresh_async(provider_id)
+    if allowed():  # no contact with public services at all until the person allows them
+        _refresh_async(provider_id)
     return list(VERIFIED_MODELS[provider_id])
 
 

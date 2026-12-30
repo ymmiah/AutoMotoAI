@@ -1,0 +1,130 @@
+/* Mewlith Review v3 panel — flat, hairline borders, large print.
+   Dark is the default; .mewreview-light (panel toggle) or a host
+   [data-theme="light"] ancestor switches every surface. Severity is
+   always labelled in text, never carried by colour alone. */
+
+.mewreview {
+  --mewreview-bg: #0D1117;
+  --mewreview-panel: #161B22;
+  --mewreview-text: #F3F4F6;
+  --mewreview-muted: #B6BEC9;
+  --mewreview-line: #2A313C;
+  --mewreview-accent: #8B5CF6;
+  --mewreview-critical: #FCA5A5;
+  --mewreview-high: #FDBA74;
+  --mewreview-medium: #FDE68A;
+  --mewreview-low: #93C5FD;
+  box-sizing: border-box;
+  background: var(--mewreview-bg);
+  color: var(--mewreview-text);
+  font-size: 19px;
+  line-height: 1.55;
+  padding: 24px;
+}
+.mewreview-light,
+[data-theme="light"] .mewreview {
+  --mewreview-bg: #F3F4F6;
+  --mewreview-panel: #FFFFFF;
+  --mewreview-text: #111827;
+  --mewreview-muted: #374151;
+  --mewreview-line: #D1D5DB;
+  --mewreview-critical: #991B1B;
+  --mewreview-high: #9A3412;
+  --mewreview-medium: #854D0E;
+  --mewreview-low: #1D4ED8;
+}
+.mewreview *,
+.mewreview *::before,
+.mewreview *::after { box-sizing: border-box; }
+
+.mewreview-title { font-size: 32px; line-height: 1.25; margin: 0 0 6px; }
+.mewreview-heading { font-size: 23px; line-height: 1.3; margin: 20px 0 8px; }
+.mewreview-sub { color: var(--mewreview-muted); margin: 6px 0 14px; }
+.mewreview-status { font-size: 19px; margin: 16px 0; }
+.mewreview-summary { font-size: 20px; margin: 8px 0; }
+
+.mewreview-card {
+  background: var(--mewreview-panel);
+  border: 1px solid var(--mewreview-line);
+  border-radius: 12px;
+  padding: 20px;
+  margin: 16px 0;
+}
+.mewreview-field { display: block; margin: 14px 0; }
+.mewreview-label { display: block; font-weight: 600; margin-bottom: 6px; }
+.mewreview-input {
+  width: 100%;
+  min-height: 48px;
+  background: var(--mewreview-bg);
+  color: var(--mewreview-text);
+  border: 1px solid var(--mewreview-line);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 19px;
+  line-height: 1.45;
+}
+.mewreview-diff {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 17px;
+  min-height: 180px;
+  resize: vertical;
+}
+.mewreview-check { width: 28px; height: 28px; vertical-align: middle; }
+
+.mewreview-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  margin: 14px 0;
+}
+.mewreview-row .mewreview-field { flex: 1 1 220px; margin: 0; }
+.mewreview-button {
+  min-height: 48px;
+  min-width: 48px;
+  padding: 10px 20px;
+  background: var(--mewreview-panel);
+  color: var(--mewreview-text);
+  border: 1px solid var(--mewreview-accent);
+  border-radius: 8px;
+  font-size: 19px;
+  cursor: pointer;
+}
+.mewreview-button-small { min-height: 48px; font-size: 18px; padding: 8px 16px; }
+.mewreview-button:disabled { opacity: 0.55; cursor: wait; }
+.mewreview-button:focus-visible,
+.mewreview-input:focus-visible,
+.mewreview-check:focus-visible {
+  outline: 3px solid var(--mewreview-accent);
+  outline-offset: 2px;
+}
+
+.mewreview-layer,
+.mewreview-proof {
+  border-top: 1px solid var(--mewreview-line);
+  padding: 10px 0;
+  margin: 0;
+}
+.mewreview-finding {
+  border-top: 1px solid var(--mewreview-line);
+  padding: 16px 0;
+}
+.mewreview-finding p { margin: 6px 0; overflow-wrap: anywhere; }
+.mewreview-finding-head { font-size: 20px; }
+.mewreview-where {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.mewreview-sev { font-weight: 700; }
+.mewreview-sev-critical { color: var(--mewreview-critical); }
+.mewreview-sev-high { color: var(--mewreview-high); }
+.mewreview-sev-medium { color: var(--mewreview-medium); }
+.mewreview-sev-low { color: var(--mewreview-low); }
+.mewreview-sev-info { color: var(--mewreview-muted); }
+
+@media (max-width: 760px) {
+  .mewreview { padding: 16px; font-size: 19px; }
+  .mewreview-row { flex-direction: column; align-items: stretch; }
+  .mewreview-button { width: 100%; }
+}

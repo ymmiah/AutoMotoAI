@@ -1,11 +1,12 @@
 # Privacy policy
 
 *Mewlith (all editions: Windows app, Microsoft Store app, web interface, VS Code extension, Python engine).
-Last updated: 1 December 2026.*
+Last updated: 30 December 2026.*
 
 **In short:** Mewlith has **no telemetry, no analytics and no advertising**. The project (Yasin Mohammed Miah)
 does **not** receive your chats, files or keys. The app only sends data to services **you** choose: the AI provider
-you add a key for, the web pages a task opens, the connectors you set up, and the account server you sign in to.
+you add a key for, the free public AI services you choose to turn on, the web pages a task opens, the connectors you
+set up, and the account server you sign in to.
 
 This program will not transfer any information to other networked systems unless specifically requested by the
 user or the person installing or operating it. One exception: the desktop app checks for updates automatically
@@ -34,6 +35,7 @@ computer (`~/.mewlith/memory.db`); turn this off with the `auto_memory` setting.
 | The AI providers **you** add a key for (NVIDIA NIM, Google Gemini, Groq, OpenRouter, OpenAI, Anthropic, Z.ai GLM, Moonshot Kimi) | when you chat or run a task | your messages and the files or tool results the task uses. **Their** privacy policies apply. |
 | Z.ai GLM (`https://api.z.ai/api/paas/v4`, key `ZAI_API_KEY`) | when you add the key and chat or run a task | your messages and the files or tool results the task uses. **Their** privacy policy applies. |
 | Moonshot Kimi (`https://api.moonshot.ai/v1`, key `KIMI_API_KEY` or `MOONSHOT_API_KEY`) | when you add the key and chat or run a task | your messages and the files or tool results the task uses. **Their** privacy policy applies. |
+| **Free public AI**: Kilo AI Gateway (`ai-gateway.kilo.ai`), OVH AI Endpoints (`oai.endpoints.kepler.ai.cloud.ovh.net`), LLM7.io (`api.llm7.io`) and AI Horde (`oai.aihorde.net`, answered by volunteer-run computers) | only after you say yes to *Use free AI* (asked once on the home screen, and switchable in Settings → AI providers), or pick *Free Keyless* yourself in the chat model menu. Never while Offline only is on, and until you say yes the app does not contact them at all | your messages and the files or tool results the task uses, with no account or key. **These are public anonymous services that may keep or log what you send**, so do not send private information. Their own terms apply. |
 | A local AI (Ollama, llama.cpp, LM Studio…) on your computer or home network | when you pick it | the same, but it never leaves your network |
 | Web search (DuckDuckGo) and the web pages, feeds and developer sites (GitHub, Stack Exchange, Hacker News, Bluesky) a task opens | only when you ask for research or give a link | the search words or the page address |
 | Connectors you set up (GitHub, Notion, Google Drive…) | only when you connect them and a task uses them | the request for that service, with the token you gave |
@@ -48,7 +50,7 @@ computer (`~/.mewlith/memory.db`); turn this off with the `auto_memory` setting.
 
 **If an AI provider fails**, Mewlith automatically re-sends the same messages to the next provider you have a key
 for, until one answers — so a failed request can send your messages and attached files to a second provider's API
-without asking you again.
+without asking you again. Free public AI is never part of this unless you turned it on.
 
 **Offline mode** (Settings) switches all web and connector traffic off. It is on by default for a first install;
 an existing install keeps the setting it already has. Data in transit to providers and servers uses

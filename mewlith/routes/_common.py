@@ -145,7 +145,7 @@ EXPENSIVE = ("/api/agent", "/api/chat", "/api/conversations/chat", "/api/screen/
              "/api/visual/studio/animation-preview",
              "/api/visual/studio/document/export",
              "/api/documents/open", "/api/documents/export", "/api/documents/preflight", "/api/documents/replace-copy",
-             "/api/documents/ai/review", "/api/documents/docx/structure", "/api/documents/docx/revise",
+             "/api/documents/ai/review", "/api/documents/write/ai", "/api/documents/docx/structure", "/api/documents/docx/revise",
              "/api/documents/research/query", "/api/research/studio/query", "/api/research/studio/save",
              "/api/research/studio/discovery/search", "/api/research/studio/discovery/verify-doi",
              "/api/research/studio/discovery/save-doi", "/api/research/studio/discovery/capture-page",

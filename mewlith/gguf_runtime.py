@@ -2138,7 +2138,7 @@ def test_model(model_id: str, *, diagnostic: bool = False) -> dict[str, Any]:
 
 def prewarm_background(model_id: str | None = None) -> None:
     """Warm the selected local GGUF model in a background thread without downloading."""
-    target = (model_id if isinstance(model_id, str) and model_id else None) or selected()
+    target = (model_id if isinstance(model_id, str) and model_id else None) or _selected()
     if not target or _installed_path(target) is None or not runtime_status().get("installed"):
         return
     if _PROC is not None and _PROC.poll() is None and _PROC_MODEL == target:

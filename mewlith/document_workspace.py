@@ -27,7 +27,7 @@ router = APIRouter(prefix="/api/documents", tags=["documents"])
 DOCUMENTS_DIR = "artifacts/documents"
 MAX_DRAFT_CHARS = 120_000
 MAX_DOCUMENT_BYTES = 20 * 1024 * 1024
-READABLE_EXT = {".docx", ".pdf", ".pptx", ".xlsx", ".md", ".txt",
+READABLE_EXT = {".docx", ".pdf", ".pptx", ".xlsx", ".md", ".txt", ".csv",
                 ".doc", ".odt", ".rtf", ".ppt", ".odp", ".xls", ".ods"}
 
 
@@ -206,7 +206,7 @@ def open_document(request: Request, path: str):
                 "publication": data.get("publication"),
                 "editable": True, "sha256": _sha(file),
                 "notice": "Native editable Markdown draft. The original source remains unchanged."}
-    if kind in {"md", "txt"}:
+    if kind in {"md", "txt", "csv"}:
         # The limit is characters, not bytes: a 50,000-character CJK
         # document is ~150,000 UTF-8 bytes and is well under the limit.
         # A file over 4 bytes per character cannot be within the limit

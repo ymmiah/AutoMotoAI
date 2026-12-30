@@ -148,6 +148,9 @@ def test_unknown_tool_is_reported_not_crashing():
 
 
 def test_no_keys_uses_free_keyless_providers(monkeypatch):
+    from mewlith import settings
+
+    settings.update({"free_public_ai": True})  # after the person said yes to free public AI
     monkeypatch.delenv("NVIDIA_API_KEY")
     log = []
     res = agent(scripted(("hi from kilo", []), log=log)).run("hi")

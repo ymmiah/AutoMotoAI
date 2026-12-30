@@ -19,7 +19,7 @@ def clean(monkeypatch):
         for k in p.env_keys:
             monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("AI_PROVIDER", "auto")
-    settings.update({"offline": False})
+    settings.update({"offline": False, "free_public_ai": True})  # these tests are about using them
     yield
     keyless.clear_cooldowns()
 
@@ -251,4 +251,47 @@ def test_settings_and_picker_show_keyless_providers():
     models = (static / "app-settings-models.js").read_text(encoding="utf-8")
     assert "Free Keyless" in shell and '"keyless"' in shell
     assert "may log prompts" in shell
-    assert "Free Keyless AI" in models and "may log prompts" in models
+    assert "Free public AI" in models and "may keep what you send" in models
+    assert 'id: "freeAiToggle"' in models and "askFreeAIOnce" in models
+
+
+# ---------------------------------------------------------------- ask first: free public AI needs a yes
+def test_not_asked_yet_means_public_services_are_never_used():
+    settings.update({"free_public_ai": None})
+    with pytest.raises(router.NoProviderError) as err:
+        router.ask("hi", transport=transport())
+    assert "Free public AI" in str(err.value)
+    rows = {r["id"]: r for r in router.status()["providers"]}
+    assert not any(rows[i]["configured"] for i in keyless.KEYLESS_ORDER)
+    assert router.status()["free_public_ai"] is False
+
+
+def test_said_no_keeps_them_off_even_as_a_fallback(monkeypatch):
+    settings.update({"free_public_ai": False})
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key_123456")
+    log = []
+    with pytest.raises(router.AllProvidersFailed):
+        router.ask("hi", transport=transport(fail={"groq": 503}, log=log))
+    assert log and all(pid == "groq" for pid, _m, _k in log)  # never re-sent to a public service
+
+
+def test_picking_free_keyless_yourself_still_works():
+    settings.update({"free_public_ai": None})
+    answer = router.ask("hi", transport=transport(), prefer=keyless.AUTO_ID)
+    assert answer.provider in keyless.KEYLESS_ORDER
+
+
+def test_no_discovery_calls_before_they_are_allowed(monkeypatch):
+    settings.update({"free_public_ai": None})
+    calls = []
+    monkeypatch.setattr(keyless, "_refresh_async", lambda pid: calls.append(pid))
+    keyless._discovered.clear()
+    assert keyless.models_for("ovh")
+    assert calls == []
+
+
+def test_free_public_ai_setting_validates():
+    for bad in ("yes", 1, "true"):
+        with pytest.raises(settings.SettingsError):
+            settings.update({"free_public_ai": bad})
+    assert settings.update({"free_public_ai": None})["free_public_ai"] is None
