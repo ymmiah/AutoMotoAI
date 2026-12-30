@@ -13,3 +13,25 @@ Local targeted tests: **181 passed** against the locked dependencies. The initia
 ## Second hosted run — 30 December, 19:00 UK
 
 Head `e9a2378ec3d5db8d1be2493237dc08d6c3998f4c` passed Security & Pipeline Guard, visual regression and the initial installer version assertion. Subsequent installer status call finally reached the existing crash: a declined/unset no-key public provider has an empty `env_keys` list. Display “consent required” instead of indexing it; test unset, declined and explicitly enabled consent on the real CLI with synthetic settings. The browser smoke suite then reached the old central-agent bridge expectation; navigate via the visible Advanced editor link and retain the exact authenticated bridge assertion (the ordinary Files screen remains simple). A newly reported moderate dependency advisory GHSA-p9q2-3w37-w9wr affected minimatch 11.0.10; pin 11.0.31 (same major) in the existing override and regenerate only the relevant lock entries. The actual audit returned zero vulnerabilities for the extension and Monaco, and extension lint/unit tests passed (9 tests). **186 focused Python tests passed**. The Intel Mac build compiled but `hdiutil` reported a busy disk-image resource; rerun the unmodified workflow at the new head. The mobile iOS job was still queued. No checks were skipped or weakened, no paid service configured, and no merge yet.
+
+## Third CI pass: incomplete APT indexes (30 December 2026)
+
+The second remediation passed 26 of 27 workflows after retrying the Maven
+Central HTTP 429 failure. The V28 real scientific job failed twice during
+Ubuntu package setup (job IDs 163500753451 and 163516077365). The 90-second
+APT refresh stopped mid-download; the old helper accepted the partial
+output and misreported r-base-core as absent. No scientific test was run
+on those failed jobs.
+
+The helper now refreshes only the selected signed Ubuntu source, requires
+APT's strict error mode, omits translations, and allows a bounded 240-second
+refresh. Any nonzero update status triggers the existing mirror fallback,
+not a missing-package conclusion. No signatures, package checks, scientific
+runtime tests or workflow gates were disabled.
+
+Local verification: Git Bash syntax check passed and all four mocked
+refresh-status cases (0, 100, 124, 137) behaved as expected; 83 Python
+CI guardrail tests passed (5 Unix-only skips, 1 YAML-dependent test
+deselected). The broader reliability tests could not run locally because
+PyYAML was unavailable and its download failed TLS verification. TLS
+verification was not disabled. Hosted validation remains pending.

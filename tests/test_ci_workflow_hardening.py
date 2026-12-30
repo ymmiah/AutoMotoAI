@@ -136,6 +136,47 @@ source scripts/ci/apt-install.sh
     assert result.returncode == 0, result.stderr or result.stdout
 
 
+@pytest.mark.parametrize("status", [0, 100, 124, 137])
+def test_apt_mirror_requires_complete_index_refresh(status):
+    """Partial output and even downloaded indexes cannot excuse a failed refresh."""
+    if sys.platform == "win32":
+        pytest.skip("apt-install.sh is a bash helper for Ubuntu runners")
+    script = r"""
+set -euo pipefail
+source scripts/ci/apt-install.sh
+run_root() { :; }
+disable_ubuntu_archive_sources() { :; }
+write_sources() { :; }
+apt_cmd() {
+  if [[ "$2" == apt-get && "$3" == update ]]; then
+    [[ "$*" == *"Dir::Etc::sourcelist=/etc/apt/sources.list.d/mewlith-ci-ubuntu.sources"* ]] || return 99
+    [[ "$*" == *"Dir::Etc::sourceparts=-"* ]] || return 99
+    [[ "$*" == *"APT::Update::Error-Mode=any"* ]] || return 99
+    printf 'Get:1 http://example.invalid/ubuntu InRelease\n'
+    return "$MOCK_UPDATE_STATUS"
+  fi
+  [[ "$2" == apt-get && "$3" == install ]]
+}
+resolve_packages_for_suite() { echo RESOLVED; }
+packages_installed() { echo INSTALLED; }
+REQUESTED_PACKAGES=(r-base-core)
+install_from_mirror https://example.invalid/ubuntu resolute /fake/key
+"""
+    result = subprocess.run(
+        ["bash", "-c", script], cwd=ROOT, text=True,
+        env={**os.environ, "MOCK_UPDATE_STATUS": str(status)},
+        capture_output=True, check=False,
+    )
+    if status == 0:
+        assert result.returncode == 0, result.stderr
+        assert "RESOLVED" in result.stdout and "INSTALLED" in result.stdout
+    else:
+        assert result.returncode == 1
+        assert "incomplete" in result.stderr
+        assert "RESOLVED" not in result.stdout
+        assert "INSTALLED" not in result.stdout
+
+
 @pytest.mark.parametrize(
     "path,pattern,expected",
     [
