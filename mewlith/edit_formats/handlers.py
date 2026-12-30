@@ -49,6 +49,7 @@ def inspect_text(fmt: str, data: bytes) -> dict:
         "words": len(text.split()), "bom": bom,
         "newline": "CRLF" if newline == "\r\n" else "LF",
         "placeholders": find_placeholders(text),
+        "text": text[:30000],
         "empty": not text.strip(),
     }
     if fmt == "md":
@@ -305,6 +306,7 @@ def inspect_docx(data: bytes) -> dict:
         "has_comments": any("comments" in n for n in names),
         "has_macros": any(n.endswith("vbaProject.bin") for n in names),
         "placeholders": find_placeholders(all_text),
+        "text": text[:30000],
         "words": len(all_text.split()),
         "empty": not all_text.strip(),
         "parts": sorted(names),

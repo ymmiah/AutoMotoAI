@@ -19,7 +19,13 @@ const FILE_TYPES = ".docx,.doc,.odt,.rtf,.pdf,.md,.txt,.csv,.xlsx,.xls,.pptx,.pp
 /* Formats with a dedicated editor: edits are saved as a new copy in the same
    format and the original file is never modified. Legacy .doc/.xls/.ppt are
    convert-only and say so plainly. */
-const FORMAT_EXTS = new Set(["docx", "csv", "xlsx", "pptx", "pdf", "doc", "xls", "ppt"]);
+const FORMAT_EXTS = new Set(["docx", "txt", "md", "csv", "xlsx", "pptx", "pdf", "doc", "xls", "ppt"]);
+const EDITOR_CARDS = Object.freeze([
+  ["file", "Document", "Word, text and notes", ".docx,.doc,.txt,.md,.odt,.rtf"],
+  ["sheet", "Spreadsheet", "Excel and CSV tables", ".xlsx,.xls,.csv"],
+  ["file", "Slides", "PowerPoint presentations", ".pptx,.ppt"],
+  ["file", "PDF", "Read and add pages", ".pdf"],
+]);
 const FORMAT_ASK_HINT = {
   docx: 'Try: replace "draft" with "final", or append paragraph: …',
   csv: "Try: set cell B2 to 42, or add row: Ada, 42, London",
@@ -186,7 +192,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   abort.abort(); abort = new AbortController();
   const view = document.getElementById("view");
   const title = document.getElementById("pageTitle");
-  if (title) title.textContent = "Documents";
+  if (title) title.textContent = "Files";
   const doc = { path: /** @type {string|null} */ (null), name: "", markdown: "" };
   /** @type {{role:"user"|"assistant", text:string, error?:boolean, retry?:string, setup?:boolean}[]} */
   const thread = [];
@@ -206,20 +212,26 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   const startInput = h("textarea", { class: "ds-input", rows: "3", id: "dsStartInput", maxlength: "4000",
     placeholder: "Describe it in a sentence or two. For example: a one-page cover letter for a junior designer role" });
   const startSend = h("button", { type: "button", class: "ds-send", "aria-label": "Write it" }, iconNode("arrow_up"));
-  const fileInput = h("input", { type: "file", accept: FILE_TYPES, hidden: true });
-  const attach = h("button", { type: "button", class: "ds-ghost" }, iconNode("clip"), h("span", null, "Start from a file"));
+  const fileInput = h("input", { type: "file", multiple: true, hidden: true });
+  const queue = h("div", { class: "ds-queue", "aria-label": "Files you added" });
+  const dropZone = h("button", { type: "button", class: "ds-drop" },
+    iconNode("upload"), h("strong", null, "Drop files here, or tap to choose"),
+    h("span", null, "Excel, Word, PowerPoint, PDF, CSV, text — we spot the type and open the right editor. Even if the name ends in the wrong letters."));
+  const attach = h("button", { type: "button", class: "ds-ghost" }, iconNode("clip"), h("span", null, "Choose files"));
   const recent = h("div", { class: "ds-recent", "aria-label": "Recent documents" });
   const start = h("section", { class: "ds-start", "aria-labelledby": "dsHello" },
     h("div", { class: "ds-start-inner" },
-      h("h2", { id: "dsHello", class: "ds-hello" }, "What would you like to write?"),
-      h("p", { class: "ds-sub" }, "Tell Mew what you need. You'll get a finished document you can change by asking, or by typing on the page."),
+      h("h2", { id: "dsHello", class: "ds-hello" }, "All your files, one place"),
+      h("p", { class: "ds-sub" }, "Drop any file in. We spot what it is and open the right editor — edit it yourself, or ask AI in plain words. Your original is never changed."),
+      dropZone, queue,
       h("div", { class: "ds-composer ds-composer-big" },
         h("label", { class: "ds-sr", for: "dsStartInput" }, "What would you like to write?"),
         startInput,
         h("div", { class: "ds-composer-row" }, attach, fileInput, h("span", { class: "ds-grow" }), startSend)),
-      h("nav", { class: "ds-sections", "aria-label": "Document sections" },
-        ...[["file","Document",".docx editor","docx"],["sheet","Spreadsheet",".xlsx editor","xlsx"],["file","Slides",".pptx editor","pptx"],["file","PDF",".pdf editor","pdf"]].map(([ic,label,sub,fmt]) =>
-          h("button", { type: "button", class: "ds-section", dataset: { section: fmt } }, iconNode(ic),
+      h("p", { class: "ds-or" }, "Or start something new:"),
+      h("nav", { class: "ds-sections", "aria-label": "Editors" },
+        ...EDITOR_CARDS.map(([ic,label,sub,accept]) =>
+          h("button", { type: "button", class: "ds-section", dataset: { accept } }, iconNode(ic),
             h("span", null, label), h("small", null, sub)))),
       h("div", { class: "ds-starters" },
         ...STARTERS.map(([ic, label, text]) => h("button", { type: "button", class: "ds-chip", dataset: { text } }, iconNode(ic), h("span", null, label)))),
@@ -262,12 +274,14 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   const fmtNote = h("p", { class: "ds-fmt-note" }, "");
   const fmtGaps = h("div", { class: "ds-fmt-gaps" });
   const fmtAsk = h("input", { class: "ds-fmt-ask", maxlength: "4000", "aria-label": "Ask for a change to this file" });
-  const fmtAskBtn = h("button", { type: "button", class: "ds-btn ds-primary" }, "Make this change");
+  const fmtAskBtn = h("button", { type: "button", class: "ds-btn ds-primary" }, "Ask AI");
+  const fmtManual = h("div", { class: "ds-manual", "aria-label": "Edit it yourself" });
   const fmtCheckBtn = h("button", { type: "button", class: "ds-btn" }, iconNode("check"), h("span", null, "Check before sharing"));
-  const fmtDlBtn = h("button", { type: "button", class: "ds-btn" }, iconNode("download"), h("span", null, "Download edited copy"));
+  const fmtDlBtn = h("button", { type: "button", class: "ds-btn" }, iconNode("download"), h("span", null, "Download my copy"));
   const fmtChecks = h("ul", { class: "ds-fmt-checks", "aria-live": "polite" });
   const fmtPanel = h("section", { class: "ds-fmt", hidden: true, "aria-label": "Edit this file in its own format" },
-    fmtTitle, fmtNote, fmtGaps,
+    fmtTitle, fmtNote, fmtManual, fmtGaps,
+    h("p", { class: "ds-fmt-note" }, "Or ask AI in plain words:"),
     h("div", { class: "ds-fmt-row" }, fmtAsk, fmtAskBtn),
     h("div", { class: "ds-fmt-row" }, fmtCheckBtn, fmtDlBtn),
     fmtChecks);
@@ -374,6 +388,10 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   async function ask(request) {
     request = request.trim();
     if (!request || busy) return;
+    if (formatDoc) { // AI ask edits the file itself, in its own format
+      thread.push({ role: "user", text: request }); renderLog();
+      fmtAsk.value = request; return applyFormatAsk();
+    }
     lastRequest = request;
     await flush();
     const history = historyForAI();
@@ -405,12 +423,107 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   }
 
   /* ---------------- files and opening */
+
+  /* Edit-it-yourself controls, plain labels, one job each. Spreadsheet
+     keeps the good parts of the full studio: a tappable grid, sheet names,
+     undo above; the full grid (sort, filter, styles) is one tap away. */
+  function manualField(label, placeholder) {
+    const input = h("input", { class: "ds-manual-input", maxlength: "500",
+      "aria-label": label, placeholder });
+    return { wrap: h("label", { class: "ds-manual-field" }, h("span", null, label), input), input };
+  }
+  function manualRow(buttonLabel, fields, build) {
+    const btn = h("button", { type: "button", class: "ds-btn" }, buttonLabel);
+    btn.addEventListener("click", () => {
+      const values = fields.map((f) => f.input.value.trim());
+      if (values.some((v) => !v)) { toast("Fill in the boxes first.", "bad"); return; }
+      const op = build(values);
+      if (op) applyFormatOp(op);
+    });
+    return h("div", { class: "ds-manual-row" }, ...fields.map((f) => f.wrap), btn);
+  }
+  function renderManual() {
+    fmtManual.replaceChildren();
+    if (!formatDoc || formatDoc.convert_only) return;
+    const f = formatDoc.format, info = formatDoc.inspect || {};
+    fmtManual.append(h("p", { class: "ds-fmt-note" }, "Edit it yourself:"));
+    if (f === "xlsx" || f === "csv") {
+      if (f === "xlsx" && (info.sheet_names || []).length)
+        fmtManual.append(h("p", { class: "ds-fmt-note" },
+          "Sheets: " + info.sheet_names.join(", ") + ". Tap a box in the table to pick it."));
+      const cell = manualField("Box (like B2)", "B2");
+      const value = manualField("New value", "42 or =SUM(A1:A2)");
+      fmtManual.append(manualRow("Change this box", [cell, value],
+        ([c, v]) => ({ type: "set_cell", cell: c.toUpperCase(), value: v })));
+      const row = manualField("New row (separate with commas)", "Ada, 42, London");
+      fmtManual.append(manualRow("Add row at the end", [row],
+        ([v]) => ({ type: "append_row", values: v.split(",").map((x) => x.trim()) })));
+      // Tappable grid preview (first sheet / csv header+rows).
+      const cells = f === "xlsx" ? (info.sheets?.[0]?.cells || {}) : null;
+      if (cells && Object.keys(cells).length) {
+        const refs = Object.keys(cells).sort().slice(0, 60);
+        const grid = h("div", { class: "ds-grid", role: "group", "aria-label": "Tap a box to edit it" },
+          ...refs.map((ref) => {
+            const b = h("button", { type: "button", class: "ds-cell" },
+              h("small", null, ref), h("span", null, String(cells[ref] ?? "")));
+            b.addEventListener("click", () => { cell.input.value = ref;
+              value.input.value = String(cells[ref] ?? ""); value.input.focus(); });
+            return b;
+          }));
+        fmtManual.append(grid);
+      }
+      if (f === "xlsx") {
+        const full = h("button", { type: "button", class: "ds-btn" },
+          "Open the full spreadsheet grid (sort, filter, styles)");
+        full.addEventListener("click", () => { location.hash = "#/spreadsheets"; });
+        fmtManual.append(full);
+      }
+    } else if (f === "pptx") {
+      const num = manualField("Slide number", "1");
+      const title = manualField("New title", "Results");
+      fmtManual.append(manualRow("Change slide title", [num, title],
+        ([n, t]) => Number.isInteger(+n) && +n > 0
+          ? { type: "set_slide_title", slide: +n, text: t }
+          : (toast("Slide number must be 1, 2, 3…", "bad"), null)));
+      const t2 = manualField("New slide title", "Next steps");
+      const body = manualField("Words on the slide", "Ship it");
+      fmtManual.append(manualRow("Add a slide", [t2, body],
+        ([t, b]) => ({ type: "add_slide", title: t, body: b })));
+      if ((info.slides || []).length)
+        fmtManual.append(h("p", { class: "ds-fmt-note" },
+          info.slides.map((sl) => `${sl.number}. ${sl.title || "(no title)"}`).join("  ·  ")));
+    } else if (f === "pdf") {
+      fmtManual.append(h("p", { class: "ds-fmt-note" },
+        `${info.pages || "?"} page(s). Original pages stay exactly as they are; you add a new page at the end.`));
+      const text = manualField("Words for the new page", "Correction: …");
+      fmtManual.append(manualRow("Add page at the end", [text],
+        ([t]) => ({ type: "append_page", text: t })));
+    } else { // docx, txt, md
+      const find = manualField("Find these words", "draft");
+      const repl = manualField("Change to", "final");
+      fmtManual.append(manualRow("Replace everywhere", [find, repl],
+        ([a, b]) => ({ type: "replace_text", find: a, replace: b })));
+      const add = manualField(f === "md" ? "New heading" : "Add at the end", "Summary");
+      fmtManual.append(manualRow(f === "md" ? "Add heading" : "Add paragraph", [add],
+        ([t]) => f === "md" ? { type: "append_heading", text: t, level: 2 }
+                            : { type: "append_paragraph", text: t }));
+    }
+  }
   function renderFormatPanel() {
     fmtPanel.hidden = !formatDoc;
     root.classList.toggle("ds-format", !!formatDoc);
     if (!formatDoc) return;
     const f = formatDoc;
-    fmtTitle.textContent = `${f.label} (.${f.format}) — edited in its own format`;
+    fmtTitle.textContent = `${f.editor_label || "Editor"} — ${f.label} (.${f.format})`;
+    renderManual();
+    const quickAsks = { xlsx: ["set cell B2 to 42", "add row: Ada, 42, London"],
+      csv: ["set cell B2 to 42", "add row: Ada, 42, London"],
+      pptx: ["set slide 1 title to Results", "add slide: Next steps | Ship it"],
+      pdf: ["append page: Correction: …"],
+      docx: ['replace "draft" with "final"', "append paragraph: Thank you."],
+      txt: ["append line: Thank you."], md: ["add heading 2: Details"] }[f.format] || QUICK;
+    quick.replaceChildren(...quickAsks.map((q) =>
+      h("button", { type: "button", class: "ds-chip ds-chip-sm", dataset: { quick: q } }, q)));
     fmtNote.textContent = f.convert_only
       ? `This is a legacy file and is convert-only here: convert a copy to .${f.convert_to} first, then edit that copy. Your original .${f.format} is never modified.`
       : `${f.note || ""} Every change is saved as a new copy; your original file is never modified. The page below is a reading copy.`;
@@ -447,7 +560,8 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
       formatUndo.push({ ...formatDoc });
       formatRedo.length = 0;
       formatDoc = { path: r.path, sha256: r.sha256, format: r.format, label: r.label, note: r.note,
-                    convert_only: r.convert_only, convert_to: r.convert_to, placeholders: r.placeholders };
+                    convert_only: r.convert_only, convert_to: r.convert_to, placeholders: r.placeholders,
+                    editor_label: r.editor_label, inspect: r.inspect, detection: r.detection };
       thread.push({ role: "assistant", text: r.message });
       showChecks(r.publish_check);
       await refreshFormatPreview();
@@ -457,17 +571,25 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
   }
   async function refreshFormatPreview() {
     if (!formatDoc) return;
-    try {
+    const info = formatDoc.inspect || {};
+    if (typeof info.text === "string" && info.text) doc.markdown = info.text.slice(0, MAX_CHARS);
+    else if (Array.isArray(info.slides))
+      doc.markdown = info.slides.map((sl) => `## ${sl.title || "Slide " + sl.number}\n\n${sl.text || ""}`).join("\n\n");
+    else if (Array.isArray(info.sheets))
+      doc.markdown = info.sheets.map((sh) => `## ${sh.name}\n\n` +
+        Object.entries(sh.cells || {}).map(([k, v]) => `- ${k}: ${v}`).join("\n")).join("\n\n");
+    else try {
       const d = await api("/api/documents/open?path=" + encodeURIComponent(formatDoc.path));
       doc.markdown = String(d.markdown ?? d.extracted_text ?? "").slice(0, MAX_CHARS);
     } catch { /* keep the previous reading copy */ }
     renderPage();
   }
-  async function openFormat(path, fallbackName) {
-    const r = await api("/api/documents/edit/inspect", { path });
+  async function openFormat(path, fallbackName, preloaded) {
+    const r = preloaded || await api("/api/documents/edit/inspect", { path });
     resetDoc();
     formatDoc = { path: r.path, sha256: r.sha256, format: r.format, label: r.label, note: r.note,
-                  convert_only: r.convert_only, convert_to: r.convert_to, placeholders: r.placeholders };
+                  convert_only: r.convert_only, convert_to: r.convert_to, placeholders: r.placeholders,
+                    editor_label: r.editor_label, inspect: r.inspect, detection: r.detection };
     doc.name = (fallbackName || r.name || "").replace(/\.[a-z0-9]+$/i, "");
     nameInput.value = doc.name;
     await refreshFormatPreview();
@@ -480,8 +602,17 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     setSaved("Original preserved");
   }
   async function openPath(path, fallbackName) {
-    const ext = (path.split(".").pop() || "").toLowerCase();
-    if (FORMAT_EXTS.has(ext)) return openFormat(path, fallbackName);
+    // Spot the real type first (magic bytes, not just the name) so a file
+    // with the wrong ending still lands in the right editor.
+    if (!path.endsWith(".document.json")) {
+      try {
+        const r = await api("/api/documents/edit/inspect", { path });
+        return openFormat(path, fallbackName, r);
+      } catch (e) {
+        if (e.status !== 422) throw e;
+        // Not a format we edit directly: fall through to a reading copy.
+      }
+    }
     const d = await api("/api/documents/open?path=" + encodeURIComponent(path));
     resetDoc();
     if (d.editable && typeof d.markdown === "string") {
@@ -497,16 +628,37 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     renderPage(); renderLog(); show("work");
     if (!doc.path) scheduleSave(true);
   }
-  async function fromFile(file) {
-    if (!file) return;
-    try {
-      toast("Opening " + file.name + "…");
-      const item = await uploadFile(file, "uploads");
-      const pending = startInput.value.trim();
-      await openPath(item.path, file.name);
-      if (pending) { startInput.value = ""; if (formatDoc) { fmtAsk.value = pending; applyFormatAsk(); } else ask(pending); }
-    } catch (e) { toast(file.name + ": " + e.message, "bad"); }
+  async function fromFiles(files) {
+    const list = [...(files || [])].filter(Boolean);
+    if (!list.length) return;
+    const pending = startInput.value.trim();
+    let first = true;
+    for (const file of list) {
+      try {
+        toast("Opening " + file.name + "…");
+        const item = await uploadFile(file, "uploads");
+        // Ask the server what it really is, then show it in the queue.
+        let label = file.name;
+        try {
+          const r = await api("/api/documents/edit/inspect", { path: item.path });
+          label = `${file.name} → ${r.editor_label}` +
+            (r.detection?.mismatch ? ` (really .${r.format})` : "");
+        } catch { label = file.name + " → reading copy"; }
+        const chip = h("button", { type: "button", class: "ds-queue-item" }, label);
+        chip.addEventListener("click", () => openPath(item.path, file.name)
+          .catch((e) => toast(file.name + ": " + e.message, "bad")));
+        queue.append(chip);
+        if (first) {
+          first = false;
+          await openPath(item.path, file.name);
+          if (pending) { startInput.value = "";
+            if (formatDoc) { fmtAsk.value = pending; applyFormatAsk(); } else ask(pending); }
+        }
+      } catch (e) { toast(file.name + ": " + e.message, "bad"); }
+    }
+    if (list.length > 1) toast("First file is open. The rest are in your list on the Files page.");
   }
+  const fromFile = (file) => fromFiles(file ? [file] : []);
   function resetDoc() {
     doc.path = null; doc.name = ""; doc.markdown = "";
     formatDoc = null; formatUndo.length = 0; formatRedo.length = 0;
@@ -637,13 +789,21 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     const b = /** @type {HTMLElement} */ (e.target).closest("[data-path]"); if (!b) return;
     try { await openPath(b.dataset.path, b.querySelector(".ds-recent-name")?.textContent || ""); } catch (err) { toast(err.message, "bad"); }
   });
-  attach.addEventListener("click", () => { fileInput.accept = FILE_TYPES; fileInput.click(); });
+  attach.addEventListener("click", () => { fileInput.accept = ""; fileInput.click(); });
+  dropZone.addEventListener("click", () => { fileInput.accept = ""; fileInput.click(); });
   start.querySelector(".ds-sections").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-section]"); if (!b) return;
-    if (b.dataset.section === "xlsx") { location.hash = "#/spreadsheets"; return; }
-    fileInput.accept = "." + b.dataset.section; fileInput.click();
+    const b = e.target.closest("[data-accept]"); if (!b) return;
+    fileInput.accept = b.dataset.accept; fileInput.click();
   });
-  fileInput.addEventListener("change", () => { fromFile(fileInput.files?.[0]); fileInput.value = ""; });
+  for (const ev of ["dragenter", "dragover"]) root.addEventListener(ev, (e) => {
+    e.preventDefault(); root.classList.add("ds-dropping");
+  });
+  root.addEventListener("dragleave", (e) => { if (e.target === root) root.classList.remove("ds-dropping"); });
+  root.addEventListener("drop", (e) => {
+    e.preventDefault(); root.classList.remove("ds-dropping");
+    fromFiles(e.dataTransfer?.files);
+  });
+  fileInput.addEventListener("change", () => { fromFiles(fileInput.files); fileInput.value = ""; });
   quick.addEventListener("click", (e) => { const b = /** @type {HTMLElement} */ (e.target).closest("[data-quick]"); if (b) ask(b.dataset.quick); });
   log.addEventListener("click", (e) => { const b = /** @type {HTMLElement} */ (e.target).closest("[data-retry]"); if (b) { thread.pop(); thread.pop(); ask(b.dataset.retry || lastRequest); } });
   nameInput.addEventListener("input", () => { doc.name = nameInput.value.trim(); if (!formatDoc) scheduleSave(); });
@@ -742,7 +902,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     const b = /** @type {HTMLElement} */ (e.target).closest("[data-act]"); if (!b) return;
     closeMenus();
     if (b.dataset.act === "new") { await flush(); resetDoc(); show("start"); loadRecent(); startInput.focus(); }
-    else if (b.dataset.act === "file") fileInput.click();
+    else if (b.dataset.act === "file") { fileInput.accept = ""; fileInput.click(); }
     else { await flush(); location.hash = "#/documents/advanced"; }
   });
   toggle.addEventListener("click", (e) => { const b = /** @type {HTMLElement} */ (e.target).closest("[data-pane]"); if (b) setPane(b.dataset.pane); });

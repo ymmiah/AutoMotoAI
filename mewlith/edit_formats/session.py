@@ -6,9 +6,11 @@ overwrite the original path.
 """
 from __future__ import annotations
 
+import io
 import os
 import re
 import time
+import zipfile
 
 from .common import (
     FORMATS, LEGACY, MAX_FILE_BYTES, OLE_MAGIC, EditError,
@@ -19,22 +21,86 @@ from .handlers import apply_bytes, inspect_bytes, preservation_check
 MAX_SNAPSHOTS = 50
 
 
-def detect_format(path: str, data: bytes) -> str:
+_OOXML_PARTS = {"word/document.xml": "docx", "xl/workbook.xml": "xlsx",
+                "ppt/presentation.xml": "pptx"}
+_LEGACY_FOR_MODERN = {"docx": "doc", "xlsx": "xls", "pptx": "ppt"}
+_TEXT_EXTS = ("txt", "md", "csv")
+
+
+def _sniff_text(data: bytes) -> str | None:
+    """Plain-text family from content; extension only breaks txt/md/csv ties."""
+    if b"\x00" in data[:8192]:
+        return None
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        return None
+    if not text.strip():
+        return "txt"
+    lines = [ln for ln in text.splitlines() if ln.strip()][:20]
+    if len(lines) >= 2:
+        widths = [ln.count(",") for ln in lines]
+        if min(widths) >= 1 and len(set(widths)) == 1:
+            return "csv"
+    if re.search(r"^#{1,6}\s+\S", text, re.M) or "```" in text:
+        return "md"
+    return "txt"
+
+
+def detect_format_info(path: str, data: bytes) -> dict:
+    """Detect by magic bytes first, extension second.
+
+    A wrong extension never sends a file to the wrong editor: an Excel
+    package named ``report.docx`` is detected as xlsx (mismatch=True) and
+    routed to the Spreadsheet editor.  Legacy OLE content keeps the legacy
+    type its name claims (doc/xls/ppt share one container magic), and a
+    modern name over legacy content maps to the matching legacy type.
+    """
     ext = os.path.splitext(path)[1].lower().lstrip(".")
-    if ext not in FORMATS:
-        raise EditError(
-            f"unsupported extension .{ext or '(none)'}; supported: "
-            + ", ".join("." + f for f in FORMATS))
-    if ext in ("docx", "xlsx", "pptx") and not data.startswith(b"PK\x03\x04"):
-        if data.startswith(OLE_MAGIC):
+    fmt = basis = None
+    if data.startswith(b"%PDF-"):
+        fmt, basis = "pdf", "magic"
+    elif data.startswith(b"PK\x03\x04"):
+        try:
+            with zipfile.ZipFile(io.BytesIO(data)) as zf:
+                names = set(zf.namelist())
+        except zipfile.BadZipFile:
+            raise EditError("this file looks like a packaged document "
+                            "but the package is damaged") from None
+        for part, candidate in _OOXML_PARTS.items():
+            if part in names:
+                fmt, basis = candidate, "magic"
+                break
+        if fmt is None:
             raise EditError(
-                f"this .{ext} file actually holds legacy binary content; "
-                f"rename it to the matching legacy extension and convert "
-                f"a copy to .{ext} first")
-        raise EditError(f"this .{ext} file is not a packaged document")
-    if ext == "pdf" and not data.startswith(b"%PDF-"):
-        raise EditError("this .pdf file does not start with a PDF header")
-    return ext
+                "this packaged file is not a Word, Excel or PowerPoint "
+                "document we can edit here")
+    elif data.startswith(OLE_MAGIC):
+        if ext in LEGACY:
+            fmt, basis = ext, "magic+extension"
+        elif ext in _LEGACY_FOR_MODERN:
+            fmt, basis = _LEGACY_FOR_MODERN[ext], "magic"
+        else:
+            raise EditError(
+                "this is a legacy Office file; rename it .doc, .xls or "
+                ".ppt so we know which editor it belongs to")
+    else:
+        sniffed = _sniff_text(data)
+        if sniffed is not None:
+            # txt/md/csv share one content family: trust a text extension,
+            # otherwise use the sniffed kind (wrong/no extension handled).
+            fmt = ext if ext in _TEXT_EXTS else sniffed
+            basis = "extension" if ext in _TEXT_EXTS else "content"
+    if fmt is None:
+        raise EditError(
+            "we could not recognise this file. Supported: "
+            + ", ".join("." + f for f in FORMATS))
+    return {"format": fmt, "extension": ext, "basis": basis,
+            "mismatch": bool(ext) and ext != fmt}
+
+
+def detect_format(path: str, data: bytes) -> str:
+    return detect_format_info(path, data)["format"]
 
 
 class EditSession:
@@ -66,7 +132,11 @@ class EditSession:
                    name: str = "document") -> "EditSession":
         if fmt not in FORMATS:
             raise EditError(f"unknown format: {fmt!r}")
-        detect_format(f"{name}.{fmt}", data)
+        detected = detect_format(f"{name}.{fmt}", data)
+        if detected != fmt:
+            raise EditError(
+                f"this content is .{detected}, not .{fmt}; "
+                f"open it in the .{detected} editor")
         session = cls(None, data, fmt)
         session.inspect()
         return session

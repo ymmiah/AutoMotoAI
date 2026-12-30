@@ -25,7 +25,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from mewlith.document_workspace import _allowed_source, _atomic_file, _root, _unique
 from mewlith.edit_formats import (
     ASK_EXAMPLES, FORMATS, LEGACY, MODERN, ConvertOnlyError, EditError,
-    EditSession, detect_format, sha256,
+    EditSession, detect_format_info, sha256,
 )
 from mewlith.edit_formats.common import ALLOWED_OPS
 from mewlith.visual_studio import _auth
@@ -51,6 +51,27 @@ NOTES = {
 }
 _SHA = re.compile(r"^[0-9a-f]{64}$")
 
+# One Files place: every detected format routes to its dedicated editor,
+# each with manual controls and a plain-words/AI ask.
+EDITORS = {
+    "docx": "document", "txt": "document", "md": "document",
+    "csv": "spreadsheet", "xlsx": "spreadsheet", "xls": "spreadsheet",
+    "pptx": "slides", "ppt": "slides", "pdf": "pdf", "doc": "document",
+}
+EDITOR_LABELS = {"document": "Document editor",
+                 "spreadsheet": "Spreadsheet editor",
+                 "slides": "Slides editor", "pdf": "PDF editor"}
+MANUAL = {
+    "docx": ["Replace text", "Fill gaps", "Add paragraph", "Add heading"],
+    "txt": ["Replace text", "Fill gaps", "Add line"],
+    "md": ["Replace text", "Fill gaps", "Add heading"],
+    "csv": ["Set a cell", "Add a row", "Fill gaps"],
+    "xlsx": ["Set a cell", "Add a row", "Fill gaps"],
+    "pptx": ["Set slide title", "Add slide", "Fill gaps"],
+    "pdf": ["Append a page"],
+    "doc": [], "xls": [], "ppt": [],
+}
+
 
 class PathIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -74,7 +95,8 @@ def _open(body: PathIn) -> tuple[Any, str, EditSession]:
         raise HTTPException(422, "That is a Documents draft; edit it on the page instead.")
     data = source.read_bytes()
     try:
-        fmt = detect_format(source.name, data)
+        detection = detect_format_info(source.name, data)
+        fmt = detection["format"]
     except EditError as exc:
         raise HTTPException(422, str(exc)) from None
     if body.sha256 is not None:
@@ -86,7 +108,7 @@ def _open(body: PathIn) -> tuple[Any, str, EditSession]:
         session = EditSession.from_bytes(fmt, data, name=source.stem)
     except EditError as exc:
         raise HTTPException(422, str(exc)) from None
-    return source, fmt, session
+    return source, fmt, session, detection
 
 
 def _inspect(session: EditSession) -> dict[str, Any]:
@@ -98,11 +120,17 @@ def _inspect(session: EditSession) -> dict[str, Any]:
     return info
 
 
-def _summary(source: Any, fmt: str, session: EditSession) -> dict[str, Any]:
+def _summary(source: Any, fmt: str, session: EditSession,
+             detection: dict | None = None) -> dict[str, Any]:
     return {
         "path": source.relative_to(_root()).as_posix(),
         "name": source.name,
         "format": fmt,
+        "editor": EDITORS[fmt],
+        "editor_label": EDITOR_LABELS[EDITORS[fmt]],
+        "detection": detection or {"format": fmt, "extension": fmt,
+                                    "basis": "extension", "mismatch": False},
+        "manual_options": MANUAL[fmt],
         "label": LABELS[fmt],
         "note": NOTES.get(fmt, ""),
         "editable": fmt in MODERN,
@@ -114,10 +142,12 @@ def _summary(source: Any, fmt: str, session: EditSession) -> dict[str, Any]:
         "placeholders": session.placeholders(),
         "export_check": session.export_check(),
         "publish_check": session.publish_check(),
-        "message": ("Convert a copy to ." + LEGACY[fmt] + " first, then edit that copy here. "
+        "message": ((f"This file is really a .{fmt} file, so we opened it in the "
+                     f"{EDITOR_LABELS[EDITORS[fmt]]}. " if detection and detection["mismatch"] else "")
+                    + ("Convert a copy to ." + LEGACY[fmt] + " first, then edit that copy here. "
                     "The original ." + fmt + " is never modified."
                     if fmt in LEGACY else
-                    "Edits are saved as a new copy; your original file is never modified."),
+                    "Edits are saved as a new copy; your original file is never modified.")),
     }
 
 
@@ -129,6 +159,8 @@ def list_formats(request: Request) -> dict[str, Any]:
             "format": fmt, "label": LABELS[fmt], "extension": "." + fmt,
             "editable": fmt in MODERN, "convert_only": fmt in LEGACY,
             "convert_to": LEGACY.get(fmt), "note": NOTES.get(fmt, ""),
+            "editor": EDITORS[fmt], "editor_label": EDITOR_LABELS[EDITORS[fmt]],
+            "manual_options": MANUAL[fmt],
             "operations": sorted(ALLOWED_OPS.get(fmt, set())),
         } for fmt in FORMATS],
         "ask_examples": ASK_EXAMPLES,
@@ -138,14 +170,14 @@ def list_formats(request: Request) -> dict[str, Any]:
 @router.post("/inspect")
 def inspect_document(body: PathIn, request: Request) -> dict[str, Any]:
     _auth(request)
-    source, fmt, session = _open(body)
-    return _summary(source, fmt, session)
+    source, fmt, session, detection = _open(body)
+    return _summary(source, fmt, session, detection)
 
 
 @router.post("/check")
 def check_document(body: CheckIn, request: Request) -> dict[str, Any]:
     _auth(request)
-    source, fmt, session = _open(body)
+    source, fmt, session, detection = _open(body)
     check = session.export_check(publish=body.publish)
     return {"path": source.relative_to(_root()).as_posix(), "format": fmt,
             "sha256": session.original_hash, **check}
@@ -157,7 +189,7 @@ def apply_edit(body: ApplyIn, request: Request) -> dict[str, Any]:
     _auth(request)
     if bool(body.ask) == bool(body.op):
         raise HTTPException(422, "Send exactly one of a plain ask or a structured operation.")
-    source, fmt, session = _open(body)
+    source, fmt, session, detection = _open(body)
     try:
         result = session.ask(body.ask) if body.ask else session.apply(body.op or {})
     except ConvertOnlyError as exc:

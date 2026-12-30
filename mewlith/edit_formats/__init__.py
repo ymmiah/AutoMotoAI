@@ -15,14 +15,16 @@ from .common import (
 )
 from .fixtures import build_fixture
 from .handlers import apply_bytes, conversion_plan, inspect_bytes
-from .session import EditSession, convert_legacy, detect_format, export_check
+from .session import (EditSession, convert_legacy, detect_format,
+                      detect_format_info, export_check)
 
 __version__ = "1.0.0"
 __all__ = [
     "ASK_EXAMPLES", "FORMATS", "LEGACY", "MODERN", "AskParseError",
     "ConvertOnlyError", "EditError", "EditSession", "UnsupportedError",
     "ValidationError", "apply_bytes", "build_fixture", "conversion_plan",
-    "convert_legacy", "detect_format", "export_check", "find_placeholders",
+    "convert_legacy", "detect_format", "detect_format_info", "export_check",
+    "find_placeholders",
     "inspect_bytes", "parse_plain_ask", "propose_op",
     "sha256", "validate_op",
 ]

@@ -629,3 +629,74 @@ def test_documents_ui_has_redo_gaps_copy_text_size_and_format_picker():
         assert f'fmt: "{fmt}"' in js, fmt
     assert '[data-text="large"]' in css and '[data-text="xlarge"]' in css
     assert ".ds-fmt" in css and "min-height:44px" in css
+
+
+# ---------------------------------------------------------------------------
+# One Files place: auto-detect by magic, route to the right editor
+# ---------------------------------------------------------------------------
+
+from mewlith.edit_formats import detect_format_info  # noqa: E402
+
+
+@pytest.mark.parametrize("name,fmt,editor", [
+    ("report.docx", "xlsx", "spreadsheet"),   # Excel wearing a Word name
+    ("notes.txt", "pdf", "pdf"),
+    ("slides.pdf", "pptx", "slides"),
+    ("data.bin", "csv", "spreadsheet"),
+    ("letter.xlsx", "docx", "document"),
+    ("old.docx", "doc", "document"),          # legacy content, modern name
+    ("book.xlsx", "xls", "spreadsheet"),  # legacy Excel, modern name
+    ("plain.pdf", "txt", "document"),
+])
+def test_wrong_extension_detected_by_magic(name, fmt, editor):
+    info = detect_format_info(name, build_fixture(fmt))
+    assert info["format"] == fmt and info["mismatch"] is True, info
+
+
+def test_right_extension_and_no_extension():
+    assert detect_format_info("a.xlsx", build_fixture("xlsx"))["mismatch"] is False
+    info = detect_format_info("a", build_fixture("pptx"))
+    assert info["format"] == "pptx" and info["mismatch"] is False
+    assert detect_format_info("a", b"one,two\n1,2\n")["format"] == "csv"
+    assert detect_format_info("a", b"# Title\n\nwords\n")["format"] == "md"
+    with pytest.raises(EditError):
+        detect_format_info("a.docx", b"\x00\x01\x02binary")
+
+
+def test_api_routes_wrong_extension_to_right_editor(client):
+    folder = sandbox.default_root() / "uploads"
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / "report.docx"  # really Excel
+    path.write_bytes(build_fixture("xlsx"))
+    r = client.post("/api/documents/edit/inspect", headers=H,
+                    json={"path": "uploads/report.docx"})
+    assert r.status_code == 200, r.text
+    out = r.json()
+    assert out["format"] == "xlsx" and out["editor"] == "spreadsheet"
+    assert out["detection"]["mismatch"] is True
+    assert "Spreadsheet editor" in out["message"]
+    assert out["manual_options"]  # edit-it-yourself options present
+    # Editing saves a correctly-named .xlsx copy; original untouched.
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    r2 = client.post("/api/documents/edit/apply", headers=H, json={
+        "path": "uploads/report.docx", "sha256": digest,
+        "ask": "set cell B2 to 42"})
+    assert r2.status_code == 200, r2.text
+    assert r2.json()["path"].endswith(".xlsx")
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+
+
+def test_files_hub_ui_markers():
+    from pathlib import Path
+    static = Path(__file__).parent.parent / "mewlith" / "web" / "static"
+    js = (static / "document-simple.js").read_text(encoding="utf-8")
+    css = (static / "document-simple.css").read_text(encoding="utf-8")
+    for marker in ("All your files, one place", "ds-drop", "fromFiles",
+                   "dataTransfer", "ds-queue", "renderManual", "Ask AI",
+                   "Edit it yourself", "Change this box", "Add a slide",
+                   "Add page at the end", "full spreadsheet grid",
+                   "editor_label", "detection"):
+        assert marker in js, marker
+    for marker in (".ds-drop", ".ds-queue-item", ".ds-manual-input",
+                   ".ds-cell", "min-height:48px"):
+        assert marker in css, marker
