@@ -46,6 +46,7 @@ dependencies = [
   "PyYAML>=6,<7",
   # GitHub/GitLab sign-in: tokens only in the OS keychain (Windows Credential Manager, macOS Keychain, Secret Service)
   "keyring>=25.6,<26",
+  "segno>=1.6,<2",  # BSD-3 pure-Python QR codes for phone pairing
 ]
 
 [project.optional-dependencies]

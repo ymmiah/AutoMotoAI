@@ -33,7 +33,7 @@ from mewlith import CODENAME, __version__, accounts, brand, config, policy, sand
 from mewlith import mcp as mcp_mod
 from mewlith import routines as routines_mod
 from mewlith.routes import _common
-from mewlith.routes import api_forge, auth, chat, doctor, enterprise_license, files, library, local, settings, studios
+from mewlith.routes import api_forge, auth, chat, doctor, enterprise_license, files, lan, library, local, settings, studios
 from mewlith.routes._common import (  # noqa: F401  (re-export surface)
     COOKIE, CSP, EXPENSIVE, LOCAL_HOSTS, LOCKED_PAGE, MAX_IMAGES, MAX_UPLOAD,
     MCP_ERRORS, MCP_TOOLS, PLATFORM_HOST_VARS, SESSION_TOKEN, STUDIO_REVIEW_TOOLS,
@@ -71,12 +71,12 @@ def create_app() -> FastAPI:
     docs = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
     app = FastAPI(title=brand.name(), version=__version__, docs_url="/api/docs" if docs else None,
                   redoc_url=None, openapi_url="/api/openapi.json" if docs else None)
-    studios.register_external(app)  # external studio routers in their registered order
+    studios.register_external(app)  # the 81 external studio routers, in their original order
     # Middleware order is preserved from the pre-split server: the body cap is
     # added first and the guard second, so the guard stays the outer layer.
     app.add_middleware(_BodyLimitMiddleware)
     app.middleware("http")(guard)
-    for module in (auth, doctor, settings, chat, studios, local, library, files, api_forge, enterprise_license):
+    for module in (auth, lan, doctor, settings, chat, studios, local, library, files, api_forge, enterprise_license):
         app.include_router(module.router)
     app.mount("/static", VersionedStaticFiles(directory=WEB_DIR / "static", version=__version__), name="static")
     return app
@@ -145,13 +145,20 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
     if tenancy.multiuser():
         check_port(host, port)
         return run_hosted(host, port)
-    if host not in ("127.0.0.1", "localhost", "::1") and not config.env("MEWLITH_API_TOKEN"):
-        raise SystemExit("Refusing to listen on a network interface without MEWLITH_API_TOKEN set.")
+    from mewlith import lan_access
+    if host not in ("127.0.0.1", "localhost", "::1") and not config.env("MEWLITH_API_TOKEN") \
+            and not lan_access.enabled():
+        raise SystemExit("Refusing to listen on a network interface: turn on phone access in "
+                         "Settings first, or set MEWLITH_API_TOKEN.")
     check_port(host, port)
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '::') else host}:{port}/"  # nosec B104 - display URL only
     launch = f"{url}?launch={new_launch_token(ttl=3600)}"
     write_session_file(url, port)
     print(f"{brand.name()} {__version__} is ready: {url}", flush=True)
+    if host in ("0.0.0.0", "::"):
+        from mewlith import lan_access
+        for ip in lan_access.lan_addresses():
+            print(f"Phone (same Wi-Fi): http://{ip}:{port}/pair  - pair in Settings > Phone", flush=True)
     print(f"Open (one-time link): {launch}", flush=True)
     tools, errors = mcp_mod.connect_all()
     _common.MCP_TOOLS[:] = tools

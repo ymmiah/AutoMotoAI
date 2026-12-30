@@ -7,7 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from mewlith import __version__, brand, hosted, tenancy
-from mewlith.routes._common import CODENAME, COOKIE, CSP, LOCKED_PAGE, OS_LABEL, SESSION_TOKEN, WEB_DIR, _authorise, _desktop_shell, _is_loopback, _use_launch_token, new_launch_token
+from mewlith.routes._common import CODENAME, COOKIE, CSP, LOCKED_PAGE, OS_LABEL, SESSION_TOKEN, WEB_DIR, _authorise, _desktop_shell, _is_loopback, _lan_ok, _use_launch_token, new_launch_token
 
 router = APIRouter()
 
@@ -49,7 +49,7 @@ def index(request: Request, launch: str | None = None, device_launch: str | None
                         secure=request.url.scheme == "https")
         return resp
     cookie = request.cookies.get(COOKIE, "")
-    if not (_is_loopback(request) and cookie and hmac.compare_digest(cookie, SESSION_TOKEN)):
+    if not ((_is_loopback(request) and cookie and hmac.compare_digest(cookie, SESSION_TOKEN)) or _lan_ok(request)):
         return HTMLResponse(LOCKED_PAGE, status_code=401, headers=base_headers)
     html = (WEB_DIR / "index.html").read_text(encoding="utf-8")
     if _desktop_shell(request):

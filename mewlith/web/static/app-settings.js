@@ -70,7 +70,7 @@ export function createSettings(ctx) {
           HOSTED ? null : navBtn("models", "AI models"),
           HOSTED ? null : navBtn("offline", "Offline AI"),
           navBtn("look", "Appearance"), navBtn("folders", "Folders"),
-          navBtn("providers", "AI providers"), navBtn("more", "More")),
+          navBtn("providers", "AI providers"), HOSTED ? null : navBtn("phone", "Phone"), navBtn("more", "More")),
         h("div", "set-main",
           panel("assistant", "Assistant",
             h("p", "set-lead", "You write the request. Mewlith does the files, research and steps, and asks before anything risky."),
@@ -195,6 +195,9 @@ export function createSettings(ctx) {
               h("p", "set-lead", `One tiny request to every model ${BRAND_SHORT} may use. Models the key cannot see are skipped for an hour.`),
               h("div", "row", h("button", { type: "button", class: "btn sm primary", id: "doctorRun" }, "Test keys")),
               h("div", { id: "doctorOut", "aria-live": "polite" }))),
+          HOSTED ? null : panel("phone", "Phone",
+            h("p", "set-lead", "Use Mewlith from your phone browser on the same Wi-Fi, until the app is ready. Chat, Files and every editor work the same. Off unless you turn it on."),
+            h("div", "set-block", h("div", { id: "lanBox" }, "Open this section to check phone access."))),
           panel("more", "More",
             h("div", "set-block",
               h("h4", { dataset: { help: "connectors" }, title: "Optional sign-in to another service. Each action still asks first." }, "Connectors"),
@@ -225,6 +228,46 @@ export function createSettings(ctx) {
                 h("dt", null, h("kbd", null, "Esc")), h("dd", null, "Stop a run / close dialogs")),
             enterpriseSection(ctx))))));
     window.__mewlithSettingsShellMs = Math.round(performance.now() - shellAt);
+    const drawLan = async () => {
+      const box = $("#lanBox"); if (!box) return;
+      let st; try { st = await api("/api/lan/status"); } catch (e) { box.textContent = e.message; return; }
+      const kids = [];
+      kids.push(h("label", "switch-row",
+        h("span", null, h("b", null, "Phone access on this Wi-Fi"),
+          h("span", "set-hint", "Only paired phones on your own network. Never the public internet.")),
+        h("input", { type: "checkbox", id: "lanOn", ...(st.enabled ? { checked: "" } : {}) })));
+      if (st.enabled) {
+        kids.push(h("p", "set-hint", "Warning: use your trusted home Wi-Fi only. Anyone with the code can use Mewlith as you until you remove their phone."));
+        kids.push(h("p", null, st.addresses.length
+          ? `On your phone open: ${st.addresses.map((a) => `http://${a}:${st.port}/pair`).join("  or  ")}`
+          : "No Wi-Fi address found. Connect this computer to Wi-Fi, then reopen this section."));
+        kids.push(h("p", "set-hint", "If the page does not open, restart with: mewlith serve --lan"));
+        kids.push(h("div", "row", h("button", { type: "button", class: "btn", id: "lanPair" }, "Show pairing code")));
+        kids.push(h("div", { id: "lanPairBox", "aria-live": "polite" }));
+        for (const d of st.devices) {
+          kids.push(h("div", "row", h("span", null, d.name),
+            h("button", { type: "button", class: "btn sm", dataset: { revoke: d.id } }, "Remove phone")));
+        }
+      }
+      box.replaceChildren(...kids);
+      $("#lanOn").onchange = async (e) => {
+        if (e.target.checked && !(await confirmDialog("Let paired phones on this Wi-Fi use Mewlith as you? Only turn this on on a network you trust.", { ok: "Turn on" }))) { e.target.checked = false; return; }
+        await api("/api/lan/enable", { enabled: e.target.checked }); drawLan();
+      };
+      const pairBtn = $("#lanPair");
+      if (pairBtn) pairBtn.onclick = async () => {
+        const r = await api("/api/lan/pairing", {});
+        const pb = $("#lanPairBox"); pb.replaceChildren();
+        if (r.qr_svg) { const img = h("img", { alt: "Pairing QR code", width: "220", height: "220" });
+          img.src = "data:image/svg+xml;utf8," + encodeURIComponent(r.qr_svg); pb.append(img); }
+        pb.append(h("p", null, "Scan with your phone camera, or type this code: ",
+          h("b", { style: "font-size:28px;letter-spacing:4px" }, r.code)),
+          h("p", "set-hint", "Code works once and expires in 10 minutes."),
+          ...(r.urls || []).map((u) => h("p", null, h("code", null, u))));
+      };
+      box.querySelectorAll("[data-revoke]").forEach((b) => { b.onclick = async () => {
+        await api(`/api/lan/revoke/${b.dataset.revoke}`, {}); toast("Phone removed"); drawLan(); }; });
+    };
     const showSettingsPanel = (id) => {
       const panels = $$("[data-set-panel]");
       if (!panels.some((p) => p.dataset.setPanel === id)) id = "assistant";
@@ -237,6 +280,7 @@ export function createSettings(ctx) {
     showSettingsPanel(savedPanel);
     if (savedPanel === "models") drawModels(k);
     if (savedPanel === "providers" && !HOSTED) { drawFree(); drawMedia(k); }
+    if (savedPanel === "phone" && !HOSTED) drawLan();
     $(".set-main").addEventListener("click", (e) => {
       const a = e.target.closest("[data-goto-set]");
       if (!a) return;
@@ -253,6 +297,7 @@ export function createSettings(ctx) {
       if (b.dataset.set === "models") drawModels(keys());
       if (b.dataset.set === "providers" && !HOSTED) { drawFree(); drawMedia(keys()); }
       if (b.dataset.set === "more") drawConns();
+      if (b.dataset.set === "phone") drawLan();
       $(`[data-set-panel="${CSS.escape(b.dataset.set)}"]`)?.focus();
     });
 
