@@ -1,10 +1,10 @@
 """V2 offline spreadsheet calculation engine.
 
-A bounded, purpose-written parser evaluates a conservative Excel-like subset.
+A bounded, purpose-written parser evaluates a conservative spreadsheet-like subset.
 It never invokes Python eval/exec, OS/network APIs, UDFs, volatile functions,
 external workbooks, macros or user-provided code. Original cell text is not
 mutated. Intended to serve small owner-controlled workbook previews, not
-financial accounting or a drop-in Excel engine.
+financial accounting or a drop-in spreadsheet engine.
 """
 from __future__ import annotations
 
@@ -27,7 +27,7 @@ _TOKEN = re.compile(
     re.ASCII,
 )
 _REF = re.compile(r"^([A-Za-z]+)([1-9][0-9]*)$", re.ASCII)
-_FUNCTIONS = frozenset(("SUM", "AVERAGE", "MIN", "MAX", "COUNT", "COUNTA", "IF"))
+_FUNCTIONS = frozenset(("SUM","AVERAGE","MIN","MAX","COUNT","COUNTA","IF","IFERROR","AND","OR","NOT","ROUND","ABS","SQRT","POWER","MOD","INT","LEN","UPPER","LOWER","TRIM","CONCAT","LEFT","RIGHT","MID","SUMIF","COUNTIF","AVERAGEIF","VLOOKUP","INDEX","MATCH","YEAR","MONTH","DAY"))
 _PRECEDENCE = {"=": 1, "<>": 1, "<": 1, ">": 1, "<=": 1, ">=": 1,
                "+": 2, "-": 2, "*": 3, "/": 3, "^": 4}
 
@@ -140,8 +140,8 @@ class Parser:
                 self.expect(")")
                 if upper not in _FUNCTIONS:
                     raise FormulaError("#NAME?", "Unsupported spreadsheet function.")
-                if upper == "IF" and len(args) != 3:
-                    raise FormulaError("#PARSE!", "IF requires three arguments.")
+                if upper == "IF" and len(args) not in (2,3):
+                    raise FormulaError("#PARSE!", "IF requires two or three arguments.")
                 if upper != "IF" and not args:
                     raise FormulaError("#PARSE!", "Aggregate needs an argument.")
                 left = self.node("call", upper, args)
@@ -174,12 +174,12 @@ def _within(value: Decimal) -> Decimal:
     return value
 
 
-def _excel_round(value: Decimal) -> Decimal:
-    """Round to Excel's 15 significant decimal digits.
+def _sheet_round(value: Decimal) -> Decimal:
+    """Round to spreadsheet's 15 significant decimal digits.
 
-    Applied only where Excel's precision shows: presented results and comparisons.
+    Applied only where spreadsheet's precision shows: presented results and comparisons.
     Intermediates keep full precision, so chained arithmetic does not drift the way
-    rounding every step would (1/3*3 is 1 in Excel, 0.999... at 28 digits).
+    rounding every step would (1/3*3 is 1 in spreadsheet, 0.999... at 28 digits).
     """
     if value == 0:
         return Decimal(0)
@@ -187,7 +187,7 @@ def _excel_round(value: Decimal) -> Decimal:
 
 
 def _type_rank(value: Any) -> int:
-    """Excel comparison ordering across types: number < text < logical."""
+    """spreadsheet comparison ordering across types: number < text < logical."""
     if isinstance(value, bool):
         return 2
     if isinstance(value, str):
@@ -211,7 +211,7 @@ def _display(value: Any) -> str | bool | None:
     if isinstance(value, Decimal):
         if not value.is_finite():
             raise FormulaError("#NUM!", "Non-finite result.")
-        value = _excel_round(value)
+        value = _sheet_round(value)
         return format(value.normalize(), "f") if value else "0"
     return value
 
@@ -330,7 +330,7 @@ def calculate(workbook: dict[str, Any]) -> dict[str, Any]:
                 if isinstance(left, str) and isinstance(right, str):
                     a, b = left.casefold(), right.casefold()
                 elif isinstance(left, str) or isinstance(right, str):
-                    # Excel never coerces text in a comparison: text is never equal to a
+                    # spreadsheet never coerces text in a comparison: text is never equal to a
                     # number or a logical, and ordering follows type (number < text < logical).
                     if op == "=":
                         return False
@@ -338,7 +338,7 @@ def calculate(workbook: dict[str, Any]) -> dict[str, Any]:
                         return True
                     a, b = _type_rank(left), _type_rank(right)
                 else:
-                    a, b = _excel_round(_decimal(left)), _excel_round(_decimal(right))
+                    a, b = _sheet_round(_decimal(left)), _sheet_round(_decimal(right))
                 return {"=": a == b, "<>": a != b, "<": a < b,
                         ">": a > b, "<=": a <= b, ">=": a >= b}[op]
             a, b = _decimal(left), _decimal(right)
@@ -362,7 +362,97 @@ def calculate(workbook: dict[str, Any]) -> dict[str, Any]:
             function, args = node[1], node[2]
             if function == "IF":
                 condition = evaluate(args[0], sheet_id, depth + 1)
-                return evaluate(args[1] if _value_truth(condition) else args[2], sheet_id, depth + 1)
+                if _value_truth(condition):
+                    return evaluate(args[1], sheet_id, depth + 1)
+                return evaluate(args[2], sheet_id, depth + 1) if len(args) == 3 else False
+            def ev(a): return evaluate(a, sheet_id, depth + 1)
+            def rng(a):
+                if a[0] != "range": raise FormulaError("#VALUE!", "A cell range is required.")
+                cells = _range_cells(a[1], a[2]); r0, c0 = cells[0]
+                rows = []
+                for r, c in cells:
+                    while len(rows) <= r - r0: rows.append([])
+                    rows[r - r0].append(evaluate_cell((sheet_id, r, c), depth + 1))
+                return rows
+            def flat(a): return [v for row in rng(a) for v in row] if a[0] == "range" else [ev(a)]
+            def num(a): return _decimal(ev(a))
+            def txt(v): return "" if v is None else str(_display(v) if isinstance(v, Decimal) else v)
+            if function == "IFERROR":
+                if len(args) != 2: raise FormulaError("#PARSE!", "IFERROR needs two arguments.")
+                try: return ev(args[0])
+                except FormulaError: return ev(args[1])
+            if function in ("AND", "OR"):
+                vals = [_value_truth(v) for a in args for v in flat(a)]
+                return all(vals) if function == "AND" else any(vals)
+            if function == "NOT": return not _value_truth(ev(args[0]))
+            if function == "ROUND":
+                places = int(num(args[1])) if len(args) > 1 else 0
+                if not -9 <= places <= 9: raise FormulaError("#NUM!", "ROUND places out of range.")
+                return _within(num(args[0]).quantize(Decimal(1).scaleb(-places), rounding=ROUND_HALF_UP))
+            if function == "ABS": return _within(abs(num(args[0])))
+            if function == "SQRT":
+                v = num(args[0])
+                if v < 0: raise FormulaError("#NUM!", "SQRT of a negative number.")
+                return _within(v.sqrt())
+            if function == "POWER":
+                b = num(args[1])
+                if b != b.to_integral_value() or abs(b) > 12: raise FormulaError("#NUM!", "POWER exponent must be a small integer.")
+                return _within(num(args[0]) ** int(b))
+            if function == "MOD":
+                b = num(args[1])
+                if not b: raise FormulaError("#DIV/0!", "MOD by zero.")
+                return _within(num(args[0]) % b)
+            if function == "INT": return _within(Decimal(int(num(args[0]).to_integral_value(rounding="ROUND_FLOOR"))))
+            if function == "LEN": return Decimal(len(txt(ev(args[0]))))
+            if function == "UPPER": return txt(ev(args[0])).upper()
+            if function == "LOWER": return txt(ev(args[0])).lower()
+            if function == "TRIM": return " ".join(txt(ev(args[0])).split())
+            if function == "CONCAT": return "".join(txt(v) for a in args for v in flat(a))[:10000]
+            if function in ("LEFT", "RIGHT"):
+                t, n = txt(ev(args[0])), max(0, int(num(args[1])) if len(args) > 1 else 1)
+                return t[:n] if function == "LEFT" else (t[-n:] if n else "")
+            if function == "MID":
+                t, start, n = txt(ev(args[0])), max(1, int(num(args[1]))), max(0, int(num(args[2])))
+                return t[start - 1:start - 1 + n]
+            if function in ("YEAR", "MONTH", "DAY"):
+                import datetime as _dt
+                try: d = _dt.date.fromisoformat(txt(ev(args[0]))[:10])
+                except ValueError: raise FormulaError("#VALUE!", "Date must be YYYY-MM-DD text.") from None
+                return Decimal(getattr(d, function.lower()))
+            if function in ("SUMIF", "COUNTIF", "AVERAGEIF"):
+                crit = ev(args[1])
+                def match(v):
+                    if isinstance(crit, str) and crit[:2] in (">=", "<=", "<>") or isinstance(crit, str) and crit[:1] in (">", "<", "="):
+                        op = crit[:2] if crit[:2] in (">=", "<=", "<>") else crit[:1]; raw = crit[len(op):]
+                        try: rhs = Decimal(raw); lhs = _decimal(v)
+                        except Exception: lhs, rhs = txt(v).casefold(), raw.casefold()
+                        return {"=": lhs == rhs, "<>": lhs != rhs, ">": lhs > rhs, "<": lhs < rhs, ">=": lhs >= rhs, "<=": lhs <= rhs}[op]
+                    if isinstance(crit, str) or isinstance(v, str): return txt(v).casefold() == txt(crit).casefold()
+                    return _decimal(v) == _decimal(crit)
+                tested = flat(args[0])
+                source = flat(args[2]) if len(args) > 2 else tested
+                picked = [_decimal(source[i]) for i, v in enumerate(tested) if i < len(source) and match(v)
+                          and isinstance(source[i], (Decimal, int, float)) and not isinstance(source[i], bool)]
+                if function == "COUNTIF": return Decimal(sum(1 for v in tested if match(v)))
+                if function == "SUMIF": return _within(sum(picked, Decimal(0)))
+                if not picked: raise FormulaError("#DIV/0!", "No matching values to average.")
+                return _within(sum(picked, Decimal(0)) / len(picked))
+            if function == "VLOOKUP":
+                needle, table, col = ev(args[0]), rng(args[1]), int(num(args[2]))
+                for row in table:
+                    if row and txt(row[0]).casefold() == txt(needle).casefold():
+                        if not 1 <= col <= len(row): raise FormulaError("#REF!", "VLOOKUP column outside range.")
+                        return row[col - 1]
+                raise FormulaError("#N/A", "Value not found.")
+            if function == "INDEX":
+                table, r = rng(args[0]), int(num(args[1])); c = int(num(args[2])) if len(args) > 2 else 1
+                if not (1 <= r <= len(table) and 1 <= c <= len(table[r - 1])): raise FormulaError("#REF!", "INDEX outside range.")
+                return table[r - 1][c - 1]
+            if function == "MATCH":
+                needle = ev(args[0])
+                for i, v in enumerate(flat(args[1]), 1):
+                    if txt(v).casefold() == txt(needle).casefold(): return Decimal(i)
+                raise FormulaError("#N/A", "Value not found.")
             flattened: list[Any] = []
             for argument in args:
                 if argument[0] == "range":
@@ -415,5 +505,5 @@ def calculate(workbook: dict[str, Any]) -> dict[str, Any]:
             "errors": errors, "limits": {"max_formulas": MAX_FORMULAS,
                                        "max_formula_characters": MAX_FORMULA_LENGTH},
             "limitations": "Same-sheet formulas only; no external workbook links, macros, "
-                           "volatile functions, named ranges or full Excel compatibility. "
+                           "volatile functions, named ranges or full spreadsheet compatibility. "
                            "XLSX recalculation occurs in a compatible spreadsheet application."}

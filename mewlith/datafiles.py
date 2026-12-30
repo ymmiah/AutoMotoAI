@@ -99,7 +99,7 @@ def detect_encoding(p: Path, sample: int = 1024 * 1024) -> str:
     except UnicodeDecodeError as exc:
         if exc.start > len(raw) - 4:  # a multibyte char cut by the sample boundary
             return "utf-8"
-    # Western European text (Excel's "CSV" on Windows) is by far the most common non-UTF-8 case:
+    # Western European text (the spreadsheet app's "CSV" on Windows) is by far the most common non-UTF-8 case:
     # accept cp1252 when its non-ASCII characters look like letters, currency or punctuation.
     import unicodedata
 

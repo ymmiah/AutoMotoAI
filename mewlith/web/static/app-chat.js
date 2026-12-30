@@ -28,12 +28,12 @@ export function createChat(ctx) {
   const syncWorkbenchRail = (...a) => ctx.syncWorkbenchRail(...a);
   const railNarrow = (...a) => ctx.railNarrow(...a);
   let IDEAS = [
-    { icon: "file", title: "Summarise my file", subtitle: "Attach a Word, PDF, Excel or PowerPoint file and get a summary.", prompt: "Summarise the attached file.", attach: true },
-    { icon: "edit", title: "Make a Word report", subtitle: "A tidy report with headings and a table of contents.", prompt: "Make a Word report about the benefits of regular exercise for students, with headings, a table of contents and references." },
+    { icon: "file", title: "Summarise my file", subtitle: "Attach a document, PDF, spreadsheet or slides file and get a summary.", prompt: "Summarise the attached file.", attach: true },
+    { icon: "edit", title: "Make a report", subtitle: "A tidy report with headings and a table of contents.", prompt: "Make a report about the benefits of regular exercise for students, with headings, a table of contents and references." },
     { icon: "sheet", title: "Analyse my spreadsheet or CSV", subtitle: "Totals, trends and a chart.", prompt: "Analyse the attached data and give me the key insights with a chart.", attach: true },
     { icon: "terminal", title: "Fix my code", subtitle: "Paste an error or attach your code.", prompt: "Here is my code and the error I get. Find the bug, fix it and explain:\n\n" },
     { icon: "globe", title: "Research a topic", subtitle: "Up-to-date answer with links.", prompt: "Research the latest news about renewable energy in the UK and give me 5 bullets with links." },
-    { icon: "slides", title: "Make slides", subtitle: "A clean deck with speaker notes.", prompt: "Make a 6-slide PowerPoint about time management for students, with speaker notes." },
+    { icon: "slides", title: "Make slides", subtitle: "A clean deck with speaker notes.", prompt: "Make a 6-slide presentation about time management for students, with speaker notes." },
     { icon: "archive", title: "Unzip & edit a WordPress plugin", subtitle: "Check, fix and repackage it.", prompt: "Check the attached WordPress plugin zip, fix any problems and repackage it.", attach: true },
     { icon: "brain", title: "Remember something", subtitle: "A preference for future chats.", prompt: "Remember that I prefer short answers with bullet points." },
   ];
@@ -57,7 +57,7 @@ export function createChat(ctx) {
   // Four quick prompts under the hero heading; each drops its text into the composer.
   const SUGGESTIONS = [
     { title: "Summarise my file", prompt: "Summarise the attached file.", attach: true },
-    { title: "Make a Word report", prompt: "Make a Word report about the benefits of regular exercise for students, with headings, a table of contents and references." },
+    { title: "Make a report", prompt: "Make a report about the benefits of regular exercise for students, with headings, a table of contents and references." },
     { title: "Fix my code", prompt: "Here is my code and the error I get. Find the bug, fix it and explain:\n\n" },
     { title: "Analyse my spreadsheet", prompt: "Analyse the attached data and give me the key insights with a chart.", attach: true },
   ];
@@ -173,7 +173,7 @@ export function createChat(ctx) {
               h("input", { type: "file", id: "fileInput", multiple: true, hidden: true,
                 accept: "image/*,.docx,.doc,.odt,.rtf,.xlsx,.xls,.ods,.csv,.tsv,.pptx,.ppt,.odp,.pdf,.md,.txt,.log,.json,.jsonl,.yaml,.yml,.toml,.xml,.parquet,.sqlite,.db,.zip,.tar,.gz,.tgz,.bz2,.xz,.7z,.rar" }),
               h("button", { type: "button", class: "icon-btn", id: "attachBtn", "aria-label": "Attach image or file",
-                title: "Attach an image, Word, Excel, PowerPoint or PDF file (or paste / drop)" }, iconNode("plus")),
+                title: "Attach an image, document, spreadsheet, slides or PDF file (or paste / drop)" }, iconNode("plus")),
               h("button", { type: "button", class: "cmp-chip", id: "approvalChip", "aria-haspopup": "menu", "aria-expanded": "false",
                 title: "How the assistant works and when it asks you" },
                 iconNode("shield"), h("span", "cmp-label", "Assistant"), iconNode("chev_down")),
@@ -341,7 +341,7 @@ export function createChat(ctx) {
   // Fallback for saved runs that predate the server's "label" field.
   const STEP_FALLBACK = { read_file: "Reading a file", list_dir: "Looking at your files", write_file: "Writing a file", edit_file: "Editing a file",
     search_files: "Searching your files", web_search: "Searching the web", fetch_url: "Reading a web page", run_shell: "Running a command",
-    office_read: "Reading your file", office_create_docx: "Writing your Word document", office_create_xlsx: "Building your spreadsheet",
+    office_read: "Reading your file", office_create_docx: "Writing your document", office_create_xlsx: "Building your spreadsheet",
     office_create_pptx: "Building your slides", remember: "Saving to memory", recall: "Checking my memory", load_skill: "Getting the playbook",
     more_tools: "Getting more abilities", library_add: "Saving to your library", library_search: "Searching your library",
     discover: "Checking developer sites", read_feed: "Reading the feed", project_inspect: "Inspecting the project",
@@ -371,8 +371,8 @@ export function createChat(ctx) {
   // Open / Show in folder / Save as act on the computer running Mewlith, so they only show for a local client.
   const RUNNABLE_EXT = /\.(exe|com|bat|cmd|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|msi|msp|scr|pif|cpl|hta|jar|lnk|url|reg|inf|msc|sh|bash|zsh|command|app|pkg|dmg|scpt|applescript|desktop|run|bin|appimage|deb|rpm|py|pyw|rb|pl|php|iso|img|vhdx?|docm|dotm|xlsm|xltm|xlsb|pptm|potm|ppsm|dll|so|dylib)$/i;
   const PREVIEW_EXT = /\.(png|jpe?g|gif|webp|pdf|docx?|odt|rtf|xlsx?|ods|pptx?|odp|md|markdown|txt|log|csv|tsv|json)$/i;
-  const FILE_TYPES = [[/\.(pptx?|odp|pptm)$/i, "PowerPoint", "slides"], [/\.(docx?|odt|rtf|docm)$/i, "Word document", "file"],
-    [/\.(xlsx?|ods|xlsm)$/i, "Excel workbook", "sheet"], [/\.(csv|tsv)$/i, "Table (CSV)", "sheet"], [/\.pdf$/i, "PDF", "file"],
+  const FILE_TYPES = [[/\.(pptx?|odp|pptm)$/i, "Slides", "slides"], [/\.(docx?|odt|rtf|docm)$/i, "Document", "file"],
+    [/\.(xlsx?|ods|xlsm)$/i, "Spreadsheet workbook", "sheet"], [/\.(csv|tsv)$/i, "Table (CSV)", "sheet"], [/\.pdf$/i, "PDF", "file"],
     [/\.(png|jpe?g|gif|webp|bmp|svg)$/i, "Image", "image"], [/\.(mp4|mov|webm|mkv)$/i, "Video", "play"], [/\.(mp3|wav|m4a|ogg|flac)$/i, "Audio", "volume"],
     [/\.(md|markdown)$/i, "Markdown", "file"], [/\.(txt|log)$/i, "Text", "file"], [/\.(zip|7z|gz|tar|rar)$/i, "Archive", "archive"],
     [/\.(html?|css|js|ts|py|json|xml|ya?ml)$/i, "Code", "code"]];

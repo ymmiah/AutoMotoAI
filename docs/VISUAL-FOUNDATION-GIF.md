@@ -6,7 +6,7 @@ This document describes the working branch `feature/visual-foundation-gif-engine
 
 One structured scene feeds **five export engines** using the existing Python dependencies:
 
-- **PowerPoint** `.pptx`: editable text, vector shapes, icon primitives, connectors and original embedded pictures. Multiple scenes become multiple slides.
+- **Slides** `.pptx`: editable text, vector shapes, icon primitives, connectors and original embedded pictures. Multiple scenes become multiple slides.
 - **SVG** `.svg`: accessible-sized vector artwork, embedded local photos, escaped text; no scripts, remote image requests or user-supplied SVG markup execution.
 - **PNG/JPEG**: locally rendered static images with layout validation.
 - **PDF**: simple raster PDF of a rendered scene. For a full tagged publication document, use the established Office/PDF tools instead.
@@ -48,7 +48,7 @@ Use `visual_presets` for supported styles and `visual_check` to inspect output. 
 
 The output is an **animated GIF**, not a static slide or a GIF of identical frames. The moving highlighted position travels along each connecting line.
 
-### Example 2: an editable PowerPoint deck
+### Example 2: an editable slide deck
 
 ```json
 {
@@ -77,7 +77,7 @@ The output is an **animated GIF**, not a static slide or a GIF of identical fram
 }
 ```
 
-Each scene becomes a real PowerPoint slide. Text boxes and shapes are native; the source photo is inserted with **contain/aspect-fit**. There are no fake image-generation steps.
+Each scene becomes a real slide. Text boxes and shapes are native; the source photo is inserted with **contain/aspect-fit**. There are no fake image-generation steps.
 
 ### Example 3: surgical positioning
 
@@ -141,13 +141,13 @@ The first build provides a **working visual production engine**, not a complete 
 3. Fully automated aesthetic critique and self-repair — v4/v5 provide deterministic repair proposals with human review, and v6 adds advisory local AI review; none of them auto-apply.
 4. Full PDF accessibility/tagging and exhaustive font-shaping checks across languages.
 5. Installer-managed local diffusion models and masked generative image editing.
-6. Frame-accurate animations inside PowerPoint: GIFs are separate exports and cannot be assumed to play as native PPTX animations.
+6. Frame-accurate animations inside a slides app: GIFs are separate exports and cannot be assumed to play as native PPTX animations.
 
 Each requires separate design, testing and potentially new dependencies. Do not claim they are already complete.
 
 ## Production validation
 
-Run `python -m pytest -q tests/test_visual_foundation.py tests/test_visual_design.py`, then `python -m scripts.ci.create_visual_samples <workspace>/showcase` to generate a comparison deck, connected workflow GIF, SVG and static images. Inspect exported previews manually and verify native PPTX objects in PowerPoint or LibreOffice.
+Run `python -m pytest -q tests/test_visual_foundation.py tests/test_visual_design.py`, then `python -m scripts.ci.create_visual_samples <workspace>/showcase` to generate a comparison deck, connected workflow GIF, SVG and static images. Inspect exported previews manually and verify native PPTX objects in a slides app or LibreOffice.
 
 The GitHub CI `visual-foundation` job produces a downloadable `mewlith-visual-showcase` artifact if tests and rendering pass.
 

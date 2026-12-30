@@ -40,7 +40,7 @@ export function createFiles(ctx) {
       $("#fBreadcrumb").replaceChildren(...[h("a", { href: "#", dataset: { dir: "." } }, "workspace"),
         ...crumbs.map((c, i) => h("a", { href: "#", dataset: { dir: crumbs.slice(0, i + 1).join("/") } }, c))]
         .flatMap((a, i) => i ? [" / ", a] : [a]));
-      $("#fNote").textContent = d.libreoffice ? "Previews are rendered with LibreOffice (macros disabled)." : "Install LibreOffice (free) for Word/Excel/PowerPoint previews and PDF export.";
+      $("#fNote").textContent = d.libreoffice ? "Previews are rendered with LibreOffice (macros disabled)." : "Install LibreOffice (free) for document/spreadsheet/slides previews and PDF export.";
       const fBtn = (dataset, ico, label, title) =>
         h("button", { class: "btn", dataset, title }, iconNode(ico), " " + label);
       $("#fList").replaceChildren(...(d.items.length ? d.items.map((it) => it.dir

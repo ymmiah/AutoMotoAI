@@ -71,7 +71,7 @@ def create_app() -> FastAPI:
     docs = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
     app = FastAPI(title=brand.name(), version=__version__, docs_url="/api/docs" if docs else None,
                   redoc_url=None, openapi_url="/api/openapi.json" if docs else None)
-    studios.register_external(app)  # the 81 external studio routers, in their original order
+    studios.register_external(app)  # external studio routers in their registered order
     # Middleware order is preserved from the pre-split server: the body cap is
     # added first and the guard second, so the guard stays the outer layer.
     app.add_middleware(_BodyLimitMiddleware)

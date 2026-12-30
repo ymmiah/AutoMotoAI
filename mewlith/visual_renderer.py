@@ -386,7 +386,7 @@ def svg_string(scene):
     return "\n".join(parts)
 
 def _pptx_scenes(scenes:list[dict],path:Path):
-    """Native PowerPoint geometry and text, not a flattened PNG slideshow."""
+    """Native slide geometry and text, not a flattened PNG slideshow."""
     import pptx
     from pptx.dml.color import RGBColor
     from pptx.enum.shapes import MSO_CONNECTOR, MSO_SHAPE
@@ -443,7 +443,7 @@ def _pptx_scenes(scenes:list[dict],path:Path):
                 p=Path(e["path"])
                 with Image.open(p) as opened:
                     iw,ih=opened.size
-                    # Existing JPEG/PNG bytes stay original unless PowerPoint
+                    # Existing JPEG/PNG bytes stay original unless slides
                     # cannot accept the source or EXIF orientation requires a
                     # corrected display copy. Never write back to the source.
                     orient=opened.getexif().get(274,1)
@@ -570,7 +570,7 @@ def render(scene:dict,path:Path,*,animation:dict|None=None,scenes:list[dict]|Non
         raise VisualError("GIF canvas exceeds 1 megapixel after scaling; reduce the scale or dimensions")
     if path.exists():raise VisualError("output already exists; choose a new filename")
     if ext not in {".pptx", ".pdf"} and scenes is not None and len(scenes)>1:
-        raise VisualError("multiple scenes require PowerPoint or PDF")
+        raise VisualError("multiple scenes require slides or PDF")
     findings=[]
     selected=scenes or [scene]
     for item in selected:

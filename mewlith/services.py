@@ -72,7 +72,7 @@ _BLOCKED_PATH = re.compile(
     r"collaborators|members|invitations|permissions|access_requests|protected_branches|env|environment-variables|"
     r"oauth|authorizations|installations|runners|billing|"
     r"createLink|invite|share|shares|grant|grants)(/|$|\?|:)", re.I)
-# Microsoft Graph: the agent works with files (OneDrive/SharePoint Word, Excel, PowerPoint) only -
+# Microsoft Graph: the agent works with files (OneDrive/SharePoint document, spreadsheet, slides) only -
 # never mail, chats, calendars, contacts, identities or sending anything.
 _GRAPH_BLOCKED = re.compile(
     r"/(sendMail|send|reply|replyAll|forward|createReply|createReplyAll|createForward|messages|mailFolders|"
@@ -261,7 +261,7 @@ def _make_tools():
         "Call a service's official REST API with the user's token: github (api.github.com), gitlab, vercel, "
         "figma (/v1/files/KEY), notion (/v1/search, /v1/pages/ID), zotero (use {user} in the path), "
         "google-docs (/v1/documents/ID), google-sheets (/v4/spreadsheets/ID/values/A1:D10), google-slides "
-        "(/v1/presentations/ID), msgraph (/v1.0/me/drive/root/children - OneDrive/Word/Excel files; mail and sharing are blocked). GET is read-only; other methods need approval. "
+        "(/v1/presentations/ID), msgraph (/v1.0/me/drive/root/children - OneDrive document/spreadsheet files; mail and sharing are blocked). GET is read-only; other methods need approval. "
         "Example: service=github, path=/repos/OWNER/REPO/issues, query={state: open, per_page: 10}.",
         _obj({"service": S, "path": S, "method": S, "query": {"type": "object"}, "body": {"type": "object"},
               "max_chars": {"type": "integer"}}, ["service", "path"]),

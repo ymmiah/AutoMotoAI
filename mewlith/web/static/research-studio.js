@@ -19,7 +19,7 @@ export async function mountResearchStudio({api,page,toast,uploadCapsule,download
     '<h3>Ground every finding in your sources</h3>'+
     '<p>Choose documents, pin their SHA-256 fingerprints, find quoted evidence and save a private research project.</p></div>'+
     '<button type="button" class="btn" id="rsRefresh">Refresh sources</button></section>'+
-    '<p class="rs-notice" role="note"><strong>Evidence is not fact verification.</strong> Quotations come from extracted document text. PDF page numbers are provided only when known; Word and text extracts have no verified page numbers. Source authors, publication dates and references are never guessed.</p>'+
+    '<p class="rs-notice" role="note"><strong>Evidence is not fact verification.</strong> Quotations come from extracted document text. PDF page numbers are provided only when known; Document and text extracts have no verified page numbers. Source authors, publication dates and references are never guessed.</p>'+
     '<div class="rs-layout">'+
     '<section class="rs-panel" aria-labelledby="rsSourceTitle"><div class="rs-head"><h4 id="rsSourceTitle">Private source library</h4><span id="rsSelected">0 of 5 selected</span></div>'+
     '<label class="rs-field">Filter files<input id="rsFilter" class="input" type="search" placeholder="Search your uploaded documents" autocomplete="off" /></label>'+

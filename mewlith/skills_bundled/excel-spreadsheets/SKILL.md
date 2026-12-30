@@ -1,18 +1,18 @@
 ---
 name: excel-spreadsheets
-description: Build Excel (.xlsx) models, trackers and reports with live formulas, number formats, conditional formatting, validation and charts - and verify every formula.
+description: Build spreadsheet (.xlsx) models, trackers and reports with live formulas, number formats, conditional formatting, validation and charts - and verify every formula.
 category: office
 tools: office_create_xlsx, office_edit, read_file, office_recalc, office_check, office_convert
 optional_apps: libreoffice
 status: live
 ---
-# Excel spreadsheets
+# Spreadsheets
 
 1. **Design the workbook**: an `Inputs` sheet (assumptions, clearly labelled, units in the header),
    a `Model`/`Data` sheet (calculations), and a `Summary` sheet (key outputs + chart). One table per
    block, headers in row 1, no merged cells inside data, no blank rows inside a table.
 2. **Formulas, not numbers**: anything derived is a formula (`=SUM(B2:B13)`, `=B5*Inputs!$B$2`,
-   `=IFERROR(C2/B2,0)`, `=XLOOKUP(...)` only if the user has Excel 365 - prefer `INDEX/MATCH` for
+   `=IFERROR(C2/B2,0)`, `=XLOOKUP(...)` only if the user has a current spreadsheet app - prefer `INDEX/MATCH` for
    compatibility). Use absolute refs (`$B$2`) for assumptions; add `names` for key inputs.
 3. **Formatting**: `number_formats` for currency (`£#,##0.00`), percentages (`0.0%`), dates
    (`dd/mm/yyyy`); bold totals; `freeze` the header; `autofilter` on data tables; column widths auto.

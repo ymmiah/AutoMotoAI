@@ -290,7 +290,7 @@ def _csv(book: FinanceBook, report: dict) -> bytes:
         ("Planned capital in", "planned_capital_in"), ("Planned capital out", "planned_capital_out"),
     ]:
         # Calculated monetary fields are trusted numeric strings. Preserve negative
-        # values as numbers in Excel; only user-controlled report names need escaping.
+        # values as numbers in a spreadsheet app; only user-controlled report names need escaping.
         writer.writerow([label, _csv_safe(report[key]) if key == "name" else report[key]])
     writer.writerow([])
     writer.writerow(["Month", "Revenue", "Expenses", "Cash operating surplus",

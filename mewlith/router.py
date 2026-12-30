@@ -324,9 +324,9 @@ def _no_provider_message() -> str:
         return ("Offline mode is on, but no model is ready on this computer yet. Open Settings > Offline AI, "
                 "download a model that fits this PC, and press Test (Offline AI Doctor checks the model "
                 "already chosen). You do not need to install Ollama, and no cloud key is needed.")
-    return ("No AI provider key found. Add at least one key (e.g. NVIDIA_API_KEY, GEMINI_API_KEY, "
-            "GROQ_API_KEY or OPENROUTER_API_KEY) to .env - see .env.example - or download a free model "
-            "in Settings > Offline AI (docs/OFFLINE.md).")
+    return ("No AI is set up yet. Turn on Free public AI in Settings > AI providers (no sign-up, but those "
+            "services may keep what you send), add your own key (e.g. GEMINI_API_KEY, GROQ_API_KEY or "
+            "OPENROUTER_API_KEY), or download a free model in Settings > Offline AI (docs/OFFLINE.md).")
 
 
 def plan_order(*, need_vision: bool, prefer: str | None, task: str,
@@ -395,6 +395,10 @@ def _place_keyless(order: list[ProviderSpec], prefer: str | None) -> list[Provid
     rank = {pid: i for i, pid in enumerate(keyless.KEYLESS_ORDER)}
     keyed.sort(key=lambda p: rank.get(p.id, 99))
     pref = (prefer or "").lower()
+    # Public services may keep what is sent, so they are only used when the person allowed them, or
+    # picked one (or Free Keyless) themselves. Never as a silent fallback from their own providers.
+    if not keyless.allowed() and pref != keyless.AUTO_ID and pref not in rank:
+        return rest
     if pref == keyless.AUTO_ID:
         return keyed + rest
     if pref in rank:
@@ -704,7 +708,15 @@ def status(keys: dict[str, str] | None = None) -> dict[str, Any]:
                 ollama = local_llm.ollama_status()
                 row["configured"] = bool(ollama["running"] and any(m.get("name") for m in ollama["models"]))
                 break
-    return {"mode": config.ai_provider(), "offline": offline, "providers": providers}
+    from mewlith import keyless
+
+    allowed = keyless.allowed()
+    if not allowed:  # free public AI is not "ready" until the person says yes to it
+        for row in providers:
+            if keyless.is_keyless(row["id"]) or row["id"] == keyless.AUTO_ID:
+                row["configured"] = False
+    return {"mode": config.ai_provider(), "offline": offline, "providers": providers,
+            "free_public_ai": allowed}
 
 
 # ---------------------------------------------------------------------------

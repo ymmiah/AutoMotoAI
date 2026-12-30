@@ -43,6 +43,7 @@ import {mountDeveloperGit} from "./developer-git.js";
 import {mountDeveloperAccount} from "./developer-account.js";
 import {mountDeveloperShare} from "./developer-share.js";
 import {mountDeveloperPulls} from "./developer-pulls.js";
+import {mountDeveloperMewReview} from "./developer-mewreview.js";
 import {mountDeveloperPolyglot} from "./developer-polyglot.js";
 import {mountDeveloperDebug} from "./developer-debug.js";
 import {mountDeveloperDevices} from "./developer-devices.js";
@@ -100,6 +101,7 @@ export async function mountDeveloperStudio({api,page,toast}) {
       '<div id="dsAccountRoot" aria-label="Connect GitHub or GitLab"></div>'+
       '<div id="dsShareRoot" aria-label="Share to GitHub or GitLab"></div>'+
       '<div id="dsReviewRoot" aria-label="Ask for a review and see checks on GitHub or GitLab"></div>'+
+      '<div id="dsMewReviewRoot" aria-label="Mewlith Review: check a change before you share it"></div>'+
       '<div id="dsPolyglotRoot" aria-label="Project map: languages, links, API calls, data models, safe rename and packages"></div>'+
       '<div id="dsDebugRoot" aria-label="Debugger: stop points, call stack, values, crash explainer and speed check"></div>'+
       '<div id="dsDevicesRoot" aria-label="Devices, emulators, simulators, USB boards and signing"></div>'+
@@ -168,6 +170,7 @@ export async function mountDeveloperStudio({api,page,toast}) {
   mountDeveloperAccount({api,host,status});
   const shareStudio=mountDeveloperShare({api,host,getProject:()=>project,status,openTool:id=>simple?.openTool(id)});
   const reviewStudio=mountDeveloperPulls({api,host,getProject:()=>project,status,openTool:id=>simple?.openTool(id)});
+  const mewReviewStudio=mountDeveloperMewReview({api,host,getProject:()=>project,status});
   const polyglotStudio=mountDeveloperPolyglot({api,host,getProject:()=>project,status,openTool:id=>simple?.openTool(id)});
   const debugStudio=mountDeveloperDebug({api,host,getProject:()=>project});
   const devicesStudio=mountDeveloperDevices({api,host,getProject:()=>project});

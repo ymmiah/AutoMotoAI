@@ -1,7 +1,7 @@
 """The task planner: one smart assistant instead of an ocean of tools.
 
 Before an agent run, ``plan()`` looks at the goal and at any files it mentions or the user
-uploaded (by extension), picks the matching *capabilities* (Word, spreadsheet, slides, data,
+uploaded (by extension), picks the matching *capabilities* (document, spreadsheet, slides, data,
 archive, WordPress, code, web research, images, media, terminal, apps, connectors, memory…),
 and returns:
 
@@ -60,7 +60,7 @@ class Capability:
 
 
 CAPS: tuple[Capability, ...] = (
-    Capability("word", "Word documents", r"\b(word|docx?|odt|rtf|report|essay|letter|cv|resume|résumé|dissertation|"
+    Capability("word", "Documents", r"\b(word|docx?|odt|rtf|report|essay|letter|cv|resume|résumé|dissertation|"
                r"assignment|coursework|memo|cover letter|document)\b", (".docx", ".doc", ".odt", ".rtf"),
                ("office_create_docx", "office_edit", "office_convert", "office_check", "office_review"),
                skills=("word-documents",),
@@ -84,7 +84,7 @@ CAPS: tuple[Capability, ...] = (
                    "Always visual_check or office_check, then render and inspect."),
     Capability("pdf", "PDFs", r"\b(pdf|publication|print[- ]ready)\b", (".pdf",),
                ("office_convert", "office_check", "office_review"), skills=("publication-ready-pdf",),
-               how="Read with read_file (first/last for a page range). Make PDFs by creating the Word/slide file and "
+               how="Read with read_file (first/last for a page range). Make PDFs by creating the document/slide file and "
                    "office_convert to=pdf; office_check verifies tags, fonts and links."),
     Capability("data", "Data and tables", r"\b(csv|tsv|data|dataset|table(?! of contents)|rows?|columns?|average|mean|median|sum|total|"
                r"count|group by|filter|sort|dedupe|duplicates|chart|graph|statistics|stats|analy[sz]e|analysis|json|yaml|"
@@ -235,7 +235,7 @@ STEP_LABELS = {
     "web_search": "Searching the web", "fetch_url": "Reading a web page", "download_file": "Downloading a file",
     "remember": "Remembering that", "recall": "Checking my memory", "forget": "Forgetting that",
     "load_skill": "Getting the right instructions", "more_tools": "Getting more tools",
-    "office_create_docx": "Writing your Word document", "office_create_xlsx": "Building your spreadsheet",
+    "office_create_docx": "Writing your document", "office_create_xlsx": "Building your spreadsheet",
     "office_create_pptx": "Making your slides", "office_edit": "Editing {file}", "office_convert": "Converting {file}",
     "office_recalc": "Checking the formulas", "office_check": "Checking the document", "office_review": "Reviewing the layout",
     "office_read": "Reading {file}", "office_render": "Rendering pages",
@@ -509,7 +509,7 @@ IDEAS: dict[str, list[tuple[str, str]]] = {
             ("Pull out the key facts", "List the key facts, dates and numbers in {f}.")],
     "data": [("Analyse my data", "Profile {f}, then give me the 5 most useful insights with numbers."),
              ("Totals by group", "Show totals and averages by the main category in {f}."),
-             ("Clean it up", "Remove duplicates and empty rows from {f} and save a clean copy as Excel.")],
+             ("Clean it up", "Remove duplicates and empty rows from {f} and save a clean copy as a spreadsheet.")],
     "archive": [("What's inside?", "List what is inside {f} and check it is safe to extract."),
                 ("Unzip & edit", "Safely extract {f} into a new folder and tell me what you find.")],
     "wordpress": [("Check my plugin", "Extract {f}, run a WordPress validation and security review, and list fixes."),
@@ -521,13 +521,13 @@ IDEAS: dict[str, list[tuple[str, str]]] = {
     "media": [("Trim / convert", "Convert {f} to MP4 and make a 30-second preview clip.")],
 }
 DEFAULT_IDEAS = [
-    ("Summarise my file", "Attach a Word, PDF, Excel or PowerPoint file and get a summary.", "Summarise the attached file.", True),
-    ("Make a Word report", "A tidy report with headings and a table of contents.",
-     "Make a Word report about the benefits of regular exercise for students, with headings, a table of contents and references.", False),
+    ("Summarise my file", "Attach a document, PDF, spreadsheet or slides file and get a summary.", "Summarise the attached file.", True),
+    ("Make a report", "A tidy report with headings and a table of contents.",
+     "Make a report about the benefits of regular exercise for students, with headings, a table of contents and references.", False),
     ("Analyse my spreadsheet or CSV", "Totals, trends and a chart.", "Analyse the attached data and give me the key insights with a chart.", True),
     ("Fix my code", "Paste an error or attach your code.", "Here is my code and the error I get. Find the bug, fix it and explain:\n\n", False),
     ("Research a topic", "Up-to-date answer with links.", "Research the latest news about renewable energy in the UK and give me 5 bullets with links.", False),
-    ("Make slides", "A clean deck with speaker notes.", "Make a 6-slide PowerPoint about time management for students, with speaker notes.", False),
+    ("Make slides", "A clean deck with speaker notes.", "Make a 6-slide presentation about time management for students, with speaker notes.", False),
     ("Unzip & edit a WordPress plugin", "Check, fix and repackage it.", "Check the attached WordPress plugin zip, fix any problems and repackage it.", True),
     ("Remember something", "A preference for future chats.", "Remember that I prefer short answers with bullet points.", False),
 ]

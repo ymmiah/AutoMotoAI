@@ -80,7 +80,7 @@ TABLE_EXT = {".parquet", ".sqlite", ".sqlite3", ".db"}
 
 def read_file(ctx: ToolContext, path: str, max_chars: int = 12000, tail: int = 0, select: str = "",
               sheet: str = "", first: int = 0, last: int = 0) -> str:
-    """Read anything: text, Word/Excel/PowerPoint/PDF, JSON/YAML/XML, archives (listing), images
+    """Read anything: text, document/spreadsheet/slides/PDF, JSON/YAML/XML, archives (listing), images
     (metadata), Parquet/SQLite (profile). One tool instead of nine, so models can't pick the wrong one."""
     p = sandbox.resolve(path, allow_outside=True)
     if not p.is_file():
@@ -316,7 +316,7 @@ def load_skill(ctx: ToolContext, name: str, section: str = "") -> str:
 
 # -- local apps (official CLI / scripting routes only) ------------------------------
 def more_tools(ctx: ToolContext, need: str) -> str:
-    """Ask the task planner for the tools of another capability (Word, spreadsheet, data, web, …)."""
+    """Ask the task planner for the tools of another capability (document, spreadsheet, data, web, …)."""
     if ctx.expand is None:
         return "All tools are already available."
     added = ctx.expand(str(need or ""))
@@ -388,9 +388,9 @@ def _desktop(name: str) -> Callable[..., str]:
 
 CORE: list[Tool] = [
     Tool("list_dir", "List files in a workspace folder.", _obj({"path": {**S, "description": "folder, relative to the workspace"}}), "safe", list_dir),
-    Tool("read_file", "Read ANY file: text/code, Word/Excel/PowerPoint/PDF (headings, tables, slides, notes), "
+    Tool("read_file", "Read ANY file: text/code, document/spreadsheet/slides/PDF (headings, tables, slides, notes), "
          "JSON/YAML/XML (select='a.b[0]'), zip/tar/7z (lists contents), images (size/EXIF), Parquet/SQLite (profile). "
-         "tail=50 = last lines of a log; first/last = PDF page range; sheet = Excel sheet.",
+         "tail=50 = last lines of a log; first/last = PDF page range; sheet = spreadsheet sheet.",
          _obj({"path": S, "max_chars": I, "tail": I, "select": S, "sheet": S, "first": I, "last": I}, ["path"]),
          "safe", read_file),
     Tool("write_file", "Create or overwrite a text file in the workspace (scratch/ needs no approval). Set append=true to append.",

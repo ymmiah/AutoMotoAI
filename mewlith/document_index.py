@@ -242,7 +242,7 @@ def _extract_sections(path: Path) -> tuple[list[tuple[str, int | None, str]], bo
             facts = office.inspect_file(source)
             if facts["macros"]:
                 raise HTTPException(422, "Macro-containing sources are not accepted for indexing.")
-            sections = [("Extracted Word text", None, office.read_docx(source))]
+            sections = [("Extracted document text", None, office.read_docx(source))]
         else:
             reader = PdfReader(str(source))
             if reader.is_encrypted:

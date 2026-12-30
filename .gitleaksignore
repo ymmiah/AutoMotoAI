@@ -27,3 +27,7 @@ f83eefaefa9379185948b3f106403e042a569c5f:tests/test_developer_infra.py:generic-a
 f83eefaefa9379185948b3f106403e042a569c5f:tests/test_developer_infra.py:generic-api-key:149
 tests/test_developer_infra.py:generic-api-key:35
 tests/test_developer_infra.py:generic-api-key:149
+
+# Exact historical finding: mocked Groq transport fixture with an explicitly fake literal.
+# Keep all other paths, revisions and rules scanned; current fixture uses a simple placeholder.
+fa64ed0223cf8dfa19c9dbdd2460eb9192ac8819:tests/test_keyless_providers.py:generic-api-key:271

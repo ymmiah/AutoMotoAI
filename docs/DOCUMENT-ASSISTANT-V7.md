@@ -8,13 +8,13 @@
 
 Under **Document safety → Recovery and publication readiness**, the user can save a private recovery point or explicitly enable automatic recovery while editing. Automatic recovery is **off by default** and applies only to this editing session. When enabled, a new checkpoint is created after 15 seconds without an edit. The feature does not synchronise to the cloud, fetch external sources or use an AI model.
 
-Each recovery snapshot records the original editable Markdown, document title, page/typography settings and publication/reference metadata in a **checksum-verified, write-once** JSON file. At most 16 checkpoints are retained in the user's private `artifacts/documents/recovery/` directory. Saving a new checkpoint succeeds before old checkpoints are pruned. Invalid, oversized, corrupted, symlinked or out-of-workspace checkpoints are rejected. Saved native document drafts and imported Word/PDF documents are never overwritten.
+Each recovery snapshot records the original editable Markdown, document title, page/typography settings and publication/reference metadata in a **checksum-verified, write-once** JSON file. At most 16 checkpoints are retained in the user's private `artifacts/documents/recovery/` directory. Saving a new checkpoint succeeds before old checkpoints are pruned. Invalid, oversized, corrupted, symlinked or out-of-workspace checkpoints are rejected. Saved native document drafts and imported document/PDF documents are never overwritten.
 
 The recovery list offers **Restore into editor** and **Delete checkpoint** actions. Both require explicit confirmation where destructive/conflicting data is possible. Restoration loads recovered text and settings into the editing surface, creates an Undo/Redo history entry and requires a separate **Save draft** action to persist a new native document. This is **not** an automatic overwrite or silent recovery of an imported Office file.
 
 ### Read-only publishing acceptance audit
 
-**Run document acceptance audit** validates the actual Word XML generation via the pre-existing, temporary DOCX preflight engine, without saving a document or contacting remote services. A separate deterministic editorial audit identifies:
+**Run document acceptance audit** validates the actual document XML generation via the pre-existing, temporary DOCX preflight engine, without saving a document or contacting remote services. A separate deterministic editorial audit identifies:
 
 - Missing or skipped heading levels that may harm navigation and accessibility.
 - Inconsistent column counts in Markdown tables.
@@ -22,7 +22,7 @@ The recovery list offers **Restore into editor** and **Delete checkpoint** actio
 - Missing author details on selected cover pages and a missing source library on the academic template.
 - Page-numbering and long-source review reminders.
 
-The report gives concrete Word document structure counts, editorial warnings and a checklist of what still requires human verification. It does **not** claim that quotations, research facts, licences, mathematics or printed pages are verified simply because the file opens.
+The report gives concrete document structure counts, editorial warnings and a checklist of what still requires human verification. It does **not** claim that quotations, research facts, licences, mathematics or printed pages are verified simply because the file opens.
 
 ### Security and performance boundaries
 
@@ -38,13 +38,13 @@ The report gives concrete Word document structure counts, editorial warnings and
 
 The project should not be described as production-ready based only on a version number. Required automated gates:
 
-1. Python tests across Ubuntu, macOS and Windows (Python 3.10 and 3.13), including all existing document workspace, rich DOCX, local AI, academic source retrieval, Word publishing and security regressions.
-2. Actual `python-docx`/OOXML Word export and original-file hash preservation.
+1. Python tests across Ubuntu, macOS and Windows (Python 3.10 and 3.13), including all existing document workspace, rich DOCX, local AI, academic source retrieval, document publishing and security regressions.
+2. Actual `python-docx`/OOXML document export and original-file hash preservation.
 3. A browser-level UI test for recovery save/restore, optional auto-save, genuine preflight, deleted checkpoint and Undo/Redo after recovery.
 4. Security, Visual Foundation, Docker and UI checks, plus installers and separate Windows app smoke.
 5. Documentation build and an explicit pass/fail summary in PR.
 
-Additional manual release checks remain essential: visual inspection of rendered Word/PDF pages; keyboard and screen-reader walkthroughs; LibreOffice/Word fidelity assessment on documents with complex fields, tables and images; actual local Ollama runtime test, and crash/low-storage simulations on intended hardware. These cannot be claimed complete solely through mocked CI tests. Unsupported complex DOCX operations remain explicitly out of scope, as documented in v5.
+Additional manual release checks remain essential: visual inspection of rendered document/PDF pages; keyboard and screen-reader walkthroughs; LibreOffice/document fidelity assessment on documents with complex fields, tables and images; actual local Ollama runtime test, and crash/low-storage simulations on intended hardware. These cannot be claimed complete solely through mocked CI tests. Unsupported complex DOCX operations remain explicitly out of scope, as documented in v5.
 
 ## Instructions for using recovery
 

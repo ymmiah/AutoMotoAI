@@ -195,6 +195,7 @@ async function boot() {
   ctx.maybeStartIntro();
   ctx.maybeShowDisclaimer();
   setTimeout(ctx.askFailoverOnce, 2500); // asked once: automatic switching between your AI providers
+  setTimeout(ctx.askFreeAIOnce, 2500); // asked once: free public AI, which may keep what is sent
   ctx.setMode(state.mode, false);
   if (localStorage.getItem("mewlith_info") === "1" && !ctx.mobile()) shell.togglePanel(true);
   if (localStorage.getItem("mewlith_side_collapsed") === "1" && !ctx.mobile()) ctx.app.classList.add("side-collapsed");

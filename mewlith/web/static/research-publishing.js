@@ -1,4 +1,4 @@
-/* Research Studio V4 — citation-checked Word/PDF report authoring.
+/* Research Studio V4 — citation-checked document/PDF report authoring.
    Registry data, source paths, quotes and user text never become HTML. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchPublishing({host,api,toast}){
@@ -6,7 +6,7 @@ export function mountResearchPublishing({host,api,toast}){
     '<section class="rp-shell" aria-labelledby="rpTitle">',
     '<header class="rp-hero"><div><span class="rp-eyebrow">RESEARCH STUDIO · V4 · ACADEMIC PUBLISHING</span>',
     '<h3 id="rpTitle">Academic references & research reports</h3>',
-    '<p>Bind a reviewed research source to a saved DOI record, check each reference, and create an evidence-linked Word or PDF report.</p>',
+    '<p>Bind a reviewed research source to a saved DOI record, check each reference, and create an evidence-linked document or PDF report.</p>',
     '</div><span class="rp-tag">Local build · source fingerprints</span></header>',
     '<p class="rp-disclosure" role="note"><strong>Registered is not verified research.</strong> You must confirm that each local file really belongs to the saved DOI publication.',
     ' Crossref metadata can be incomplete, outdated or formatted differently from your university requirements. Reports use the original reviewer classifications, not AI-generated scientific conclusions.</p>',
@@ -37,9 +37,9 @@ export function mountResearchPublishing({host,api,toast}){
     '<label class="rp-field">Interpretation (author-supplied, optional)<textarea id="rpInterpretation" class="input" rows="3" maxlength="1400" placeholder="Discuss what the reviewed evidence may indicate without overstating it."></textarea></label>',
     '<label class="rp-field">Limitations and uncertainty<textarea id="rpLimitations" class="input" rows="3" maxlength="1300" placeholder="Explain missing data, source-quality limits and opposing evidence."></textarea></label>',
     '<label class="rp-field">Conclusion (author-supplied)<textarea id="rpConclusion" class="input" rows="3" maxlength="1500" placeholder="Only draw conclusions your evidence reasonably supports."></textarea></label>',
-    '<div class="rp-actions"><button type="button" id="rpPreflight" class="btn primary">Run Word & citation preflight</button>',
+    '<div class="rp-actions"><button type="button" id="rpPreflight" class="btn primary">Run Document & citation preflight</button>',
     '<button type="button" id="rpSaveDraft" class="btn" disabled>Save editable report draft</button>',
-    '<button type="button" id="rpExportWord" class="btn" disabled>Export Word</button>',
+    '<button type="button" id="rpExportWord" class="btn" disabled>Export document</button>',
     '<button type="button" id="rpExportPdf" class="btn" disabled>Export PDF</button></div>',
     '<label class="rp-confirm"><input id="rpConfirm" type="checkbox">I have checked each source-to-DOI association,',
     ' the bibliographic details and my own interpretations. I understand that publication metadata does not verify scientific findings.</label>',
@@ -155,8 +155,8 @@ export function mountResearchPublishing({host,api,toast}){
   }
   function displayPreflight(data){
     validated=data;
-    el('rpReviewStatus').textContent=data.ready?'Word build passed · human review required':'Not export-ready';
-    el('rpSummary').textContent='Word build: '+(data.word_build_valid?'valid':'failed')+
+    el('rpReviewStatus').textContent=data.ready?'Document build passed · human review required':'Not export-ready';
+    el('rpSummary').textContent='Document build: '+(data.word_build_valid?'valid':'failed')+
       ' · '+data.word_bytes+' bytes · '+data.reference_count+' DOI citations · '+
       data.citation_style.toUpperCase()+'. '+(data.ready?
       'Manual publication checks still required.':'Unreviewed excerpts prevent export.');
@@ -198,13 +198,13 @@ export function mountResearchPublishing({host,api,toast}){
   el('rpPreflight').onclick=async()=>{
     try{
       const body=reportBody(),serialized=JSON.stringify(body);
-      say('Validating DOI associations, source quotations and a real local Word build…');
+      say('Validating DOI associations, source quotations and a real local document build…');
       const result=await api('/api/research/studio/publish/preflight',body);
       if(JSON.stringify(reportBody())!==serialized){
         say('Report changed during preflight; run the checks again.',true);return;
       }
       validatedBody=serialized;displayPreflight(result);
-      say(result.ready?'Word and citation preflight passed. Review all references before export.':
+      say(result.ready?'Document and citation preflight passed. Review all references before export.':
         'Preflight completed, but formal export remains blocked until every excerpt is classified.',!result.ready);
     }catch(e){invalidate();say('Publication preflight failed: '+e.message,true);}
   };

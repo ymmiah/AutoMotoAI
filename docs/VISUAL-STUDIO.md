@@ -31,7 +31,7 @@ image generator.
 | v5 | Selective repair review: per-field checkboxes, fresh candidate, preview gate, stale-review protection |
 | v6 | Local AI review: loopback Ollama vision review, advisory only, never edits |
 | v7 | Advanced layers: multi-select, batch drag, snap, align, distribute, one-level group/ungroup |
-| v8 | Multi-page documents: 1–20 editable canvases, multi-page PDF and native-slide PowerPoint |
+| v8 | Multi-page documents: 1–20 editable canvases, multi-page PDF and native slides |
 | v9 | Brand kits (9 colour tokens, heading/body sizes, optional logo) and premium templates |
 | v10 | Keyframe motion: up to 12 group tracks, 6 keys per group, 4 easings, GIF export |
 | Phase 4.1 | Font choices, template library with size presets, built-in icons, export scale/DPI/transparent PNG/vector PDF |
@@ -58,8 +58,8 @@ image generator.
    upload the original file in **Files** first, then choose the uploaded image
    and click **Place image**.
 7. Use Undo/Redo or **Save draft**. You can reopen previously saved drafts.
-8. Select PNG, SVG, JPG, PDF, editable PowerPoint or **Animated GIF**, then
-   click Export. For multi-page documents, PDF and PowerPoint export every
+8. Select PNG, SVG, JPG, PDF, editable slides or **Animated GIF**, then
+   click Export. For multi-page documents, PDF and slides export every
    page in order; other formats export the current page only.
 
 For animated GIFs you can select `flow`, `pulse`, `reveal`, `float`,
@@ -77,9 +77,9 @@ The server produces:
 
 The renderer preserves the original photo/logo files, keeps exact text as
 text objects, and refuses invalid/unreadable compositions rather than
-silently clipping them. Editable PowerPoint text/shapes and SVG are available.
+silently clipping them. Editable slide text/shapes and SVG are available.
 GIF is a separately generated animated image, not a native animated
-PowerPoint object.
+slide object.
 
 ## Export options
 
@@ -137,7 +137,7 @@ existing 40-object limit. The overlap and contrast checks still apply.
 - **Multi-page** (v8): a document is an ordered collection of 1–20 editable
   canvases, each with its own layers, animation metadata and Undo/Redo
   history, saved as one `schema:2` draft. Page add/duplicate/reorder/remove/
-  rename are supported. PDF and PowerPoint export all pages; PNG, JPEG, SVG
+  rename are supported. PDF and slides export all pages; PNG, JPEG, SVG
   and GIF export the current page only.
 - **Brand kits** (v9): a kit holds nine validated `#RRGGBB` colour tokens,
   heading/body sizes (12–90) and optionally a logo, with ink/background
@@ -171,7 +171,7 @@ The source includes:
 
 - `tests/test_visual_studio.py`: authenticated API coverage, actual preview
   decoding, original-image hashes, in-workspace draft save/reload,
-  path-isolation tests, real multi-frame GIF, editable PowerPoint, bad-spec
+  path-isolation tests, real multi-frame GIF, editable slides, bad-spec
   rejection.
 - `tests/test_visual_export.py`: export scale/DPI, transparent PNG alpha,
   vector-PDF selectable text, option rejections, multi-page vector PDF.

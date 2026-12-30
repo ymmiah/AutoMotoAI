@@ -1,7 +1,7 @@
 """Research Studio V4: source-pinned academic reports and DOI-backed references.
 
 Reuses V1/V3 evidence verification, V2 saved Crossref metadata and the existing
-Document Assistant Word/PDF exporter. Does not infer source-paper identity, query
+Document Assistant document/PDF exporter. Does not infer source-paper identity, query
 the network, generate conclusions, or overwrite existing research and reports.
 """
 from __future__ import annotations

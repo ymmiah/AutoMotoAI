@@ -107,7 +107,7 @@ let browser;
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   assert.equal(await page.locator('.chip').count(), 3);
   await page.getByRole('button', { name: 'Make slides' }).click();
-  assert.match(await page.locator('#composerInput').inputValue(), /PowerPoint/);
+  assert.match(await page.locator('#composerInput').inputValue(), /6-slide presentation/);
   await page.locator('#composerInput').fill('Keep this draft while I check settings');
   await page.locator('.nav [data-page="settings"]').click();
   await page.locator('.set-nav').waitFor();
@@ -158,6 +158,10 @@ let browser;
   // Document Assistant v1: real Office publishing, editable draft roundtrip,
   // uploaded document inspection and a non-destructive DOCX revision.
   await page.locator('.nav [data-page="documents"]').click();
+  await page.locator('#dsHello').waitFor();
+  assert.equal(await page.locator('#dsHello').innerText(), 'All your files, one place');
+  await page.locator('.ds-drop').waitFor();
+  await page.getByRole('link', { name: 'Advanced editor' }).click();
   await page.locator('#daSource').waitFor();
   await page.waitForFunction(() =>
     document.querySelector('#daMode')?.textContent === 'Editable Markdown source');
@@ -366,7 +370,7 @@ let browser;
   const richCopyDownload=await page.request.get(base+'/api/files/download?path='+encodeURIComponent(richCopyPath));
   assert.equal(richCopyDownload.status(),200);
   assert.equal((await richCopyDownload.body()).subarray(0,2).toString('ascii'),'PK');
-  assert.match(await page.locator('#daRichStatus').innerText(),/separate Word copy/i);
+  assert.match(await page.locator('#daRichStatus').innerText(),/separate document copy/i);
   const importPath=await page.locator('#daLibrary [data-da-open]')
     .filter({hasText:'review-import.docx'}).first().getAttribute('data-da-open');
   const untouchedOriginal=await page.request.get(base+'/api/files/download?path='+
@@ -1494,7 +1498,7 @@ let browser;
   assert.equal(v4Preflight.status(),200,await v4Preflight.text());
   assert.equal(v4PreflightRequests,1);
   await page.waitForFunction(()=>document.querySelector('#rpReviewStatus')?.textContent?.
-    includes('Word build passed'));
+    includes('Document build passed'));
   assert.equal(await page.locator('#rpReferences li').count(),2);
   assert.equal(await page.locator('#rpSaveDraft').isDisabled(),false);
   await page.locator('#rpSaveDraft').click();
@@ -3280,6 +3284,12 @@ let browser;
   await page.setViewportSize({width:1280,height:900});
   for(const name of ['documents','research','spreadsheets','visual','developer']){
     await page.locator('.nav [data-page="'+name+'"]').click();
+    if (name === 'documents') {
+      // The simple Files screen intentionally keeps ordinary document editing
+      // separate from the advanced review-only central-agent hand-off.
+      await page.locator('#dsHello').waitFor();
+      await page.getByRole('link', { name: 'Advanced editor' }).click();
+    }
     await page.locator('.studio-agent-bridge').waitFor();
     await page.waitForFunction(()=>document.querySelector('.studio-agent-state')?.textContent
       ==='Connected to central agent');
@@ -3363,7 +3373,8 @@ let browser;
 
   // The queue stays on screen when the studio changes, and a second task waits.
   await page.locator('.nav [data-page="documents"]').click();
-  await page.locator('.studio-drop').waitFor();
+  await page.locator('#dsHello').waitFor();
+  await page.locator('.ds-drop').waitFor();
   await page.evaluate(() => {
     window.__queueHold = new Promise((resolve) => { window.__releaseQueue = resolve; });
     return window.mewlithQueue.enqueue({

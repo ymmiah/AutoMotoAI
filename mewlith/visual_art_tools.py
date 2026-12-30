@@ -55,7 +55,7 @@ def visual_create(ctx:ToolContext,path:str,spec:Any,animation:dict|None=None,
     if output_mode=="layered":
         if len(scenes)!=1:
             raise ToolFailed("Visual Studio layered projects currently support one canvas; "
-                             "use editable PowerPoint for multi-slide designs")
+                             "use editable slides for multi-slide designs")
         from mewlith.visual_projects import scene_project
         try:
             # Already-authored editor canvases are the source of truth: preserve
@@ -136,7 +136,7 @@ def visual_check(ctx:ToolContext,path:str) -> str:
         from mewlith.office_check import check_pptx
         prs=pptx.Presentation(str(p))
         warnings=[msg for level,msg in check_pptx(p) if level=="warn"]
-        return (f"{sandbox.rel(p)}: {len(prs.slides)} editable PowerPoint slide(s), "
+        return (f"{sandbox.rel(p)}: {len(prs.slides)} editable slide(s), "
                 f"{sum(len(s.shapes) for s in prs.slides)} shapes, "
                 f"{len(warnings)} layout warnings."
                 + ("\n"+"\n".join(warnings[:15]) if warnings else ""))

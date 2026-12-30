@@ -5,7 +5,7 @@ host (DejaVu / Liberation / Noto families, all present in the standard Linux
 font packages) with a graceful fallback chain per entry, so a font id always
 resolves to a real typeface and never to an invented one. No downloads, no
 CDN, no webfonts. The SVG family strings fall back to widely available
-system fonts (Arial, Georgia, Consolas) on Windows/macOS, and the PowerPoint
+system fonts (Arial, Georgia, Consolas) on Windows/macOS, and the slides
 family names are standard Office fonts.
 """
 from __future__ import annotations

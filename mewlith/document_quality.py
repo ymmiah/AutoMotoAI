@@ -1,8 +1,8 @@
-"""v7 pre-publication accessibility, editorial and actual Word structure audit.
+"""v7 pre-publication accessibility, editorial and actual document structure audit.
 
 This is a release-quality *technical* checklist, not an AI proofreader or a
 claim that sources are true. The report is read-only and always requires a
-human to inspect the final Word/PDF pages and bibliography.
+human to inspect the final document/PDF pages and bibliography.
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ def _editorial_issues(body: AuditIn):
     if not markdown.strip():
         add("empty-source", "No document content", "Enter source text before preparing publication.")
     if not headings:
-        add("heading-structure", "No document headings", "Use real Markdown headings for a navigable Word outline.")
+        add("heading-structure", "No document headings", "Use real Markdown headings for a navigable document outline.")
     last = 0
     for level, heading in headings:
         if (last and level > last + 1) or (not last and level > 1):
@@ -81,7 +81,7 @@ def _editorial_issues(body: AuditIn):
 def quality_audit(body: AuditIn, request: Request):
     _auth(request)
     issues, words, headings, tables = _editorial_issues(body)
-    # The existing preflight builds and opens a genuine temporary OOXML Word
+    # The existing preflight builds and opens a genuine temporary OOXML document
     # document and immediately discards it. No user document is ever saved.
     preflight = preflight_document(body, request)
     for warning in preflight.get("warnings", []):
@@ -95,12 +95,12 @@ def quality_audit(body: AuditIn, request: Request):
         "references": preflight["reference_count"],
         "issues": issues[:24], "warning_count": sum(i["severity"] == "warning" for i in issues),
         "acceptance_checks": [
-            {"name": "Word OOXML build and inspection", "passed": True},
+            {"name": "Document OOXML build and inspection", "passed": True},
             {"name": "Private original files preserved", "passed": True},
             {"name": "Factual and source verification", "passed": False,
              "note": "Must be performed by the author; no automated fact-check claimed."},
             {"name": "Rendered page layout and accessibility review", "passed": False,
-             "note": "Inspect final Word/PDF export in a compatible viewer."},
+             "note": "Inspect final document/PDF export in a compatible viewer."},
         ],
         "limitations": "This is a technical and editorial audit only. It does not verify research truth, "
                        "copyright, licence compliance, mathematical correctness or pixel-perfect layout.",

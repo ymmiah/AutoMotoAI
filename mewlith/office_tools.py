@@ -1,4 +1,4 @@
-"""Agent tools for Word, Excel, PowerPoint and PDF (group ``office``)."""
+"""Agent tools for document, spreadsheet, slides and PDF (group ``office``)."""
 
 from __future__ import annotations
 
@@ -203,20 +203,20 @@ SPEC_PPTX = ("JSON spec: {aspect:'16:9', theme:{primary, accent, text, backgroun
              "When a dark background is requested, use high-contrast text. One insight per slide; speaker notes for detail.")
 
 TOOLS: list[Tool] = [
-    Tool("office_create_docx", "Create a Word .docx (reports, essays, letters) with real heading styles, title page, TOC, "
+    Tool("office_create_docx", "Create a document .docx (reports, essays, letters) with real heading styles, title page, TOC, "
          "tables, images with captions, page numbers and Harvard references. " + SPEC_DOCX,
          _obj({"path": {**S, "description": "output .docx path"}, "spec": OBJ}, ["path", "spec"]), "risky", create_docx, "office"),
-    Tool("office_create_xlsx", "Create an Excel .xlsx with formulas, number formats, conditional formatting, validation, "
+    Tool("office_create_xlsx", "Create a spreadsheet .xlsx with formulas, number formats, conditional formatting, validation, "
          "frozen panes and charts. " + SPEC_XLSX,
          _obj({"path": S, "spec": OBJ}, ["path", "spec"]), "risky", create_xlsx, "office"),
-    Tool("office_create_pptx", "Create a PowerPoint .pptx with a consistent theme, layouts, images, tables, charts and "
+    Tool("office_create_pptx", "Create a slide deck .pptx with a consistent theme, layouts, images, tables, charts and "
          "speaker notes. " + SPEC_PPTX,
          _obj({"path": S, "spec": OBJ}, ["path", "spec"]), "risky", create_pptx, "office"),
-    Tool("office_read", "Read a Word/Excel/PowerPoint/PDF/OpenDocument file (also legacy .doc/.xls/.ppt via LibreOffice) "
+    Tool("office_read", "Read a document/spreadsheet/slides/PDF/OpenDocument file (also legacy .doc/.xls/.ppt via LibreOffice) "
          "as text: headings, tables, cell values and formulas, slides and notes. Macros are never run.",
          _obj({"path": S, "sheet": S, "max_rows": I, "max_chars": I}, ["path"]), "safe", read, "office"),
     Tool("office_edit", "Edit an existing .docx/.xlsx/.pptx in place: replace:[{old,new}] text (keeps formatting), "
-         "cells:{'Sheet!B2': 42 or '=SUM(…)'} for Excel, append:[docx blocks] to add content to Word, "
+         "cells:{'Sheet!B2': 42 or '=SUM(…)'} for a spreadsheet, append:[docx blocks] to add content to a document, "
          "notes:{'3':'speaker notes'} for slides.",
          _obj({"path": S, "replace": {"type": "array", "items": OBJ}, "cells": OBJ, "append": {"type": "array", "items": OBJ},
                "notes": OBJ}, ["path"]), "risky", edit, "office"),

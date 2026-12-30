@@ -126,8 +126,17 @@ export function createRouter(ctx) {
   };
 
   PAGES.documents = async () => {
+    if (location.hash.split("/")[2] !== "advanced") { // the simple screen: ask, get a document, change it
+      const { mountSimpleDocuments } = await import("./document-simple.js?v=" + encodeURIComponent(VERSION));
+      return mountSimpleDocuments({ api, toast, uploadFile });
+    }
     const { mountDocuments } = await import("./document-assistant.js?v=" + encodeURIComponent(VERSION));
-    return mountDocuments({ api, page, toast, esc, icon, uploadFile });
+    const result = await mountDocuments({ api, page, toast, esc, icon, uploadFile });
+    const bar = document.querySelector(".da-toolbar");
+    if (bar && !bar.querySelector("[data-simple]")) {
+      bar.prepend(h("a", { class: "btn", href: "#/documents", dataset: { simple: "" } }, iconNode("back"), h("span", null, "Simple view")));
+    }
+    return result;
   };
 
   PAGES.research = async () => {

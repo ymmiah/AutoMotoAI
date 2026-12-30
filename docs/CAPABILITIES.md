@@ -17,9 +17,9 @@ text gives you a summary.
 
 | You attach | Ideas you'll see | Try typing |
 |---|---|---|
-| PowerPoint `.pptx` | Summarise my slides · Speaker notes · Improve my deck | *what are the speaker notes in my deck?* |
-| Word `.docx` | Summarise it · Proofread & improve · Turn into a PDF | *proofread my report and fix the wording of the intro* |
-| Excel `.xlsx` | Explain this sheet · Find problems | *what's the total in my budget spreadsheet?* · *change Food to 300* |
+| Slides `.pptx` | Summarise my slides · Speaker notes · Improve my deck | *what are the speaker notes in my deck?* |
+| Document `.docx` | Summarise it · Proofread & improve · Turn into a PDF | *proofread my report and fix the wording of the intro* |
+| Spreadsheet `.xlsx` | Explain this sheet · Find problems | *what's the total in my budget spreadsheet?* · *change Food to 300* |
 | PDF | Summarise · Pull out the key facts | *read page 2 of this pdf* |
 | CSV / JSON / YAML / XML / SQLite / logs | Key insights · Clean it up · Make a chart | *what's the revenue per product? units times price* · *find the errors in my log file* |
 | `.zip` / `.tar.gz` / `.7z` | What's inside · Unzip & edit | *unzip project.zip, change the app to print 'hi', and zip it again* |
@@ -32,9 +32,9 @@ text gives you a summary.
 
 | Ask for | Example | You get |
 |---|---|---|
-| A Word report or essay | *Make a Word report about the benefits of regular exercise for students, with headings, a table of contents and references.* | A `.docx` with a title page, real headings, contents, page numbers and Harvard references, checked before it says "done" |
-| A letter or CV | *write me a cover letter for a junior developer job at a bank as a docx* | A tidy Word file |
-| Slides | *Make a 6-slide PowerPoint about time management for students, with speaker notes.* | A `.pptx` with one idea per slide and notes, checked for text overflowing |
+| A report or essay | *Make a report about the benefits of regular exercise for students, with headings, a table of contents and references.* | A `.docx` with a title page, real headings, contents, page numbers and Harvard references, checked before it says "done" |
+| A letter or CV | *write me a cover letter for a junior developer job at a bank as a docx* | A tidy document file |
+| Slides | *Make a 6-slide presentation about time management for students, with speaker notes.* | A `.pptx` with one idea per slide and notes, checked for text overflowing |
 | Slides from a document | *turn my report into a short presentation* | A deck built from your file |
 | A spreadsheet | *build me a monthly budget spreadsheet with formulas and a chart* | An `.xlsx` with live formulas (recalculated and checked), number formats and a chart |
 | A PDF | *convert my report to PDF* | A PDF next to your file (needs free LibreOffice) |
@@ -44,7 +44,7 @@ Typos are fine: *"can u make a presntation abt dogs 3 slids"* works.
 ## Data
 
 *Analyse the attached data and give me the key insights* · *show only the North rows with more than 5 units* ·
-*remove the duplicate rows and save a clean copy* · *convert my csv to excel* · *turn people.json into a csv* ·
+*remove the duplicate rows and save a clean copy* · *convert my csv to a spreadsheet* · *turn people.json into a csv* ·
 *how much has each customer spent? the db is uploads/shop.sqlite* · *show me the last lines of app.log*
 
 Mewlith profiles the file first (columns, types, empty cells), then filters, groups and totals it. It quotes

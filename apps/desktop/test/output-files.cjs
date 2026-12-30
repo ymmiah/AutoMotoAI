@@ -86,7 +86,7 @@ async function openConv(ctx) {
   assert.equal(await cards.count(), 5, 'one card per file made');
   const first = cards.nth(0);
   assert.equal(await first.locator('.out-name').textContent(), 'Recreat in PowerPoint.pptx');
-  assert.match(await first.locator('.out-sub').textContent(), /PowerPoint.*KB.*Checked/);
+  assert.match(await first.locator('.out-sub').textContent(), /Slides.*KB.*Checked/);
   assert.doesNotMatch(await cards.nth(3).locator('.out-sub').textContent(), /Checked/, 'no check mark for a type Mewlith cannot validate');
   assert.equal(await page.locator('.out-files').evaluate(el => el.previousElementSibling?.classList.contains('answer')), true, 'cards sit right under the answer');
   assert.match(await cards.nth(1).locator('.out-sub').textContent(), /PDF/);

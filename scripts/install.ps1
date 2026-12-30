@@ -32,7 +32,7 @@
 [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSUseShouldProcessForStateChangingFunctions', '', Justification = 'only edits the user PATH during -Uninstall')]
 [CmdletBinding()]
 param(
-    [string]$Version = "5.7.3",
+    [string]$Version = "5.7.4",
     [string]$Sha256 = "",
     [string]$Wheel = "",
     [switch]$FromSource,
@@ -68,6 +68,7 @@ $Pinned = @{
     "5.7.0"   = "35c23116a50ae827921f24588163fce4c1e11602e621763bbb9dd735f4420566"   # stable (tag v5.7.0)
     "5.7.1"   = "062356730af7154c0931075902420d4a4a782aed0b132d9df8ff4f3f2dd1f0fa"   # stable (tag v5.7.1)
     "5.7.3"   = "800d745ac039fb43413f92e5694e545a1942d1b5cbc081ccac1bd691277f9006"   # stable (tag v5.7.3)
+    "5.7.4"   = "c012abff389f288e83b83a9d8a956a0d58d2ed2e5a3ac4bec4b8295d3dfbec8f"   # stable (tag v5.7.4)
     "5.7.2"   = "78230ae41886a99ff5bdca94591f1c61994e05402fbe08b1b83d17e07db59fad"   # stable (tag v5.7.2)
 }
 # When no Python 3.11+ is found, Mewlith can install this exact python.org build for the current user

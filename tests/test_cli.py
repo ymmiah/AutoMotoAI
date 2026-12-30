@@ -26,3 +26,26 @@ def test_open_session_file_missing_keys_reports_clean_error(tmp_path, monkeypatc
     (tmp_path / "session.json").write_text(json.dumps({"url": "http://127.0.0.1:9"}))
     assert cli.main(["open", "--print"]) == 1
     assert "No running Mewlith server" in capsys.readouterr().out
+
+
+def test_status_without_keys_or_public_consent_is_not_a_crash(monkeypatch, capsys):
+    from mewlith import settings, keyless
+    from mewlith.providers import REGISTRY
+    from rich.console import Console
+
+    for spec in REGISTRY.values():
+        for name in spec.env_keys:
+            monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv("MEWLITH_OLLAMA", "0")
+    monkeypatch.setattr(cli, "_console", lambda: Console(width=220, color_system=None))
+    monkeypatch.setattr(keyless, "_refresh_async", lambda _pid: None)
+    for choice in (None, False):
+        settings.update({"offline": False, "free_public_ai": choice})
+        assert cli.cmd_status(None) == 1
+        output = capsys.readouterr().out
+        assert "consent required" in output
+        assert "Settings read from:" in output
+        assert "No keys yet" in output
+    settings.update({"offline": False, "free_public_ai": True})
+    assert cli.cmd_status(None) == 0
+    assert "Settings read from:" in capsys.readouterr().out

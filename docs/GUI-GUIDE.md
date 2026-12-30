@@ -12,7 +12,7 @@ top-right corner, then paste it into your terminal.
 **Contents:** [0 The Windows app](#0-the-windows-app) · [1 Install](#1-install) · [2 Add a free AI key](#2-add-a-free-ai-key) · [3 Start Mewlith](#3-start-mewlith) ·
 [4 Open the app](#4-open-the-app-one-time-sign-in-link) · [5 The screen](#5-a-quick-tour-of-the-screen) ·
 [6 Agent tasks and approvals](#6-give-the-agent-a-task-and-approve-its-steps) · [7 Chat mode](#7-chat-mode-quick-answers-no-tools) ·
-[8 Tasks](#8-tasks-page) · [9 Files](#9-files-upload-preview-csv-archives) · [10 Office documents](#10-word-excel-powerpoint-and-pdf) ·
+[8 Tasks](#8-tasks-page) · [9 Files](#9-files-upload-preview-csv-archives) · [10 Office documents](#10-document-spreadsheet-slides-and-pdf) ·
 [11 Skills](#11-skills) · [12 Tools](#12-tools) · [13 Memory](#13-memory) · [14 Routines](#14-routines-scheduled-prompts) ·
 [15 Settings and connectors](#15-settings-connectors-and-keys) · [16 Shortcuts](#16-command-palette-and-keyboard-shortcuts) ·
 [17 Prompts to copy](#17-example-prompts-to-copy) · [18 VS Code](#18-vs-code-panel-and-commands) ·
@@ -274,7 +274,7 @@ mewlith open --print
 | **Agent / Chat** (top) | *Agent* uses tools step by step; *Chat* gives a plain answer with no tools. |
 | **Auto · best available** | Which AI answers first. *Auto* picks the best one and switches if one fails. |
 | **Panel icon** (top right) | Shows the **Run info** panel: provider, model and every step. |
-| **Idea cards** | *Summarise my file*, *Make a Word report*, *Fix my code*… Click one to fill the message box. After you attach a file you get ideas for that file (for a `.pptx`: *Summarise my slides*, *Speaker notes*, *Improve my deck*). |
+| **Idea cards** | *Summarise my file*, *Make a report*, *Fix my code*… Click one to fill the message box. After you attach a file you get ideas for that file (for a `.pptx`: *Summarise my slides*, *Speaker notes*, *Improve my deck*). |
 | **Message box** | Type and press **Enter** to send, **Shift+Enter** for a new line, 📎 to attach a file or image. |
 
 ---
@@ -291,15 +291,15 @@ Create a file notes/study-tips.md with 3 short study tips for a computing studen
 
 ![Typing a goal in Agent mode](gui-guide/03-type-a-goal.png)
 
-**Step 6.3** — press **Enter**. Mewlith works out what kind of task it is (a Word report, a spreadsheet, a zip,
-code…), picks only the tools it needs and shows each step in plain words, like *Writing your Word document* or
+**Step 6.3** — press **Enter**. Mewlith works out what kind of task it is (a report, a spreadsheet, a zip,
+code…), picks only the tools it needs and shows each step in plain words, like *Writing your document* or
 *Reading your slides*. Click a step to see the details (the tool name and its arguments).
 
 **Step 6.4** — risky steps (writing files outside `scratch/`, running commands, apps, connectors) stop and show an
-**approval card** that says what it wants to do (*Allow: Writing your Word document?*). **Details** shows the exact
+**approval card** that says what it wants to do (*Allow: Writing your document?*). **Details** shows the exact
 arguments. Click **Approve** (or press **A**) or **Deny** (**D**).
 
-![An approval card for a new Word document](gui-guide/04-approval-card.png)
+![An approval card for a new document](gui-guide/04-approval-card.png)
 
 **Step 6.5** — read the answer. Open the **Run info** panel (top-right icon) to see the provider, model and steps.
 Click a step row to expand its result.
@@ -341,7 +341,7 @@ Use **Open chat** to jump to it, **Stop** to cancel it, and **Result** to read t
 
 Click **Files**. This is the agent's **workspace** (its sandbox folder).
 
-**Step 9.1** — click **Upload** and pick files (Word, Excel, PowerPoint, PDF, CSV/TSV, JSON, YAML, XML, Parquet,
+**Step 9.1** — click **Upload** and pick files (document, spreadsheet, slides, PDF, CSV/TSV, JSON, YAML, XML, Parquet,
 SQLite, logs, ZIP/tar/7z, images). Uploads go into `uploads/` (or the folder you have open) and are checked for zip bombs, zip-slip, links and XXE;
 macros never run.
 
@@ -353,7 +353,7 @@ macros never run.
 |---|---|
 | **Download** | Saves the file to your computer. |
 | **Ask agent** | Starts a new chat with the file attached. |
-| **View** | Opens a viewer: a table for CSV/Excel, a tree for archives, an outline for JSON/YAML, the last lines of a log. |
+| **View** | Opens a viewer: a table for CSV/spreadsheet, a tree for archives, an outline for JSON/YAML, the last lines of a log. |
 | **Extract** / **Clean zip** | For archives: unpack into a folder, or re-pack without `__MACOSX`, `.DS_Store`, `.git`, `.env`. |
 | **Zip** (on folders) | Makes a clean, repeatable `.zip` of the folder. |
 
@@ -373,30 +373,30 @@ Read uploads/sales.csv and show total Units by Region, sorted from highest to lo
 
 ---
 
-## 10. Word, Excel, PowerPoint and PDF
+## 10. Document, spreadsheet, slides and PDF
 
-**Step 10.1** — click 📎 in the message box and pick a Word, Excel, PowerPoint or PDF file (or use **Ask agent**
+**Step 10.1** — click 📎 in the message box and pick a document, spreadsheet, slides or PDF file (or use **Ask agent**
 on the **Files** page).
 
 **Step 10.2** — ideas for that file appear above the message box. Click one (for a deck: **Summarise my slides**),
 or type your own request, and press **Enter**. Sending a file with no text also gives you a summary.
 
-![Ideas for an attached PowerPoint file](gui-guide/11-ask-agent-about-a-file.png)
+![Ideas for an attached slides file](gui-guide/11-ask-agent-about-a-file.png)
 
 ![The agent read the slides and summarised them](gui-guide/12-office-answer.png)
 
 Create a new document (the agent asks before saving outside `scratch/`):
 
 ```text
-Create a Word document reports/week6.docx with a title, a short introduction and a table of my three study goals.
+Create a document reports/week6.docx with a title, a short introduction and a table of my three study goals.
 ```
 
 ```text
-Make an Excel budget in reports/budget.xlsx with Rent 650, Food 180, Travel 60 and a Total row that uses a formula.
+Make a spreadsheet budget in reports/budget.xlsx with Rent 650, Food 180, Travel 60 and a Total row that uses a formula.
 ```
 
 ```text
-Turn reports/week6.docx into a 5-slide PowerPoint deck in reports/week6.pptx.
+Turn reports/week6.docx into a 5-slide deck in reports/week6.pptx.
 ```
 
 Free **LibreOffice** adds page previews on the Files page, PDF export and old `.doc/.xls/.ppt` files. Without it,
@@ -651,7 +651,7 @@ press Enter. Tick **work in this folder** to let the agent use your open project
 | **Mewlith: Fix this error** | Also a 💡 quick fix on any problem; makes the smallest fix and asks before editing. |
 | **Mewlith: Explain this file** | From the editor or Explorer right-click menu. |
 | **Mewlith: Run agent task on workspace…** | Any goal, e.g. "add a test for the parser". |
-| **Mewlith: Create document/spreadsheet/deck from prompt…** | Makes a Word, Excel or PowerPoint file. |
+| **Mewlith: Create document/spreadsheet/deck from prompt…** | Makes a document, spreadsheet or slides file. |
 | **Mewlith: Repack folder as ZIP** / **Validate WordPress plugin/theme** | Archive and WordPress helpers. |
 | **Mewlith: Let the agent work in this folder** | Adds the folder to Mewlith's allowed folders. |
 | **Mewlith: Open the Mewlith web UI** | Opens the full web app with a one-time link. |

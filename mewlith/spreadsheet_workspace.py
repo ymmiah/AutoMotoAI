@@ -127,7 +127,7 @@ def _normalise(book: BookIn) -> dict[str, Any]:
     for sheet in book.sheets:
         label = sheet.name.strip()
         if not label or BAD_SHEET_NAME.search(label) or ILLEGAL_XML.search(label) or label.startswith("'") or label.endswith("'"):
-            raise HTTPException(422, "A worksheet name is invalid for Excel.")
+            raise HTTPException(422, "A worksheet name is invalid for a spreadsheet.")
         if label.casefold() in used:
             raise HTTPException(422, "Worksheet names must be unique.")
         used.add(label.casefold())
@@ -270,7 +270,7 @@ def _import_source(path: Path) -> dict[str, Any]:
         except HTTPException:
             raise
         except (OSError, ValueError, KeyError, IndexError, TypeError, EOFError) as exc:
-            raise HTTPException(422, "Could not safely import this Excel file.") from None
+            raise HTTPException(422, "Could not safely import this spreadsheet file.") from None
     else:
         try:
             with path.open("r", encoding="utf-8-sig", newline="") as stream:
@@ -304,7 +304,7 @@ def _write_xlsx(path: Path, workbook: dict[str, Any]) -> None:
                 cell = sheet.cell(i, j)
                 cell.value = value
                 # Only explicitly enabled and fully parser-validated formulas
-                # can be exported as Excel formula cells. Legacy imports stay literal.
+                # can be exported as spreadsheet formula cells. Legacy imports stay literal.
                 if isinstance(value, str):
                     cell.data_type = ("f" if workbook.get("calculation_mode") == "formulas"
                                       and value.startswith("=") else "s")

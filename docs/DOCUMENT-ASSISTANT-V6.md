@@ -21,7 +21,7 @@ The process is deliberate and source-first:
 Source IDs such as `S1-01` refer only to *this research request*. They are not peer-reviewed citations, Harvard references or IEEE bibliography entries. For a formal assignment the author must still verify author, title, date, source location, page context and correct reference details, then enter them in v4 Professional Publishing.
 
 - The retrieval engine uses bounded textual chunks with overlap and deterministic lexical relevance (not semantic truth verification). Each quotation is a literal contiguous substring of the locally extracted section.
-- For PDFs, the page number is derived from the page being extracted by pypdf. It is **never guessed** for DOCX or Markdown. Word page layout can shift with fonts and rendering.
+- For PDFs, the page number is derived from the page being extracted by pypdf. It is **never guessed** for DOCX or Markdown. Document page layout can shift with fonts and rendering.
 - A document's SHA-256 is checked before extraction, immediately afterwards, and again after evidence processing and optional inference. A changed file invalidates the review with HTTP 409.
 - Large sources are bounded to 180,000 extracted characters each; PDFs are further limited to 200 pages. The response lists partially extracted sources, and it never pretends the entire document was searched when truncated.
 - Scanned PDFs and images may have no extractable text. Missing results mean no passage matched the extracted text, not that the idea is absent from the real-world document.

@@ -31,7 +31,7 @@ def document_open(ctx: ToolContext, path: str) -> str:
 
 def document_preflight(ctx: ToolContext, name: str, markdown: str, publication: dict | None = None,
                        options: dict | None = None) -> str:
-    """Check the Word build. The studio saves nothing."""
+    """Check the document build. The studio saves nothing."""
     from mewlith import document_workspace
 
     body = document_workspace.DocumentSource.model_validate(_source(name, markdown, publication, options))
@@ -127,7 +127,7 @@ STUDIO = StudioSpec(
     skills=("document-assistant",),
     fuzzy=("thesis", "harvard", "citation", "chapter"),
     how="Open with document_open (keep the sha256). Write a new draft with document_save, "
-        "check it with document_preflight, and publish a new Word file with document_export "
+        "check it with document_preflight, and publish a new document file with document_export "
         "(publication.reference_style harvard or ieee, and publication.references the user supplied). "
         "document_create makes a new docx, pptx, xlsx, pdf, md or txt from scratch. "
         "document_revise makes a new copy only when sha256 still matches. "
@@ -149,11 +149,11 @@ STUDIO = StudioSpec(
         Tool("document_list", "List Document Assistant drafts and uploaded documents.", obj({}), "safe", document_list),
         Tool("document_open", "Open a document from uploads/ or the Document Assistant folder. " + _READ,
              obj({"path": S}, ["path"]), "safe", document_open),
-        Tool("document_preflight", "Check that this markdown will build as Word. Saves nothing.",
+        Tool("document_preflight", "Check that this markdown will build as a document. Saves nothing.",
              obj(_PROPS, ["name", "markdown"]), "safe", document_preflight),
         Tool("document_save", "Save a new editable markdown draft. Does not overwrite another file.",
              obj(_PROPS, ["name", "markdown"]), "risky", document_save),
-        Tool("document_export", "Publish a new Word or PDF file from markdown, with Harvard or IEEE references "
+        Tool("document_export", "Publish a new document or PDF file from markdown, with Harvard or IEEE references "
              "when publication is set. PDF needs LibreOffice. Originals are not overwritten.",
              obj({**_PROPS, "format": S}, ["name", "markdown"]), "risky", document_export),
         Tool("document_create", "Create a new document from scratch: docx, pptx, xlsx, pdf, md or txt. "

@@ -131,6 +131,9 @@ class Settings(BaseModel):
     local_llm_url: str | None = None
     auto_failover: StrictBool = True
     auto_failover_asked: StrictBool = False
+    # Free public AI (Kilo, OVH, LLM7, AI Horde): null = not asked yet, so they are not used;
+    # true = the person allowed them; false = the person said no.
+    free_public_ai: StrictBool | None = None
     paid_allowed: list[str] = Field(default_factory=list)
     offline_processor: Literal["auto", "gpu", "cpu"] = "auto"
     offline_backend: str = "auto"
@@ -225,6 +228,13 @@ class Settings(BaseModel):
     def _strict_bool(cls, v: Any, info: Any) -> Any:
         if not isinstance(v, bool):
             raise ValueError(f"{info.field_name} must be true or false")
+        return v
+
+    @field_validator("free_public_ai", mode="before")
+    @classmethod
+    def _free_public_ai(cls, v: Any) -> Any:
+        if v is not None and not isinstance(v, bool):
+            raise ValueError("free_public_ai must be true, false or null")
         return v
 
     @field_validator("intro_seen_version", mode="before")

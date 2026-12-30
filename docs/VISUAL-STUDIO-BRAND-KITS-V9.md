@@ -27,6 +27,6 @@ Both use existing rendered shapes, icons and text, not flattened images. The tem
 
 Run `python -m pytest -q tests/test_visual_brand_kits.py tests/test_visual_documents.py tests/test_visual_studio.py` and `cd apps/desktop && npm run test:ui`. Tests include private CRUD, logo checksums, invalid colour and contrast rejection, non-writing cross-page validation, exact text/manual-style preservation, Undo and browser integration.
 
-The renderer uses built-in fonts and native PowerPoint text. **Arbitrary custom-font embedding, licensed font management, full grid systems and master-page controls are not included** in this increment. PDF pages are flattened; PPTX retains native supported text and shapes.
+The renderer uses built-in fonts and native slide text. **Arbitrary custom-font embedding, licensed font management, full grid systems and master-page controls are not included** in this increment. PDF pages are flattened; PPTX retains native supported text and shapes.
 
 **Release policy:** keep this milestone on a development PR pending full CI and manual review. Defer Microsoft Store submission until the wider Mewlith product is complete.

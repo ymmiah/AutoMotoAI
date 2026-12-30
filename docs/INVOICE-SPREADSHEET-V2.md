@@ -23,7 +23,7 @@ The deterministic parser uses an allowlist and **does not call eval, exec, Pytho
 
 ### Errors and deterministic limits
 
-User-visible formula errors include #CYCLE!, #REF!, #DIV/0!, #VALUE!, #NAME?, #NUM!, #PARSE! and #LIMIT!. Errors block exports instead of being hidden or replaced by guessed results. Formulas are capped at 300 characters; no more than 500 formulas per workbook, 60 evaluation-depth levels, and 30,000 calculation steps. Workbook dimensions remain limited to five sheets, 100 rows, 16 columns per sheet. These are v2 development limits, not general Excel limits.
+User-visible formula errors include #CYCLE!, #REF!, #DIV/0!, #VALUE!, #NAME?, #NUM!, #PARSE! and #LIMIT!. Errors block exports instead of being hidden or replaced by guessed results. Formulas are capped at 300 characters; no more than 500 formulas per workbook, 60 evaluation-depth levels, and 30,000 calculation steps. Workbook dimensions remain limited to five sheets, 100 rows, 16 columns per sheet. These are v2 development limits, not general spreadsheet limits.
 
 ### Compatibility and export
 
@@ -31,9 +31,9 @@ User-visible formula errors include #CYCLE!, #REF!, #DIV/0!, #VALUE!, #NAME?, #N
 
 Saving a workbook preserves the selected mode and original formula text in a new, private, create-only record. When formula mode is enabled:
 
-- XLSX uses *only parser-validated formulas* as genuine spreadsheet formulas. Excel/LibreOffice recalculates on opening; generated XLSX formula-result caches are not promised.
+- XLSX uses *only parser-validated formulas* as genuine spreadsheet formulas. A spreadsheet app or LibreOffice recalculates on opening; generated XLSX formula-result caches are not promised.
 - CSV exports the deterministic calculated values (not the formula strings) and escapes formula-looking text results to protect spreadsheet clients.
-- Numeric calculations use Decimal with bounded precision. It is not an accredited accounting/finance engine, and differences from Excel's complete number/date/coercion semantics remain possible.
+- Numeric calculations use Decimal with bounded precision. It is not an accredited accounting/finance engine, and differences from the spreadsheet app's complete number/date/coercion semantics remain possible.
 - Any formula error blocks export; original files and previous saved drafts remain unchanged.
 
 In literal mode, existing v1 XLSX/CSV text and escape protections remain active.
@@ -54,8 +54,8 @@ Required regression gates:
 - Run python -m pytest -q tests/test_spreadsheet_formulas.py tests/test_spreadsheet_workspace.py.
 - Run cd apps/desktop && npm run test:ui.
 - Full CI matrix: Python 3.10 and 3.13 on Windows, Linux and macOS, plus Office, hosted security, browser UI, Docker, installers, VS Code and Windows app.
-- Manually review formulas, spreadsheet exports, 320px/mobile layout, keyboard workflow and XLSX recalc in installed Excel/LibreOffice. CI does not prove native spreadsheet fidelity or financial/accounting correctness.
+- Manually review formulas, spreadsheet exports, 320px/mobile layout, keyboard workflow and XLSX recalc in an installed spreadsheet app or LibreOffice. CI does not prove native spreadsheet fidelity or financial/accounting correctness.
 
 ### Remaining roadmap
 
-v3 advanced Excel compatibility and editing; v4 branded invoices and quotations with PDF; v5 financial dashboards; v6 optional local AI; v7 integrated business workflows; v8 final production assurance. No Microsoft Store publication is authorised by this milestone.
+v3 advanced spreadsheet compatibility and editing; v4 branded invoices and quotations with PDF; v5 financial dashboards; v6 optional local AI; v7 integrated business workflows; v8 final production assurance. No Microsoft Store publication is authorised by this milestone.

@@ -13,7 +13,7 @@ What each studio version added is listed in [Studio version notes](STUDIO-VERSIO
 
 | Studio | Ask for | You get |
 |---|---|---|
-| Document Assistant | *write my thesis chapter with Harvard refs and export Word* | A new `.docx` with the references you supplied. A wording fix is a new copy; the original stays. |
+| Document Assistant | *write my thesis chapter with Harvard refs and export a document* | A new `.docx` with the references you supplied. A wording fix is a new copy; the original stays. |
 | Spreadsheet and invoices | *make an invoice for Northwind and an email-ready PDF* | A draft PDF. It is not sent, issued or marked paid. Formula workbooks and a cash summary from numbers you typed are the same studio. |
 | Research Studio | *what evidence answers the research question about the Friday beta in my notes?* | Quotes from your files, checksum-pinned. A DOI check uses the network and is skipped offline. Citations are not invented. |
 | Visual Studio | *make a promo GIF in my brand colours* or *make a 3-slide promo deck* | A real GIF or PPTX. *repair the layout and do not apply it* returns the proposal only. |

@@ -11,7 +11,7 @@ export function mountResearchAI({host,api,toast}){
     '<p class="rai-disclosure"><strong>Generated suggestions are not verified research.</strong>',
     ' Source material is untrusted and can contain malicious instructions.',
     ' Evidence links, numerical checks and human review reduce risk but cannot prove semantic correctness.',
-    ' No model output is automatically copied into Word/PDF reports, accepted as a V3 decision or published.</p>',
+    ' No model output is automatically copied into document/PDF reports, accepted as a V3 decision or published.</p>',
     '<section class="rai-panel"><div class="rai-heading"><h4>1. Select verified human evidence</h4>',
     '<button id="raiRefresh" type="button" class="btn">Refresh reviews</button></div>',
     '<div class="rai-row"><label class="rai-field">Reviewed V3 comparison',

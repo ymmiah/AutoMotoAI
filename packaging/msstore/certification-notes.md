@@ -17,7 +17,7 @@ Dynamic content / downloads: the only code the app downloads is the optional loc
 
 Updates: the Store edition never updates itself; its built-in updater is switched off when it runs from the MSIX package.
 
-Generative AI: replies are produced by the AI provider/model the user chooses. Users can report content with "Report a problem" (links to https://github.com/ymmiah/AutoMotoAI/issues/new?template=report-content.yml).
+Generative AI: replies are produced by the AI provider/model the user chooses. On a fresh install with no provider, the home screen asks once whether to use free public AI services (Kilo AI Gateway, OVH AI Endpoints, LLM7.io, AI Horde), with a clear note that they may keep what is sent; they are used only after the user says yes, and the choice can be changed in Settings → AI providers. Users can report content with "Report a problem" (links to https://github.com/ymmiah/AutoMotoAI/issues/new?template=report-content.yml).
 
 Privacy policy: https://ymmiah.github.io/AutoMotoAI/PRIVACY.html. No telemetry.
 ```

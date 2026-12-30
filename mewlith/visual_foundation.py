@@ -1,4 +1,4 @@
-"""Shared, bounded design scene for editable PowerPoint, SVG, PNG and animated GIF.
+"""Shared, bounded design scene for editable slides, SVG, PNG and animated GIF.
 
 No network, code evaluation, downloaded fonts or remote resources. Supplied images
 are embedded or aspect-fitted without generative reconstruction; originals stay

@@ -18,7 +18,7 @@ set -euo pipefail
 APT_MIRRORS_FILE="${MEWLITH_APT_MIRRORS_FILE:-/etc/apt/apt-mirrors.txt}"
 HOSTS_FILE="${MEWLITH_APT_HOSTS_FILE:-/etc/hosts}"
 # Seconds. A stalled official mirror must not consume the whole job.
-APT_UPDATE_TIMEOUT="${MEWLITH_APT_UPDATE_TIMEOUT:-90}"
+APT_UPDATE_TIMEOUT="${MEWLITH_APT_UPDATE_TIMEOUT:-240}"
 APT_INSTALL_TIMEOUT="${MEWLITH_APT_INSTALL_TIMEOUT:-360}"
 
 run_root() {
@@ -344,27 +344,22 @@ resolve_packages_for_suite() {
   REQUESTED_PACKAGES=("${resolved[@]}")
 }
 
-# apt-get update exits non-zero when ANY source fails, including a third-party repository on the runner image
-# (packages.microsoft.com answered 403 for a while). That says nothing about the Ubuntu mirror we installed, so only
-# a failure that names this mirror counts.
-apt_update_tolerant() {
-  local base="$1" out status=0
-  out="$(mktemp)"
-  apt_cmd "$APT_UPDATE_TIMEOUT" apt-get update -q >"$out" 2>&1 || status=$?
-  cat "$out"
+# Refresh only the currently selected signed Ubuntu mirror. A timeout or a
+# partial index download cannot establish whether a package exists. APT's
+# default update mode can return zero with transient fetch errors, so require
+# every index to finish and let try_mirrors handle failures.
+apt_update_complete() {
+  local base="$1" status=0
+  apt_cmd "$APT_UPDATE_TIMEOUT" apt-get update -q \
+    -o Dir::Etc::sourcelist=/etc/apt/sources.list.d/mewlith-ci-ubuntu.sources \
+    -o Dir::Etc::sourceparts=- \
+    -o APT::Update::Error-Mode=any \
+    -o Acquire::Languages=none \
+    -o APT::Get::List-Cleanup=false || status=$?
   if [[ "$status" -ne 0 ]]; then
-    if grep -E '^(E|W): Failed to fetch|^Err:' "$out" | grep -qF -- "$base"; then
-      rm -f "$out"
-      return 1
-    fi
-    if ! grep -q -E '^(Get|Hit):' "$out"; then
-      rm -f "$out"
-      return 1
-    fi
-    log "apt-get update reported errors only for other sources; continuing with $base"
+    log "index refresh incomplete for ${base} (exit ${status}); trying another mirror"
+    return 1
   fi
-  rm -f "$out"
-  return 0
 }
 
 install_from_mirror() {
@@ -373,7 +368,7 @@ install_from_mirror() {
   run_root env DEBIAN_FRONTEND=noninteractive dpkg --configure -a || true
   disable_ubuntu_archive_sources
   write_sources "$base" "$suite" "$key"
-  apt_update_tolerant "$base" || return 1
+  apt_update_complete "$base" || return 1
   resolve_packages_for_suite || return $?
   apt_cmd "$APT_INSTALL_TIMEOUT" apt-get install -y -q --no-install-recommends "${REQUESTED_PACKAGES[@]}" || return 1
   packages_installed "${REQUESTED_PACKAGES[@]}"

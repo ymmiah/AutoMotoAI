@@ -4,23 +4,23 @@
 
 ## V3 features
 
-- Basic bounded Excel cell formatting: bold/italic, left/centre/right alignment, fill/text colours, and recognised number formats (general, number, integer, GBP, USD, EUR and percentage). Styles are explicit cell-address metadata, stored in private workbook JSON drafts and applied in exported XLSX copies.
-- Freeze header row, first column or both. Enable or disable Excel header filter buttons. Choose a bounded column width (8–48).
+- Basic bounded spreadsheet cell formatting: bold/italic, left/centre/right alignment, fill/text colours, and recognised number formats (general, number, integer, GBP, USD, EUR and percentage). Styles are explicit cell-address metadata, stored in private workbook JSON drafts and applied in exported XLSX copies.
+- Freeze header row, first column or both. Enable or disable spreadsheet header filter buttons. Choose a bounded column width (8–48).
 - A selected-cell formatting toolbar. Undo/Redo retains styling, layout, sort order and validation changes.
 - Sort complete data rows by a chosen column, leaving headers in place. Cell styling travels with its row. Sorting is explicitly refused for worksheets containing formulas because the V3 editor does not rewrite their references.
 - Non-destructive filter/search by a selected column. Filters affect only the current view, not saved/exported data; clearing restores all visible rows.
-- Set a dropdown list, whole-number or decimal-value rule for each column A–P. Browser cell entry/paste refuses invalid values; independently the authenticated API validates values before saving or exporting. New XLSX files receive genuine Excel validation controls.
+- Set a dropdown list, whole-number or decimal-value rule for each column A–P. Browser cell entry/paste refuses invalid values; independently the authenticated API validates values before saving or exporting. New XLSX files receive genuine spreadsheet validation controls.
 - Import simple recognised visible XLSX styles using the existing safe, read-only, SHA-256 checked importer. Uploaded originals are never overwritten. Incoming formulas remain literal until intentionally enabled.
 
 ## Compatibility limits
 
-**Partial Excel support, not full-fidelity editing.** Complex merges, charts, shapes, formulas outside the V2 allowlist, pivot tables, workbook protection, hyperlinks, external links, macros, named ranges, conditional formatting, custom number formats and calculated caches are not round-tripped. Original freezes, column widths, filter settings and validation rules are not imported in V3. The importer warns about those limitations. The editor does not silently overwrite or modify the original workbook.
+**Partial spreadsheet support, not full-fidelity editing.** Complex merges, charts, shapes, formulas outside the V2 allowlist, pivot tables, workbook protection, hyperlinks, external links, macros, named ranges, conditional formatting, custom number formats and calculated caches are not round-tripped. Original freezes, column widths, filter settings and validation rules are not imported in V3. The importer warns about those limitations. The editor does not silently overwrite or modify the original workbook.
 
 Older V1/V2 drafts without style metadata remain compatible. Invoice drafts from previous milestones remain independent.
 
 ### Bounds and security
 
-Up to five worksheets, 100 rows and 16 columns each; 500 styled cells, 16 column rules and ten dropdown entries per list; widths 8–48. Lists cannot include Excel formula expressions or unsafe characters. Unknown properties, invalid addresses, oversized values and unsafe worksheet paths are rejected. No eval, user macros, remote formula execution or customer transaction actions are enabled.
+Up to five worksheets, 100 rows and 16 columns each; 500 styled cells, 16 column rules and ten dropdown entries per list; widths 8–48. Lists cannot include spreadsheet formula expressions or unsafe characters. Unknown properties, invalid addresses, oversized values and unsafe worksheet paths are rejected. No eval, user macros, remote formula execution or customer transaction actions are enabled.
 
 ## Verification
 
@@ -30,7 +30,7 @@ Browser and desktop UI: cd apps/desktop && npm run test:ui
 
 Real browser acceptance checks private workbook styling, freeze/column width, decimal validation, formula-safe sorting and non-destructive filters. Full GitHub Actions must pass Office, security, Docker, VS Code, installers, Windows app and the cross-platform Python matrix.
 
-Manual acceptance remains required in installed Excel/LibreOffice and on native hardware, including accessibility, keyboard flow, responsiveness and locale-specific number formatting. Automated tests alone do not establish complete Office compatibility.
+Manual acceptance remains required in an installed spreadsheet app or LibreOffice and on native hardware, including accessibility, keyboard flow, responsiveness and locale-specific number formatting. Automated tests alone do not establish complete Office compatibility.
 
 ## Remaining roadmap
 

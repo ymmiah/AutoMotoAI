@@ -1,6 +1,6 @@
 # Document Assistant v4 — Professional Publishing
 
-**Scope:** polished document templates, author-owned bibliography, Harvard/IEEE citations, cover pages, headers/footers, a contents field and real Word publication checks. No new cloud dependency, source overwrites or Microsoft Store publication.
+**Scope:** polished document templates, author-owned bibliography, Harvard/IEEE citations, cover pages, headers/footers, a contents field and real document publication checks. No new cloud dependency, source overwrites or Microsoft Store publication.
 
 ## Templates
 
@@ -21,13 +21,13 @@ References are part of **v3 native-draft schema**, preserving all previous v1/v2
 
 ## Professional layout
 
-An optional cover page records only the author/institution/date actually provided. Entered page headers/footers and existing Word page-number fields are preserved. A contents page uses an actual Word TOC field. If local LibreOffice is available, page positions are derived from a locally rendered temporary PDF before rebuilding the document; otherwise the user must update the TOC field in Word and warnings explain that page numbers are not ready.
+An optional cover page records only the author/institution/date actually provided. Entered page headers/footers and existing document page-number fields are preserved. A contents page uses an actual document contents field. If local LibreOffice is available, page positions are derived from a locally rendered temporary PDF before rebuilding the document; otherwise the user must update the TOC field in a document editor and warnings explain that page numbers are not ready.
 
 ## Real publication preflight
 
-Select **Check Word publication** before exporting. This runs `POST /api/documents/preflight` behind the existing session and request-rate checks. It creates a real DOCX in a temporary folder, validates the output via existing Office document inspection, and reports headings/tables/reference counts and any outstanding warnings. It does **not** create a saved artefact or modify any imported document.
+Select **Check document publication** before exporting. This runs `POST /api/documents/preflight` behind the existing session and request-rate checks. It creates a real DOCX in a temporary folder, validates the output via existing Office document inspection, and reports headings/tables/reference counts and any outstanding warnings. It does **not** create a saved artefact or modify any imported document.
 
-A successful preflight validates structural output, **not** factual correctness, pagination, copyright, source authenticity or print appearance. Word/PDF export remains explicit. PDF publishing requires installed local LibreOffice.
+A successful preflight validates structural output, **not** factual correctness, pagination, copyright, source authenticity or print appearance. Document/PDF export remains explicit. PDF publishing requires installed local LibreOffice.
 
 ## Privacy and security
 
@@ -36,7 +36,7 @@ A successful preflight validates structural output, **not** factual correctness,
 - User input is rendered only as document data, not executed HTML or instructions.
 - Every publication is a new file under the user's own Document Assistant folder.
 - Existing offline AI review remains optional and separate; it never creates or edits citations.
-- Imported Word/PDF/Excel/PowerPoint files remain read-only in this workspace unless an explicitly approved copy-only operation applies.
+- Imported document/PDF/spreadsheet/slides files remain read-only in this workspace unless an explicitly approved copy-only operation applies.
 
 ## Tests and review
 
@@ -48,6 +48,6 @@ CI must pass Python on Windows/macOS/Linux, Office, security, browser smoke, Doc
 
 ## Next stage
 
-**v5** focuses on rich Word editing and import fidelity: non-destructive document-structure editing in true DOCX, tracked source checksum, images, tables, header/footer preservation and a tested editable-copy pathway. Do not advertise full Microsoft Word-compatible round-trip until validated on representative real-world documents.
+**v5** focuses on rich document editing and import fidelity: non-destructive document-structure editing in true DOCX, tracked source checksum, images, tables, header/footer preservation and a tested editable-copy pathway. Do not advertise full .docx-compatible round-trip until validated on representative real-world documents.
 
 **v7 remains the stop milestone.** No Microsoft Store publication or further feature versions are authorised after validated v7.

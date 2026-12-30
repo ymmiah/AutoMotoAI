@@ -60,6 +60,9 @@ def test_registry_shape_and_vision_flags():
 
 
 def test_no_keys_uses_free_keyless_providers():
+    from mewlith import settings
+
+    settings.update({"free_public_ai": True})  # after the person said yes to free public AI
     """With no key at all, the public keyless providers answer (Kilo first)."""
     log = []
     ans = router.ask("hello", transport=keyless_transport(log=log))
@@ -75,6 +78,9 @@ def test_no_keys_and_offline_only_gives_clear_error(monkeypatch):
 
 
 def test_placeholder_keys_are_ignored(monkeypatch):
+    from mewlith import settings
+
+    settings.update({"free_public_ai": True})  # after the person said yes to free public AI
     monkeypatch.setenv("OPENAI_API_KEY", "your_openai_api_key_here")
     log = []
     ans = router.ask("hello", transport=keyless_transport(log=log))
@@ -113,6 +119,9 @@ def test_generic_exception_still_fails_over(monkeypatch):
 
 
 def test_all_fail_reports_every_attempt(monkeypatch):
+    from mewlith import settings
+
+    settings.update({"free_public_ai": True})  # after the person said yes to free public AI
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     with pytest.raises(router.AllProvidersFailed) as ei:

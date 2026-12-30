@@ -40,7 +40,7 @@
     ["Fix a bug", "Find and fix the bug behind this error, then run the tests to prove it:\n\n", true],
     ["Write tests", "Write tests for the main module in this folder and run them.", true],
     ["Summarise a file", "Summarise the file ", true],
-    ["Make a Word report", "Make a Word report about ", false],
+    ["Make a report", "Make a report about ", false],
     ["Research a topic", "Research the latest on  and give me 5 bullets with links.", false],
   ];
   function ideas() {

@@ -24,7 +24,7 @@ Existing Layer timeline (group reveal), Flow, Pulse, Float and Reveal modes cont
 - Authenticated preview and render routes use the same workspace image validation, visual-quality checks, origin restrictions and server rate limiting as existing Visual Studio workflows. Preview files are constructed in memory only.
 - Native grouped text, shapes, icons and image copies animate as a unit; original images remain unchanged on disk.
 - Connector endpoints follow **group translations**, although the connector attachment cannot precisely follow arbitrary rotation/scale of a group. Advanced rigging and path-based connectors are outside this milestone.
-- Animated GIF is the real supported animation delivery format; **MP4/WebM or native PowerPoint transition/keyframe playback are not claimed**. PowerPoint remains a static editable slide deck. Browser playback Stop returns to a static frame; it is not a frame-exact GIF pause.
+- Animated GIF is the real supported animation delivery format; **MP4/WebM or native slide transition/keyframe playback are not claimed**. Slides remain a static editable deck. Browser playback Stop returns to a static frame; it is not a frame-exact GIF pause.
 
 ## Test gates
 

@@ -26,8 +26,8 @@
 
 ## 5.6.0 (pre-release, part of AutoMoto AI 5.6.0-beta.3)
 - Packaged as `automoto-ai-5.6.0-beta.3.vsix`. An empty chat shows idea buttons (Explain this project, Fix a bug,
-  Write tests, Summarise a file, Make a Word report, Research a topic) instead of asking you to know tool names.
-- Steps and approval prompts use plain words (*Reading your slides*, *AutoMoto wants to: Writing your Word
+  Write tests, Summarise a file, Make a report, Research a topic) instead of asking you to know tool names.
+- Steps and approval prompts use plain words (*Reading your slides*, *AutoMoto wants to: Writing your document
   document*), with a line saying what the assistant is working with. The engine now picks the tools per task.
 
 ## 5.6.0 (pre-release, part of AutoMoto AI 5.6.0-beta.2)

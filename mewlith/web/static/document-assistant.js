@@ -30,7 +30,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
           <button id="daUndo" type="button" class="btn" disabled>Undo</button>
           <button id="daRedo" type="button" class="btn" disabled>Redo</button>
           <button id="daSave" type="button" class="btn primary">Save draft</button>
-          <button id="daExportWord" type="button" class="btn">Export Word</button>
+          <button id="daExportWord" type="button" class="btn">Export document</button>
           <button id="daExportPdf" type="button" class="btn">Export PDF</button>
         </div>
         <div class="da-title-row">
@@ -92,14 +92,14 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
               <p class="muted small">Use “Insert citation” beside a source to place an <code>[@source-id]</code> marker at the editor cursor. Harvard/IEEE formatting is applied on export. Confirm the original bibliographic details yourself.</p>
             </section>
             <div class="da-pub-check">
-              <button type="button" class="btn primary" id="daPreflight">Check Word publication</button>
-              <p id="daPreflightResult" class="muted small" role="status" aria-live="polite">Preflight creates a temporary Word document for inspection; it never saves your draft.</p>
+              <button type="button" class="btn primary" id="daPreflight">Check document publication</button>
+              <p id="daPreflightResult" class="muted small" role="status" aria-live="polite">Preflight creates a temporary document for inspection; it never saves your draft.</p>
             </div>
           </div>
         </details>
         <div id="daEditBody" class="da-edit-layout">
           <section class="da-compose" aria-label="Editable document source">
-            <div class="da-section-head"><strong>Source editor</strong><span class="muted small">Markdown · A4 Word output</span></div>
+            <div class="da-section-head"><strong>Source editor</strong><span class="muted small">Markdown · A4 document output</span></div>
             <div class="da-format" aria-label="Formatting tools">
               <label class="da-heading-label">Heading level
                 <select class="input" id="daHeadingLevel">
@@ -140,10 +140,10 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
               <pre id="daExtracted"></pre></div>
           </div>
           <details class="da-rich" id="daRich" hidden>
-            <summary>Advanced Word copy editing · preserve the original</summary>
+            <summary>Advanced document copy editing · preserve the original</summary>
             <div class="da-rich-content">
-              <p class="muted small">Edit a specific existing Word text run, paragraph style or simple table cell, append a table row, or insert your own uploaded image. These actions create a NEW genuine Word file and never overwrite the original. Review the exported pages.</p>
-              <p id="daRichStats" class="muted small">Loading Word structure…</p>
+              <p class="muted small">Edit a specific existing document text run, paragraph style or simple table cell, append a table row, or insert your own uploaded image. These actions create a NEW genuine document file and never overwrite the original. Review the exported pages.</p>
+              <p id="daRichStats" class="muted small">Loading document structure…</p>
               <div class="da-rich-controls">
                 <label>Action<select class="input" id="daRichAction">
                   <option value="replace_run">Replace exact text run</option>
@@ -168,16 +168,16 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
                 <label id="daRichWidthLabel" hidden>Image width (cm)<input class="input" type="number" id="daRichWidth" min="1" max="14" step="0.5" value="5"></label>
               </div>
               <label id="daRichCurrentLabel" class="da-rich-description">Existing text
-                <textarea id="daRichCurrent" rows="2" readonly aria-label="Original Word text"></textarea></label>
+                <textarea id="daRichCurrent" rows="2" readonly aria-label="Original document text"></textarea></label>
               <label id="daRichNewLabel" class="da-rich-description">Replacement text
-                <textarea id="daRichNew" rows="3" maxlength="12000" aria-label="Replacement Word text"></textarea></label>
-              <p class="muted small" id="daRichInstruction">Replace only the selected run to keep surrounding Word formatting.</p>
+                <textarea id="daRichNew" rows="3" maxlength="12000" aria-label="Replacement document text"></textarea></label>
+              <p class="muted small" id="daRichInstruction">Replace only the selected run to keep surrounding document formatting.</p>
               <button type="button" class="btn primary" id="daRichSave">Create revised DOCX copy</button>
               <p class="da-ai-status" id="daRichStatus" role="status" aria-live="polite">No changes have been made.</p>
             </div>
           </details>
           <section class="da-replace" id="daReplace" hidden>
-            <h3>Save a revised Word copy</h3>
+            <h3>Save a revised document copy</h3>
             <p class="muted small">Find and replace exact text in a NEW DOCX copy. Your uploaded file is never overwritten; inspect the exported copy before using it.</p>
             <div class="da-replace-grid">
               <label>Find exact text<input class="input" id="daFind" maxlength="500" placeholder="Existing phrase"></label>
@@ -214,7 +214,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
         <details class="da-research" id="daResearch">
           <summary>Academic Research · Offline multi-document evidence</summary>
           <div class="da-research-content">
-            <p class="muted small">Search up to five selected local Word, PDF, text or draft documents. Evidence search works without any AI model. Optional synthesis requires enabled local Ollama and never edits source files. Exact quotes are not proof that a claim is true.</p>
+            <p class="muted small">Search up to five selected local document, PDF, text or draft documents. Evidence search works without any AI model. Optional synthesis requires enabled local Ollama and never edits source files. Exact quotes are not proof that a claim is true.</p>
             <div class="da-research-settings">
               <label class="da-research-question">Research question
                 <textarea id="daResearchQuestion" rows="2" maxlength="320"
@@ -264,7 +264,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
             <section class="da-quality-panel" aria-label="Professional document acceptance audit">
               <div class="da-section-head"><strong>Document acceptance checks</strong>
                 <span class="muted small">Technical inspection, not a factual guarantee</span></div>
-              <p class="muted small">Build a temporary Word file and check heading structure, tables, template placeholders and publication metadata. Final page appearance, accessibility and evidence accuracy require human review.</p>
+              <p class="muted small">Build a temporary document file and check heading structure, tables, template placeholders and publication metadata. Final page appearance, accessibility and evidence accuracy require human review.</p>
               <button type="button" id="daQualityRun" class="btn primary">Run document acceptance audit</button>
               <p id="daQualityStatus" class="da-ai-status" role="status" aria-live="polite">Run the audit before publishing a document.</p>
               <div id="daQualityResult" class="da-quality-results" hidden aria-label="Document quality findings"></div>
@@ -275,7 +275,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       </section>
     </div>`;
   const root=page("Document Assistant",
-    "Write, review and publish Word documents locally. Import existing Office and PDF files for safe inspection.", html);
+    "Write, review and publish documents locally. Import existing Office and PDF files for safe inspection.", html);
   root.classList.add("da-page");
   const at=id=>root.querySelector("#"+id);
   let current=null,documentList=[],dirty=false,openSequence=0,previewPage=1,libreoffice=false;
@@ -517,7 +517,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     history.reset(snapshot());
     showEditor(true);
     refreshAIContext();
-    status("New source document. Save a draft or export Word when ready.");
+    status("New source document. Save a draft or export a document when ready.");
     source.focus();
   }
   function linkTo(path,label){
@@ -545,7 +545,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       documentList=result.documents||[];
       libreoffice=!!result.libreoffice;
       at("daEnvironment").textContent=libreoffice?
-        "Local LibreOffice is ready for Word/PDF rendering. Imported originals remain unchanged.":
+        "Local LibreOffice is ready for document/PDF rendering. Imported originals remain unchanged.":
         "DOCX export is available. PDF publishing and some page previews need locally installed LibreOffice.";
       libraryRender();renderResearchSources();renderWriting();
     }catch(error){status("Could not load the document library: "+error.message,true);}
@@ -661,7 +661,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     }catch(error){if(root.isConnected)recoveryStatus("Recovery list unavailable: "+error.message,true);}
   }
   async function restoreRecoveryCheckpoint(id){
-    if(!await mwConfirm("Restore this checkpoint into the editor? Unsaved content may change, but the original Word and saved drafts will never be overwritten. You can Undo."))return;
+    if(!await mwConfirm("Restore this checkpoint into the editor? Unsaved content may change, but the original document and saved drafts will never be overwritten. You can Undo."))return;
     try{
       const result=await api("/api/documents/recovery/load?id="+encodeURIComponent(id));
       if(result.applied!==false||result.read_only!==true||!result.source)
@@ -707,14 +707,14 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
   at("daQualityRun").onclick=async()=>{
     if(qualityBusy||at("daEditBody").hidden)return;
     qualityBusy=true;at("daQualityRun").disabled=true;
-    at("daQualityStatus").textContent="Building and validating a temporary Word publication…";
+    at("daQualityStatus").textContent="Building and validating a temporary document publication…";
     at("daQualityResult").hidden=true;
     try{
       const report=await api("/api/documents/quality/audit",editorData());
       const list=at("daQualityResult");
       list.replaceChildren();
       const summary=document.createElement("p");
-      summary.textContent="Word structure built: "+report.heading_count+" headings, "+
+      summary.textContent="Document structure built: "+report.heading_count+" headings, "+
         report.tables_detected+" tables, "+report.references+" entered references; "+
         report.warning_count+" editorial warning(s). Human review is still required.";
       list.append(summary);
@@ -763,7 +763,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       (!researchSelection.has(item.path)&&researchSelection.size>=MAX_RESEARCH_SOURCES?"disabled":"")+'>'+
       '<span>'+esc(item.name)+'</span><small>'+esc(item.kind.toUpperCase())+
       '</small></label>').join(""):
-      '<p class="muted small">No supported documents yet. Save a draft or import a local Word/PDF/text document.</p>';
+      '<p class="muted small">No supported documents yet. Save a draft or import a local document, PDF or text file.</p>';
   }
   at("daResearchSources").onchange=event=>{
     const checkbox=event.target.closest("input[data-research-path]");
@@ -868,7 +868,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     at("daRichStatus").classList.toggle("da-error",error);
   }
   async function loadRichStructure(documentData){
-    richStatus("Reading actual Word paragraphs, text runs and table cells…");
+    richStatus("Reading actual document paragraphs, text runs and table cells…");
     try{
       const value=await api("/api/documents/docx/structure?path="+encodeURIComponent(documentData.path));
       if(!root.isConnected||!current||current.path!==documentData.path)return;
@@ -885,8 +885,8 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
         t.columns+' columns</option>').join("");
       at("daRichRow").value="0";at("daRichCell").value="0";
       renderRichControls();
-      richStatus("Word structure loaded. Every operation produces a new copy.");
-    }catch(error){richStructure=null;richStatus("Cannot edit this Word structure: "+error.message,true);}
+      richStatus("Document structure loaded. Every operation produces a new copy.");
+    }catch(error){richStructure=null;richStatus("Cannot edit this document structure: "+error.message,true);}
   }
   const richAt=id=>at("daRich"+id);
   function renderRichControls(){
@@ -927,14 +927,14 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
         " values, one per line; complex merged tables are refused.";
     }else if(action==="table_cell"){
       at("daRichNewLabel").firstChild.textContent="Replacement cell text";
-      at("daRichInstruction").textContent="Only single-paragraph simple cells are edited; other Word formatting stays unchanged.";
+      at("daRichInstruction").textContent="Only single-paragraph simple cells are edited; other document formatting stays unchanged.";
     }else if(action==="replace_run"){
       at("daRichNewLabel").firstChild.textContent="Replacement run text";
       at("daRichInstruction").textContent="This operation preserves other runs, inline images and paragraph styles.";
     }else if(action==="set_style"){
       at("daRichInstruction").textContent="Change only the selected paragraph's style; words, tables and images stay intact.";
     }else{
-      at("daRichInstruction").textContent="Choose your private PNG/JPEG. It will be inserted after the selected paragraph in a new Word copy.";
+      at("daRichInstruction").textContent="Choose your private PNG/JPEG. It will be inserted after the selected paragraph in a new document copy.";
     }
     at("daRichSave").disabled=!richStructure||
       (pNeeded&&!paragraph)||(tableNeeded&&!table)||
@@ -968,10 +968,10 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
         richStatus("Image width must be between 0 and 14 cm.",true);return;
       }
     }
-    if(!await mwConfirm("Create a new Word copy with this change? The original will remain unchanged."))return;
+    if(!await mwConfirm("Create a new document copy with this change? The original will remain unchanged."))return;
     const button=at("daRichSave");button.disabled=true;
     try{
-      richStatus("Applying the approved structured edit to a separate Word copy…");
+      richStatus("Applying the approved structured edit to a separate document copy…");
       if(action==="insert_image"){
         const uploaded=await uploadFile(at("daRichImage").files[0],"uploads");
         op.image_path=uploaded.path;
@@ -979,10 +979,10 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       const result=await api("/api/documents/docx/revise",{
         path:current.path,sha256:current.sha256,operations:[op]});
       linkTo(result.path,"Download edited DOCX");
-      richStatus("Created a separate Word copy. Inspect it before sharing: "+result.path);
+      richStatus("Created a separate document copy. Inspect it before sharing: "+result.path);
       await refreshLibrary();
-      toast("Revised Word copy saved");
-    }catch(error){richStatus("Word copy edit failed: "+error.message,true);}
+      toast("Revised document copy saved");
+    }catch(error){richStatus("Document copy edit failed: "+error.message,true);}
     finally{button.disabled=false;renderRichControls();}
   }
   at("daRichAction").onchange=()=>{at("daRichNew").value="";renderRichControls();};
@@ -1044,7 +1044,7 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     if(!current||current.kind!=="docx")return;
     const find=at("daFind").value,replace=at("daReplaceWith").value;
     if(!find){status("Enter the exact text to find.",true);return;}
-    if(!await mwConfirm("Create a revised copy of this Word document? The original will not be modified."))return;
+    if(!await mwConfirm("Create a revised copy of this document? The original will not be modified."))return;
     const button=at("daReplaceCopy");button.disabled=true;
     try{
       const data=await api("/api/documents/replace-copy",
@@ -1145,15 +1145,15 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
   };
   at("daPreflight").onclick=async()=>{
     const button=at("daPreflight");button.disabled=true;
-    at("daPreflightResult").textContent="Verifying the complete Word document locally…";
+    at("daPreflightResult").textContent="Verifying the complete document locally…";
     try{
       const result=await api("/api/documents/preflight",editorData());
-      at("daPreflightResult").textContent="Word preflight passed: "+result.headings+
+      at("daPreflightResult").textContent="Document preflight passed: "+result.headings+
         " headings, "+result.tables+" tables, "+result.reference_count+" references. "+
         (result.warnings?.length?result.warnings.join(" "):
           "No structural warnings. Check wording, source authenticity and visual pagination yourself.");
     }catch(error){
-      at("daPreflightResult").textContent="Word preflight failed: "+error.message;
+      at("daPreflightResult").textContent="Document preflight failed: "+error.message;
     }finally{button.disabled=false;}
   };
   async function loadTemplates(){

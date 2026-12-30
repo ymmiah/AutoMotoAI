@@ -12,7 +12,7 @@ Existing Store product: [9N9J7FLSSFG8](https://apps.microsoft.com/detail/9n9j7fl
 - Dialogs and the command palette keep keyboard focus inside and return focus on dismissal; background shortcuts cannot trigger actions through an overlay.
 - Engine installation status refreshes when returning from the installer, with a manual refresh option that preserves an unfinished sign-in form.
 - Store packages include the matching engine wheel with SHA-256 verification, so installing the engine does not depend on an unpublished GitHub release.
-- Includes current main's visual PowerPoint generation, original-image preservation, and layout quality checks.
+- Includes current main's visual slides generation, original-image preservation, and layout quality checks.
 - Offline AI recommends a stronger model when the graphics card can hold it, keeps a longer context on strong PCs, and warns when it has to use a weaker downloaded model. Offline mode does not fall back to a cloud provider.
 - The Windows window uses Mewlith's caption bar (Menu, minimize, maximize, close) instead of the system title-bar buttons. Settings is grouped into Assistant, Offline AI, Appearance, Folders, Providers and More.
 

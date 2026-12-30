@@ -14,7 +14,7 @@ Open **Invoices & Spreadsheets** from the sidebar or quick commands.
 - Export formatted XLSX or single-sheet CSV.
 - XLSX string cells are typed as strings even when starting with an equals sign. CSV formula-like prefixes are escaped. **V1 does not evaluate formulas.**
 
-Imported XLSX formulas are retained as literal text, never recalculated. Excel styling, charts, merged cells, images, macros, pivot tables, links, conditional rules and large datasets are not round-tripped. The UI warns about source truncation. Full Excel compatibility and formulas are later milestones.
+Imported XLSX formulas are retained as literal text, never recalculated. Spreadsheet styling, charts, merged cells, images, macros, pivot tables, links, conditional rules and large datasets are not round-tripped. The UI warns about source truncation. Full spreadsheet compatibility and formulas are later milestones.
 
 ## Invoice drafts
 
@@ -49,13 +49,13 @@ Run Python tests with: python -m pytest -q tests/test_spreadsheet_workspace.py
 
 Run desktop/browser UI regression tests with: cd apps/desktop && npm run test:ui
 
-Full CI must validate Python 3.10 and 3.13 on Linux/macOS/Windows, Office functionality, security, Visual Foundation, installers, UI and Windows desktop packaging. Real installed desktop acceptance is still required for keyboard navigation, small-screen layout and Microsoft Excel/LibreOffice import-export fidelity. Mocked or automated tests are not hardware-level proof.
+Full CI must validate Python 3.10 and 3.13 on Linux/macOS/Windows, Office functionality, security, Visual Foundation, installers, UI and Windows desktop packaging. Real installed desktop acceptance is still required for keyboard navigation, small-screen layout and Microsoft spreadsheet apps/LibreOffice import-export fidelity. Mocked or automated tests are not hardware-level proof.
 
 ## Agreed roadmap
 
 V1: Offline workspace, basic workbook editing, literal exports and invoice draft foundation.
 V2: Formula engine, references, recomputation and Undo/Redo.
-V3: Excel fidelity, formatting, sorting/filtering and validation.
+V3: spreadsheet fidelity, formatting, sorting/filtering and validation.
 V4: Invoice and quotation studio, PDF, branding and customer records.
 V5: Financial dashboards, budget/cash-flow analysis and reporting.
 V6: Opt-in local AI spreadsheet assistance and anomaly review.

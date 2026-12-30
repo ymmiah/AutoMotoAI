@@ -29,7 +29,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
         '<button type="button" class="btn" id="ssSave">Save private copy</button>'+
         '<button type="button" class="btn primary" id="ssExport">Export XLSX</button></div></div>'+
       '<div class="ss-fields"><label>Workbook name<input class="input" id="ssBookName" maxlength="100"></label>'+
-        '<label>Export format<select class="input" id="ssFormat"><option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (single sheet)</option></select></label>'+
+        '<label>Export format<select class="input" id="ssFormat"><option value="xlsx">Spreadsheet (.xlsx)</option><option value="csv">CSV (single sheet)</option></select></label>'+
         '<label>Calculation mode<select class="input" id="ssCalcMode" aria-describedby="ssCalcHint"><option value="formulas">Enable safe formulas</option><option value="literal">Literal text (legacy/imports)</option></select></label></div>'+
       '<div class="ss-panel ss-calc-controls"><div><strong>Formula calculation</strong><p id="ssCalcHint">Formulas operate only on the selected worksheet, without macros, remote links or arbitrary code. Old workbooks stay literal until enabled.</p></div>'+
         '<button type="button" class="btn" id="ssCalculate">Recalculate</button></div>'+
@@ -57,7 +57,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
         '<div class="ss-edit-group">'+
           '<label>Freeze<select class="input" id="ssFreeze"><option value="none">No panes</option><option value="row">Header row</option><option value="column">First column</option><option value="both">Row and column</option></select></label>'+
           '<label>Column width<input class="input" id="ssWidth" type="number" min="8" max="48" step="1" value="18"></label>'+
-          '<label class="ss-check"><input type="checkbox" id="ssExcelFilter" checked> Excel filter buttons</label>'+
+          '<label class="ss-check"><input type="checkbox" id="ssFilterButtons" checked> Filter buttons</label>'+
           '<button type="button" class="btn" id="ssApplyLayout">Apply layout</button>'+
         '</div>'+
         '<div class="ss-edit-group">'+
@@ -84,7 +84,14 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
       '<section class="ss-panel ss-formula-panel" aria-label="Formula results"><strong>Calculated values</strong>'+
         '<p id="ssCalcSummary" role="status" aria-live="polite">No formulas calculated.</p>'+
         '<div id="ssCalcResults" class="ss-formula-results"></div></section>'+
-      '<p class="ss-hint">Formula mode supports +, −, ×, ÷, ^, comparisons, IF, SUM, AVERAGE, MIN, MAX, COUNT and COUNTA, with same-sheet A1:P100 references and ranges. Imported/legacy workbooks remain literal unless calculation mode is enabled. Excel must recalculate exported formula cells when opened.</p>'+
+      '<section class="ss-panel" aria-label="Summary chart and print"><strong>Summary, chart and print</strong>'+
+        '<div class="ss-edit-group"><label>Group by column<select class="input" id="ssPivotGroup"></select></label>'+
+        '<label>Value column<select class="input" id="ssPivotValue"></select></label>'+
+        '<label>Show<select class="input" id="ssPivotAgg"><option value="sum">Total</option><option value="count">Count</option><option value="average">Average</option><option value="min">Smallest</option><option value="max">Largest</option></select></label>'+
+        '<button type="button" class="btn" id="ssPivotRun">Make summary</button>'+
+        '<button type="button" class="btn" id="ssPrint">Print / save PDF</button></div>'+
+        '<div id="ssPivotOut" role="status" aria-live="polite"></div></section>'+
+      '<p class="ss-hint">Formula mode supports +, −, ×, ÷, ^, comparisons, IF, IFERROR, AND/OR/NOT, SUM, AVERAGE, MIN, MAX, COUNT, COUNTA, SUMIF, COUNTIF, AVERAGEIF, VLOOKUP, INDEX, MATCH, ROUND, ABS, SQRT, POWER, MOD, INT, LEN, UPPER, LOWER, TRIM, CONCAT, LEFT, RIGHT, MID, YEAR, MONTH, DAY, with same-sheet A1:P100 references and ranges. Imported/legacy workbooks remain literal unless calculation mode is enabled. Exported formula cells recalculate when opened in a spreadsheet app.</p>'+
     '</section>'+
     '<section id="ssInvoice" role="tabpanel" aria-labelledby="ssTabInvoice" hidden>'+
       '<div class="ss-panel ss-tools"><div><h3>Invoice drafts</h3><p>Create private draft invoices with precise decimal totals. No invoices are sent or marked paid.</p></div>'+
@@ -182,10 +189,10 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     el("ssStyleFill").value=style.fill;
     el("ssStyleText").value=style.color;
   }
-  function syncSheetControls(){
+  function syncSheetControls(){fillPivotColumns();
     const sheet=currentSheet();
     el("ssFreeze").value=sheet.freeze??"row";
-    el("ssExcelFilter").checked=sheet.filter_enabled??true;
+    el("ssFilterButtons").checked=sheet.filter_enabled??true;
     const letter=heading(viewColumn);
     el("ssWidth").value=String(sheet.column_widths?.[letter]??18);
     const rule=(sheet.validations||[]).find(x=>x.column===letter);
@@ -213,16 +220,20 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     }catch(error){status(error.message,true);}
   }
   el("ssSortAsc").onclick=()=>sortRows(false);
+  function fillPivotColumns(){const rows=currentSheet().rows||[];const head=rows[0]||[];for(const id of ["ssPivotGroup","ssPivotValue"]){const sel=el(id);if(!sel)continue;const keep=sel.value;sel.innerHTML="";head.forEach((h,i)=>{const o=document.createElement("option");o.value=i;o.textContent=String(h||("Column "+(i+1)));sel.appendChild(o);});if(keep)sel.value=keep;}}
+  fillPivotColumns();
+  el("ssPivotRun").onclick=()=>{const rows=currentSheet().rows||[];const g=+el("ssPivotGroup").value,v=+el("ssPivotValue").value,agg=el("ssPivotAgg").value;const groups={};for(const row of rows.slice(1)){const k=String(row[g]??"(blank)");const n=Number(row[v]);(groups[k]=groups[k]||[]).push(Number.isFinite(n)?n:(agg==="count"?1:NaN));}const out=Object.keys(groups).sort().map(k=>{const vals=groups[k].filter(Number.isFinite);const t=agg==="count"?vals.length:agg==="average"?(vals.reduce((a,b)=>a+b,0)/(vals.length||1)):agg==="min"?Math.min(...vals):agg==="max"?Math.max(...vals):vals.reduce((a,b)=>a+b,0);return[k,t];});const max=Math.max(1,...out.map(x=>Math.abs(x[1])));el("ssPivotOut").innerHTML=out.map(([k,t])=>'<div style="display:flex;gap:8px;align-items:center;margin:4px 0"><span style="min-width:140px"></span><span style="height:18px;background:#8B5CF6;border-radius:4px;width:'+Math.round(Math.abs(t)/max*320)+'px"></span><strong></strong></div>').join("");[...el("ssPivotOut").children].forEach((d,i)=>{d.children[0].textContent=out[i][0];d.children[2].textContent=out[i][1];});status("Summary ready: "+out.length+" groups.");};
+  el("ssPrint").onclick=()=>window.print();
   el("ssSortDesc").onclick=()=>sortRows(true);
   el("ssApplyLayout").onclick=()=>{
     try{
       const width=Number(el("ssWidth").value);
       if(!Number.isInteger(width)||width<8||width>48)throw Error("Column width must be 8–48.");
       currentSheet().freeze=el("ssFreeze").value;
-      currentSheet().filter_enabled=el("ssExcelFilter").checked;
+      currentSheet().filter_enabled=el("ssFilterButtons").checked;
       currentSheet().column_widths={...(currentSheet().column_widths||{}),[heading(viewColumn)]:width};
       recordWorkbookChange();renderGrid();
-      status("Freeze, Excel filtering and column width updated in your workbook.");
+      status("Freeze, filtering and column width updated in your workbook.");
     }catch(error){status(error.message,true);}
   };
   el("ssApplyStyle").onclick=()=>{
@@ -517,7 +528,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     const value=name.trim();
     if(!value||value.length>31||/[\[\]:*?/\\]/.test(value)||
        book.sheets.some((s,i)=>i!==activeSheet&&s.name.toLowerCase()===value.toLowerCase())){
-      status("Enter a unique Excel-compatible worksheet name.",true);return;
+      status("Enter a unique spreadsheet worksheet name.",true);return;
     }
     book.sheets[activeSheet].name=value;renderSheets();recordWorkbookChange();recalculate();
     status("Worksheet renamed; save to keep it.");
@@ -542,7 +553,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
   }
   el("ssImport").onclick=async()=>{
     const path=el("ssImportPick").value;
-    if(!path){status("Select an uploaded CSV or Excel file.",true);return;}
+    if(!path){status("Select an uploaded CSV or spreadsheet file.",true);return;}
     try{
       status("Reading the uploaded spreadsheet safely…");
       const result=await api("/api/spreadsheets/import",{path});
@@ -587,7 +598,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
       const result=await api("/api/spreadsheets/export",data);
       showDownload(result);
       status(data.calculation_mode==="formulas"
-        ?"Export ready. Supported formulas use safe Excel references; Excel recalculates when opened."
+        ?"Export ready. Supported formulas use safe cell references; formulas recalculate when opened."
         :"Export ready. Literal formula-looking text was not executed.");
     }catch(error){status("Export failed: "+error.message,true);}
   };
