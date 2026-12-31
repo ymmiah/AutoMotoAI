@@ -65,18 +65,18 @@ let browser;
   };
   const acceptMwDialog = (count = 1) => mwDialogClick(true, count);
   const dismissMwDialog = () => mwDialogClick(false);
-  const acceptMwPrompt = (text) => {
-    const started = Date.now(); let handled = 0;
-    const tick = async () => {
-      try {
-        const input = page.locator('.mw-dialog__input').first();
-        if (await input.count()) { await input.fill(text); }
-        const btn = page.locator('.mw-dialog__actions .mw-btn--primary, .mw-dialog__actions .mw-btn--danger').first();
-        if (await btn.count()) { await btn.click({ timeout: 1000 }); handled++; if (handled >= 2) return; }
-      } catch { /* dialog not there yet */ }
-      if (Date.now() - started < 10000) setTimeout(tick, 50);
-    };
-    setTimeout(tick, 10);
+  // Address each particular dialog instead of polling and clicking whichever
+  // primary button happens to be visible. The action must still be confirmed.
+  const submitFilePrompt = async (name, text) => {
+    const dialog = page.getByRole('dialog', {name});
+    await dialog.getByRole('textbox').fill(text);
+    await dialog.getByRole('button', {name:'Save', exact:true}).click();
+    await dialog.waitFor({state:'hidden'});
+  };
+  const confirmFileOperation = async name => {
+    const dialog = page.getByRole('dialog', {name});
+    await dialog.getByRole('button', {name:'OK', exact:true}).click();
+    await dialog.waitFor({state:'hidden'});
   };
   // Phase 4.1: starter templates load from the server, so choosing one is
   // asynchronous. Wait for the Studio's completion signal instead of racing it.
@@ -3179,25 +3179,36 @@ let browser;
   assert.match(await page.locator('#dsDiffPreview').innerText(),/Saved source/);
   assert.match(await page.locator('#dsDiffPreview').innerText(),/v3 recovery/);
   await page.locator('#dsModeEdit').click();
-  acceptMwDialog(2); // discard-unsaved confirm, then load-snapshot confirm
   await page.locator('#dsRecover').click();
+  await confirmFileOperation(/Discard current unsaved changes/);
+  await confirmFileOperation(/Load the latest private recovery snapshot/);
   await page.waitForFunction(() => document.querySelector('#dsStatus')?.textContent?.includes('Recovered an unsaved working copy'));
   assert.deepEqual(readFileSync(path.join(devProject,'main.ts')),savedSource);
-  acceptMwDialog();
   await page.locator('#dsReloadFile').click();
-  await page.waitForFunction(() => document.querySelector('#dsSaveFile')?.disabled===true);
-  acceptMwPrompt('generated.txt');
+  await confirmFileOperation(/Discard unsaved changes to main.ts and reload from disk/);
+  await page.waitForFunction(() => document.querySelector('#dsSourceText')?.value?.includes('externally edited') &&
+    document.querySelector('#dsEditorState')?.textContent?.startsWith('Saved') &&
+    document.querySelector('#dsSaveFile')?.disabled===true);
   await page.locator('#dsCreate').click();
+  await submitFilePrompt(/New source file path relative to the project/, 'generated.txt');
+  await confirmFileOperation(/Create an empty file at generated.txt/);
+  await page.waitForFunction(() => /New source file created:|Create refused:/.test(document.querySelector('#dsStatus')?.textContent||''));
+  assert.match(await page.locator('#dsStatus').innerText(),/New source file created: generated.txt/);
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.ds-file-name')).some(n=>n.textContent==='generated.txt'));
   assert.equal(readFileSync(path.join(devProject,'generated.txt')).length,0);
   await page.locator('.ds-entry',{hasText:'generated.txt'}).click();
   await page.waitForFunction(() => document.querySelector('#dsFilename')?.textContent==='generated.txt');
-  acceptMwDialog();
   await page.locator('#dsTrash').click();
+  await confirmFileOperation(/Move generated.txt into private local recovery/);
+  await page.waitForFunction(() => /Archived generated.txt|Archive refused:/.test(document.querySelector('#dsStatus')?.textContent||''));
+  assert.match(await page.locator('#dsStatus').innerText(),/Archived generated.txt/);
   await page.waitForFunction(() => !Array.from(document.querySelectorAll('.ds-file-name')).some(n=>n.textContent==='generated.txt'));
   assert.equal(existsSync(path.join(devProject,'generated.txt')),false);
-  acceptMwPrompt('generated.txt');
   await page.locator('#dsRestore').click();
+  await submitFilePrompt(/Project-relative path of the archived file to restore/, 'generated.txt');
+  await confirmFileOperation(/Restore the latest archive for generated.txt/);
+  await page.waitForFunction(() => /Restored generated.txt|Restore refused:/.test(document.querySelector('#dsStatus')?.textContent||''));
+  assert.match(await page.locator('#dsStatus').innerText(),/Restored generated.txt/);
   await page.waitForFunction(() => Array.from(document.querySelectorAll('.ds-file-name')).some(n=>n.textContent==='generated.txt'));
   assert.equal(readFileSync(path.join(devProject,'generated.txt')).length,0);
   await page.screenshot({path:path.join(output,'developer-studio-v3-safe-lifecycle.png')});

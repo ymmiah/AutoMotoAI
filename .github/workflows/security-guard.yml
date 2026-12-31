@@ -108,11 +108,7 @@ jobs:
         run: bandit -q -r mewlith -ll
       - name: npm audit (desktop, VS Code extension, Monaco vendor)
         shell: bash
-        run: |
-          for dir in apps/desktop apps/vscode tools/developer-monaco; do
-            echo "== $dir"
-            (cd "$dir" && bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --ignore-scripts --no-fund --no-audit && bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm audit --audit-level=moderate)
-          done
+        run: bash scripts/ci/npm-audit-all.sh
 
   scanners:
     name: Zizmor, Gitleaks and Trivy scanners

@@ -380,6 +380,49 @@ def test_security_guard_is_read_only_and_runs_weekly():
     assert block["cancel-in-progress"] == "${{ github.event_name == 'pull_request' }}"
 
 
+def test_all_npm_locks_share_the_same_security_gate():
+    for workflow in ("ci.yml", "security-guard.yml"):
+        steps = list(_steps(_load(WORKFLOWS / workflow)))
+        audits = [step for _, step in steps if "npm-audit-all.sh" in step.get("run", "")]
+        assert len(audits) == 1
+        assert audits[0].get("continue-on-error", False) is False
+        assert audits[0]["shell"] == "bash"
+
+
+@needs_bash
+@pytest.mark.parametrize("failure", ["", "apps/desktop:ci", "apps/vscode:audit", "tools/developer-monaco:audit"])
+def test_npm_audit_gate_checks_every_lock_and_fails_closed(tmp_path, failure):
+    # Run the real helper with synthetic packages; no registry calls or installs.
+    root = tmp_path / "repo"
+    helper = root / "scripts" / "ci"
+    helper.mkdir(parents=True)
+    shutil.copyfile(ROOT / "scripts" / "ci" / "npm-audit-all.sh", helper / "npm-audit-all.sh")
+    (helper / "retry.sh").write_text('#!/usr/bin/env bash\nshift\n"$@"\n', encoding="utf-8")
+    projects = ["apps/desktop", "apps/vscode", "tools/developer-monaco"]
+    for project in projects:
+        (root / project).mkdir(parents=True)
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    npm = bin_dir / "npm"
+    npm.write_text(
+        '#!/usr/bin/env bash\n'
+        'project="${PWD#"$TEST_ROOT/"}"\n'
+        'echo "$project:$1" >> "$TEST_LOG"\n'
+        'if [[ "$project:$1" == "$TEST_FAILURE" ]]; then exit 7; fi\n',
+        encoding="utf-8",
+    )
+    npm.chmod(0o755)
+    log = tmp_path / "npm.log"
+    env = {**os.environ, "PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
+           "TEST_ROOT": str(root), "TEST_LOG": str(log), "TEST_FAILURE": failure}
+    result = subprocess.run([_BASH, str(helper / "npm-audit-all.sh")], env=env,
+                            capture_output=True, text=True, timeout=15, check=False)
+    expected = [f"{project}:{action}" for project in projects for action in ("ci", "audit")
+                if not (action == "audit" and failure == f"{project}:ci")]
+    assert log.read_text(encoding="utf-8").splitlines() == expected
+    assert result.returncode == (1 if failure else 0), result.stdout + result.stderr
+
+
 def test_dependency_caches_are_configured():
     missing = []
     for workflow in _workflow_files():
