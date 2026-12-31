@@ -295,20 +295,12 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: |
+            apps/desktop/package-lock.json
             apps/vscode/package-lock.json
             tools/developer-monaco/package-lock.json
-      - name: npm audit (VS Code extension)
-        working-directory: apps/vscode
+      - name: npm audit (desktop, VS Code extension, Monaco vendor)
         shell: bash
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund
-          npm audit --audit-level=moderate
-      - name: npm audit (pinned Monaco vendor build dependencies)
-        working-directory: tools/developer-monaco
-        shell: bash
-        run: |
-          bash "$GITHUB_WORKSPACE/scripts/ci/retry.sh" -- npm ci --no-fund
-          npm audit --audit-level=moderate
+        run: bash scripts/ci/npm-audit-all.sh
 
       - name: Failure diagnostics (classification and local repro commands)
         if: failure()
