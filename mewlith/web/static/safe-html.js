@@ -65,16 +65,17 @@
 
   function setSafeHtml(el, html) {
     if (!el) return el;
+    var target = (el.tagName === "TEMPLATE" && el.content) ? el.content : el;
     var str = String(html ?? "");
     if (!str) {
-      el.replaceChildren();
+      target.replaceChildren();
       return el;
     }
     if (window.DOMPurify && typeof window.DOMPurify.sanitize === "function") {
       var frag = window.DOMPurify.sanitize(str, Object.assign({}, PURIFY_CFG, { RETURN_DOM_FRAGMENT: true }));
-      el.replaceChildren(frag);
+      target.replaceChildren(frag);
     } else {
-      el.replaceChildren(fallbackFragment(str));
+      target.replaceChildren(fallbackFragment(str));
     }
     return el;
   }
