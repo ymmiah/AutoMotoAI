@@ -176,10 +176,26 @@ export function createChatRun(ctx) {
     if (ctx.live) { updateInfo(ctx); if (st) orbSignal({ type: "run-label", el: ctx.el, label: st.textContent }); }
     scrollDown();
   }
+  const KEYLESS_PUBLIC_IDS = new Set(["keyless", "kilo", "ovh", "llm7", "aihorde", "freeai", "pollinations", "apisfreellm", "flm", "blockrun", "mlvoca"]);
+  function providerLabel(id) {
+    const hit = (state.providers || []).find((p) => p.id === id);
+    return hit?.label || id;
+  }
   function metaNode(m) {
     const bits = [];
-    if (m.provider) bits.push(h("span", { title: m.model || "" },
-      m.provider + (m.model ? ` · ${String(m.model).split("/").pop()}` : "")));
+    if (m.provider) {
+      const isPublic = KEYLESS_PUBLIC_IDS.has(String(m.provider).toLowerCase());
+      const label = providerLabel(m.provider);
+      const modelShort = m.model ? ` · ${String(m.model).split("/").pop()}` : "";
+      bits.push(h("span", { class: isPublic ? "meta-provider meta-provider--public" : "meta-provider",
+        title: isPublic
+          ? `Answered by ${label} (free public AI, no sign-up). Prompts may be logged by the public service.`
+          : (m.model || label) },
+        label + modelShort,
+        isPublic ? h("span", "meta-public-badge", "Free public AI") : null,
+        isPublic && !HOSTED ? h("a", { class: "meta-settings-link", href: "#/settings",
+          title: "Turn Free public AI on or off in Settings" }, "Settings") : null));
+    }
     if (m.steps) bits.push(h("span", null, `${m.steps} step${m.steps === 1 ? "" : "s"}`));
     const fails = m.switched?.length || (m.tried || []).filter((t) => !t.ok).length;
     if (fails) bits.push(h("span", { class: "failover",

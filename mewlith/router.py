@@ -330,7 +330,8 @@ def _no_provider_message() -> str:
 
 
 def plan_order(*, need_vision: bool, prefer: str | None, task: str,
-               keys: dict[str, str] | None = None, local_first: bool = False) -> list[ProviderSpec]:
+               keys: dict[str, str] | None = None, local_first: bool = False,
+               need_tools: bool = False) -> list[ProviderSpec]:
     from mewlith import keyless
 
     configured = [p for p in REGISTRY.values() if p.key(keys) and p.id != keyless.AUTO_ID]
@@ -356,6 +357,8 @@ def plan_order(*, need_vision: bool, prefer: str | None, task: str,
                     configured = [p for p in configured if p.id != "ollama"]
     if need_vision:
         configured = [p for p in configured if p.supports_vision]
+    if need_tools:
+        configured = [p for p in configured if p.supports_tools]
     by_priority = sorted(configured, key=lambda p: (_order_index(p.id), p.priority))
     order: list[ProviderSpec] = []
 
@@ -750,13 +753,16 @@ def ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *, kno
         task_hint = c if isinstance(c, str) else " ".join(p.get("text", "") for p in c if isinstance(p, dict))
     task = "vision" if need_vision else classify_task(task_hint)
     prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
+    need_tools = bool(tools)
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
-                       local_first=_ai_tasks_local_first(ai_task))
+                       local_first=_ai_tasks_local_first(ai_task), need_tools=need_tools)
     if exclude and any(p.id not in exclude for p in order):
         order = [p for p in order if p.id not in exclude]
     if not order:
         if need_vision and any(p.key(keys) for p in REGISTRY.values()):
             raise NoProviderError("This needs a vision-capable AI, but none of your configured providers support images.")
+        if need_tools and any(p.key(keys) for p in REGISTRY.values()):
+            raise NoProviderError("This needs a tool-capable AI, but none of your configured providers support tool calling.")
         raise NoProviderError(_no_provider_message())
     mode_cfg = tool_mode()
     tried: list[dict[str, Any]] = []
@@ -862,7 +868,7 @@ def iter_ask_turn(messages: list[dict[str, Any]], tools: list[dict[str, Any]], *
     task = "vision" if need_vision else classify_task(task_hint)
     prefer, first_model = task_choice(ai_task, need_vision, prefer, model)
     order = plan_order(need_vision=need_vision, prefer=prefer, task=task, keys=keys,
-                       local_first=_ai_tasks_local_first(ai_task))
+                       local_first=_ai_tasks_local_first(ai_task), need_tools=bool(tools))
     if exclude and any(p.id not in exclude for p in order):
         order = [p for p in order if p.id not in exclude]
     spec = order[0] if order else None

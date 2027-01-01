@@ -154,6 +154,23 @@ export function createChat(ctx) {
   }
 
   // The chat shell: same ids/classes as the old template, built as nodes.
+  function publicAiNoticeNode() {
+    if (HOSTED || state.offline) return null;
+    if (state.settings && state.settings.free_public_ai === false) return null;
+    try { if (localStorage.getItem("mewlith_public_ai_notice_dismissed") === "1") return null; } catch {}
+    const bar = h("div", { class: "public-ai-notice", id: "publicAiNotice", role: "note" },
+      h("span", "public-ai-notice__text",
+        "Free public AI is on by default (no API key needed). Public providers may log prompts — avoid sending private information."),
+      h("span", "public-ai-notice__actions",
+        h("a", { class: "public-ai-notice__link", href: "#/settings" }, "Settings"),
+        h("button", { type: "button", class: "public-ai-notice__dismiss", "aria-label": "Dismiss notice" }, "Got it")));
+    const btn = $(".public-ai-notice__dismiss", bar);
+    if (btn) btn.onclick = () => {
+      try { localStorage.setItem("mewlith_public_ai_notice_dismissed", "1"); } catch {}
+      bar.remove();
+    };
+    return bar;
+  }
   function chatViewNode(isHero) {
     const rail = isHero && currentLayout() === "workbench" && !railNarrow()
       ? h("aside", { class: "workbench-rail", id: "workbenchRail", "aria-label": "Workbench" }) : null;
@@ -163,6 +180,7 @@ export function createChat(ctx) {
           h("div", { class: "thread", id: "thread" })),
         h("button", { type: "button", class: "jump-latest", id: "jumpLatest", hidden: true }, "Latest reply ↓"),
         h("div", "composer-wrap",
+          publicAiNoticeNode(),
           h("div", { class: "file-ideas", id: "fileIdeas", "aria-live": "polite" }),
           h("form", { class: "composer", id: "composer", "aria-label": "Message composer" },
             h("div", { class: "attachments", id: "attachments", "aria-label": "Attachments" }),
@@ -216,7 +234,7 @@ export function createChat(ctx) {
     $("#view").replaceChildren(chatViewNode(isHero));
     const thread = $("#thread");
     if (isHero) {
-      const ready = state.providers.filter((p) => p.configured && !["keyless", "kilo", "ovh", "llm7", "aihorde"].includes(p.id)).length;
+      const ready = state.providers.filter((p) => p.configured && !["keyless", "kilo", "ovh", "llm7", "aihorde", "freeai", "pollinations", "apisfreellm", "flm", "blockrun", "mlvoca"].includes(p.id)).length;
       $("#msgs").replaceChildren(heroNode(ready));
       $$(".idea-filters button").forEach((btn) => btn.onclick = () => {
         $$(".idea-filters button").forEach((b) => b.setAttribute("aria-pressed", String(b === btn)));

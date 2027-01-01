@@ -55,7 +55,7 @@ def test_registry_shape_and_vision_flags():
         assert (p.env_keys or p.local or p.id in KEYLESS_NO_ENV) and p.text_model and isinstance(p.supports_vision, bool)
         if p.supports_vision:
             assert p.vision_model, f"{p.id} claims vision without a vision model"
-    assert REGISTRY["nim"].supports_vision and "vision" in REGISTRY["nim"].vision_model
+    assert REGISTRY["nim"].supports_vision and ("vision" in REGISTRY["nim"].vision_model or "-vl-" in REGISTRY["nim"].vision_model)
     assert "blackbox" not in REGISTRY
     assert len({p.priority for p in REGISTRY.values()}) == len(REGISTRY)
 

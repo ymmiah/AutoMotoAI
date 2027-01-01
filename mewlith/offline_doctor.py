@@ -45,6 +45,7 @@ _ADVICE: dict[str, tuple[str, str]] = {
     "no_online_keys": ("No online AI provider keys are configured.", "Add a free key (e.g. Gemini, Groq, or NVIDIA) in Settings, or use Offline AI."),
     "online_auth_failed": ("An online AI provider rejected the saved API key (401/403).", "Check or replace the API key in Settings -> Online AI providers."),
     "online_rate_limited": ("One or more online AI providers are temporarily rate-limited (429).", "Wait briefly, clear stale cooldowns, or let Mewlith switch to another provider."),
+    "online_model_unavailable": ("One or more provider models returned 404/410 (model gone) and were automatically skipped.", "Mewlith fails over to the next model/provider automatically; clear the model health cache to retry."),
     "online_unreachable": ("Online AI providers could not be reached from this computer.", "Check your internet connection or switch to Offline AI."),
     "all_providers_failed": ("No configured AI provider was able to answer this request.", "Run Mewlith Doctor to inspect and auto-fix local engine, model, or provider issues."),
 }
@@ -84,6 +85,7 @@ _ERROR_META: dict[str, tuple[str, str, str | None, str | None]] = {
     "no_online_keys": ("online", "No online AI provider keys configured", None, "Add a free API key in Settings"),
     "online_auth_failed": ("online", "Online provider rejected API key", None, "Update API key in Settings"),
     "online_rate_limited": ("online", "Online provider rate-limited", "clear_provider_cooldowns", "Clear provider cooldowns"),
+    "online_model_unavailable": ("online", "Unavailable provider model(s) (404/410)", "clear_provider_cooldowns", "Clear model health cache"),
     "online_unreachable": ("online", "Online AI providers unreachable", None, "Check internet or use Offline AI"),
     "all_providers_failed": ("online", "All AI providers failed", "repair_settings", "Run Mewlith Doctor auto-fix"),
 }
@@ -587,6 +589,19 @@ def full_scan(*, quick: bool = True) -> dict[str, Any]:
         else:
             online_status = "warning"
             online_summary = "No online API keys configured yet (add a free key or use Offline AI)."
+    dead_models = providers.unavailable_models()
+    if dead_models:
+        if online_status == "ok":
+            online_status = "warning"
+        dead_desc = ", ".join(f"{pid}/{m}" for pid, m in dead_models[:6])
+        online_summary = f"Skipped unavailable model(s) (404/410): {dead_desc}."
+        add_issue(
+            issue_id="online_unavailable_models",
+            code="online_model_unavailable",
+            category="online",
+            severity="warning",
+            detail=f"Models marked unavailable after 404/410 and automatically failed over: {dead_desc}",
+        )
     checks.append({"category": "online", "label": "Online AI Providers", "status": online_status, "summary": online_summary})
 
     # 7. Disk space & folder permissions
@@ -785,6 +800,7 @@ def _apply_single_fix(fix_id: str) -> dict[str, Any]:
         }
 
     if fix_id == "clear_provider_cooldowns":
+        providers.clear_unavailable()
         try:
             ufile = free_router._usage_file()
             if ufile.is_file():
