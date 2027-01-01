@@ -74,10 +74,30 @@ PY
 )"
 fi
 
+stop_matching_procs() {
+  pattern="$1"
+  my_pid="$$"
+  my_ppid="$(ps -o ppid= -p "$my_pid" 2>/dev/null | tr -d ' ' || true)"
+  ps -eo pid=,args= 2>/dev/null | while IFS= read -r line; do
+    pid="$(printf '%s
+' "$line" | awk '{print $1}')"
+    [ -n "$pid" ] || continue
+    [ "$pid" = "$my_pid" ] && continue
+    [ -n "$my_ppid" ] && [ "$pid" = "$my_ppid" ] && continue
+    case "$line" in
+      *uninstall.sh*) continue ;;
+    esac
+    if printf '%s
+' "$line" | grep -Eq "$pattern"; then
+      kill -TERM "$pid" 2>/dev/null || true
+    fi
+  done || true
+}
+
 say "Stopping running Mewlith and local AI engine processes"
 if [ "$DRY_RUN" = 0 ]; then
-  pkill -f "mewlith" 2>/dev/null || true
-  pkill -f "llama-server" 2>/dev/null || true
+  stop_matching_procs '(^|/| )mewlith( |$)|python[0-9.]* -m mewlith'
+  stop_matching_procs '(^|/| )llama-server( |$)'
 fi
 
 say "Removing autostart services"

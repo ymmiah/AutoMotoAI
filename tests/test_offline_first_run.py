@@ -31,11 +31,13 @@ def no_offline_env(monkeypatch):
     monkeypatch.delenv("AUTOMOTO_OFFLINE", raising=False)
 
 
-def test_fresh_install_defaults_to_offline():
+def test_fresh_install_defaults_to_online_with_keyless_enabled():
     assert not settings.path().exists()
-    assert settings.load()["offline"] is True
-    assert settings.get("offline") is True
-    assert local_llm.offline() is True
+    loaded = settings.load()
+    assert loaded["offline"] is False
+    assert loaded["free_public_ai"] is True
+    assert settings.get("offline") is False
+    assert local_llm.offline() is False
 
 
 def test_existing_settings_file_with_offline_false_stays_online():
@@ -67,9 +69,9 @@ def test_turning_offline_off_on_a_fresh_install_persists():
     assert local_llm.offline() is False
 
 
-def test_first_save_on_a_fresh_install_keeps_the_offline_default():
-    assert settings.update({"theme": "cloud"})["offline"] is True
-    assert settings.load()["offline"] is True
+def test_first_save_on_a_fresh_install_keeps_the_online_default():
+    assert settings.update({"theme": "cloud"})["offline"] is False
+    assert settings.load()["offline"] is False
 
 
 @pytest.mark.parametrize("value", ["1", "true", "yes", "on"])
@@ -81,10 +83,9 @@ def test_env_forces_offline_over_stored_false(monkeypatch, value):
 
 @pytest.mark.parametrize("value", ["0", "false", "no", "off"])
 def test_env_forces_online_over_fresh_default_and_stored_true(monkeypatch, value):
-    assert local_llm.offline() is True  # fresh-install default, before the override
-    monkeypatch.setenv("MEWLITH_OFFLINE", value)
-    assert local_llm.offline() is False
     settings.path().write_text(json.dumps({"offline": True}), encoding="utf-8")
+    assert local_llm.offline() is True
+    monkeypatch.setenv("MEWLITH_OFFLINE", value)
     assert local_llm.offline() is False
 
 

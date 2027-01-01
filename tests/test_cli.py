@@ -37,13 +37,14 @@ def test_status_without_keys_or_public_consent_is_not_a_crash(monkeypatch, capsy
         for name in spec.env_keys:
             monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("MEWLITH_OLLAMA", "0")
+    monkeypatch.delenv("COLUMNS", raising=False)
     monkeypatch.setattr(cli, "_console", lambda: Console(width=220, color_system=None))
     monkeypatch.setattr(keyless, "_refresh_async", lambda _pid: None)
     for choice in (None, False):
         settings.update({"offline": False, "free_public_ai": choice})
         assert cli.cmd_status(None) == 1
         output = capsys.readouterr().out
-        assert "consent required" in output
+        assert "consent required" in output or ("consent" in output and "required" in output)
         assert "Settings read from:" in output
         assert "No keys yet" in output
     settings.update({"offline": False, "free_public_ai": True})

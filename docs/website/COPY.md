@@ -355,3 +355,30 @@ and the macOS `.dmg` files are not notarised.
 | [`mewlith-5.7.3.tar.gz`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.3/mewlith-5.7.3.tar.gz) | `5479783c582ae9ed6bad83d248b3f30c7a47302632b9022bca8daada01eb76f1` |
 
 Also on the release: `SHA256SUMS.txt`, `latest.json` and the updater `.sig` files. People don't need those.
+
+## 9. Update for Mewlith 5.7.4 (28 December 2026)
+
+5.7.4 is the latest stable release. Every URL and SHA-256 below comes from the published
+[v5.7.4 release](https://github.com/ymmiah/AutoMotoAI/releases/tag/v5.7.4); replace the 5.7.3
+download block (section 8) with these values. Headlines: the model you pick in chat is the one
+that answers, FreeLLMApi gateway support, one unified chat box, and free keyless public AI with
+automatic failover. The Microsoft Store copy is signed by Microsoft; the direct `.exe`/`.msi` are
+unsigned and the macOS `.dmg` files are not notarised.
+
+| File | SHA-256 |
+| --- | --- |
+| [`Mewlith-Setup-5.7.4-Windows-x64.exe`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-Setup-5.7.4-Windows-x64.exe) | `19b79bd472df2590d51d3db21910627ceac01466e61aa6c678e888ab7685d62d` |
+| [`Mewlith-5.7.4-Windows-x64.msi`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Windows-x64.msi) | `e4ad84ab168cc551f3ab8a4d58fab643df775c3605290206d9b4478cc72f0e13` |
+| [`Mewlith-5.7.4-macOS-arm64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-macOS-arm64.dmg) | `845610fbc33616468682c76b911eba81969fd5951f3b6ccbf4df389aa3dc0d24` |
+| [`Mewlith-5.7.4-macOS-x64.dmg`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-macOS-x64.dmg) | `f13210e939ca06345d7496ff9fe0d755ad9b86101222bcb9d92cff9958c216ee` |
+| [`Mewlith-5.7.4-Linux-x86_64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-x86_64.AppImage) | `b15b80fd88596a3e2104295a98e8562de851f61500c358f3ecfa5a07976344d4` |
+| [`Mewlith-5.7.4-Linux-aarch64.AppImage`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-aarch64.AppImage) | `7a6634e4e52cf2be095342c6c3fea0ee4042e0be521077ccafd27538811d62a5` |
+| [`Mewlith-5.7.4-Linux-amd64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-amd64.deb) | `30a02b2a43ae787502e57aae4f9131b95e7276ab96f605707313a8a5003dc4a8` |
+| [`Mewlith-5.7.4-Linux-arm64.deb`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-arm64.deb) | `458a11b3f97fdce44a8e945bb421d2212dfc90de6851f95c9c2d64f02a24a342` |
+| [`Mewlith-5.7.4-Linux-x86_64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-x86_64.rpm) | `f411f38fc7efbbf7d84d833695b47ef45e458b58db4b66cdce499fdd4239c27c` |
+| [`Mewlith-5.7.4-Linux-aarch64.rpm`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-Linux-aarch64.rpm) | `5522568a74bf1a85e097d805d1ae6fd1336909ce7fc519f471d9f09f7b1d3c2e` |
+| [`Mewlith-5.7.4-VSCode.vsix`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/Mewlith-5.7.4-VSCode.vsix) | `5de651707327e5a84625a32385ac87946669ef0fa14b060393c096fa50fb0c67` |
+| [`mewlith-5.7.4-py3-none-any.whl`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/mewlith-5.7.4-py3-none-any.whl) | `c012abff389f288e83b83a9d8a956a0d58d2ed2e5a3ac4bec4b8295d3dfbec8f` |
+| [`mewlith-5.7.4.tar.gz`](https://github.com/ymmiah/AutoMotoAI/releases/download/v5.7.4/mewlith-5.7.4.tar.gz) | `b2517648e723b97b58be6df458f2aef24fc9d355696e4298526b152b170216f9` |
+
+Also on the release: `SHA256SUMS.txt`, `latest.json` and the updater `.sig` files. People don't need those.

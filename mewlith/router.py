@@ -505,7 +505,7 @@ def _keyless_failed(spec: ProviderSpec, model: str, exc: Exception) -> None:
     if not keyless.is_keyless(spec.id):
         return
     status = getattr(exc, "status", None)
-    if status == 429 or status is None or (isinstance(status, int) and status >= 500) or status in (401, 403):
+    if status in (402, 429) or status is None or (isinstance(status, int) and status >= 500) or status in (401, 403):
         keyless.cool_down(spec.id, model, status=status, retry_after=getattr(exc, "retry_after", None))
 
 

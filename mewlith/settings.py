@@ -131,9 +131,9 @@ class Settings(BaseModel):
     local_llm_url: str | None = None
     auto_failover: StrictBool = True
     auto_failover_asked: StrictBool = False
-    # Free public AI (Kilo, OVH, LLM7, AI Horde): null = not asked yet, so they are not used;
-    # true = the person allowed them; false = the person said no.
-    free_public_ai: StrictBool | None = None
+    # Free public AI (Kilo, OVH, LLM7, AI Horde, Free.ai, Pollinations, APIsFreeLLM, flm, BlockRun, mlvoca):
+    # true by default so a fresh install answers without API keys; false = turned off by the user for privacy.
+    free_public_ai: StrictBool | None = True
     paid_allowed: list[str] = Field(default_factory=list)
     offline_processor: Literal["auto", "gpu", "cpu"] = "auto"
     offline_backend: str = "auto"
@@ -399,8 +399,6 @@ def load() -> dict[str, Any]:
             except ValidationError:
                 continue
     defaults = Settings().model_dump()
-    if fresh:
-        defaults["offline"] = True
     return {**defaults, **stored}
 
 

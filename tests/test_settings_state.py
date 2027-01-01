@@ -381,7 +381,9 @@ def test_load_is_resilient_to_corrupt_and_invalid_files():
 def test_load_fresh_install_offline_rule_unchanged():
     p = settings.path()
     p.unlink()
-    assert settings.load()["offline"] is True  # fresh install starts offline
+    fresh = settings.load()
+    assert fresh["offline"] is False  # fresh install starts online with keyless free AI enabled
+    assert fresh["free_public_ai"] is True
     p.write_text("{}", encoding="utf-8")
     assert settings.load()["offline"] is False  # existing install without the key stays off
     p.write_text('{"offline": true}', encoding="utf-8")

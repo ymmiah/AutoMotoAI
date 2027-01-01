@@ -21,7 +21,7 @@ from typing import Any, Callable
 from mewlith import brand, config
 
 
-_KEYLESS_IDS = frozenset({"kilo", "ovh", "llm7", "aihorde"})
+_KEYLESS_IDS = frozenset({"kilo", "ovh", "llm7", "aihorde", "freeai", "pollinations", "apisfreellm", "flm", "blockrun", "mlvoca"})
 _FREE_ROUTER_IDS = frozenset({"groq", "gemini", "openrouter", "sambanova", "nim", "cerebras", "zai"})
 
 
@@ -300,9 +300,9 @@ REGISTRY: dict[str, ProviderSpec] = {
             env_keys=("GROQ_API_KEY",),
             kind="openai_compat",
             base_url="https://api.groq.com/openai/v1",
-            text_model="llama-3.1-8b-instant",
+            text_model="qwen/qwen3.8-27b",
             vision_model="qwen/qwen3.8-27b",
-            strong_model="llama-3.3-70b-versatile",
+            strong_model="openai/gpt-oss-120b",
             supports_vision=True,
             supports_tools=True,
             supports_streaming=True,
@@ -313,16 +313,15 @@ REGISTRY: dict[str, ProviderSpec] = {
             model_env="GROQ_MODEL",
             vision_env="GROQ_VISION_MODEL",
             strong_env="GROQ_STRONG_MODEL",
-            agent_model="llama-3.3-70b-versatile",
+            agent_model="openai/gpt-oss-120b",
             agent_env="GROQ_AGENT_MODEL",
             signup_url="https://console.groq.com/keys",
-            notes="Fastest free tier. Vision model is a Groq *preview* model.",
-            # Ids from https://console.groq.com/docs/models (Oct 2026).
+            notes="Fast free tier. Verified against live Groq /v1/models (Jan 2027).",
             fallbacks={
-                "text": ("llama-3.3-70b-versatile", "openai/gpt-oss-20b", "qwen/qwen3-32b"),
-                "strong": ("openai/gpt-oss-120b", "moonshotai/kimi-k2-instruct"),
-                "agent": ("openai/gpt-oss-120b", "qwen/qwen3-32b"),
-                "vision": ("meta-llama/llama-4-scout-17b-16e-instruct", "qwen/qwen3.6-27b"),
+                "text": ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
+                "strong": ("qwen/qwen3.8-27b", "openai/gpt-oss-20b"),
+                "agent": ("qwen/qwen3.8-27b", "openai/gpt-oss-20b"),
+                "vision": ("meta-llama/llama-4-scout-17b-16e-instruct",),
             },
         ),
         ProviderSpec(
@@ -690,6 +689,131 @@ REGISTRY.update({
             fallbacks={"text": ("koboldcpp/Qwen3-8B", "koboldcpp/Llama-3.2-3B-Instruct")},
         ),
         ProviderSpec(
+            id="freeai",
+            label="Free.ai (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://api.free.ai/v1",
+            text_model="auto",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=100,
+            speed=5,
+            strength=3,
+            signup_url="https://free.ai/",
+            notes="Anonymous public OpenAI-compatible router (auto, auto-fast, auto-coding). Free daily per-IP "
+                  "allowance, no sign-up or API key. Public service: it may log prompts.",
+            fallbacks={"text": ("auto-fast", "auto-chat", "qwen3-8b"),
+                       "agent": ("auto-coding", "qwen3-coder")},
+        ),
+        ProviderSpec(
+            id="pollinations",
+            label="Pollinations (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://text.pollinations.ai/openai",
+            text_model="openai-fast",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=101,
+            speed=4,
+            strength=3,
+            signup_url="https://pollinations.ai/",
+            notes="Pollinations Classic anonymous tier (openai-fast). No sign-up and no API key; per-IP rate "
+                  "limit applies. Public service: it may log prompts.",
+        ),
+        ProviderSpec(
+            id="apisfreellm",
+            label="APIsFreeLLM (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://api.apisfreellm.com/v1",
+            text_model="free-ai",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=False,
+            supports_streaming=True,
+            free_tier=True,
+            priority=102,
+            speed=4,
+            strength=2,
+            signup_url="https://apisfreellm.com/",
+            notes="Anonymous OpenAI-compatible endpoint (free-ai), no sign-up and no API key. "
+                  "Public service: it may log prompts.",
+        ),
+        ProviderSpec(
+            id="flm",
+            label="flm (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://flm.stonech.at/v1",
+            text_model="auto",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=103,
+            speed=4,
+            strength=3,
+            signup_url="https://flm.stonech.at/",
+            notes="Community-run anonymous OpenAI-compatible router (auto), no sign-up and no API key. "
+                  "Public service: it may log prompts.",
+        ),
+        ProviderSpec(
+            id="blockrun",
+            label="BlockRun (free, no key)",
+            env_keys=(),
+            kind="openai_compat",
+            base_url="https://blockrun.ai/api/v1",
+            text_model="nvidia/nemotron-3.5-lightning",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=True,
+            supports_streaming=True,
+            free_tier=True,
+            priority=104,
+            speed=3,
+            strength=3,
+            signup_url="https://blockrun.ai/",
+            notes="Anonymous free-tier models (billing_mode=free), no sign-up and no API key. "
+                  "Public service: it may log prompts.",
+            fallbacks={"text": ("nvidia/nemotron-3-super-120b", "nvidia/minimax-m3.1-flash"),
+                       "agent": ("nvidia/nemotron-3-super-120b",)},
+        ),
+        ProviderSpec(
+            id="mlvoca",
+            label="mlvoca (free, no key)",
+            env_keys=(),
+            kind="ollama_generate",
+            base_url="https://mlvoca.com/api/generate",
+            text_model="deepseek-r1:1.5b",
+            vision_model=None,
+            strong_model=None,
+            supports_vision=False,
+            supports_tools=False,
+            supports_streaming=True,
+            free_tier=True,
+            priority=105,
+            speed=2,
+            strength=2,
+            signup_url="https://mlvoca.github.io/free-llm-api/",
+            notes="Public anonymous Ollama-generate endpoint (deepseek-r1:1.5b, tinyllama), no sign-up and no "
+                  "API key. Public service: it may log prompts.",
+            fallbacks={"text": ("tinyllama",)},
+        ),
+        ProviderSpec(
             id="keyless",
             label="Free Keyless (automatic failover)",
             env_keys=(),
@@ -702,11 +826,11 @@ REGISTRY.update({
             supports_tools=True,
             supports_streaming=True,
             free_tier=True,
-            priority=100,
+            priority=110,
             speed=4,
             strength=3,
             signup_url="https://kilo.ai/docs/gateway",
-            notes="Tries Kilo AI Gateway, then OVH AI Endpoints, then LLM7.io, then AI Horde, with no sign-up "
+            notes="Tries Kilo, OVH, LLM7, AI Horde, Free.ai, Pollinations, APIsFreeLLM, flm, BlockRun and mlvoca, with no sign-up "
                   "and no API key. Public services: they may log prompts.",
         ),
         ProviderSpec(
@@ -1245,8 +1369,76 @@ def _ollama_complete(spec: ProviderSpec, messages, model, key, *, temperature, m
     return text
 
 
+def _messages_to_prompt(messages: list[dict[str, Any]]) -> str:
+    parts: list[str] = []
+    for m in messages:
+        role = str(m.get("role") or "user").capitalize()
+        c = m.get("content", "")
+        if isinstance(c, list):
+            c = " ".join(str(p.get("text") or "") for p in c if isinstance(p, dict))
+        parts.append(f"{role}: {c}")
+    parts.append("Assistant:")
+    return "\n\n".join(parts)
+
+
+def _strip_think_tags(text: str) -> str:
+    cleaned = re.sub(r"<think>.*?</think>\s*", "", text or "", flags=re.S).strip()
+    return cleaned or (text or "").strip()
+
+
+def _ollama_generate_complete(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout) -> str:
+    import json
+    import urllib.error
+    import urllib.request
+
+    url = (spec.url() or "").strip()
+    body = json.dumps({
+        "model": model,
+        "prompt": _messages_to_prompt(messages),
+        "stream": False,
+        "options": {"temperature": temperature, "num_predict": max_tokens},
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=body,
+        headers={"Content-Type": "application/json", "Accept": "application/json", "User-Agent": "Mewlith"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=_timeout(spec, timeout)) as resp:  # nosec B310 - fixed https registry URL
+            data = json.loads(resp.read(4_000_000).decode("utf-8", "replace") or "{}")
+    except urllib.error.HTTPError as exc:
+        raise ProviderError(spec.id, f"HTTP {exc.code}: {exc.reason}", status=exc.code) from None
+    except Exception as exc:
+        raise ProviderError(spec.id, f"{exc.__class__.__name__}: {exc}") from None
+    text = _strip_think_tags(str(data.get("response") or ""))
+    if not text:
+        raise ProviderError(spec.id, "empty response")
+    return text
+
+
+def _iter_ollama_generate(spec: ProviderSpec, messages, model, key, *, temperature, max_tokens, timeout):
+    yield _ollama_generate_complete(spec, messages, model, key, temperature=temperature, max_tokens=max_tokens, timeout=timeout)
+
+
+def _ollama_generate_turn(spec: ProviderSpec, messages, model, key, *, tools, native, temperature, max_tokens, timeout,
+                          on_text=None) -> tuple[str, list[dict[str, Any]]]:
+    text = _ollama_generate_complete(spec, messages, model, key, temperature=temperature, max_tokens=max_tokens, timeout=timeout)
+    if on_text and text:
+        on_text(text)
+    calls: list[dict[str, Any]] = []
+    if tools:
+        from mewlith import toolcalls as tc
+
+        clean, parsed = tc.parse_loose_calls(text, tc.specs_from_schemas(tools))
+        if parsed:
+            text = clean
+            calls = [{**c, "provider": spec.id} for c in parsed]
+    return text, calls
+
+
 TRANSPORTS: dict[str, Callable[..., str]] = {"openai_compat": _openai_compat, "anthropic": _anthropic,
-                                             "ollama": _ollama_complete}
+                                             "ollama": _ollama_complete, "ollama_generate": _ollama_generate_complete}
 
 
 def complete(spec: ProviderSpec, messages, model: str, key: str, *, temperature: float | None = None,
@@ -1359,6 +1551,7 @@ STREAM_TRANSPORTS: dict[str, Callable[..., Any]] = {
     "openai_compat": _iter_openai_compat,
     "anthropic": _iter_anthropic,
     "ollama": _iter_ollama,
+    "ollama_generate": _iter_ollama_generate,
 }
 
 
@@ -1510,7 +1703,7 @@ def _ollama_turn(spec: ProviderSpec, messages, model, key, *, tools, native, tem
 
 
 TURN_TRANSPORTS: dict[str, Callable[..., tuple[str, list]]] = {"openai_compat": _openai_turn, "anthropic": _anthropic_turn,
-                                                               "ollama": _ollama_turn}
+                                                               "ollama": _ollama_turn, "ollama_generate": _ollama_generate_turn}
 
 
 def complete_turn(spec: ProviderSpec, messages, model: str, key: str, *, tools: list[dict[str, Any]] | None,

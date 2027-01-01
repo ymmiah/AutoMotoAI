@@ -45,7 +45,8 @@ def fake_transport(fail=(), log=None):
 
 
 # Keyless public providers need no key and no env var; the virtual Free Keyless choice is a router alias.
-KEYLESS_NO_ENV = {"kilo", "ovh", "llm7", "aihorde", "keyless"}
+from mewlith import keyless as _keyless
+KEYLESS_NO_ENV = {*_keyless.KEYLESS_ORDER, _keyless.AUTO_ID}
 
 
 def test_registry_shape_and_vision_flags():
@@ -125,8 +126,8 @@ def test_all_fail_reports_every_attempt(monkeypatch):
     monkeypatch.setenv("NVIDIA_API_KEY", "test-n")
     monkeypatch.setenv("GEMINI_API_KEY", "test-g")
     with pytest.raises(router.AllProvidersFailed) as ei:
-        router.ask("hello", transport=keyless_transport(fail={"nim", "gemini", "kilo", "ovh", "llm7", "aihorde"}))
-    assert {t["provider"] for t in ei.value.tried} == {"nim", "gemini", "kilo", "ovh", "llm7", "aihorde"}
+        router.ask("hello", transport=keyless_transport(fail={"nim", "gemini", *_keyless.KEYLESS_ORDER}))
+    assert {t["provider"] for t in ei.value.tried} == {"nim", "gemini", *_keyless.KEYLESS_ORDER}
 
 
 def test_need_vision_skips_non_vision(monkeypatch):
