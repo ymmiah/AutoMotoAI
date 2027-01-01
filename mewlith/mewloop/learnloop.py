@@ -107,14 +107,20 @@ _PHONE = re.compile(r"\b(?:\+?\d[\d\s-]{7,}\d)\b")
 _LONGNUM = re.compile(r"\b\d{12,}\b")
 # Audit additions: the first Sift pass missed bank details and key formats.
 _IBAN = re.compile(r"\b[A-Z]{2}\d{2}[A-Z0-9]{11,30}\b")
-_APIKEY = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|ghp_[A-Za-z0-9]{8,}|"
-                     r"AKIA[0-9A-Z]{12,}|xox[bap]-[A-Za-z0-9-]{8,})\b")
+_APIKEY = re.compile(r"\b(?:sk-[A-Za-z0-9_-]{8,}|gh[pousr]_[A-Za-z0-9]{8,}|"
+                     r"github_pat_[A-Za-z0-9_]{8,}|AKIA[0-9A-Z]{12,}|xox[bap]-[A-Za-z0-9-]{8,})\b")
 _BEARER = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}")
+_ASSIGNED_SECRET = re.compile(
+    r"""(?i)(["']?(?:api[_ -]?key|password|client[_ -]?secret|secret|token|access[_ -]?token)["']?\s*[:=]\s*)"""
+    r"""(?:"[^"]*"|'[^']*'|[^\s,;]+)""")
+_PEM = re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?(?:-----END [A-Z0-9 ]*PRIVATE KEY-----|\Z)",
+                  re.S)
 _SORTCODE = re.compile(r"\b\d{2}-\d{2}-\d{2}\b")
 _ACCOUNT8 = re.compile(r"\b\d{8}\b")
 _URLTOKEN = re.compile(r"(?i)([?&](?:token|key|sig|signature|auth)=)[^&\s]+")
 EVENT_SCHEMA_VERSION = 1
 FEEDBACK_DAILY_CAP = 500     # per source per day; past it, feedback is ignored
+DEAD_LETTER_CAP = 100        # bound rejected, consented event diagnostics
 
 V8_SCHEMA = """
 CREATE TABLE IF NOT EXISTS learn_consent (
@@ -186,7 +192,14 @@ def _sift(payload: dict, allowed: tuple[str, ...]) -> dict[str, str]:
         value = payload.get(field)
         if value is None:
             continue
-        text = _clean(str(value), 500)
+        # Never stringify nested objects into learning data. Scan beyond
+        # the stored character limit before truncating, so a credential
+        # crossing that limit cannot leave a visible prefix.
+        if not isinstance(value, (str,int,float,bool)):
+            continue
+        text = str(value)[:10000]
+        text = _PEM.sub("[private key hidden]", text)
+        text = _ASSIGNED_SECRET.sub(r"\1[hidden]", text)
         text = _IBAN.sub("[bank detail hidden]", text)
         text = _APIKEY.sub("[key hidden]", text)
         text = _BEARER.sub("Bearer [hidden]", text)
@@ -196,7 +209,7 @@ def _sift(payload: dict, allowed: tuple[str, ...]) -> dict[str, str]:
         text = _ACCOUNT8.sub("[number hidden]", text)
         text = _PHONE.sub("[number hidden]", text)
         text = _LONGNUM.sub("[number hidden]", text)
-        out[field] = text
+        out[field] = _clean(text, 500)
     return out
 
 
@@ -231,6 +244,22 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
             if "review_note" not in cols:
                 c.execute("ALTER TABLE learn_candidates ADD COLUMN "
                           "review_note TEXT NOT NULL DEFAULT ''")
+            # Older builds wrote arbitrary raw input when an event failed,
+            # including unknown sources before the consent check. Historical
+            # consent cannot be reconstructed; keep safe diagnostic metadata
+            # but withhold the old payloads from display/replay.
+            if not c.execute("SELECT 1 FROM hindsight_settings WHERE key=?",
+                             ("learn_deadletter_redacted_v1",)).fetchone():
+                c.execute("PRAGMA secure_delete=ON")
+                for row in c.execute("SELECT id,module,event_type FROM learn_deadletter").fetchall():
+                    known = row["event_type"] in EVENT_SCHEMA.get(row["module"], {})
+                    c.execute("UPDATE learn_deadletter SET module=?,event_type=?,"
+                              "reason=?,raw='' WHERE id=?",
+                              (row["module"] if known else "unknown",
+                               row["event_type"] if known else "unknown",
+                               "Legacy rejected event; payload withheld", row["id"]))
+                c.execute("INSERT INTO hindsight_settings(key,value) VALUES (?,?)",
+                          ("learn_deadletter_redacted_v1", "1"))
 
     def add(self, kind, title, body="", **kw):
         """Tombstones are enforced at the store door, not just at extraction.
@@ -258,10 +287,9 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
         if module not in EVENT_SCHEMA:
             raise ValueError(f"unknown module '{module}'; nothing outside "
                              "Mewlith is ever learned from")
-        valid = {cat for types in EVENT_SCHEMA.values()
-                 for cat, _f in types.values()}
+        valid = {cat for cat, _f in EVENT_SCHEMA[module].values()}
         if category not in valid:
-            raise ValueError(f"unknown category '{category}'")
+            raise ValueError(f"unknown category '{category}' for module '{module}'")
         with _LOCK, closing(self._conn()) as c, c:
             c.execute("UPDATE learn_consent SET enabled=?, updated=? "
                       "WHERE module=? AND category=?",
@@ -372,30 +400,37 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
         return self.trust(source)
 
     # -- ingest: TraceGate -> Sift -> Lesson Well ----------------------------
+    def _capture_refusal(self, module: str, category: str) -> str:
+        if self.private_mode():
+            return "private mode is on"
+        if self.learning_paused():
+            return "learning is paused"
+        if self.mode() == "off":
+            return "self-learning mode is off"
+        if not self._consented(module, category):
+            return f"TraceGate: {module}/{category} is off"
+        if self.trust(module)["paused"]:
+            return f"DriftGuard: '{module}' is paused"
+        return ""
+
     def ingest_event(self, module: str, event_type: str, payload: dict, *,
                      ts: float | None = None, session_id: str = "") -> dict:
         """One Mewlith module event through the whole gate chain.
 
-        Never raises for bad input: failures land in the dead-letter tray
-        with a plain reason, ready to replay once fixed.
+        Refused sources leave no record. Failures from consented sources may
+        leave only a bounded, sifted diagnostic entry for replay.
         """
         ts = ts or time.time()
+        if not isinstance(module,str) or not isinstance(event_type,str) or event_type not in EVENT_SCHEMA.get(module,{}):
+            return {"recorded": False, "reason": "unknown module/event: refused"}
+        category, fields = EVENT_SCHEMA[module][event_type]
+        clean = None
         try:
-            if module not in EVENT_SCHEMA or event_type not in EVENT_SCHEMA[module]:
-                raise ValueError("unknown module/event: refused")
-            category, fields = EVENT_SCHEMA[module][event_type]
-            if self.private_mode():
-                return {"recorded": False, "reason": "private mode is on"}
-            if self.learning_paused():
-                return {"recorded": False, "reason": "learning is paused"}
-            if self.mode() == "off":
-                return {"recorded": False, "reason": "self-learning mode is off"}
-            if not self._consented(module, category):
-                return {"recorded": False,
-                        "reason": f"TraceGate: {module}/{category} is off"}
-            if self.trust(module)["paused"]:
-                return {"recorded": False,
-                        "reason": f"DriftGuard: '{module}' is paused"}
+            refusal = self._capture_refusal(module, category)
+            if refusal:
+                return {"recorded": False, "reason": refusal}
+            if not isinstance(payload, dict):
+                raise ValueError("event payload must be an object")
             clean = _sift(payload or {}, fields)
             title = clean.get("title", "")
             if not title:
@@ -406,6 +441,12 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
             event_uuid = str(uuid.uuid5(uuid.NAMESPACE_URL,
                                         f"mewloop|{module}|{digest}|{ts}"))
             with _LOCK, closing(self._conn()) as c, c:
+                # Consent, private mode and pause changes use the same lock.
+                # Recheck immediately before storage; a revoked event must
+                # not be written after the setting has been changed.
+                refusal = self._capture_refusal(module, category)
+                if refusal:
+                    return {"recorded": False, "reason": refusal}
                 # Cap check inside the lock (it raced before), and on BOTH
                 # clocks: the event's own day and the real ingest day.
                 # Backdated/future timestamps previously spread a flood
@@ -435,15 +476,25 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
             candidate = self._extract_candidate(module, category, clean, ts)
             return {"recorded": True, "event_id": event_id,
                     "category": category, "candidate": candidate}
-        except Exception as exc:  # dead-letter, never crash the host app
-            with _LOCK, closing(self._conn()) as c, c:
-                c.execute("INSERT INTO learn_deadletter(ts, module, event_type,"
-                          " reason, raw) VALUES (?,?,?,?,?)",
-                          (time.time(), module or "", event_type or "",
-                           _clean(str(exc), 300),
-                           _clean(json.dumps(payload or {}, default=str), 500)))
-            return {"recorded": False, "reason": f"dead-letter: {exc}",
-                    "dead_letter": True}
+        except Exception as exc:  # learning failure must never crash the host
+            reason = f"event processing failed ({type(exc).__name__})"
+            # Do not persist original payloads or exception strings. Even
+            # a malformed, consented event can contain personal data in
+            # fields that Sift intentionally dropped.
+            try:
+                with _LOCK, closing(self._conn()) as c, c:
+                    if self._capture_refusal(module, category):
+                        return {"recorded": False, "reason": reason}
+                    raw = json.dumps(clean, sort_keys=True, ensure_ascii=False) if clean is not None else ""
+                    c.execute("INSERT INTO learn_deadletter(ts, module, event_type,"
+                              " reason, raw) VALUES (?,?,?,?,?)",
+                              (time.time(), module, event_type, reason, raw))
+                    c.execute("DELETE FROM learn_deadletter WHERE id NOT IN "
+                              "(SELECT id FROM learn_deadletter ORDER BY id DESC LIMIT ?)",
+                              (DEAD_LETTER_CAP,))
+                return {"recorded": False, "reason": reason, "dead_letter": True}
+            except Exception:
+                return {"recorded": False, "reason": reason}
 
     def dead_letters(self) -> list[dict[str, Any]]:
         with closing(self._conn()) as c:
@@ -455,18 +506,18 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
 
         The README promised this tray was 'ready to replay' but no replay
         existed. A letter replays only if its stored payload still parses
-        (the raw copy is size-capped, so a truncated letter honestly
-        stays) and the gates now accept it; recorded letters are removed,
+        (legacy or unsifted payloads are not replayed) and the gates now
+        accept it; recorded letters are removed,
         refused ones stay with their reason visible in dead_letters().
         """
         with closing(self._conn()) as c:
             rows = [dict(r) for r in c.execute(
                 "SELECT * FROM learn_deadletter ORDER BY id ASC LIMIT ?",
-                (int(limit),))]
+                (max(0,min(int(limit),DEAD_LETTER_CAP)),))]
         recorded = refused = unreplayable = 0
         for row in rows:
             try:
-                payload = json.loads(row["raw"] or "{}")
+                payload = json.loads(row["raw"])
                 if not isinstance(payload, dict):
                     raise ValueError("stored payload is not an object")
             except (json.JSONDecodeError, ValueError):
@@ -1029,7 +1080,8 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
 
     # -- Portions: budgeted context with explained exclusions -----------------------
     def context_portions(self, query: str, *, task_type: str = "chat",
-                         now: float | None = None) -> dict[str, Any]:
+                         now: float | None = None, budget_limit: int | None = None,
+                         without_ids=()) -> dict[str, Any]:
         """Active, in-validity lessons only, budget by task type.
 
         The receipt counts every exclusion by reason — shadow, stale,
@@ -1038,23 +1090,40 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
         """
         now = now or time.time()
         budget = PORTIONS.get(task_type, PORTIONS["chat"])
+        if budget_limit is not None:
+            budget = max(0, min(budget, int(budget_limit)))
+        without = {int(i) for i in without_ids}
+        mode = self.mode()
+        private_mode = self.private_mode()
         excluded: Counter = Counter()
         usable = []
         # Full scan (bounded 20k): the search() 500-row cap silently
         # dropped older active lessons from Portions.
         for node in self._scan(kind="lesson") + self._scan(kind="correction"):
+            if node["id"] in without:
+                excluded["omitted_from_preview"] += 1; continue
             v = self.validity(node["id"]) or {}
             life = v.get("lifecycle", "candidate")
             if v.get("hold"):
                 excluded["held"] += 1; continue
             if life != "active":
                 excluded[life] += 1; continue
+            if mode != "active":
+                excluded["mode_not_active"] += 1; continue
+            if private_mode:
+                excluded["private_mode"] += 1; continue
             if node["status"] != "approved" or not node["allow_context"]:
                 excluded["not_approved"] += 1; continue
             if v.get("valid_from") and now < v["valid_from"]:
                 excluded["not_yet_valid"] += 1; continue
             if v.get("valid_to") and now > v["valid_to"]:
                 excluded["out_of_validity"] += 1; continue
+            # Retention and revalidation must fail closed even when the
+            # scheduled maintenance pass has not yet updated the lifecycle.
+            if v.get("retention_until") and now > v["retention_until"]:
+                excluded["expired"] += 1; continue
+            if v.get("revalidate_by") and now > v["revalidate_by"]:
+                excluded["stale"] += 1; continue
             if node["private"]:
                 excluded["private"] += 1; continue
             usable.append(node)
@@ -1069,13 +1138,39 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
         from mewlith.mewloop.core import _PACKET_HEADER, _defang
         lines, used, sent, defanged = [], 0, [], 0
         for _score, node in scored:
-            body, n = _defang(node["body"][:400])
+            # Apply Sift again at the model boundary: manually created and
+            # older approved lessons may not have passed event ingestion.
+            safe_body = _sift({"body": node["body"]}, ("body",)).get("body","")
+            body, n = _defang(safe_body[:400])
             defanged += n
             line = f"- {body} [lesson #{node['id']}, Twin-Time valid]"
             cost = len(line) + (len(_PACKET_HEADER) if not lines else 0)
             if used + cost > budget:
                 continue
             lines.append(line); used += cost; sent.append(node["id"])
+        # The scan and ranking can take time. A concurrent privacy/mode
+        # change must not leave a usable packet from the earlier state.
+        # Recheck the selected records while holding the writers' lock.
+        with _LOCK:
+            if self.mode() != "active" or self.private_mode():
+                excluded["gate_changed"] += len(sent)
+                lines, sent = [], []
+            elif sent:
+                approved = {n["id"]: n for n in usable}
+                for node_id in sent:
+                    original = approved[node_id]
+                    current = self.get(node_id)
+                    validity = self.validity(node_id) or {}
+                    if (not current or current["updated"] != original["updated"]
+                            or current["status"] != "approved" or not current["allow_context"]
+                            or current["private"] or validity.get("lifecycle") != "active"
+                            or validity.get("hold")
+                            or (validity.get("valid_from") and now < validity["valid_from"])
+                            or any(validity.get(key) and now > validity[key]
+                                   for key in ("valid_to", "retention_until", "revalidate_by"))):
+                        excluded["gate_changed"] += len(sent)
+                        lines, sent = [], []
+                        break
         text = _PACKET_HEADER + "\n".join(lines) if lines else ""
         return {"text": text,
                 "receipt": {"task_type": task_type, "budget": budget,
@@ -1083,6 +1178,26 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
                             "ids": sent, "defanged_lines": defanged,
                             "excluded": dict(excluded),
                             "policy": "Portions: active + in-validity only"}}
+
+    def context_packet(self, query, *, budget=900, reinforce=False):
+        """All LearnLoop consumers use the same approval and validity gate.
+
+        Preview/evaluation never reinforces or mutates memory pathways.
+        """
+        return self.context_portions(query, task_type="tool_task", budget_limit=budget)
+
+    def what_if(self, query, *, without_ids=(), budget=900):
+        """Read-only comparison using precisely the same context policy."""
+        without = {int(i) for i in without_ids}
+        before = self.context_packet(query, budget=budget)["receipt"]
+        after = self.context_portions(query, task_type="tool_task",
+                                      budget_limit=budget, without_ids=without)["receipt"]
+        return {"query": query, "without": sorted(without),
+                "before_ids": before["ids"], "after_ids": after["ids"],
+                "lost": [i for i in before["ids"] if i not in after["ids"]],
+                "gained": [i for i in after["ids"] if i not in before["ids"]],
+                "chars_before": before["chars"], "chars_after": after["chars"],
+                "mutated": False}
 
     # -- Night Replay: consolidation schedule -----------------------------------------
     def night_replay_due(self, *, now: float | None = None,

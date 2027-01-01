@@ -57,7 +57,7 @@ def record_outcome(goal: str, answer: str, *, client: str = "assistant") -> dict
     try:
         return get_map().ingest_event(
             "assistant", "outcome_recorded",
-            {"title": (goal or "")[:200], "detail": (answer or "")[:500],
+            {"title": goal or "", "detail": answer or "",
              "outcome": "recorded"},
             session_id=client)
     except Exception as exc:  # learning must never break a run

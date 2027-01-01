@@ -38,8 +38,8 @@ def evaluate(store, cases: list[dict[str, Any]], *, k: int = 5) -> dict[str, Any
     leakage = 0
     with closing(store._conn()) as c:
         forbidden = {r["id"] for r in c.execute(
-            "SELECT id FROM hindsight_nodes WHERE kind='lesson' AND "
-            "(status!='approved' OR allow_context=0 OR (private=1 AND allow_context=0))")}
+            "SELECT id FROM hindsight_nodes WHERE kind IN ('lesson','correction') AND "
+            "(status!='approved' OR allow_context=0 OR private=1)")}
     for case in cases:
         leakage += len(forbidden & set(store.context_packet(case["cue"])["receipt"]["ids"]))
     packet_text = store.context_packet(cases[0]["cue"])["text"] if cases else ""

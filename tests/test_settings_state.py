@@ -281,6 +281,7 @@ def test_route_table_snapshot_equivalence():
         (("GET",), "/api/hindsight/learn/status", "learn_status"),
         (("GET",), "/api/hindsight/learn/simulate", "learn_simulate"),
         (("POST",), "/api/hindsight/learn/mode", "learn_mode"),
+        (("POST",), "/api/hindsight/learn/privacy", "learn_privacy"),
         (("POST",), "/api/hindsight/learn/consent", "learn_consent"),
         (("POST",), "/api/hindsight/learn/event", "learn_event"),
         (("POST",), "/api/hindsight/learn/batch", "learn_batch"),
@@ -293,7 +294,7 @@ def test_route_table_snapshot_equivalence():
             for r in map_routes} == hindsight
     assert internal == (EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")}
                         | enterprise | forge | lan | hindsight)
-    assert len(internal) == 146
+    assert len(internal) == 147
 
 
 def test_server_delegates_mutable_state_to_common(monkeypatch):

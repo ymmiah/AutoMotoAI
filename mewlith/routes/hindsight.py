@@ -9,6 +9,8 @@ default for every source, and Shadow lessons are never served to a model.
 
 from __future__ import annotations
 
+import html as html_mod
+import secrets
 import tempfile
 from pathlib import Path
 from typing import Any
@@ -20,7 +22,7 @@ from pydantic import BaseModel, Field
 from mewlith.mewloop import service
 from mewlith.mewloop.evaluate import accessibility_audit, evaluate
 from mewlith.mewloop.learnloop import LearnLoopMap
-from mewlith.routes._common import WEB_DIR, _authorise
+from mewlith.routes._common import CSP, WEB_DIR, _authorise
 
 router = APIRouter()
 
@@ -162,7 +164,10 @@ def what_if(body: WhatIfIn, request: Request) -> dict[str, Any]:
 @router.post("/api/hindsight/import-memory")
 def import_memory(body: dict[str, Any], request: Request) -> dict[str, Any]:
     _authorise(request)
-    return _map().import_memory_export(body)
+    try:
+        return _map().import_memory_export(body)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 # -- MewLoop self-learning -----------------------------------------------------
@@ -176,8 +181,9 @@ def learn_status(request: Request) -> dict[str, Any]:
 @router.get("/api/hindsight/learn/simulate")
 def learn_simulate(request: Request) -> dict[str, Any]:
     _authorise(request)
-    sim = LearnLoopMap(Path(tempfile.mkdtemp()) / "simulation.db")
-    return sim.run_simulation(days=30)
+    with tempfile.TemporaryDirectory(prefix="mewloop-simulation-") as directory:
+        sim = LearnLoopMap(Path(directory) / "simulation.db")
+        return sim.run_simulation(days=30)
 
 
 class ModeIn(BaseModel):
@@ -190,6 +196,24 @@ def learn_mode(body: ModeIn, request: Request) -> dict[str, Any]:
     return {"mode": _map().set_mode(body.mode)}
 
 
+class PrivacyIn(BaseModel):
+    paused: bool | None = None
+    private_mode: bool | None = None
+
+
+@router.post("/api/hindsight/learn/privacy")
+def learn_privacy(body: PrivacyIn, request: Request) -> dict[str, Any]:
+    _authorise(request)
+    if body.paused is None and body.private_mode is None:
+        raise HTTPException(422, "Select a learning or privacy setting.")
+    memory = _map()
+    if body.paused is not None:
+        memory.set_paused(body.paused)
+    if body.private_mode is not None:
+        memory.set_private_mode(body.private_mode)
+    return {"paused": memory.learning_paused(), "private_mode": memory.private_mode()}
+
+
 class ConsentIn(BaseModel):
     module: str = Field(..., max_length=40)
     category: str = Field(..., max_length=40)
@@ -199,7 +223,10 @@ class ConsentIn(BaseModel):
 @router.post("/api/hindsight/learn/consent")
 def learn_consent(body: ConsentIn, request: Request) -> dict[str, Any]:
     _authorise(request)
-    return _map().set_consent(body.module, body.category, body.enabled)
+    try:
+        return _map().set_consent(body.module, body.category, body.enabled)
+    except ValueError:
+        raise HTTPException(422, "Unknown source/category combination.") from None
 
 
 class EventIn(BaseModel):
@@ -261,5 +288,15 @@ def learn_feedback(body: FeedbackIn, request: Request) -> dict[str, Any]:
 def mewloop_page(request: Request) -> HTMLResponse:
     """The Style A Memory Map panel, served only to signed-in users."""
     _authorise(request)
+    from mewlith import hosted, tenancy
     html = (WEB_DIR / "mewloop.html").read_text(encoding="utf-8")
-    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
+    if tenancy.multiuser():
+        session = hosted.current_user(request)
+        if session:
+            meta = '<meta name="mewlith-csrf" content="' + html_mod.escape(session[1], quote=True) + '">'
+            html = html.replace("</title>", "</title>" + meta, 1)
+    nonce = secrets.token_urlsafe(24)
+    html = html.replace("<script>", '<script nonce="' + nonce + '">')
+    csp = CSP.replace("script-src 'self'", "script-src 'self' 'nonce-" + nonce + "'", 1)
+    return HTMLResponse(html, headers={"Cache-Control": "no-store",
+                                       "Content-Security-Policy": csp})

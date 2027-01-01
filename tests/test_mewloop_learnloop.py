@@ -25,8 +25,8 @@ def test_tracegate_default_off_and_unknown_refused():
                          {"title": "Use British English", "detail": "colour"})
     assert out["recorded"] is False and "TraceGate" in out["reason"]
     out = m.ingest_event("browser", "page_viewed", {"title": "x"})
-    assert out["recorded"] is False and out.get("dead_letter")
-    assert m.dead_letters()
+    assert out["recorded"] is False and not out.get("dead_letter")
+    assert not m.dead_letters()  # external sources have no consent to be stored
     try:
         m.set_consent("browser", "tasks", True)
         raise AssertionError("external module consented")

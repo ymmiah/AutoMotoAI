@@ -301,7 +301,17 @@ function cssVar(name) {
   const st = themeStyle || getComputedStyle(document.documentElement);
   return st.getPropertyValue(name).trim();
 }
-function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+// Escape both text and quoted attribute contexts (imported titles are untrusted).
+function esc(s) { return String(s ?? "").replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+async function mapFetch(path, options = {}) {
+  const csrf = document.querySelector('meta[name="mewlith-csrf"]')?.content;
+  const headers = new Headers(options.headers || {});
+  if (csrf) headers.set("X-CSRF-Token", csrf);
+  const response = await fetch(path, { ...options, headers, credentials: "same-origin" });
+  if (!response.ok) throw new Error("MewLoop request refused (" + response.status + ")");
+  return response;
+}
 function viewport() { return { w: canvas.clientWidth, h: canvas.clientHeight }; }
 
 function resize() {
@@ -649,19 +659,38 @@ $("optins").innerHTML = sources.map(s =>
 document.querySelectorAll("[data-optin]").forEach(box => box.onchange = () => {
   const on = [...document.querySelectorAll("[data-optin]:checked")].map(b => b.dataset.optin);
   $("learn-status").textContent = on.length
-    ? "Learning on for: " + on.join(", ") + ". Mewlith activity only, on this computer."
-    : "Learning off.";
+    ? "Preview selection: " + on.join(", ") + ". Real consent is managed in TraceGate below."
+    : "Preview selection cleared. Real consent is managed in TraceGate below.";
   renderOnboarding();
 });
 let paused = false, priv = false;
-$("pause").onclick = () => { paused = !paused;
+$("pause").disabled = $("private").disabled = true;
+function renderPrivacy(s) {
+  if (typeof s.paused !== "boolean" || typeof s.private_mode !== "boolean")
+    throw new Error("Privacy state unavailable");
+  paused = s.paused === true;
+  priv = s.private_mode === true;
   $("pause").textContent = paused ? "Resume learning" : "Pause learning";
-  $("learn-status").textContent = paused ? "Learning paused. Nothing is being recorded."
-    : "Learning resumed for switched-on sources."; };
-$("private").onclick = () => { priv = !priv;
   $("private").textContent = priv ? "Leave private mode" : "Private mode";
-  $("learn-status").textContent = priv ? "Private mode on. Nothing is recorded at all."
-    : "Private mode off."; };
+  $("pause").setAttribute("aria-pressed", String(paused));
+  $("private").setAttribute("aria-pressed", String(priv));
+  $("pause").disabled = $("private").disabled = false;
+}
+async function setPrivacy(patch) {
+  $("pause").disabled = $("private").disabled = true;
+  try {
+    const s = await mapFetch("/api/hindsight/learn/privacy", { method: "POST",
+      headers: { "Content-Type": "application/json" }, body: JSON.stringify(patch) }).then(r => r.json());
+    renderPrivacy(s);
+    $("learn-status").textContent = priv ? "Private mode on (confirmed): no recording or lesson context."
+      : paused ? "Learning paused (confirmed)." : "Privacy settings saved. Recording still requires source consent.";
+  } catch (e) {
+    $("learn-status").textContent = "Privacy setting not confirmed. Refresh before relying on it.";
+    await learnRefresh();
+  }
+}
+$("pause").onclick = () => setPrivacy({paused: !paused});
+$("private").onclick = () => setPrivacy({private_mode: !priv});
 $("copy-receipt").onclick = () => navigator.clipboard.writeText($("receipt").textContent);
 document.querySelectorAll("[data-theme-set]").forEach(b => b.onclick = () => {
   document.documentElement.dataset.theme = b.dataset.themeSet; draw(); });
@@ -671,8 +700,8 @@ function renderApproval() {
   const q = E.approvalQueue(items).slice(0, listMode ? 25 : 5);
   $("approval").innerHTML = q.length ? q.map(it =>
     "<div class=\"row\"><span style=\"flex:1\">" + esc(it.title) + "</span>" +
-    "<button data-approve=\"" + it.id + "\">Approve</button>" +
-    "<button data-reject=\"" + it.id + "\">Reject</button></div>").join("")
+    "<button data-approve=\"" + esc(it.id) + "\">Preview approve</button>" +
+    "<button data-reject=\"" + esc(it.id) + "\">Preview reject</button></div>").join("")
     : "<p class=\"meta\">None waiting. New lessons appear here before they are ever used.</p>";
   document.querySelectorAll("[data-approve],[data-reject]").forEach(b => b.onclick = () => {
     const id = Number(b.dataset.approve || b.dataset.reject);
@@ -744,8 +773,12 @@ $("q").addEventListener("input", e => {
   const sug = E.suggestions(viewItems(), e.target.value);
   const list = $("suglist");
   list.hidden = !sug.length;
-  list.innerHTML = sug.map(sg => "<li><button data-sug=\"" + esc(sg.title) + "\">" +
-    esc(sg.title) + "</button></li>").join("");
+  list.replaceChildren(...sug.map(sg => {
+    const li = document.createElement("li"), button = document.createElement("button");
+    button.dataset.sug = String(sg.title);
+    button.textContent = String(sg.title);
+    li.append(button); return li;
+  }));
   list.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => {
     $("q").value = b.dataset.sug; list.hidden = true; $("find").click();
   });
@@ -809,9 +842,9 @@ const esc5 = s => String(s).replace(/[&<>"']/g, c =>
 async function v5Load() {
   try {
     const [health, contra, practice] = await Promise.all([
-      fetch("/api/hindsight/health").then(r => r.json()),
-      fetch("/api/hindsight/contradictions").then(r => r.json()),
-      fetch("/api/hindsight/practice").then(r => r.json())]);
+      mapFetch("/api/hindsight/health").then(r => r.json()),
+      mapFetch("/api/hindsight/contradictions").then(r => r.json()),
+      mapFetch("/api/hindsight/practice").then(r => r.json())]);
     const h = health.health;
     $("health").textContent = "Score " + h.score + "/100 · " + h.total +
       " memories · " + h.orphan_count + " orphans · " + h.stale_pending +
@@ -841,7 +874,7 @@ $("practice-grades").addEventListener("click", async e => {
   const id = $("practice-grades").dataset.id;
   if (id) {
     try {
-      const out = await fetch("/api/hindsight/practice/grade", { method: "POST",
+      const out = await mapFetch("/api/hindsight/practice/grade", { method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ id: Number(id), grade: Number(grade) }) })
         .then(r => r.json());
@@ -854,7 +887,7 @@ $("find").addEventListener("click", async () => {
   const q = $("q").value.trim();
   if (!q) return;
   try {
-    const out = await fetch("/api/hindsight/explain?q=" + encodeURIComponent(q)).then(r => r.json());
+    const out = await mapFetch("/api/hindsight/explain?q=" + encodeURIComponent(q)).then(r => r.json());
     $("why").innerHTML = out.results.length ? out.results.map(r =>
       "<p class='meta'><strong>" + esc5(r.title) + "</strong> — " +
       esc5(r.why.join("; ")) + "</p>").join("")
@@ -866,9 +899,9 @@ $("find").addEventListener("click", async () => {
 $("whatif-run").onclick = async () => {
   const q = $("q").value.trim() || "release check";
   try {
-    const explained = await fetch("/api/hindsight/explain?q=" + encodeURIComponent(q)).then(r => r.json());
+    const explained = await mapFetch("/api/hindsight/explain?q=" + encodeURIComponent(q)).then(r => r.json());
     const top = explained.results[0] && explained.results[0].id;
-    const out = await fetch("/api/hindsight/what-if", { method: "POST",
+    const out = await mapFetch("/api/hindsight/what-if", { method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ q, without: top ? [top] : [] }) }).then(r => r.json());
     $("whatif").textContent = "Without lesson #" + top + ": lost " +
@@ -908,7 +941,7 @@ v5Load();
 /* V6: quality gates + accessibility audit (demo store when served). */
 $("v6-run").onclick = async () => {
   try {
-    const r = await fetch("/api/hindsight/eval").then(x => x.json());
+    const r = await mapFetch("/api/hindsight/eval").then(x => x.json());
     $("v6-eval").textContent = "Recall@5 " + Math.round(r.recall_at_k * 100) +
       "% · privacy leakage " + r.privacy_leakage + " · p95 " +
       r.latency_ms.p95 + " ms · poisoning labelled: " +
@@ -922,7 +955,7 @@ $("v6-run").onclick = async () => {
 };
 $("v6-audit").onclick = async () => {
   try {
-    const r = await fetch("/api/hindsight/audit").then(x => x.json());
+    const r = await mapFetch("/api/hindsight/audit").then(x => x.json());
     $("v6-status").textContent = "Accessibility static audit " + r.passed + "/" +
       r.total + " checks · text contrast AA: " + (r.contrast_aa_text ? "pass" : "check") +
       ". Real screen-reader and phone testing still needed.";
@@ -935,20 +968,59 @@ $("v6-audit").onclick = async () => {
 /* V8 MewLoop control centre: live when served by demo_server.py,
    labelled preview numbers (from the measured simulation) as a file. */
 document.querySelectorAll("[data-learn-mode]").forEach(b => b.onclick = async () => {
-  try { await fetch("/api/hindsight/learn/mode", { method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ mode: b.dataset.learnMode }) }); } catch (e) { /* preview */ }
+  try {
+    const out = await mapFetch("/api/hindsight/learn/mode", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mode: b.dataset.learnMode }) }).then(r => r.json());
+    renderLearnMode(out.mode);
+  } catch (e) {
+    $("learn-mode-note").textContent = "Mode change not confirmed. Refresh before relying on it.";
+    await learnRefresh();
+  }
+});
+function renderLearnMode(mode) {
+  if (!["off", "shadow", "active"].includes(mode)) throw new Error("Mode unavailable");
   document.querySelectorAll("[data-learn-mode]").forEach(x =>
-    x.setAttribute("aria-pressed", String(x === b)));
+    x.setAttribute("aria-pressed", String(x.dataset.learnMode === mode)));
   $("learn-mode-note").textContent =
-    b.dataset.learnMode === "off" ? "Off: nothing is recorded or learned." :
-    b.dataset.learnMode === "shadow"
+    mode === "off" ? "Off: nothing is recorded or learned." :
+    mode === "shadow"
       ? "Shadow: Mewlith learns and shows what it would use, but uses nothing. Promotion needs your approval."
       : "Active: approved lessons inside their validity window are used, inside the Portions budget for the task.";
-});
+}
+function renderConsent(consent) {
+  if (!consent || typeof consent !== "object") throw new Error("Consent state unavailable");
+  const box = $("learn-sources");
+  box.replaceChildren();
+  for (const [module, categories] of Object.entries(consent || {})) {
+    for (const [category, enabled] of Object.entries(categories)) {
+      const label = document.createElement("label"), input = document.createElement("input");
+      label.className = "switch"; input.type = "checkbox"; input.checked = enabled === true;
+      label.append(input, document.createTextNode(" " + module + " / " + category));
+      input.onchange = async () => {
+        input.disabled = true;
+        try {
+          const confirmed = await mapFetch("/api/hindsight/learn/consent", { method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({module, category, enabled: input.checked}) }).then(r => r.json());
+          renderConsent(confirmed);
+        } catch (e) {
+          input.checked = enabled === true;
+          input.disabled = false;
+          $("learn-status").textContent = "Consent change not confirmed; refreshing actual state.";
+          await learnRefresh();
+        }
+      };
+      box.append(label);
+    }
+  }
+}
 async function learnRefresh() {
   try {
-    const s = await fetch("/api/hindsight/learn/status").then(r => r.json());
+    const s = await mapFetch("/api/hindsight/learn/status").then(r => r.json());
+    renderPrivacy(s);
+    renderLearnMode(s.mode);
+    renderConsent(s.consent);
     const by = s.candidates_by_lifecycle || {};
     $("learn-queue").textContent = "Learned today " + s.learned_today +
       " · total events " + s.events + " · queue: " +
@@ -959,6 +1031,10 @@ async function learnRefresh() {
     $("learn-status").textContent = "Connected to the local MewLoop store.";
     renderLearnGroups(s.similar_groups || []);
   } catch (e) {
+    $("pause").disabled = $("private").disabled = true;
+    $("learn-sources").textContent = "No live consent state available. Nothing here changes consent.";
+    document.querySelectorAll("[data-learn-mode]").forEach(x => x.setAttribute("aria-pressed", "false"));
+    $("learn-mode-note").textContent = "Live mode unavailable; no mode change confirmed.";
     $("learn-queue").textContent =
       "Preview (measured simulation): 153 events in · 16 candidates · " +
       "14 active · 2 false rejected · corrections waiting 1 · " +
@@ -990,7 +1066,7 @@ function renderLearnGroups(groups) {
         : b.dataset.groupReject !== undefined ? "reject" : "snooze";
       $("learn-batch-status").textContent = "Working on the group…";
       try {
-        const out = await fetch("/api/hindsight/learn/batch", { method: "POST",
+        const out = await mapFetch("/api/hindsight/learn/batch", { method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ ids: g.ids, action,
             approved_by_user: action === "approve" }) }).then(r => r.json());
@@ -1007,7 +1083,7 @@ function renderLearnGroups(groups) {
 $("learn-expire").onclick = async () => {
   $("learn-batch-status").textContent = "Checking for old low-value candidates…";
   try {
-    const dry = await fetch("/api/hindsight/learn/expire-low-value", { method: "POST",
+    const dry = await mapFetch("/api/hindsight/learn/expire-low-value", { method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dry_run: true }) }).then(r => r.json());
     if (!dry.would_expire) {
@@ -1015,7 +1091,7 @@ $("learn-expire").onclick = async () => {
         "Nothing to tidy: no old low-confidence candidates are waiting.";
       return;
     }
-    const out = await fetch("/api/hindsight/learn/expire-low-value", { method: "POST",
+    const out = await mapFetch("/api/hindsight/learn/expire-low-value", { method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ dry_run: false }) }).then(r => r.json());
     $("learn-batch-status").textContent = "Tidied " + out.expired +
@@ -1030,7 +1106,7 @@ $("learn-status-run").onclick = learnRefresh;
 $("learn-sim-run").onclick = async () => {
   $("learn-sim").textContent = "Running 30 days of simulated activity…";
   try {
-    const out = await fetch("/api/hindsight/learn/simulate").then(r => r.json());
+    const out = await mapFetch("/api/hindsight/learn/simulate").then(r => r.json());
     $("learn-sim").textContent = "30 days: " + out.events_in_stream +
       " events, " + out.ingested + " recorded, " + out.candidates +
       " candidates, " + out.approved_active + " approved active, " +

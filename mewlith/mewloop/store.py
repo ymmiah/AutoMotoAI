@@ -444,8 +444,19 @@ class HindsightV5(NeuralHindsightMap):
             raise ValueError("memory export must be an object")
         facts = data.get("facts") or data.get("memories") or []
         journal = data.get("journal") or data.get("entries") or []
+        if not isinstance(facts,list) or not isinstance(journal,list):
+            raise ValueError("memory export facts and journal must be arrays")
         if len(facts) + len(journal) > 20000:
             raise ValueError("import too large; split it (20,000 item cap)")
+        # Preflight every row before writing anything so malformed input
+        # cannot leave a partially imported set of memories.
+        for item in facts + journal:
+            if not isinstance(item,(str,dict)):
+                raise ValueError("memory export items must be text or objects")
+            if isinstance(item,dict) and any(
+                    item.get(key) is not None and not isinstance(item[key],str)
+                    for key in ("title","text","fact","body","entry")):
+                raise ValueError("memory export text fields must be strings")
         added = duplicates = skipped = 0
         for item in facts:
             text = item if isinstance(item, str) else (

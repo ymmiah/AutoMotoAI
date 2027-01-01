@@ -39,6 +39,28 @@ def test_panel_page_requires_auth(client):
     assert client.get("/mewloop").status_code in (401, 403)
     r = client.get("/mewloop", headers=H)
     assert r.status_code == 200 and "Memory Map" in r.text
+    import re
+    nonce = re.search(r'<script nonce="([^"]+)">', r.text)
+    assert nonce and "'nonce-" + nonce.group(1) + "'" in r.headers["content-security-policy"]
+    assert "'unsafe-inline'" not in r.headers["content-security-policy"].split("script-src", 1)[1].split(";", 1)[0]
+
+
+def test_live_privacy_controls_require_auth_and_persist(client, tmp_path, monkeypatch):
+    db = tmp_path / "privacy.db"
+    monkeypatch.setattr(service, "store_path", lambda: db)
+    url = "/api/hindsight/learn/privacy"
+    assert client.post(url, json={"private_mode": True}).status_code == 403
+    r = client.post(url, json={"private_mode": True, "paused": True}, headers=H)
+    assert r.status_code == 200 and r.json() == {"private_mode": True, "paused": True}
+    assert LearnLoopMap(db).private_mode() and LearnLoopMap(db).learning_paused()
+    assert not service.record_outcome("synthetic task", "synthetic outcome")["recorded"]
+    assert client.post(url, json={}, headers=H).status_code == 422
+    r = client.post(url, json={"private_mode": False}, headers=H)
+    assert r.json() == {"private_mode": False, "paused": True}
+    assert client.post("/api/hindsight/learn/consent", headers=H,
+                       json={"module": "files", "category": "preferences", "enabled": True}).status_code == 422
+    assert client.post("/api/hindsight/import-memory", headers=H,
+                       json={"facts": ["valid first", 5]}).status_code == 422
 
 
 def test_consent_off_by_default_records_nothing(client):
