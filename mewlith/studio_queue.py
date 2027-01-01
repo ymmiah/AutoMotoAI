@@ -48,6 +48,12 @@ def _save(jobs: list[dict[str, Any]]) -> None:
     _CACHE[str(path)] = jobs
 
 
+def init() -> None:
+    """Explicitly initialise the shared studio queue from disk (called in app lifespan)."""
+    with _LOCK:
+        _load()
+
+
 def reset_for_tests() -> None:
     """Drop the in-memory copy so the next read comes from disk."""
     _CACHE.pop(str(_file()), None)
