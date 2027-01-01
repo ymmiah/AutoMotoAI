@@ -49,13 +49,34 @@ jobs:
         run: bash scripts/ci/diagnose.sh
 
   test:
-    runs-on: ${{ matrix.os }}
+    # Spread macOS across the Intel and arm64 pools so CI never piles 3+ jobs
+    # into GitHub's capacity-constrained macOS arm64 queue (15m acquisition cap)
+    # while keeping exact required-check names and covering both macOS arches.
+    name: test (${{ matrix.os }}, ${{ matrix.python }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-        python: ["3.11", "3.13"]
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+            python: "3.11"
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+            python: "3.13"
+          - os: windows-latest
+            runner: windows-latest
+            python: "3.11"
+          - os: windows-latest
+            runner: windows-latest
+            python: "3.13"
+          - os: macos-latest
+            runner: macos-15-intel
+            python: "3.11"
+          - os: macos-latest
+            runner: macos-15
+            python: "3.13"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -403,13 +424,22 @@ jobs:
 
   install:
     # the documented installers on real Windows, macOS and Linux runners: release wheel (pinned SHA-256)
-    # and the current source, then start the server and sign in with the one-time link
-    runs-on: ${{ matrix.os }}
+    # and the current source, then start the server and sign in with the one-time link.
+    # Run the macOS installer check on macos-15-intel (separate pool from arm64) while
+    # preserving the required status-check context 'install (macos-latest)'.
+    name: install (${{ matrix.os }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            runner: ubuntu-latest
+          - os: macos-latest
+            runner: macos-15-intel
+          - os: windows-latest
+            runner: windows-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
