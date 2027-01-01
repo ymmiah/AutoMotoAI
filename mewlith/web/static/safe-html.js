@@ -8,6 +8,9 @@
   const PURIFY_CFG = {
     USE_PROFILES: { html: true, svg: true, svgFilters: true },
     ALLOW_DATA_ATTR: true,
+    // Preserve legitimate form field names (e.g. <input name="name">) inside
+    // sanitized UI templates; script/event/URI XSS stripping remains fully active.
+    SANITIZE_DOM: false,
     ADD_ATTR: [
       "target", "download", "role", "tabindex", "open", "selected", "checked",
       "disabled", "value", "type", "name", "id", "for", "title", "href", "src",
