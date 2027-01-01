@@ -98,8 +98,8 @@ def test_every_provider_has_fallbacks_for_free_tiers():
         spec = REGISTRY[pid]
         assert len(spec.all_models("text")) >= 3, pid
         assert len(spec.all_models("vision")) >= 2, pid
-    assert "meta/llama-3.2-90b-vision-instruct" in NIM.all_models("vision")
-    assert "openai/gpt-oss-20b" in NIM.all_models("agent")
+    assert "google/gemma-3-12b-it" in NIM.all_models("vision")
+    assert "qwen/qwen4-35b-a3b" in NIM.all_models("agent")
 
 
 def test_all_nim_models_404_message_lists_models_and_hints(monkeypatch):
@@ -263,14 +263,14 @@ def test_doctor_probes_with_one_token_and_suggests_working_models(monkeypatch):
         seen.append(kw)
         if model in bad:
             raise e404()
-        if model == "openai/gpt-oss-20b":
+        if model == "qwen/qwen4-35b-a3b":
             raise ProviderError("nim", "empty response")  # 1 token of reasoning: still a working model
         return "o"
 
     rep = doctor.run(transport=t)
     assert all(k["max_tokens"] == 1 for k in seen)
     nim = rep["providers"][0]
-    assert nim["key_ok"] is True and "openai/gpt-oss-20b" in nim["working"]
+    assert nim["key_ok"] is True and "qwen/qwen4-35b-a3b" in nim["working"]
     states = {r["model"]: r["state"] for r in nim["models"]}
     assert all(states[m] == "missing" for m in bad)
     assert nim["suggest"]["NIM_MODEL"] == NIM.all_models("text")[1]

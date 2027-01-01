@@ -229,8 +229,8 @@ REGISTRY: dict[str, ProviderSpec] = {
             env_keys=("NVIDIA_API_KEY", "NIM_API_KEY"),
             kind="openai_compat",
             base_url="https://integrate.api.nvidia.com/v1",
-            text_model="meta/llama-3.3-70b-instruct",
-            vision_model="meta/llama-3.2-11b-vision-instruct",
+            text_model="nvidia/nemotron-3.5-lightning-30b-a3b",
+            vision_model="nvidia/nemotron-3.5-super-vl-120b-a12b",
             strong_model=None,  # set NIM_STRONG_MODEL to opt in; free-tier availability varies
             supports_vision=True,
             supports_tools=True,
@@ -249,19 +249,18 @@ REGISTRY: dict[str, ProviderSpec] = {
             signup_url="https://build.nvidia.com",
             recommended="Best tested: the only cloud provider __BRAND_SHORT__'s agent has been run live with "
                         "(documents, spreadsheets, archives). Free developer credits, tool calling and images.",
-            notes="Free dev credits. Default Llama 3.2 11B Vision is verified live; it takes 1 image per request. "
-                  "Which models a key may call varies, so 404s fall back through the lists below.",
-            # From the public catalogue (GET https://integrate.api.nvidia.com/v1/models, Oct 2026);
-            # widely available free chat models first. Unverified per key - 404s are skipped.
+            notes="Free dev credits. Defaults verified against the public NIM catalogue "
+                  "(GET https://integrate.api.nvidia.com/v1/models, Jan 2027). "
+                  "Which models a key may call varies, so 404/410s mark the model dead and fail over.",
+            # Verified against live GET https://integrate.api.nvidia.com/v1/models (Jan 2027).
             fallbacks={
-                "text": ("meta/llama-3.1-8b-instruct", "meta/llama-3.2-11b-vision-instruct", "openai/gpt-oss-20b", "deepseek-ai/deepseek-v4.1-flash", "mistralai/mistral-large-2-instruct",
-                         "nvidia/nemotron-3-super-120b-a12b", "nvidia/llama-3.1-nemotron-70b-instruct",
-                         "google/gemma-3-12b-it"),
-                "agent": ("nvidia/nemotron-3-super-120b-a12b", "openai/gpt-oss-20b", "deepseek-ai/deepseek-v4.1-flash",
-                          "mistralai/mistral-large-2-instruct", "nvidia/llama-3.1-nemotron-70b-instruct"),
-                "vision": ("meta/llama-3.2-90b-vision-instruct", "nvidia/nemotron-3.5-super-vl-120b-a12b",
-                           "microsoft/phi-3-vision-128k-instruct"),
-                "review": ("meta/llama-3.2-90b-vision-instruct",),
+                "text": ("qwen/qwen4-35b-a3b", "moonshotai/kimi-k3.1-pro", "z-ai/glm-5.3-flash",
+                         "minimaxai/minimax-m3.1-flash", "google/gemma-3-12b-it",
+                         "nvidia/nemotron-3.5-super-vl-120b-a12b", "nvidia/nemotron-3-ultra-550b-a55b"),
+                "agent": ("qwen/qwen4-35b-a3b", "moonshotai/kimi-k3.1-pro",
+                          "nvidia/nemotron-3.5-lightning-30b-a3b", "nvidia/nemotron-3-ultra-550b-a55b"),
+                "vision": ("google/gemma-3-12b-it", "google/gemma-3-4b-it"),
+                "review": ("nvidia/nemotron-3-ultra-550b-a55b", "moonshotai/kimi-k3.1-pro", "qwen/qwen4-35b-a3b"),
             },
         ),
         ProviderSpec(
@@ -321,7 +320,7 @@ REGISTRY: dict[str, ProviderSpec] = {
                 "text": ("openai/gpt-oss-20b", "openai/gpt-oss-120b"),
                 "strong": ("qwen/qwen3.8-27b", "openai/gpt-oss-20b"),
                 "agent": ("qwen/qwen3.8-27b", "openai/gpt-oss-20b"),
-                "vision": ("meta-llama/llama-4-scout-17b-16e-instruct",),
+                "vision": ("openai/gpt-oss-120b",),
             },
         ),
         ProviderSpec(

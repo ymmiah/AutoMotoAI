@@ -116,4 +116,8 @@ def run(keys: dict[str, str] | None = None, *, only: str | None = None,
         from mewlith.router import FREE_BACKUP_HINT
 
         hints.append(FREE_BACKUP_HINT)
-    return {"providers": out, "hints": hints, "configured": len(out)}
+    dead = [{"provider": pid, "model": m} for pid, m in prov.unavailable_models()]
+    if dead:
+        dead_str = ", ".join(f"{d['provider']}/{d['model']}" for d in dead[:6])
+        hints.append(f"Models marked unavailable (404/410) and skipped for 1 hour: {dead_str}.")
+    return {"providers": out, "hints": hints, "configured": len(out), "unavailable_models": dead}

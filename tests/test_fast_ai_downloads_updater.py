@@ -18,8 +18,8 @@ from mewlith import free_router, gguf_runtime, local_llm, providers, router, ser
 def test_fast_online_default_models():
     assert providers.REGISTRY["groq"].text_model == "qwen/qwen3.8-27b"
     assert providers.REGISTRY["groq"].strong_model == "openai/gpt-oss-120b"
-    assert providers.REGISTRY["nim"].text_model == "meta/llama-3.3-70b-instruct"
-    assert providers.REGISTRY["nim"].vision_model == "meta/llama-3.2-11b-vision-instruct"
+    assert providers.REGISTRY["nim"].text_model == "nvidia/nemotron-3.5-lightning-30b-a3b"
+    assert providers.REGISTRY["nim"].vision_model == "nvidia/nemotron-3.5-super-vl-120b-a12b"
     assert providers.REGISTRY["cerebras"].text_model == "llama3.1-8b"
     assert providers.REGISTRY["sambanova"].text_model == "Meta-Llama-3.1-8B-Instruct"
 
