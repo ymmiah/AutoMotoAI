@@ -180,7 +180,7 @@ export function createChat(ctx) {
           h("div", { class: "thread", id: "thread" })),
         h("button", { type: "button", class: "jump-latest", id: "jumpLatest", hidden: true }, "Latest reply ↓"),
         h("div", "composer-wrap",
-          publicAiNoticeNode(),
+          !isHero ? publicAiNoticeNode() : null,
           h("div", { class: "file-ideas", id: "fileIdeas", "aria-live": "polite" }),
           h("form", { class: "composer", id: "composer", "aria-label": "Message composer" },
             h("div", { class: "attachments", id: "attachments", "aria-label": "Attachments" }),
