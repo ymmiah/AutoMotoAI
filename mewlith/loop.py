@@ -165,6 +165,14 @@ def max_steps_default() -> int:
         return 12
 
 
+def run_max_seconds_default() -> float:
+    """Global wall-clock budget for one run (MEWLITH_RUN_MAX_S; 0 = no limit)."""
+    try:
+        return max(0.0, float(config.env("MEWLITH_RUN_MAX_S", "0") or 0))
+    except ValueError:
+        return 0.0
+
+
 def deny_all(call: dict[str, Any], decision: policy.Decision) -> bool:
     return False
 
@@ -236,7 +244,7 @@ class AgentResult:
     steps: int
     provider: str = ""
     model: str = ""
-    stopped: str = "done"  # done | max_steps | cancelled | error
+    stopped: str = "done"  # done | max_steps | cancelled | error | timeout
     events: list[dict[str, Any]] = field(default_factory=list)
     history: list[dict[str, Any]] = field(default_factory=list)
     artifacts: list[dict[str, Any]] = field(default_factory=list)  # files this run made or changed
@@ -253,7 +261,8 @@ class Agent:
                  extra_tools: list[tools_mod.Tool] | None = None, transport: Callable | None = None,
                  client: str = "cli", workspace: str | None = None, meter: Any = None,
                  coding_budget: Any = None, agent_id: str | None = None,
-                 active_agents: list[str] | None = None, session: str | None = None):
+                 active_agents: list[str] | None = None, session: str | None = None,
+                 depth: int = 0):
         from mewlith import agents
 
         if agent_id and agents.get(agent_id) is None:
@@ -276,6 +285,10 @@ class Agent:
         self.coding_budget = coding_budget  # V52: optional local Developer Studio session limits
         self._ledger = guard.Ledger()  # what tools really did in the current run (artifact_guard)
         self._artifact_dir = ""
+        self.depth = depth  # MewCrew: 0 = top-level run, 1 = helper run (cannot delegate further)
+        self._run_id = ""
+        self._checkpoints: Any = None  # Run Rewind store for the current run
+        self._checkpoint_announced = False
 
     def _turn(self, history, schemas, kw, emit, step):
         """One agent step. Streams reply text live as ``token`` events when the provider supports it;
@@ -409,25 +422,41 @@ class Agent:
     def run(self, messages: list[dict[str, Any]] | str, *, max_steps: int | None = None,
             approver: Approver = deny_all, on_event: EventSink | None = None,
             keys: dict[str, str] | None = None, prefer: str | None = None,
-            model: str | None = None, cancel: threading.Event | None = None) -> AgentResult:
+            model: str | None = None, cancel: threading.Event | None = None,
+            max_seconds: float | None = None) -> AgentResult:
         from mewlith import sandbox
 
         try:
             with sandbox.use_root(self.workspace):
                 return self._run(messages, max_steps=max_steps, approver=approver, on_event=on_event,
-                                 keys=keys, prefer=prefer, model=model, cancel=cancel)
+                                 keys=keys, prefer=prefer, model=model, cancel=cancel,
+                                 max_seconds=max_seconds)
         except sandbox.SandboxError as exc:
             return AgentResult(f"✗ {exc}", 0, stopped="error")
         finally:
             self.ctx.keys = {}
 
-    def _run(self, messages, *, max_steps, approver, on_event, keys, prefer, model, cancel) -> AgentResult:
+    def _run(self, messages, *, max_steps, approver, on_event, keys, prefer, model, cancel,
+             max_seconds=None) -> AgentResult:
         self.tainted = False
         self._t0 = time.time() - 1
         self._touched: list[str] = []
         self._ledger = guard.Ledger()
         self._artifact_dir = ""
         self.ctx.keys = {k: v for k, v in (keys or {}).items() if isinstance(v, str)}
+        # MewCrew: what a delegate call in this run may reuse (same policy path, depth + 1).
+        self.ctx.depth = self.depth
+        self.ctx.delegate_ctx = {"tools": self.tools, "memory": self.memory, "skills": self.skills,
+                                 "transport": self.transport, "keys": keys, "prefer": prefer,
+                                 "model": model, "approver": approver, "cancel": cancel,
+                                 "depth": self.depth, "workspace": self.workspace}
+        # Run Rewind: this run's checkpoint store (snapshots happen in _run_call).
+        from mewlith import rewind
+
+        self._run_id = secrets.token_hex(6)
+        self._checkpoints = rewind.Checkpoints()
+        self._checkpoint_announced = False
+        run_budget_s = max(0.0, float(max_seconds)) if max_seconds is not None else run_max_seconds_default()
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
         max_steps = max_steps or max_steps_default()
@@ -572,6 +601,7 @@ class Agent:
         fixes = 0
         verify_retries = 0
         specs = tc.specs_from_schemas([t.schema() for t in self.tools.values()])  # merged names still parse
+        run_started = time.monotonic()
         for step in range(1, max_steps + 1):
             if self.coding_budget is not None:
                 reason = self.coding_budget.check()
@@ -580,6 +610,17 @@ class Agent:
             if cancel is not None and cancel.is_set():
                 emit({"type": "cancelled", "step": step})
                 return AgentResult("Cancelled.", step - 1, *last, stopped="cancelled", events=events, history=history)
+            if run_budget_s and step > 1 and time.monotonic() - run_started > run_budget_s:
+                emit({"type": "timeout", "step": step, "seconds": run_budget_s})
+                return AgentResult(f"Stopped at the run time limit ({run_budget_s:g}s).",
+                                   step - 1, *last, stopped="timeout", events=events, history=history)
+            # MewTrim: compact the oldest turns before this turn's model call when over budget.
+            from mewlith import mewtrim
+
+            history, trim_receipt = mewtrim.maybe_trim(
+                history, journal=lambda s: self.memory.log("mewtrim", s))
+            if trim_receipt:
+                emit({"type": "trim", "step": step, **trim_receipt})
             if self.meter is not None:
                 why = self.meter.check()
                 if why:
@@ -825,6 +866,22 @@ class Agent:
             emit({"type": "tool_result", "step": step, "id": base["tool_call_id"], "name": name, "ok": False,
                   "output": f"blocked: {decision.reason}"})
             return {**base, "content": f"BLOCKED by safety policy: {decision.reason}"}
+        # Run Rewind: snapshot the pre-run state of anything this risky call may write,
+        # so the whole run can be undone afterwards (first snapshot per file wins).
+        if decision.level == "risky" and self._checkpoints is not None:
+            try:
+                entries = self._checkpoints.snapshot_args(self._run_id, args)
+            except Exception:
+                entries = []
+            if entries and not self._checkpoint_announced:
+                self._checkpoint_announced = True
+                emit({"type": "checkpoint", "step": step, "run": self._run_id,
+                      "files": len(entries)})
+                try:
+                    self.memory.log(self.client, f"checkpoint {self._run_id}: "
+                                    + ", ".join(e["path"] for e in entries[:8]))
+                except Exception:
+                    pass
         t0 = time.monotonic()
         if prepared_patch is not None:
             # Bypass the tool's deliberately disabled public function, NOT
@@ -860,6 +917,15 @@ class Agent:
         if is_untrusted(tool):
             content = fence_untrusted(name, content)
         return {**base, "content": content}
+
+    def undo_run(self, run_id: str | None = None) -> dict[str, Any]:
+        """Run Rewind: undo one run's risky file writes (default: this agent's latest run).
+
+        Returns the rewind report; ``{"ok": False, "error": ...}`` when there is
+        no checkpoint to undo."""
+        from mewlith import rewind
+
+        return rewind.undo(run_id or (self._run_id or None))
 
     def _meter(self, seconds: float, history: list, reply: str, kind: str, detail: str) -> None:
         if self.meter is None:

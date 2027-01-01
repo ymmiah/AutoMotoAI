@@ -45,6 +45,8 @@ class ToolContext:
     skills: dict[str, skills_mod.Skill] = field(default_factory=dict)
     keys: dict[str, str] = field(default_factory=dict)  # per-run BYOK tokens (never logged or stored)
     expand: Callable[[str], list[str]] | None = None  # the agent loop's planner hook for more_tools
+    depth: int = 0  # MewCrew delegation depth of the running agent (0 = top-level run)
+    delegate_ctx: dict[str, Any] | None = None  # MewCrew: what a delegate call may reuse from this run
 
 
 def _obj(props: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
@@ -325,6 +327,13 @@ def more_tools(ctx: ToolContext, need: str) -> str:
             "'run a command'), or continue with the tools you have.")
 
 
+def delegate_task(ctx: ToolContext, task: str, tools: str = "", max_steps: int = 6, timeout_s: int = 120) -> str:
+    """MewCrew: hand a bounded sub-task to a helper agent run (see mewlith/mewcrew.py)."""
+    from mewlith import mewcrew
+
+    return mewcrew.delegate(ctx, task, tools=tools, max_steps=max_steps, timeout_s=timeout_s)
+
+
 def routine(ctx: ToolContext, action: str = "list", name: str = "", schedule: str = "", prompt: str = "") -> str:
     """Create, list or remove a scheduled routine (a prompt the agent runs on a schedule)."""
     from mewlith import routines as routines_mod
@@ -415,6 +424,11 @@ CORE: list[Tool] = [
     Tool("more_tools", "Get the tools for another kind of work if the ones listed aren't enough, e.g. need='spreadsheet', "
          "'slides', 'zip', 'data', 'web search', 'run a command', 'WordPress', 'images', 'video'.",
          _obj({"need": S}, ["need"]), "safe", more_tools, "skills"),
+    Tool("delegate", "Hand a bounded sub-task to a helper agent run (MewCrew) and get its final answer back. "
+         "Give the task in plain words; tools = comma-separated names the helper may use (default: yours, minus "
+         "delegate); max_steps and timeout_s bound the helper. The helper's own risky steps still ask for "
+         "approval exactly as yours do, and a helper cannot delegate further.",
+         _obj({"task": S, "tools": S, "max_steps": I, "timeout_s": I}, ["task"]), "safe", delegate_task, "crew"),
     Tool("routine", "Schedule a prompt to run automatically (daily digest, weekly report, reminder): action='add' with "
          "name, schedule ('every 1d', 'every 2h' or cron '0 8 * * 1-5' = 08:00 on weekdays) and prompt; 'list'; "
          "'remove' name.", _obj({"action": {"type": "string", "enum": ["add", "list", "remove"]}, "name": S,
