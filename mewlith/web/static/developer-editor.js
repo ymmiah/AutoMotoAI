@@ -205,6 +205,7 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
     el("dsSourceText").hidden=!!monacoAdapter;
     el("dsSourceText").style.display=monacoAdapter?"none":"block";
     monacoAdapter?.setVisible(true);
+    ensureMonaco();
     mode="edit";
     el("dsModeEdit").setAttribute("aria-pressed","true");
     el("dsModePreview").setAttribute("aria-pressed","false");
@@ -418,39 +419,52 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
     return pendingLeave;
   };
   window.__mewlithDevConfirmLeave=leaveGate;
+  const narrowMonaco=window.matchMedia("(max-width: 720px)");
+  let monacoLoading=false;
+  // V2 completion: load the bundled Monaco engine from the same authenticated
+  // origin. Desktop requires the vendor files in the installed Python package.
+  // Mobile or unavailable worker environments retain the accessible textarea,
+  // and widening back above 720px mounts Monaco on demand.
+  const ensureMonaco=()=>{
+    if(monacoAdapter||monacoLoading||!host.isConnected||
+       typeof Worker==="undefined"||narrowMonaco.matches)return;
+    monacoLoading=true;
+    void import("./developer-monaco.js").then(({createOfflineMonaco})=>
+      createOfflineMonaco({
+        host,textarea:el("dsSourceText"),onChange:changed,onSave:()=>save(true),
+        onCursor:(line,column)=>{el("dsCursor").textContent="Line "+line+" · Column "+column;}
+      })
+    ).then(adapter=>{
+      monacoLoading=false;
+      if(!adapter)return;
+      if(!host.isConnected){adapter.dispose();return;}
+      monacoAdapter=adapter;
+      const tab=current();
+      if(tab)monacoAdapter.activate(tab.path,el("dsSourceText").value,
+        syntaxFor(tab));
+      monacoAdapter.setReadOnly(!project()?.trusted);
+      monacoAdapter.setVisible(mode==="edit");
+      el("dsSplit").disabled=false;
+      update();
+    }).catch(error=>{
+      monacoLoading=false;
+      if(host.isConnected)status("Monaco assets unavailable; using plain text editor. "+
+        (error?.message||"Check local asset installation."),true);
+    });
+  };
   const cleanup=()=>{
     if(host.isConnected)return;
     window.removeEventListener("beforeunload",onBeforeUnload);
     window.removeEventListener("hashchange",cleanup);
+    narrowMonaco.removeEventListener("change",ensureMonaco);
     if(window.__mewlithDevConfirmLeave===leaveGate)delete window.__mewlithDevConfirmLeave;
     clearTimer();clearRecoveryTimer();
     monacoAdapter?.dispose();
     monacoAdapter=null;
   };
   window.addEventListener("hashchange",cleanup);
-  // V2 completion: load the bundled Monaco engine from the same authenticated
-  // origin. Desktop requires the vendor files in the installed Python package.
-  // Mobile or unavailable worker environments retain the accessible textarea.
-  void import("./developer-monaco.js").then(({createOfflineMonaco})=>
-    createOfflineMonaco({
-      host,textarea:el("dsSourceText"),onChange:changed,onSave:()=>save(true),
-      onCursor:(line,column)=>{el("dsCursor").textContent="Line "+line+" · Column "+column;}
-    })
-  ).then(adapter=>{
-    if(!adapter)return;
-    if(!host.isConnected){adapter.dispose();return;}
-    monacoAdapter=adapter;
-    const tab=current();
-    if(tab)monacoAdapter.activate(tab.path,el("dsSourceText").value,
-      syntaxFor(tab));
-    monacoAdapter.setReadOnly(!project()?.trusted);
-    monacoAdapter.setVisible(mode==="edit");
-    el("dsSplit").disabled=false;
-    update();
-  }).catch(error=>{
-    if(host.isConnected)status("Monaco assets unavailable; using plain text editor. "+
-      (error?.message||"Check local asset installation."),true);
-  });
+  narrowMonaco.addEventListener("change",ensureMonaco);
+  ensureMonaco();
   function applyProposal(proposal){
     const tab=current(),where=project();
     if(!where?.trusted||!tab||tab.dirty||tab.saving||

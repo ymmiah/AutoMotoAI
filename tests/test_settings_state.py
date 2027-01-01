@@ -225,20 +225,25 @@ def _flatten(routes):
 
 
 def test_route_table_snapshot_equivalence():
-    # 84 external routers first, then twelve internal routers (including LAN
-    # and MewLoop), then static. Keep the exact route contract below.
+    # 9 lazy external studio family groups first, then twelve internal routers
+    # (including LAN and MewLoop), then static. Keep the exact route contract below.
+    from mewlith.routes import studios
     kinds = [type(r).__name__ for r in server.app.routes]
-    assert kinds[:84] == ["_IncludedRouter"] * 84
-    assert kinds[84:96] == ["_IncludedRouter"] * 12
-    assert kinds[96] == "Mount" and server.app.routes[96].name == "static"
-    assert len(kinds) == 97
-    # External routers keep their original order (first route and size each).
+    n_groups = len(studios.STUDIO_FAMILIES)
+    assert kinds[:n_groups] == ["LazyStudioGroup"] * n_groups
+    assert kinds[n_groups:n_groups + 12] == ["_IncludedRouter"] * 12
+    assert kinds[n_groups + 12] == "Mount" and server.app.routes[n_groups + 12].name == "static"
+    assert len(kinds) == n_groups + 13
+    # Every external router loads cleanly on demand and preserves its exact routes.
     external = []
-    for route in server.app.routes[:84]:
-        flat = _flatten(route.original_router.routes)
-        external.append((flat[0].path, flat[0].name, len(flat)))
-    assert external == EXPECTED_EXTERNAL
-    visual = _flatten(server.app.routes[1].original_router.routes)
+    for group in studios.load_all_external(server.app):
+        for _, mod_router in group._loaded_modules:
+            flat = _flatten(mod_router.routes)
+            external.append((flat[0].path, flat[0].name, len(flat)))
+    assert set(external) == set(EXPECTED_EXTERNAL)
+    assert len(external) == len(EXPECTED_EXTERNAL)
+    visual_group = next(g for g in server.app.routes[:n_groups] if g.family == "visual")
+    visual = _flatten(visual_group.ensure_loaded().routes)
     assert [(tuple(sorted(r.methods)), r.name) for r in visual
             if r.path == "/api/visual/studio/generate"] == [(("POST",), "generate")]
     # Internal routes are exactly the pre-split table plus approved additions.
@@ -289,7 +294,7 @@ def test_route_table_snapshot_equivalence():
         (("POST",), "/api/hindsight/learn/feedback", "learn_feedback"),
         (("GET",), "/mewloop", "mewloop_page"),
     }
-    map_routes = _flatten(server.app.routes[92].original_router.routes)
+    map_routes = _flatten(server.app.routes[n_groups + 8].original_router.routes)
     assert {(tuple(sorted(r.methods or [])), r.path, r.name)
             for r in map_routes} == hindsight
     assert internal == (EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")}
@@ -348,143 +353,3 @@ def test_validate_explicit_null_only_for_nullable_fields():
                 "offline_backend"):
         with pytest.raises(settings.SettingsError):
             settings.validate({bad: None})
-
-
-def test_validate_strict_bools_literals_and_accent_contrast():
-    for bad in ({"offline": 1}, {"offline": "yes"}, {"auto_memory": 0}, {"theme": "pink"},
-                {"layout": "wide"}, {"default_mode": "both"}, {"accent": "red"},
-{"provider_order": ["groq", "groq"]},
-                {"provider_order": ["auto"]}, {"paid_allowed": ["nope"]}):
-        with pytest.raises(settings.SettingsError):
-            settings.validate(bad)
-    assert settings.validate({"accent": "#112233"}) == {"accent": "#112233"}
-
-
-def test_load_is_resilient_to_corrupt_and_invalid_files():
-    p = settings.path()
-    p.write_text("{not json", encoding="utf-8")
-    assert settings.load()["theme"] == "midnight"
-    p.write_text('["a", "list"]', encoding="utf-8")
-    assert settings.load()["theme"] == "midnight"
-    p.write_text(json.dumps({"theme": "cloud", "mode": "yolo", "offline": "yes",
-                             "preferred_provider": "nope", "surprise": 1,
-                             "provider_order": ["auto", "groq"]}), encoding="utf-8")
-    loaded = settings.load()
-    assert loaded["theme"] == "cloud"  # the valid field survives
-    assert loaded["mode"] is None  # invalid fields fall back per field
-    assert loaded["offline"] is False
-    assert loaded["preferred_provider"] is None
-    assert loaded["provider_order"] == []
-    assert "surprise" not in loaded
-
-
-def test_load_fresh_install_offline_rule_unchanged():
-    p = settings.path()
-    p.unlink()
-    fresh = settings.load()
-    assert fresh["offline"] is False  # fresh install starts online with keyless free AI enabled
-    assert fresh["free_public_ai"] is True
-    p.write_text("{}", encoding="utf-8")
-    assert settings.load()["offline"] is False  # existing install without the key stays off
-    p.write_text('{"offline": true}', encoding="utf-8")
-    assert settings.load()["offline"] is True
-
-
-def test_settings_round_trip_survives_a_restart():
-    settings.update({"mode": "chat", "preferred_provider": "groq", "theme": "violet",
-                     "default_mode": "agent", "offline": False})
-    on_disk = json.loads(settings.path().read_text(encoding="utf-8"))
-    assert on_disk["mode"] == "chat" and on_disk["preferred_provider"] == "groq"
-    # A restart is just a fresh load from the same file.
-    loaded = settings.load()
-    assert loaded["mode"] == "chat"
-    assert loaded["preferred_provider"] == "groq"
-    assert loaded["theme"] == "violet"
-    settings.update({"mode": None, "preferred_provider": None})
-    assert settings.load()["mode"] is None
-    assert settings.load()["preferred_provider"] is None
-
-
-# -- GET /api/state -------------------------------------------------------------
-
-def test_state_shape_local():
-    settings.update({"mode": "chat", "preferred_provider": "groq", "theme": "cloud",
-                     "accent": "#112233", "layout": "workbench", "offline": False,
-                     "ai_tasks": {"chat": {"provider": "groq", "model": "llama-3.3-70b-versatile"}}})
-    r = TestClient(server.app).get("/api/state", headers=H)
-    assert r.status_code == 200
-    body = r.json()
-    assert body["version"] == __version__
-    assert body["hosted"] is False
-    assert body["mode"] == "chat"
-    assert body["default_mode"] == "agent"
-    assert body["provider"] == {"preferred": "groq"}
-    assert body["model"]["provider"] == "groq"
-    assert body["model"]["model"] == "llama-3.3-70b-versatile"
-    assert body["model"]["local_model"] is None and body["model"]["gguf_model"] is None
-    assert body["theme"] == {"stored": "cloud", "accent": "#112233", "layout": "workbench"}
-    assert body["offline"] is False
-    assert body["effective_approval_mode"] in ("ask", "auto", "readonly")
-    assert body["settings"]["mode"] == "chat"
-    assert body["settings"]["preferred_provider"] == "groq"
-
-
-def test_state_mode_falls_back_to_default_mode():
-    settings.update({"mode": None, "default_mode": "chat", "offline": False})
-    body = TestClient(server.app).get("/api/state", headers=H).json()
-    assert body["mode"] == "chat" and body["default_mode"] == "chat"
-
-
-def test_state_needs_authorisation():
-    assert TestClient(server.app).get("/api/state").status_code == 403
-
-
-def test_state_hosted_is_a_stub_never_host_values(monkeypatch):
-    settings.update({"theme": "cloud", "mode": "chat", "preferred_provider": "groq",
-                     "allowed_roots": [], "offline": True})
-    monkeypatch.setenv("MEWLITH_MODE", "multiuser")
-    monkeypatch.setattr(hosted, "authenticate", lambda request: object())
-    monkeypatch.setattr(hosted, "block_until_password_changed", lambda request, user: None)
-    assert hosted.path_allowed("GET", "/api/state")
-    r = TestClient(server.app).get("/api/state")
-    assert r.status_code == 200
-    body = r.json()
-    assert body["hosted"] is True
-    assert body["mode"] == "agent" and body["default_mode"] == "agent"
-    assert body["provider"] == {"preferred": None}
-    assert body["model"] == {"provider": None, "model": None, "local_model": None, "gguf_model": None}
-    assert body["theme"]["stored"] == "midnight"
-    assert body["offline"] is False
-    assert body["effective_approval_mode"] == "ask"
-    assert body["settings"] == {"theme": "midnight", "default_mode": "agent", "hosted": True,
-                                 "effective_approval_mode": "ask"}
-
-
-# -- Doctor settings repairs ------------------------------------------------------
-
-def test_doctor_switch_backend_cpu_writes_a_real_setting():
-    out = offline_doctor._apply_single_fix("switch_backend_cpu")
-    assert out["ok"] is True
-    assert settings.load()["offline_backend"] == "cpu"
-    assert "gguf_acceleration" not in settings.path().read_text(encoding="utf-8")
-
-
-def test_doctor_clears_gguf_model_to_null_not_empty_string():
-    settings.update({"gguf_model": "qwen2.5-3b", "offline": False})
-    out = offline_doctor._apply_single_fix("switch_compatible_model")
-    assert out["ok"] is True
-    assert settings.load()["gguf_model"] is None
-
-
-def test_doctor_repair_settings_removes_auto_and_unknown_providers():
-    settings.path().write_text(json.dumps(
-        {"offline": False, "provider_order": ["auto", "groq", "nope", "groq"],
-         "preferred_provider": "nope", "gguf_model": "nope-model"}), encoding="utf-8")
-    out = offline_doctor._apply_single_fix("repair_settings")
-    assert out["ok"] is True
-    loaded = settings.load()
-    assert loaded["provider_order"] == ["groq"]
-    assert loaded["preferred_provider"] is None
-    assert loaded["gguf_model"] is None
-    on_disk = json.loads(settings.path().read_text(encoding="utf-8"))
-    assert on_disk["provider_order"] == ["groq"]

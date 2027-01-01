@@ -24,6 +24,7 @@ seen here and by every handler.
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
 import ipaddress
 import time  # re-exported: tests patch server.time.monotonic
 from pathlib import Path
@@ -31,7 +32,7 @@ from typing import Any
 
 from fastapi import FastAPI
 
-from mewlith import CODENAME, __version__, accounts, brand, config, policy, sandbox, tenancy
+from mewlith import CODENAME, __version__, accounts, brand, config, policy, sandbox, studio_queue, tenancy
 from mewlith import mcp as mcp_mod
 from mewlith import routines as routines_mod
 from mewlith.routes import _common
@@ -67,13 +68,20 @@ def __dir__() -> list[str]:
     return sorted({*globals(), *_DELEGATED})
 
 
+@asynccontextmanager
+async def _lifespan(_app: FastAPI):
+    studio_queue.init()
+    yield
+
+
 def create_app() -> FastAPI:
-    """Build the app: external routers first, middleware, then the split routers and static files."""
+    """Build the app: lazy external studio groups first, middleware, then the split routers and static files."""
     # Swagger UI loads scripts from a CDN, so it is off unless you opt in (MEWLITH_API_DOCS=1).
     docs = config.env("MEWLITH_API_DOCS", "") in ("1", "true", "yes")
     app = FastAPI(title=brand.name(), version=__version__, docs_url="/api/docs" if docs else None,
-                  redoc_url=None, openapi_url="/api/openapi.json" if docs else None)
-    studios.register_external(app)  # external studio routers in their registered order
+                  redoc_url=None, openapi_url="/api/openapi.json" if docs else None,
+                  lifespan=_lifespan)
+    studios.register_external(app)  # lazy studio family groups (imported on first request)
     # Middleware order is preserved from the pre-split server: the body cap is
     # added first and the guard second, so the guard stays the outer layer.
     app.add_middleware(_BodyLimitMiddleware)
@@ -81,6 +89,27 @@ def create_app() -> FastAPI:
     for module in (auth, lan, doctor, settings, chat, studios, local, library, hindsight, files, api_forge, enterprise_license):
         app.include_router(module.router)
     app.mount("/static", VersionedStaticFiles(directory=WEB_DIR / "static", version=__version__), name="static")
+    def _lazy_openapi() -> dict[str, Any]:
+        if app.openapi_schema:
+            return app.openapi_schema
+        from fastapi.openapi.utils import get_openapi
+
+        expanded: list[Any] = []
+        for route in app.routes:
+            if isinstance(route, studios.LazyStudioGroup):
+                expanded.extend(route.ensure_loaded().routes)
+            else:
+                expanded.append(route)
+        app.openapi_schema = get_openapi(
+            title=app.title,
+            version=app.version,
+            openapi_version=app.openapi_version,
+            description=app.description,
+            routes=expanded,
+        )
+        return app.openapi_schema
+
+    app.openapi = _lazy_openapi  # type: ignore[method-assign]
     return app
 
 

@@ -1,0 +1,2879 @@
+[
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/auth/info",
+    "name": "auth_info"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/auth/login",
+    "name": "login"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/auth/signup",
+    "name": "signup"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/auth/logout",
+    "name": "logout"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/auth/password",
+    "name": "change_password"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/setup/info",
+    "name": "setup_info"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/setup",
+    "name": "setup_submit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/auth/device/login",
+    "name": "device_login"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/auth/device/launch",
+    "name": "device_launch"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/auth/device/logout",
+    "name": "device_logout"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/devices",
+    "name": "my_devices"
+  },
+  {
+    "methods": [
+      "DELETE"
+    ],
+    "path": "/api/devices/{did}",
+    "name": "my_device_revoke"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/me",
+    "name": "me"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/admin/users",
+    "name": "admin_users"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/admin/users",
+    "name": "admin_create_user"
+  },
+  {
+    "methods": [
+      "PATCH"
+    ],
+    "path": "/api/admin/users/{uid}",
+    "name": "admin_patch_user"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/admin/users/{uid}/bonus",
+    "name": "admin_bonus"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/admin/users/{uid}/reset",
+    "name": "admin_reset"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/admin/users/{uid}/password",
+    "name": "admin_password"
+  },
+  {
+    "methods": [
+      "DELETE"
+    ],
+    "path": "/api/admin/users/{uid}",
+    "name": "admin_delete"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/admin/settings",
+    "name": "admin_settings"
+  },
+  {
+    "methods": [
+      "PUT"
+    ],
+    "path": "/api/admin/settings",
+    "name": "admin_settings_put"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/admin/invites",
+    "name": "admin_invites"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/admin/invites",
+    "name": "admin_invite_new"
+  },
+  {
+    "methods": [
+      "DELETE"
+    ],
+    "path": "/api/admin/invites/{iid}",
+    "name": "admin_invite_del"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/admin/usage",
+    "name": "admin_usage"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/admin/audit",
+    "name": "admin_audit"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/admin/devices",
+    "name": "admin_devices"
+  },
+  {
+    "methods": [
+      "DELETE"
+    ],
+    "path": "/api/admin/devices/{did}",
+    "name": "admin_device_revoke"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/visual/studio/presets",
+    "name": "presets"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/visual/studio/templates",
+    "name": "templates"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/visual/studio/templates/{template_id}",
+    "name": "template"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/templates/save",
+    "name": "save_template"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/animation-preview",
+    "name": "animation_preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/repair",
+    "name": "propose_repair"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/ai-review",
+    "name": "ai_review"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/generate",
+    "name": "generate"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/save",
+    "name": "save"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/visual/studio/list",
+    "name": "list_designs"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/visual/studio/load",
+    "name": "load"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/import",
+    "name": "import_artwork"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/export",
+    "name": "export"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/roots",
+    "name": "roots"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/open",
+    "name": "open_project"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/trust",
+    "name": "trust_project"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/tree",
+    "name": "tree"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/file",
+    "name": "open_file"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/save-file",
+    "name": "save_file"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/snapshot",
+    "name": "snapshot"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/snapshots",
+    "name": "snapshots"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/recovery",
+    "name": "recovery"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/discard-snapshot",
+    "name": "discard_snapshot"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/diff",
+    "name": "diff_preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/operation",
+    "name": "file_operation"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/trash-archives",
+    "name": "trash_archives"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/restore-trash",
+    "name": "restore_trash"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/search",
+    "name": "search"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/replace-preview",
+    "name": "replace_preview"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/language/registry",
+    "name": "registry"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/language/detect",
+    "name": "detect"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/lsp/servers",
+    "name": "servers"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/lsp/start",
+    "name": "start"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/lsp/document",
+    "name": "document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/lsp/query",
+    "name": "query"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/lsp/diagnostics",
+    "name": "diagnostics"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/lsp/stop",
+    "name": "stop"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/index/refresh",
+    "name": "refresh"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/index/symbols",
+    "name": "symbols"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/index/references",
+    "name": "references"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/index/outline",
+    "name": "outline"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/grounding",
+    "name": "grounding"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/task-plan",
+    "name": "task_plan"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/patch/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/patch/apply",
+    "name": "apply"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/patch/undo",
+    "name": "undo"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/create/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/create/apply",
+    "name": "apply"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/create/undo",
+    "name": "undo"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/adapters/catalog",
+    "name": "catalog"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/adapters/inspect",
+    "name": "inspect_executable"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/adapters/register",
+    "name": "register"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/adapters/unregister",
+    "name": "unregister"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/adapters/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/adapters/dap/initialize",
+    "name": "dap_initialize"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/latex/analyse",
+    "name": "analyse"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/latex/complete",
+    "name": "complete"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/latex/templates",
+    "name": "templates"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/latex/template-preview",
+    "name": "template_preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/bibliography/preflight",
+    "name": "preflight"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/bibliography/verify-doi",
+    "name": "verify_doi"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/bibliography/toolchains",
+    "name": "toolchains"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/bibliography/format",
+    "name": "format_reference"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/bibliography/styles",
+    "name": "styles"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/texbuild/engines",
+    "name": "engines"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/texbuild/build",
+    "name": "build"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/texbuild/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/texbuild/sync/source-to-pdf",
+    "name": "source_to_pdf"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/texbuild/sync/page-to-source",
+    "name": "page_to_source"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/manuscripts/scan",
+    "name": "scan"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/manuscripts/toolchains",
+    "name": "toolchains"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/manuscripts/starter",
+    "name": "starter"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/research-transfer/handoffs",
+    "name": "handoffs"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/research-transfer/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/research-transfer/download",
+    "name": "download"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/javascript/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/javascript/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/frontend/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/frontend/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/frontend/audit",
+    "name": "audit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/sql/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/sql/query",
+    "name": "query"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/sql/migration-preview",
+    "name": "migration_preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/data/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/data/graphql-review",
+    "name": "graphql_review"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/agent/studios/catalog",
+    "name": "catalog"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/agent/studios/handoff",
+    "name": "handoff"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/php/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/php/patch-preview",
+    "name": "patch_preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/php/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/python/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/python/syntax",
+    "name": "syntax"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/python/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/go/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/go/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/rust/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/rust/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/native/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/native/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/jvm/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/jvm/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/dotnet/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/dotnet/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/android/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/android/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/swift/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/swift/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/mobile/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/mobile/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/shell/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/shell/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/run/detect",
+    "name": "detect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/run/start",
+    "name": "start"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/run/status",
+    "name": "status"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/run/stop",
+    "name": "stop"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/git/status",
+    "name": "status"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/git/init",
+    "name": "init"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/git/branches",
+    "name": "branches"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/git/branch",
+    "name": "create_branch"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/git/switch",
+    "name": "switch"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/git/stage",
+    "name": "stage"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/git/commit",
+    "name": "commit"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/git/diff",
+    "name": "diff"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/git/conflict",
+    "name": "conflict"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/git/resolve",
+    "name": "resolve"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/account/status",
+    "name": "api_status"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/token",
+    "name": "api_token"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/check",
+    "name": "api_check"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/signout",
+    "name": "api_signout"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/hosts",
+    "name": "api_hosts"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/migrate",
+    "name": "api_migrate"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/device/start",
+    "name": "api_device_start"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/device/poll",
+    "name": "api_device_poll"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/pkce/start",
+    "name": "api_pkce_start"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/account/pkce/poll",
+    "name": "api_pkce_poll"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/remote/status",
+    "name": "api_status"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/target",
+    "name": "api_target"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/plan",
+    "name": "api_plan"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/share",
+    "name": "api_share"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/fallback",
+    "name": "api_fallback"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/fetch",
+    "name": "api_fetch"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/pull",
+    "name": "api_pull"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/remote/audit",
+    "name": "api_audit"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/remote/review/status",
+    "name": "api_status"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/review/preview",
+    "name": "api_preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/review/open",
+    "name": "api_open"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/remote/review/checks",
+    "name": "api_checks"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/remote/review/details",
+    "name": "api_details"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/remote/review/fallback",
+    "name": "api_fallback"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/mewreview/review",
+    "name": "mewreview_review"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/mewreview/triage",
+    "name": "mewreview_triage"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/mewreview/feedback",
+    "name": "mewreview_feedback"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/mewreview/fix-loop",
+    "name": "mewreview_fix_loop"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/polyglot/map",
+    "name": "api_map"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/polyglot/file",
+    "name": "api_file"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/polyglot/trace",
+    "name": "api_trace"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/polyglot/packages",
+    "name": "api_packages"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/polyglot/rename/preview",
+    "name": "api_rename_preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/polyglot/rename/apply",
+    "name": "api_rename_apply"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/polyglot/rename/undo",
+    "name": "api_rename_undo"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/scripting/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/scripting/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/science/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/science/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/functional/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/functional/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/beam/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/beam/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/logic/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/logic/run",
+    "name": "run"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/emerging/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/emerging/check",
+    "name": "check"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/infra/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/infra/validate",
+    "name": "validate"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/ios/wizard",
+    "name": "wizard"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/ios/status",
+    "name": "status"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/secrets",
+    "name": "secrets"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/setup",
+    "name": "setup_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/create",
+    "name": "create_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/build",
+    "name": "build_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/install",
+    "name": "install_route"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/ios/devices",
+    "name": "devices_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/listing",
+    "name": "listing_route"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/ios/listing",
+    "name": "listing_get"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/approve",
+    "name": "approve_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/ios/submit",
+    "name": "submit_route"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/phone/status",
+    "name": "status_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/phone/connect",
+    "name": "connect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/phone/disconnect",
+    "name": "disconnect"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/phone/screen",
+    "name": "screen_route"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/phone/screenshot",
+    "name": "screenshot"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/phone/apps",
+    "name": "apps_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/phone/tap",
+    "name": "tap_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/phone/type",
+    "name": "type_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/phone/scroll",
+    "name": "scroll_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/phone/key",
+    "name": "key_route"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/phone/open",
+    "name": "open_route"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/legacy/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/legacy/compile",
+    "name": "compile_fixture"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/wasm/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/review/start",
+    "name": "start"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/review/changes",
+    "name": "changes"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/review/keep",
+    "name": "keep"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/review/undo",
+    "name": "undo"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/review/toolchains",
+    "name": "toolchains"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/debug/detect",
+    "name": "detect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/start",
+    "name": "start"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/debug/state",
+    "name": "state"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/control",
+    "name": "control"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/breakpoints",
+    "name": "breakpoints"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/watch",
+    "name": "watch"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/stop",
+    "name": "stop"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/restart",
+    "name": "restart"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/profile",
+    "name": "profile"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/debug/crash",
+    "name": "crash"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/devices/diagnose",
+    "name": "diagnose"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/developer/studio/devices/list",
+    "name": "list_devices"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/developer/studio/devices/verify",
+    "name": "verify"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/document/validate",
+    "name": "validate_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/document/save",
+    "name": "save_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/document/export",
+    "name": "export_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/brand-kits/validate",
+    "name": "validate_kit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/brand-kits/save",
+    "name": "save_kit"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/visual/studio/brand-kits/list",
+    "name": "list_kits"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/visual/studio/brand-kits/load",
+    "name": "load_kit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/visual/studio/brand-kits/delete",
+    "name": "delete_kit"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/list",
+    "name": "list_documents"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/open",
+    "name": "open_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/save",
+    "name": "save_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/create",
+    "name": "create_document"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/templates",
+    "name": "list_document_templates"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/preflight",
+    "name": "preflight_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/export",
+    "name": "export_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/replace-copy",
+    "name": "replace_copy"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/write/ai",
+    "name": "write_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/write/save",
+    "name": "save_draft"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/edit/formats",
+    "name": "list_formats"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/edit/inspect",
+    "name": "inspect_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/edit/check",
+    "name": "check_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/edit/apply",
+    "name": "apply_edit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/ai/review",
+    "name": "review_document"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/docx/structure",
+    "name": "docx_structure"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/docx/revise",
+    "name": "revise_docx"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/research/source-info",
+    "name": "source_info"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/research/index",
+    "name": "build_index"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/research/index/status",
+    "name": "index_status"
+  },
+  {
+    "methods": [
+      "DELETE"
+    ],
+    "path": "/api/documents/research/index",
+    "name": "delete_index"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/research/query",
+    "name": "query_documents"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/sources",
+    "name": "sources"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/list",
+    "name": "list_projects"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/open",
+    "name": "open_project"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/query",
+    "name": "query_project"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/save",
+    "name": "save_project"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/version",
+    "name": "version_project"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/diff",
+    "name": "diff_projects"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/history",
+    "name": "project_history"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/plan/list",
+    "name": "list_plans"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/plan/open",
+    "name": "open_plan"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/plan/create",
+    "name": "create_plan"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/plan/version",
+    "name": "version_plan"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/plan/diff",
+    "name": "diff_plans"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/plan/history",
+    "name": "plan_history"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/board/list",
+    "name": "list_boards"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/board/open",
+    "name": "open_board"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/board/build",
+    "name": "build_board"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/discovery/search",
+    "name": "search"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/discovery/verify-doi",
+    "name": "verify_doi"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/discovery/saved",
+    "name": "saved_sources"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/discovery/saved-entry",
+    "name": "saved_entry"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/discovery/save-doi",
+    "name": "save_doi"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/discovery/save-source",
+    "name": "save_source"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/discovery/capture-page",
+    "name": "capture_page"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/compare/prepare",
+    "name": "prepare"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/compare/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/compare/list",
+    "name": "list_reviews"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/compare/open",
+    "name": "open_review"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/compare/disagreements",
+    "name": "disagreements"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/compare/save",
+    "name": "save"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/publish/prepare",
+    "name": "prepare"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/publish/preflight",
+    "name": "preflight"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/publish/save-draft",
+    "name": "save_draft"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/publish/export",
+    "name": "export"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/publish/bibliography",
+    "name": "bibliography"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/ai/prepare",
+    "name": "prepare"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/ai/generate",
+    "name": "generate"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/ai/list",
+    "name": "list_drafts"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/ai/open",
+    "name": "open_draft"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/ai/save-review",
+    "name": "save_review"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/handoff/sources",
+    "name": "sources"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/handoff/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/handoff/save",
+    "name": "save"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/handoff/list",
+    "name": "list_handoffs"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/handoff/open",
+    "name": "open_handoff"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/acceptance/audit",
+    "name": "audit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/acceptance/snapshot",
+    "name": "snapshot"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/acceptance/list",
+    "name": "list_snapshots"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/acceptance/verify",
+    "name": "verify"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/acceptance/stage",
+    "name": "stage"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/portable/create",
+    "name": "create"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/portable/list",
+    "name": "list_capsules"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/research/studio/portable/download",
+    "name": "download"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/portable/inspect",
+    "name": "inspect"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/research/studio/portable/stage",
+    "name": "stage"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/recovery/save",
+    "name": "save_checkpoint"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/recovery/list",
+    "name": "list_checkpoints"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/documents/recovery/load",
+    "name": "load_checkpoint"
+  },
+  {
+    "methods": [
+      "DELETE"
+    ],
+    "path": "/api/documents/recovery/{id}",
+    "name": "delete_checkpoint"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/documents/quality/audit",
+    "name": "quality_audit"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/list",
+    "name": "list_spreadsheets"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/import",
+    "name": "import_spreadsheet"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/calculate",
+    "name": "calculate_spreadsheet"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/save",
+    "name": "save_spreadsheet"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/load",
+    "name": "load_spreadsheet"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/export",
+    "name": "export_spreadsheet"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/invoice/preview",
+    "name": "preview_invoice"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/invoice/save",
+    "name": "save_invoice"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/invoice/load",
+    "name": "load_invoice"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/invoice/export",
+    "name": "export_invoice"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/ai/audit",
+    "name": "audit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/ai/review",
+    "name": "review"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/ai/validate",
+    "name": "validate"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/commercial/list",
+    "name": "list_records"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/commercial/preview",
+    "name": "preview_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/commercial/save",
+    "name": "save_document"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/commercial/load",
+    "name": "load_document"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/commercial/customer/save",
+    "name": "save_customer"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/commercial/customer/load",
+    "name": "load_customer"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/commercial/export",
+    "name": "export_document"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/finance/list",
+    "name": "list_snapshots"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/finance/analyse",
+    "name": "analyse"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/finance/save",
+    "name": "save"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/finance/load",
+    "name": "load"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/finance/export",
+    "name": "export"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/workflows/sources",
+    "name": "sources"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/workflows/list",
+    "name": "list_workflows"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/workflows/detail",
+    "name": "detail"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/workflows/verify",
+    "name": "verify"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/workflows/create",
+    "name": "create"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/workflows/decide",
+    "name": "decide"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/invoices/extract",
+    "name": "extract"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/invoices/list",
+    "name": "list_invoices"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/invoices/detail",
+    "name": "detail"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/invoices/correct",
+    "name": "correct"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/invoices/decide",
+    "name": "decide"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/invoices/export",
+    "name": "export"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/release/readiness",
+    "name": "readiness"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/spreadsheets/release/list",
+    "name": "list_backups"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/release/create",
+    "name": "create_backup"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/release/verify",
+    "name": "verify_backup"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/spreadsheets/release/restore",
+    "name": "restore_copies"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/status",
+    "name": "status"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/setup",
+    "name": "setup"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/projects",
+    "name": "projects"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/project",
+    "name": "get_project"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/languages",
+    "name": "languages"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/detect-languages",
+    "name": "detect_languages"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/tag-lines",
+    "name": "tag_lines"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/voices",
+    "name": "voices"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/media",
+    "name": "media"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/import/start",
+    "name": "import_start"
+  },
+  {
+    "methods": [
+      "PUT"
+    ],
+    "path": "/api/director/storyboard/import/chunk",
+    "name": "import_chunk"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/import/finish",
+    "name": "import_finish"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/import/cancel",
+    "name": "import_cancel"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/waveform",
+    "name": "waveform"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/pronunciations",
+    "name": "pronunciations"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/planner",
+    "name": "planner_status"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/planner/install",
+    "name": "planner_install"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/quickstart",
+    "name": "quickstart"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/projects",
+    "name": "create"
+  },
+  {
+    "methods": [
+      "PUT"
+    ],
+    "path": "/api/director/storyboard/project",
+    "name": "save"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/preview",
+    "name": "preview"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/promptpack",
+    "name": "prompt_pack"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/visuals",
+    "name": "visuals"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/regenerate",
+    "name": "regenerate"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/cancel",
+    "name": "cancel"
+  },
+  {
+    "methods": [
+      "GET"
+    ],
+    "path": "/api/director/storyboard/job",
+    "name": "job"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/pronunciations",
+    "name": "pronounce"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/fit",
+    "name": "fit"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/render",
+    "name": "render"
+  },
+  {
+    "methods": [
+      "POST"
+    ],
+    "path": "/api/director/storyboard/render/cancel",
+    "name": "render_cancel"
+  }
+]
