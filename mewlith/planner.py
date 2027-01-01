@@ -109,6 +109,11 @@ CAPS: tuple[Capability, ...] = (
     # Delivery pipeline: CI, PR checks, security, claims, releases and deploys. Mew (agents.py) specialises in
     # it and brings the mew-pipeline skill when the user turns Mew on; otherwise AutoMoto answers with this guide
     # (and may suggest Mew). Listed before "code" so it wins a tie on "fix the failing CI".
+    Capability("crew", "Delegating to a helper agent", r"\b(delegat\w*|sub-?tasks?|helper agent|another agent|in parallel)\b",
+               (), ("delegate",),
+               how="Use delegate for a self-contained sub-task: name the task, the tools the helper may use, and "
+                   "bounds (max_steps, timeout_s). The helper's risky steps still ask for approval; it cannot "
+                   "delegate further. Do the joining-up and the final answer yourself."),
     Capability("pipeline", "CI, releases and security", PIPELINE_WORDS, (),
                ("run_shell", "project_inspect", "service_api", "list_apps", "run_app"),
                how="Detect the project's CI and stack from its files first, read the real logs, fix on a branch with "
