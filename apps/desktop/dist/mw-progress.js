@@ -4,7 +4,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 (function (root) {
   'use strict';
-  var CAT = '<svg class="mwp-cat" viewBox="0 0 110 110" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"><path stroke-width="7.4" d="M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z"/><path stroke-width="5.2" d="M35 37 L44 44 L35 51 M52 51 H62"/><path stroke-width="4.8" d="M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57"/></g></svg>';
   var R = 54, C = 2 * Math.PI * R;
   // state -> [title, line, ring mode, buttons]
   var STATES = {
@@ -68,7 +67,22 @@
     };
   }
 
-  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
+  var SVG_NS = 'http://www.w3.org/2000/svg';
+  function el(tag, cls) { var e = document.createElement(tag); if (cls) e.className = cls; return e; }
+  function svgEl(tag, attrs) {
+    var e = document.createElementNS(SVG_NS, tag);
+    for (var k in attrs) if (Object.prototype.hasOwnProperty.call(attrs, k)) e.setAttribute(k, attrs[k]);
+    return e;
+  }
+  function buildCatSvg() {
+    var s = svgEl('svg', { 'class': 'mwp-cat', viewBox: '0 0 110 110', 'aria-hidden': 'true' });
+    var g = svgEl('g', { fill: 'none', stroke: 'currentColor', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+    g.appendChild(svgEl('path', { 'stroke-width': '7.4', d: 'M15 45 L24 10 L42 22 Q50 20 58 22 L76 10 L85 45 Q89 58 82 69 Q77 80 65 85 L65 63 L50 75 L35 63 L35 85 Q23 80 18 69 Q11 58 15 45 Z' }));
+    g.appendChild(svgEl('path', { 'stroke-width': '5.2', d: 'M35 37 L44 44 L35 51 M52 51 H62' }));
+    g.appendChild(svgEl('path', { 'stroke-width': '4.8', d: 'M5 46 L16 48 M5 57 L17 55 M84 48 L95 46 M83 55 L95 57' }));
+    s.appendChild(g);
+    return s;
+  }
 
   /** Mount a card in host. opts: { onAction(name), compact } -> { set(payload), el } */
   function mount(host, opts) {
@@ -77,12 +91,21 @@
     card.setAttribute('role', 'status');
     card.setAttribute('aria-live', 'polite');
     var art = el('div', 'mwp-art');
-    art.innerHTML = '<svg class="mwp-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="mwp-track" cx="60" cy="60" r="' + R + '"/>' +
-      '<circle class="mwp-bar" cx="60" cy="60" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="' + C.toFixed(2) + '"/></svg>' +
-      '<div class="mwp-logo">' + CAT + '<i class="mwp-sheen"></i></div>';
+    var ringSvg = svgEl('svg', { 'class': 'mwp-ring', viewBox: '0 0 120 120', 'aria-hidden': 'true' });
+    ringSvg.appendChild(svgEl('circle', { 'class': 'mwp-track', cx: '60', cy: '60', r: String(R) }));
+    var ring = svgEl('circle', { 'class': 'mwp-bar', cx: '60', cy: '60', r: String(R), 'stroke-dasharray': C.toFixed(2), 'stroke-dashoffset': C.toFixed(2) });
+    ringSvg.appendChild(ring);
+    var logo = el('div', 'mwp-logo');
+    logo.appendChild(buildCatSvg());
+    logo.appendChild(el('i', 'mwp-sheen'));
+    art.appendChild(ringSvg);
+    art.appendChild(logo);
     var title = el('h1', 'mwp-title'), line = el('p', 'mwp-line'), detail = el('p', 'mwp-detail');
     var bar = el('div', 'mwp-actions');
-    var brand = el('p', 'mwp-brand', '<b>Mewlith</b>');
+    var brand = el('p', 'mwp-brand');
+    var brandB = document.createElement('b');
+    brandB.textContent = 'Mewlith';
+    brand.appendChild(brandB);
     var pill = el('button', 'mwp-pill');
     pill.type = 'button';
     pill.hidden = true;
@@ -94,7 +117,6 @@
     card.appendChild(art); card.appendChild(title); card.appendChild(line); card.appendChild(detail); card.appendChild(bar); card.appendChild(brand);
     host.appendChild(card);
     host.appendChild(pill);
-    var ring = art.querySelector('.mwp-bar');
     var minimised = false;
     function setMinimised(flag) {
       minimised = !!flag;
