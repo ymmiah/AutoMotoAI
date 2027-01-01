@@ -456,8 +456,7 @@ class Agent:
         self._run_id = secrets.token_hex(6)
         self._checkpoints = rewind.Checkpoints()
         self._checkpoint_announced = False
-        run_started = time.monotonic()
-        run_budget_s = max_seconds if max_seconds is not None else run_max_seconds_default()
+        run_budget_s = max(0.0, float(max_seconds)) if max_seconds is not None else run_max_seconds_default()
         if isinstance(messages, str):
             messages = [{"role": "user", "content": messages}]
         max_steps = max_steps or max_steps_default()
@@ -602,6 +601,7 @@ class Agent:
         fixes = 0
         verify_retries = 0
         specs = tc.specs_from_schemas([t.schema() for t in self.tools.values()])  # merged names still parse
+        run_started = time.monotonic()
         for step in range(1, max_steps + 1):
             if self.coding_budget is not None:
                 reason = self.coding_budget.check()
@@ -610,7 +610,7 @@ class Agent:
             if cancel is not None and cancel.is_set():
                 emit({"type": "cancelled", "step": step})
                 return AgentResult("Cancelled.", step - 1, *last, stopped="cancelled", events=events, history=history)
-            if run_budget_s and time.monotonic() - run_started > run_budget_s:
+            if run_budget_s and step > 1 and time.monotonic() - run_started > run_budget_s:
                 emit({"type": "timeout", "step": step, "seconds": run_budget_s})
                 return AgentResult(f"Stopped at the run time limit ({run_budget_s:g}s).",
                                    step - 1, *last, stopped="timeout", events=events, history=history)

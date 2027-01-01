@@ -232,3 +232,20 @@ def test_run_wall_clock_budget_stops_run():
     res = agent(slow).run("keep going", max_steps=10, max_seconds=0.05)
     assert res.stopped == "timeout" and res.steps == 1
     assert any(e["type"] == "timeout" for e in res.events)
+
+
+def test_run_wall_clock_budget_starts_at_step_loop_not_setup():
+    """Pre-loop setup (planning, memory, system prompt) must not consume the
+    wall-clock budget before step 1 can even begin."""
+    calls = 0
+
+    def slow(spec, messages, model, key, *, tools, native, **_):
+        nonlocal calls
+        calls += 1
+        time.sleep(0.05)
+        return ("", [call("recall", query="x")])
+
+    res = agent(slow).run("keep going", max_steps=10, max_seconds=0.001)
+    assert calls == 1
+    assert res.stopped == "timeout" and res.steps == 1
+    assert any(e["type"] == "timeout" and e["step"] == 2 for e in res.events)
