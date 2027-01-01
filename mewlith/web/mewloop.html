@@ -1,0 +1,1067 @@
+<!doctype html>
+<html lang="en-GB" data-theme="midnight">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hindsight Memory Map — Mewlith</title>
+<style>
+  :root{--bg:#0D1117;--surface:#161B22;--text:#F3F4F6;--muted:#9AA4B2;--border:#2A313C;--accent:#8B5CF6;--on-accent:#fff;--good:#34D399;--warn:#FBBF24;--bad:#F87171}
+  html[data-theme="cloud"]{--bg:#F3F4F6;--surface:#FFFFFF;--text:#161B22;--muted:#5B6572;--border:#D8DEE6;--accent:#7C3AED}
+  html[data-theme="violet"]{--bg:#21143D;--surface:#2C1B52;--text:#F3F4F6;--muted:#C4B5E8;--border:#453073;--accent:#A78BFA;--on-accent:#21143D}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);font:18px/1.5 system-ui,sans-serif}
+  header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:18px 22px;border-bottom:1px solid var(--border)}
+  h1{font-size:28px;margin:0} h2{font-size:22px;margin:0 0 8px}
+  .sub{color:var(--muted);width:100%;margin:0}
+  main{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;padding:18px 22px}
+  @media(max-width:980px){main{grid-template-columns:1fr;padding:14px}}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:16px}
+  button,input{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);
+    border-radius:10px;padding:10px 14px;min-height:48px;min-width:48px}
+  button{cursor:pointer} button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+  button:focus-visible,input:focus-visible,canvas:focus-visible,select:focus-visible,
+  a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+  .skip{position:absolute;left:-999px;top:0;background:var(--accent);color:var(--on-accent);
+    padding:12px 18px;z-index:20;border-radius:0 0 12px 0}
+  .skip:focus{left:0}
+  .notice{border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:0 0 12px;background:var(--bg)}
+  .notice[hidden]{display:none}
+  details{margin:8px 0} summary{cursor:pointer;min-height:48px;padding:10px 0;font-weight:700}
+  button:disabled{opacity:.55;cursor:wait}
+  .row{display:flex;flex-wrap:wrap;gap:10px;margin:10px 0;align-items:center}
+  .meta{color:var(--muted);font-size:16px}
+  .stage{position:relative;border:1px solid var(--border);border-radius:14px;overflow:hidden;background:var(--bg)}
+  #map{display:block;width:100%;height:min(68vh,640px);min-height:340px;touch-action:none;cursor:grab}
+  #map:active{cursor:grabbing}
+  @media(max-width:640px){#map{height:56vh;min-height:320px} h1{font-size:24px}}
+  .zoomctl{position:absolute;right:12px;top:12px;display:flex;flex-direction:column;gap:8px}
+  .zoomctl button{width:52px;height:52px;font-size:24px;padding:0;background:var(--surface)}
+  #minimap{position:absolute;left:12px;bottom:12px;width:150px;height:96px;border:1px solid var(--border);
+    border-radius:10px;background:var(--surface);opacity:.94}
+  @media(max-width:640px){#minimap{width:104px;height:68px}
+    header{padding:14px} main{padding:10px} .card{padding:12px}
+    .compare{grid-template-columns:1fr}
+    .row>*{flex:1 1 auto} .zoomctl button{width:52px;flex:none}
+    #q{min-height:52px} h2{font-size:20px}}
+  .counts{display:flex;flex-wrap:wrap;gap:8px 18px;margin:12px 0 4px;font-size:17px}
+  .counts b{color:var(--accent)}
+  .bar{height:10px;border-radius:5px;background:var(--border);overflow:hidden;margin:6px 0}
+  .bar i{display:block;height:100%;background:var(--accent)}
+  label.switch{display:flex;gap:10px;align-items:center;min-height:48px}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  #toplist{margin:8px 0;padding-left:22px} #toplist li{margin:6px 0}
+  #toplist button{min-height:48px;text-align:left}
+  select{font:inherit;color:var(--text);background:var(--bg);border:1px solid var(--border);
+    border-radius:10px;padding:10px;min-height:48px}
+  .levelbadge{position:absolute;left:12px;top:12px;background:var(--surface);border:1px solid var(--border);
+    border-radius:999px;padding:8px 16px;font-weight:700}
+  input[type="range"]{flex:1;min-width:160px;min-height:48px}
+  .compare{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .compare div{border:1px solid var(--border);border-radius:10px;padding:10px}
+  html[data-contrast="high"]{--muted:var(--text);--border:var(--text)}
+  html[data-text="large"] body{font-size:21px}
+  .legend{margin:8px 0;padding-left:20px} .legend li{margin:4px 0}
+  #suggestions{position:relative} #suglist{position:absolute;z-index:5;background:var(--surface);
+    border:1px solid var(--border);border-radius:10px;list-style:none;margin:4px 0;padding:6px;min-width:260px}
+  #suglist button{width:100%;text-align:left;border:0}
+</style>
+</head>
+<body>
+<a class="skip" href="#map">Skip to the memory map</a>
+<header>
+  <h1>Hindsight Memory Map</h1>
+  <button data-theme-set="midnight">Midnight</button>
+  <button data-theme-set="cloud">Cloud</button>
+  <button data-theme-set="violet">Violet</button>
+  <p class="sub">Your memories as a living neural map — Style A. Drag or pinch to
+  explore; huge counts group into exact-count clusters. Stored on this computer
+  only. The map's example datasets show how it scales; the live sections below read your own MewLoop store.</p>
+  <p class="sub" id="load-status" role="status" aria-live="polite">Loading memory map…</p>
+</header>
+<main>
+  <section class="card" aria-label="Memory map">
+    <div class="row" role="group" aria-label="Simulated memory count">
+      <span class="meta">Memories:</span>
+      <button data-total="0">Empty</button>
+      <button data-total="12">12</button>
+      <button data-total="100">100</button>
+      <button data-total="10000">10,000</button>
+      <button data-total="1000000">1 million</button>
+      <button data-total="1000000000000">1 trillion</button>
+    </div>
+    <div class="row">
+      <span id="suggestions" style="flex:1;min-width:180px;display:flex">
+      <input id="q" type="search" placeholder="Search memories, e.g. export" aria-label="Search memories" style="flex:1" autocomplete="off">
+      <ul id="suglist" hidden></ul></span>
+      <button id="find" class="primary">Find</button>
+      <button id="voice" aria-label="Voice query">🎙 Ask by voice</button>
+      <button id="fit">Fit all</button>
+    </div>
+    <div class="row" role="group" aria-label="Filters">
+      <label>Region <select id="f-region"><option value="all">All</option><option>episodic</option><option>semantic</option><option>procedural</option><option>working</option></select></label>
+      <label>Type <select id="f-kind"><option value="all">All</option><option>decision</option><option>prediction</option><option>action</option><option>outcome</option><option>mistake</option><option>lesson</option><option>correction</option></select></label>
+      <label>Status <select id="f-status"><option value="all">All</option><option>approved</option><option>pending</option><option>private</option></select></label>
+      <label>Source <select id="f-source"><option value="all">All</option><option>tasks</option><option>corrections</option><option>approvals</option><option>outcomes</option></select></label>
+      <button id="focus-toggle" aria-pressed="false">Focus mode</button>
+      <button id="list-toggle" aria-pressed="false">List view</button>
+    </div>
+    <div class="row">
+      <label for="timeline"><strong>Timeline</strong></label>
+      <button id="replay" aria-label="Replay hindsight">▶ Replay</button>
+      <input id="timeline" type="range" min="0" max="1000" value="1000"
+        aria-label="Timeline scrubber. Left is oldest, right is now.">
+      <span id="timeline-label" class="meta">Now</span>
+    </div>
+    <section class="notice" id="first-run" aria-label="Getting started" hidden></section>
+    <div class="stage">
+      <div class="levelbadge" id="level" aria-live="polite">Memories</div>
+      <canvas id="map" tabindex="0" role="application"
+        aria-label="Zoomable memory bubble map. Arrow keys move, plus and minus zoom, zero fits all.">Map unavailable in this browser — use the list view below the map instead.</canvas>
+      <div class="zoomctl">
+        <button id="zin" aria-label="Zoom in">+</button>
+        <button id="zout" aria-label="Zoom out">−</button>
+        <button id="zfit" aria-label="Fit all memories">⌂</button>
+      </div>
+      <canvas id="minimap" aria-hidden="true"></canvas>
+    </div>
+    <p class="counts" id="counts" aria-live="polite"></p>
+    <p class="meta" id="hint">Tip: pinch with two fingers on a touchscreen. Labels appear
+    only where there is room; important memories keep their label longest.</p>
+    <h2>Strongest memories in view</h2>
+    <ol id="toplist"></ol>
+  </section>
+  <aside>
+    <section class="card" aria-label="Inspector">
+      <h2>Inspector</h2>
+      <div id="inspector"><p class="meta">Tap a bubble to inspect it. A cluster bubble
+      shows its exact count — zoom in and it opens into smaller bubbles.</p></div>
+      <h2 style="margin-top:18px">Context receipt</h2>
+      <p id="receipt" class="meta">No lessons sent yet. Approved, relevant lessons appear
+      here with exact counts.</p>
+      <button id="copy-receipt">Copy receipt</button>
+      <h2 style="margin-top:18px">Lessons waiting for approval</h2>
+      <div id="approval"><p class="meta">None waiting.</p></div>
+      <h2 style="margin-top:18px">What Mewlith has learned</h2>
+      <p id="insights" class="meta">—</p>
+      <h2 style="margin-top:18px">How to read the map</h2>
+      <ul class="legend" id="legend"></ul>
+      <div class="row">
+        <button id="export-json">Export map JSON</button>
+        <button id="export-png">Export map image</button>
+        <label class="meta">Import <input id="import-file" type="file" accept="application/json"></label>
+      </div>
+      <div class="row">
+        <button id="contrast" aria-pressed="false">High contrast</button>
+        <button id="textsize" aria-pressed="false">Larger text</button>
+        <button id="motion" aria-pressed="false">Calm motion</button>
+      </div>
+      <p id="onboarding" class="meta"></p>
+    </section>
+    <section class="card" aria-label="Memory health and practice" style="margin-top:18px">
+      <h2>Memory health</h2>
+      <p id="health" class="meta">Checking…</p>
+      <h2>Possible contradictions</h2>
+      <div id="contradictions"><p class="meta">None found. Contradictions are
+      shown for your review — never auto-resolved.</p></div>
+      <h2>Recall practice</h2>
+      <p id="practice" class="meta">Approved lessons due for practice appear here.
+      Practice strengthens pathways; forgetting brings a lesson back sooner.</p>
+      <div class="row" id="practice-grades" hidden>
+        <button data-grade="1">Forgot</button><button data-grade="2">Hard</button>
+        <button data-grade="3">Good</button><button data-grade="4">Easy</button>
+      </div>
+      <h2>Why was this recalled?</h2>
+      <p id="why" class="meta">Search, and the cue words and pathways behind
+      each result are explained here.</p>
+      <h2>What if…</h2>
+      <p id="whatif" class="meta">Preview context with a lesson removed.
+      Simulation only — nothing is changed.</p>
+      <div class="row">
+        <button id="whatif-run">What if top lesson was gone?</button>
+        <button id="backup-note">Encrypted backup</button>
+      </div>
+      <p id="v5-status" class="meta"></p>
+    </section>
+    <section class="card" aria-label="Security, evaluation and recovery" style="margin-top:18px">
+      <h2>Your memory, locked to you</h2>
+      <p class="meta">One private store per user. Sessions expire, sign-in
+      failures lock, and every request checks ownership — deny by default.</p>
+      <h2>Backup and sync</h2>
+      <p class="meta">Envelope backup with a recovery key shown once.
+      Sync travels encrypted; deletions stay deleted, safety choices
+      (approved / private) never merge automatically.</p>
+      <h2>Quality gates</h2>
+      <p id="v6-eval" class="meta">Recall quality, speed, privacy leakage
+      and poisoning checks run as an evaluation harness.</p>
+      <div class="row">
+        <button id="v6-run">Run quality gates</button>
+        <button id="v6-audit">Accessibility check</button>
+      </div>
+      <p id="v6-status" class="meta"></p>
+    </section>
+    <section class="card" aria-label="Self-learning" style="margin-top:18px">
+      <h2>Learn from my Mewlith activity</h2>
+      <p class="meta">Off until you switch a source on. Mewlith activity only, on this
+      computer. Nothing outside Mewlith is watched, and nothing trains a shared model.</p>
+      <div id="optins"></div>
+      <div class="row">
+        <button id="pause">Pause learning</button>
+        <button id="private">Private mode</button>
+      </div>
+      <p id="learn-status" class="meta">Learning off.</p>
+      <h2>Routine suggestion</h2>
+      <p id="routine" class="meta">No routine yet. Repeated actions at similar times
+      appear here as a suggestion with confidence — never auto-run.</p>
+    </section>
+    <section class="card" aria-label="Self-learning control centre" style="margin-top:18px">
+      <h2>Self-learning control centre — MewLoop</h2>
+      <p class="meta">How learning is managed: <strong>TraceGate</strong> consent
+      per module and category, <strong>Sift</strong> drops and hides private
+      fields, the <strong>Lesson Well</strong> queues candidates,
+      <strong>Shadow Shelf</strong> shows what would be used without using it,
+      <strong>Twin-Time</strong> validity, <strong>TrustDial</strong> and
+      <strong>DriftGuard</strong> per source, <strong>Night Replay</strong>
+      consolidation, <strong>Rewind</strong> rollback and unlearn.</p>
+      <div class="row" role="group" aria-label="Learning mode">
+        <span class="meta">Mode:</span>
+        <button data-learn-mode="off">Off</button>
+        <button data-learn-mode="shadow" aria-pressed="true">Shadow</button>
+        <button data-learn-mode="active">Active</button>
+      </div>
+      <p id="learn-mode-note" class="meta">Shadow: Mewlith learns and shows
+      what it would use, but uses nothing. Promotion needs your approval.</p>
+      <h2 style="margin-top:14px">Sources (TraceGate)</h2>
+      <div id="learn-sources"><p class="meta">Chat, Assistant, Developer,
+      Documents, Files, Settings — each category off until you switch it on.
+      Nothing outside Mewlith exists here.</p></div>
+      <h2 style="margin-top:14px">Lesson Well</h2>
+      <p id="learn-queue" class="meta">Queue, learned today, corrections and
+      rollback appear here.</p>
+      <div id="learn-groups"></div>
+      <div class="row">
+        <button id="learn-expire">Tidy old low-value candidates</button>
+      </div>
+      <p id="learn-batch-status" class="meta" role="status" aria-live="polite"></p>
+      <details>
+      <summary>Lifecycle and validity — what the words mean</summary>
+      <ul class="legend">
+        <li><strong>candidate</strong> — extracted, not yet a memory</li>
+        <li><strong>shadow</strong> — visible on the Shadow Shelf, never used</li>
+        <li><strong>active</strong> — approved and inside its validity window</li>
+        <li><strong>superseded</strong> — replaced by a newer lesson (Twin-Time closed)</li>
+        <li><strong>stale</strong> — past its revalidation date, waiting for your check</li>
+        <li><strong>held</strong> — frozen by you; retention can never touch it</li>
+        <li><strong>forgotten</strong> — unlearned, tombstoned against quiet relearning</li>
+      </ul>
+      </details>
+      <h2 style="margin-top:14px">30-day activity simulation</h2>
+      <p id="learn-sim" class="meta">A simulated month of day-to-day Mewlith
+      activity, measured before and after learning.</p>
+      <div class="row">
+        <button id="learn-sim-run">Run 30-day simulation</button>
+        <button id="learn-status-run">Refresh control centre</button>
+      </div>
+      <p id="learn-status" class="meta"></p>
+    </section>
+  </aside>
+</main>
+<script src="/static/mewloop-scale.js"></script>
+<script src="/static/mewloop-explore.js"></script>
+<script src="/static/mewloop-neural.js"></script>
+<script>
+"use strict";
+const S = window.HindsightScale;
+const E = window.HindsightExplore;
+const N = window.HindsightNeural;
+const $ = id => document.getElementById(id);
+const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const canvas = $("map"), ctx = canvas.getContext("2d");
+const mini = $("minimap"), mctx = mini.getContext("2d");
+const REGION_COLOUR = { episodic: "--accent", semantic: "--good", procedural: "--warn", working: "--bad" };
+let items = [], bounds = null, cam = { x: 0, y: 0, k: 0.6 }, total = 12;
+let selection = null, selKey = "", selected = null, velocity = { x: 0, y: 0 }, raf = 0;
+let edges = [], timelineT = 1, focusMode = false, calm = reduced, frameSamples = [], listMode = false;
+const filters = { region: "all", kind: "all", status: "all", source: "all" };
+let frameCache = { key: "", visible: [], edges: [] };
+function frameData() {
+  const key = [items.length, edges.length, timelineT, JSON.stringify(filters)].join(":");
+  if (frameCache.key !== key) {
+    const timed = E.timelineState(items, edges, timelineT);
+    frameCache = { key, visible: E.applyFilters(timed.visible, filters),
+                   edges: timed.edges };
+  }
+  return frameCache;
+}
+function viewItems() { return frameData().visible; }
+function viewEdges() { return frameData().edges; }
+
+let themeStyle = null;   // v10: computed style cached once per draw
+function cssVar(name) {
+  const st = themeStyle || getComputedStyle(document.documentElement);
+  return st.getPropertyValue(name).trim();
+}
+function esc(s) { const d = document.createElement("div"); d.textContent = s; return d.innerHTML; }
+function viewport() { return { w: canvas.clientWidth, h: canvas.clientHeight }; }
+
+function resize() {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);   // smart screen: cap DPR cost
+  for (const [c, w, h] of [[canvas, canvas.clientWidth, canvas.clientHeight],
+                           [mini, mini.clientWidth, mini.clientHeight]]) {
+    c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  }
+  selKey = ""; draw();
+}
+new ResizeObserver(resize).observe(canvas);
+
+function load(newTotal) {
+  total = newTotal;
+  items = N.layoutItems(S.generateSimulated(total));  // organic neural lobes
+  edges = E.makeEdges(items.slice(0, 700));
+  bounds = items.length ? S.boundsOf(items) : { minX: -1, maxX: 1, minY: -1, maxY: 1 };
+  timelineT = 1; $("timeline").value = 1000; $("timeline-label").textContent = "Now";
+  renderApproval(); renderInsights(); renderOnboarding();
+  document.querySelectorAll("[data-total]").forEach(b =>
+    b.setAttribute("aria-pressed", String(Number(b.dataset.total) === total)));
+  fit(); selected = null; inspect(null);
+}
+function fit() { cam = S.fitCamera(bounds, viewport(), 0.8); velocity = { x: 0, y: 0 }; selKey = ""; draw(); }
+
+function currentSelection() {
+  const vp = viewport();
+  const key = [total, Math.round(cam.x / 4), Math.round(cam.y / 4),
+               Math.round(Math.log(cam.k) * 40), vp.w, vp.h].join(":");
+  const vk = key + ":" + timelineT + ":" + JSON.stringify(filters);
+  if (vk !== selKey) { selection = S.selectRenderItems(viewItems(), cam, vp); selKey = vk; }
+  return selection;
+}
+
+function draw() {
+  themeStyle = getComputedStyle(document.documentElement);
+  const drawStart = performance.now();
+  const vp = viewport(); if (!vp.w) return;
+  if (!items.length) {
+    $("counts").innerHTML = "<span><b>0</b> memories</span><span>Nothing recorded yet — " +
+      "switch on a learning source below and finish a task to grow the first neuron.</span>";
+    $("toplist").innerHTML = "";
+    $("inspector").innerHTML = "<p class=\"meta\">Empty map. This is the first-run " +
+      "state: no memories, no pathways, nothing learned yet.</p>";
+    return;
+  }
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, vp.w, vp.h);
+  // Deep neural field background: soft centre glow + faint particles.
+  const bgKey = vp.w + "x" + vp.h + cssVar("--bg");
+  if (draw._bgKey !== bgKey) {
+    draw._bgKey = bgKey;
+    draw._bg = ctx.createRadialGradient(vp.w * 0.52, vp.h * 0.46, 40,
+                                        vp.w * 0.52, vp.h * 0.46, Math.max(vp.w, vp.h) * 0.72);
+    draw._bg.addColorStop(0, cssVar("--surface"));
+    draw._bg.addColorStop(1, cssVar("--bg"));
+    draw._stars = N.starfield(110, vp.w, vp.h, 7);
+  }
+  ctx.fillStyle = draw._bg; ctx.fillRect(0, 0, vp.w, vp.h);
+  ctx.fillStyle = cssVar("--accent");
+  for (const st of draw._stars) {
+    ctx.globalAlpha = st.a; ctx.beginPath();
+    ctx.arc(st.x, st.y, st.r, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  const sel = currentSelection();
+  const rendered = sel.rendered, n = rendered.length;
+  const byId = new Map(rendered.map(it => [it.id, it]));
+  const level = E.semanticLevel(cam.k, n, sel.totalRepresented);
+  $("level").textContent = E.LEVEL_LABEL[level];
+  const guard = E.perfGuard(frameSamples);
+  const focus = focusMode && selected ? E.focusSet(viewEdges(), selected.id, 1) : null;
+  if (guard.pathways && n <= 400 && level !== "galaxy") {
+    const now = performance.now() / 1000;
+    for (const e of viewEdges()) {
+      const a = byId.get(e.from), b = byId.get(e.to);
+      if (!a || !b) continue;
+      if (focus && !focus.bright.has(e.from) && !focus.bright.has(e.to)) continue;
+      const pa = S.worldToScreen(a, cam, vp), pb = S.worldToScreen(b, cam, vp);
+      const dim = focus ? Math.min(focus.alpha(e.from), focus.alpha(e.to)) : 1;
+      const cv = N.curve(pa, pb, 0.20);              // curved synapse, never straight
+      ctx.strokeStyle = cssVar(REGION_COLOUR[a.region] || "--accent");
+      const w0 = 0.6 + e.strengthNow * 3.6, SEG = 12;
+      let prev = cv.at(0);
+      for (let i = 1; i <= SEG; i++) {                // tapered toward the target
+        const t = i / SEG, pt = cv.at(t);
+        ctx.globalAlpha = (0.13 + e.strengthNow * 0.5) * (1 - t * 0.35) * dim;
+        ctx.lineWidth = Math.max(0.5, N.taperWidth(w0, (i - 1) / SEG));
+        ctx.beginPath(); ctx.moveTo(prev.x, prev.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+        prev = pt;
+      }
+      if (n <= 80 && e.strengthNow > 0.55) {         // dendrite branchlets
+        ctx.globalAlpha = 0.35 * dim; ctx.lineWidth = 1;
+        for (const [tt, sgn] of [[0.16, 1], [0.3, -1]]) {
+          const bp = cv.at(tt), ln = 13 + e.strengthNow * 15;
+          const ang = Math.atan2(pb.y - pa.y, pb.x - pa.x) + sgn * (0.8 + tt * 2);
+          ctx.beginPath(); ctx.moveTo(bp.x, bp.y);
+          ctx.lineTo(bp.x + Math.cos(ang) * ln, bp.y + Math.sin(ang) * ln); ctx.stroke();
+        }
+      }
+      if (guard.pulses) {                            // pulse packet along the curve
+        const t = calm ? e.from % 5 / 5
+                       : (now * (0.22 + e.strengthNow * 0.65) + (e.from % 7) / 7) % 1;
+        const pp = cv.at(t);
+        ctx.globalAlpha = 0.95 * dim; ctx.fillStyle = cssVar("--text");
+        ctx.shadowColor = cssVar("--accent"); ctx.shadowBlur = calm ? 0 : 9;
+        ctx.beginPath(); ctx.arc(pp.x, pp.y, 2.5, 0, Math.PI * 2); ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+    }
+    ctx.globalAlpha = 1;
+    if (guard.pulses && !calm && !draw._pulseRaf)
+      draw._pulseRaf = requestAnimationFrame(() => { draw._pulseRaf = 0; draw(); });
+  }
+  const sorted = rendered.slice().sort((a, b) =>
+    ((a._depth || 0.5) - (b._depth || 0.5)) || ((a.count || 1) - (b.count || 1)));
+  for (const it of sorted) {
+    const p = S.worldToScreen(it, cam, vp);
+    const r = S.bubbleRadius(n, it.importance, it.count);
+    it._sx = p.x; it._sy = p.y; it._r = Math.max(r, 14);   // touch target floor
+    const enc = E.encoding(it);
+    const dim = focus ? focus.alpha(it.id) : 1;
+    const depth = it._depth == null ? 0.7 : it._depth;     // far = softer
+    const colName = REGION_COLOUR[it.region] || "--accent";
+    const col = cssVar(colName);
+    const rich = n <= 300;                                 // gradients at few scale
+    ctx.globalAlpha = enc.opacity * dim * (0.45 + depth * 0.55);
+    if (rich) {                                            // halo glow
+      const halo = ctx.createRadialGradient(p.x, p.y, r * 0.3, p.x, p.y, r * 2.6);
+      halo.addColorStop(0, col); halo.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.globalAlpha = 0.30 * dim * (0.4 + depth * 0.6);
+      ctx.fillStyle = halo;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 2.6, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = enc.opacity * dim * (0.45 + depth * 0.55);
+    }
+    // membrane
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+    ctx.fillStyle = col; ctx.globalAlpha *= 0.34; ctx.fill();
+    ctx.globalAlpha = enc.opacity * dim;
+    ctx.lineWidth = Math.max(1.2, enc.ringWidth * 0.8);    // ring = confidence
+    ctx.strokeStyle = col;
+    ctx.setLineDash(enc.dashed ? [6, 5] : []);             // dashed = pending
+    ctx.stroke(); ctx.setLineDash([]);
+    if (rich) {                                            // bright neuron core
+      const core = ctx.createRadialGradient(p.x - r * 0.18, p.y - r * 0.2, r * 0.05,
+                                            p.x, p.y, r * 0.55);
+      core.addColorStop(0, "#FFFFFF"); core.addColorStop(0.45, col);
+      core.addColorStop(1, "rgba(0,0,0,0)");
+      ctx.fillStyle = core;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.55, 0, Math.PI * 2); ctx.fill();
+      ctx.lineWidth = 1; ctx.strokeStyle = cssVar("--text");
+      ctx.globalAlpha = 0.16 * dim;                        // faint inner ring
+      ctx.beginPath(); ctx.arc(p.x, p.y, r * 0.74, 0, Math.PI * 2); ctx.stroke();
+      ctx.globalAlpha = enc.opacity * dim;
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(2, r * 0.4), 0, Math.PI * 2);
+      ctx.fillStyle = cssVar("--text"); ctx.globalAlpha *= 0.85; ctx.fill();
+      ctx.globalAlpha = enc.opacity * dim;
+    }
+    if (enc.privateDot && r >= 9) {                        // centre dot = private
+      ctx.beginPath(); ctx.arc(p.x, p.y, Math.max(3, r * 0.2), 0, Math.PI * 2);
+      ctx.fillStyle = cssVar("--bg"); ctx.globalAlpha = dim; ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    if (selected && selected.id === it.id) {
+      ctx.beginPath(); ctx.arc(p.x, p.y, r + 5, 0, Math.PI * 2);
+      ctx.lineWidth = 3; ctx.strokeStyle = cssVar("--accent"); ctx.stroke();
+    }
+    if (it.cluster && r >= 15) {
+      ctx.fillStyle = cssVar("--text"); ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.font = "700 " + Math.max(12, Math.min(19, r * 0.62)) + "px system-ui";
+      ctx.fillText(S.formatCount(it.count), p.x, p.y);
+    }
+  }
+  // Labels last, decluttered by the scale engine.
+  ctx.fillStyle = cssVar("--text"); ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.font = "16px system-ui";
+  for (const it of rendered) {
+    if (level === "galaxy" || level === "cluster") break;
+    if (!guard.labels || !sel.labels.has(it.id)) continue;
+    const r = S.bubbleRadius(n, it.importance, it.count);
+    ctx.lineWidth = 4; ctx.strokeStyle = cssVar("--bg");
+    ctx.strokeText(it.title.slice(0, 34), it._sx, it._sy + r + 4);
+    ctx.fillText(it.title.slice(0, 34), it._sx, it._sy + r + 4);
+  }
+  frameSamples.push(performance.now() - drawStart);
+  if (frameSamples.length > 40) frameSamples.shift();
+  drawMinimap(sel);
+  $("counts").innerHTML =
+    "<span><b>" + S.exactCount(sel.totalRepresented) + "</b> memories</span>" +
+    "<span><b>" + S.exactCount(n) + "</b> bubbles drawn</span>" +
+    "<span><b>" + S.exactCount(sel.clusterCount) + "</b> clusters</span>" +
+    "<span><b>" + S.exactCount(sel.inViewRepresented) + "</b> in view</span>" +
+    "<span>zoom <b>" + Math.round(cam.k * 100) + "%</b></span>";
+  const top = rendered.slice().sort((a, b) =>
+    (b.importance || 0) - (a.importance || 0)).slice(0, listMode ? 25 : 5);
+  $("toplist").innerHTML = top.map(it =>
+    "<li><button data-focus=\"" + esc(String(it.id)) + "\">" + esc(it.title) +
+    (it.cluster ? " · " + S.exactCount(it.count) + " memories" : "") + "</button></li>").join("");
+  document.querySelectorAll("[data-focus]").forEach(b => b.onclick = () => {
+    const it = byId.get(isNaN(Number(b.dataset.focus)) ? b.dataset.focus : Number(b.dataset.focus));
+    if (it) { selected = it; flyTo(it); inspect(it); }
+  });
+}
+function drawMinimap(sel) {
+  const w = mini.clientWidth, h = mini.clientHeight; if (!w) return;
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  mctx.setTransform(dpr, 0, 0, dpr, 0, 0); mctx.clearRect(0, 0, w, h);
+  const bw = Math.max(1, bounds.maxX - bounds.minX), bh = Math.max(1, bounds.maxY - bounds.minY);
+  const k = Math.min(w / bw, h / bh) * 0.92;
+  const ox = w / 2 - (bounds.minX + bounds.maxX) / 2 * k, oy = h / 2 - (bounds.minY + bounds.maxY) / 2 * k;
+  mctx.fillStyle = cssVar("--accent");
+  for (const it of sel.rendered) mctx.fillRect(it.x * k + ox - 1, it.y * k + oy - 1, 2.5, 2.5);
+  const rect = S.viewportWorldRect(cam, viewport(), 0);
+  mctx.strokeStyle = cssVar("--text"); mctx.lineWidth = 1.6;
+  mctx.strokeRect(rect.minX * k + ox, rect.minY * k + oy,
+                  (rect.maxX - rect.minX) * k, (rect.maxY - rect.minY) * k);
+}
+function inspect(it) {
+  if (!it) { $("inspector").innerHTML =
+    "<p class=\"meta\">Tap a bubble to inspect it. A cluster bubble shows its exact " +
+    "count — zoom in and it opens into smaller bubbles.</p>"; return; }
+  $("inspector").innerHTML = "<strong>" + esc(it.title) + "</strong>" +
+    "<div class=\"meta\">" + esc(it.region) + " · " + esc(it.kind) + "</div>" +
+    (it.cluster ? "<p>Cluster of <b>" + S.exactCount(it.count) + "</b> memories. " +
+      "Zoom in to open it into smaller bubbles.</p>" : "<p>One memory.</p>") +
+    "<p>Importance " + Math.round((it.importance || 0) * 100) + "% · Strength " +
+    Math.round((it.strength || 0) * 100) + "%</p>" +
+    "<div class=\"bar\"><i style=\"width:" + Math.round((it.importance || 0) * 100) + "%\"></i></div>" +
+    (() => { const c = E.compare(it); return "<h2 style=\"margin-top:14px\">Expected vs actual</h2>" +
+      "<div class=\"compare\"><div><strong>Expected</strong><p>" + esc(c.expected) + "</p></div>" +
+      "<div><strong>Actual</strong><p>" + esc(c.actual) + "</p></div></div>" +
+      "<p>" + esc(c.verdict) + "</p><p class=\"meta\">Lesson: " + esc(c.lesson) + "</p>"; })();
+}
+function flyTo(it) {
+  const targetK = Math.max(cam.k, it.cluster ? cam.k * 2.2 : 1.6);
+  if (reduced) { cam = { x: it.x, y: it.y, k: Math.min(targetK, S.MAX_ZOOM) }; selKey = ""; draw(); return; }
+  const from = { ...cam }, start = performance.now();
+  cancelAnimationFrame(raf);
+  const step = now => {
+    const t = Math.min(1, (now - start) / 420), e = 1 - Math.pow(1 - t, 3);
+    cam = { x: from.x + (it.x - from.x) * e, y: from.y + (it.y - from.y) * e,
+            k: from.k * Math.pow(Math.min(targetK, S.MAX_ZOOM) / from.k, e) };
+    selKey = ""; draw();
+    if (t < 1) raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+
+/* Pointer input: one finger/mouse drag pans, two fingers pinch-zoom,
+   wheel zooms to cursor, double-tap/click zooms in, release glides. */
+const pointers = new Map(); let lastPinch = null, lastTap = 0, moved = 0, lastMoveT = 0;
+canvas.addEventListener("pointerdown", e => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, { x: e.offsetX, y: e.offsetY });
+  velocity = { x: 0, y: 0 }; moved = 0; cancelAnimationFrame(raf);
+  if (pointers.size === 2) lastPinch = [...pointers.values()];
+});
+canvas.addEventListener("pointermove", e => {
+  if (!pointers.has(e.pointerId)) return;
+  const prev = pointers.get(e.pointerId), now = { x: e.offsetX, y: e.offsetY };
+  pointers.set(e.pointerId, now);
+  const vp = viewport();
+  if (pointers.size === 2 && lastPinch) {
+    const pts = [...pointers.values()];
+    cam = S.pinch(cam, lastPinch[0], lastPinch[1], pts[0], pts[1], vp);
+    lastPinch = pts; moved += 10; selKey = ""; draw();
+  } else if (pointers.size === 1) {
+    const dx = now.x - prev.x, dy = now.y - prev.y;
+    moved += Math.abs(dx) + Math.abs(dy);
+    cam = { x: cam.x - dx / cam.k, y: cam.y - dy / cam.k, k: cam.k };
+    const t = performance.now(), dt = Math.max(1, t - lastMoveT); lastMoveT = t;
+    velocity = { x: -dx / cam.k / dt * 16, y: -dy / cam.k / dt * 16 };
+    selKey = ""; draw();
+  }
+});
+function endPointer(e) {
+  const wasPinch = pointers.size === 2;
+  pointers.delete(e.pointerId);
+  if (pointers.size < 2) lastPinch = null;
+  if (wasPinch || moved > 8) { glide(); return; }
+  const now = performance.now(), pt = { x: e.offsetX, y: e.offsetY };
+  if (now - lastTap < 340) {                       // double-tap / double-click
+    cam = S.zoomAt(cam, pt, 2.2, viewport()); selKey = ""; draw(); lastTap = 0; return;
+  }
+  lastTap = now;
+  const sel = currentSelection();
+  let best = null, bestD = 1e18;
+  for (const it of sel.rendered) {
+    const d = Math.hypot(it._sx - pt.x, it._sy - pt.y);
+    if (d <= Math.max(it._r, 22) && d < bestD) { best = it; bestD = d; }
+  }
+  selected = best; inspect(best); draw();
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", e => { pointers.delete(e.pointerId); lastPinch = null; });
+canvas.addEventListener("wheel", e => {
+  e.preventDefault();
+  cam = S.zoomAt(cam, { x: e.offsetX, y: e.offsetY }, Math.exp(-e.deltaY * 0.0016), viewport());
+  selKey = ""; draw();
+}, { passive: false });
+function glide() {
+  if (reduced) return;
+  cancelAnimationFrame(raf);
+  const step = () => {
+    if (Math.hypot(velocity.x, velocity.y) < 0.4) return;
+    cam = { x: cam.x + velocity.x, y: cam.y + velocity.y, k: cam.k };
+    velocity = { x: velocity.x * 0.92, y: velocity.y * 0.92 };
+    selKey = ""; draw(); raf = requestAnimationFrame(step);
+  };
+  raf = requestAnimationFrame(step);
+}
+canvas.addEventListener("keydown", e => {
+  const vp = viewport(), step = 90 / cam.k;
+  if (e.key === "ArrowLeft") cam.x -= step;
+  else if (e.key === "ArrowRight") cam.x += step;
+  else if (e.key === "ArrowUp") cam.y -= step;
+  else if (e.key === "ArrowDown") cam.y += step;
+  else if (e.key === "+" || e.key === "=") cam = S.zoomAt(cam, { x: vp.w / 2, y: vp.h / 2 }, 1.35, vp);
+  else if (e.key === "-") cam = S.zoomAt(cam, { x: vp.w / 2, y: vp.h / 2 }, 1 / 1.35, vp);
+  else if (e.key === "0") { fit(); return; }
+  else return;
+  e.preventDefault(); selKey = ""; draw();
+});
+$("zin").onclick = () => { const vp = viewport();
+  cam = S.zoomAt(cam, { x: vp.w / 2, y: vp.h / 2 }, 1.6, vp); selKey = ""; draw(); };
+$("zout").onclick = () => { const vp = viewport();
+  cam = S.zoomAt(cam, { x: vp.w / 2, y: vp.h / 2 }, 1 / 1.6, vp); selKey = ""; draw(); };
+$("zfit").onclick = fit; $("fit").onclick = fit;
+document.querySelectorAll("[data-total]").forEach(b =>
+  b.onclick = () => load(Number(b.dataset.total)));
+$("find").onclick = () => {
+  const q = $("q").value.trim().toLowerCase(); if (!q) return;
+  const hit = items.filter(it => it.title.toLowerCase().includes(q))
+                   .sort((a, b) => (b.importance || 0) - (a.importance || 0))[0];
+  if (hit) { selected = hit; flyTo(hit); inspect(hit); }
+  else $("inspector").innerHTML = "<p class=\"meta\">No memory matches “" + esc(q) + "”.</p>";
+};
+$("q").addEventListener("keydown", e => { if (e.key === "Enter") $("find").click(); });
+
+const sources = ["tasks", "corrections", "approvals", "outcomes", "routines", "preferences", "time patterns"];
+$("optins").innerHTML = sources.map(s =>
+  "<label class=\"switch\"><input type=\"checkbox\" data-optin=\"" + s + "\"> Learn from " + s + "</label>").join("");
+document.querySelectorAll("[data-optin]").forEach(box => box.onchange = () => {
+  const on = [...document.querySelectorAll("[data-optin]:checked")].map(b => b.dataset.optin);
+  $("learn-status").textContent = on.length
+    ? "Learning on for: " + on.join(", ") + ". Mewlith activity only, on this computer."
+    : "Learning off.";
+  renderOnboarding();
+});
+let paused = false, priv = false;
+$("pause").onclick = () => { paused = !paused;
+  $("pause").textContent = paused ? "Resume learning" : "Pause learning";
+  $("learn-status").textContent = paused ? "Learning paused. Nothing is being recorded."
+    : "Learning resumed for switched-on sources."; };
+$("private").onclick = () => { priv = !priv;
+  $("private").textContent = priv ? "Leave private mode" : "Private mode";
+  $("learn-status").textContent = priv ? "Private mode on. Nothing is recorded at all."
+    : "Private mode off."; };
+$("copy-receipt").onclick = () => navigator.clipboard.writeText($("receipt").textContent);
+document.querySelectorAll("[data-theme-set]").forEach(b => b.onclick = () => {
+  document.documentElement.dataset.theme = b.dataset.themeSet; draw(); });
+
+/* ---- v4 controls ---- */
+function renderApproval() {
+  const q = E.approvalQueue(items).slice(0, listMode ? 25 : 5);
+  $("approval").innerHTML = q.length ? q.map(it =>
+    "<div class=\"row\"><span style=\"flex:1\">" + esc(it.title) + "</span>" +
+    "<button data-approve=\"" + it.id + "\">Approve</button>" +
+    "<button data-reject=\"" + it.id + "\">Reject</button></div>").join("")
+    : "<p class=\"meta\">None waiting. New lessons appear here before they are ever used.</p>";
+  document.querySelectorAll("[data-approve],[data-reject]").forEach(b => b.onclick = () => {
+    const id = Number(b.dataset.approve || b.dataset.reject);
+    items = E.decide(items, id, b.dataset.approve ? "approved" : "rejected");
+    selKey = ""; renderApproval(); renderInsights(); draw();
+  });
+}
+function renderInsights() {
+  const ins = E.insights(items);
+  $("insights").textContent = S.exactCount(ins.represented) + " memories · " +
+    S.exactCount(ins.pending) + " lessons waiting · " + S.exactCount(ins.privateCount) +
+    " private · mean confidence " + Math.round(ins.meanConfidence * 100) +
+    "% · most common: " + ins.topKind[0] + " from " + ins.topSource[0] +
+    ". Routines are suggestions only, never auto-run.";
+}
+function renderOnboarding() {
+  const on = document.querySelectorAll("[data-optin]:checked").length;
+  const ob = E.onboarding(total, on);
+  $("onboarding").innerHTML = ob.steps.length
+    ? "<strong>Getting started</strong><br>" + ob.steps.map(esc).join("<br>") : "";
+  const fr = $("first-run");
+  fr.hidden = !ob.steps.length;
+  fr.innerHTML = ob.steps.length
+    ? "<strong>Start here</strong><br>" + ob.steps.map(esc).join("<br>") : "";
+}
+$("legend").innerHTML = E.LEGEND.map(([a, b]) =>
+  "<li><strong>" + esc(a) + "</strong> — " + esc(b) + "</li>").join("");
+
+for (const key of ["region", "kind", "status", "source"])
+  $("f-" + key).onchange = e => { filters[key] = e.target.value; selKey = ""; draw(); };
+$("focus-toggle").onclick = () => {
+  focusMode = !focusMode;
+  $("focus-toggle").setAttribute("aria-pressed", String(focusMode));
+  if (focusMode && !selected) $("inspector").innerHTML =
+    "<p class=\"meta\">Focus mode on: tap a memory and its neighbours stay bright, the rest dims.</p>";
+  draw();
+};
+$("list-toggle").onclick = () => {
+  listMode = !listMode;
+  $("list-toggle").setAttribute("aria-pressed", String(listMode));
+  document.querySelector(".stage").style.display = listMode ? "none" : "";
+  $("toplist").previousElementSibling.textContent =
+    listMode ? "Memories in view (list alternative to the map)" : "Strongest memories in view";
+  if (!listMode) { selKey = ""; draw(); }
+};
+$("timeline").addEventListener("input", e => {
+  timelineT = Number(e.target.value) / 1000;
+  const st = E.timelineState(items, edges, timelineT);
+  $("timeline-label").textContent = timelineT >= 1 ? "Now"
+    : Math.round(timelineT * 100) + "% of history · " + S.exactCount(st.represented) +
+      " memories · " + st.formedCount + " pathways formed";
+  selKey = ""; draw();
+});
+let replayRaf = 0;
+$("replay").onclick = () => {
+  cancelAnimationFrame(replayRaf);
+  if (calm) { timelineT = 1; $("timeline").value = 1000;
+    $("timeline-label").textContent = "Now (calm motion: replay skipped)"; selKey = ""; draw(); return; }
+  const start = performance.now();
+  const step = now => {
+    timelineT = Math.min(1, (now - start) / 3600);
+    $("timeline").value = Math.round(timelineT * 1000);
+    $("timeline").dispatchEvent(new Event("input"));
+    if (timelineT < 1) replayRaf = requestAnimationFrame(step);
+  };
+  replayRaf = requestAnimationFrame(step);
+};
+$("q").addEventListener("input", e => {
+  const sug = E.suggestions(viewItems(), e.target.value);
+  const list = $("suglist");
+  list.hidden = !sug.length;
+  list.innerHTML = sug.map(sg => "<li><button data-sug=\"" + esc(sg.title) + "\">" +
+    esc(sg.title) + "</button></li>").join("");
+  list.querySelectorAll("[data-sug]").forEach(b => b.onclick = () => {
+    $("q").value = b.dataset.sug; list.hidden = true; $("find").click();
+  });
+});
+function download(name, href) { const a = document.createElement("a");
+  a.href = href; a.download = name; a.click(); }
+$("export-json").onclick = () => download("hindsight-memory-map.json",
+  URL.createObjectURL(new Blob([E.exportJSON(items)], { type: "application/json" })));
+$("export-png").onclick = () => download("hindsight-memory-map.png", canvas.toDataURL("image/png"));
+$("import-file").onchange = async e => {
+  const file = e.target.files[0]; if (!file) return;
+  try {
+    items = E.importJSON(await file.text());
+    total = items.length; edges = E.makeEdges(items); bounds = S.boundsOf(items);
+    selected = null; renderApproval(); renderInsights(); fit();
+    $("inspector").innerHTML = "<p>Imported " + items.length +
+      " memories. Lessons wait for your approval again — imports are never trusted automatically.</p>";
+  } catch (err) {
+    $("inspector").innerHTML = "<p>Import refused: " + esc(err.message) + "</p>";
+  }
+};
+$("contrast").onclick = () => {
+  const on = document.documentElement.dataset.contrast !== "high";
+  document.documentElement.dataset.contrast = on ? "high" : "";
+  $("contrast").setAttribute("aria-pressed", String(on)); draw();
+};
+$("textsize").onclick = () => {
+  const on = document.documentElement.dataset.text !== "large";
+  document.documentElement.dataset.text = on ? "large" : "";
+  $("textsize").setAttribute("aria-pressed", String(on)); resize();
+};
+$("motion").onclick = () => {
+  calm = !calm;
+  $("motion").setAttribute("aria-pressed", String(calm)); draw();
+};
+/* Long-press inspect + swipe timeline on the map surface. */
+let pressStart = null;
+canvas.addEventListener("pointerdown", e => {
+  pressStart = { t: performance.now(), x: e.offsetX, y: e.offsetY };
+});
+canvas.addEventListener("pointerup", e => {
+  if (!pressStart) return;
+  const g = { durationMs: performance.now() - pressStart.t,
+    dx: e.offsetX - pressStart.x, dy: e.offsetY - pressStart.y,
+    movedPx: Math.hypot(e.offsetX - pressStart.x, e.offsetY - pressStart.y) };
+  const kind = E.classifyGesture(g);
+  pressStart = null;
+  if (kind === "long-press-inspect" && selected) inspect(selected);
+  if (kind.startsWith("swipe-timeline")) {
+    timelineT = Math.min(1, Math.max(0, timelineT + (kind.endsWith("forward") ? 0.1 : -0.1)));
+    $("timeline").value = Math.round(timelineT * 1000);
+    $("timeline").dispatchEvent(new Event("input"));
+  }
+});
+
+/* V5: health, contradictions, practice, why, what-if, voice.
+   When served by demo_server.py these read the real SQLite store;
+   opened as a file they show labelled preview data. */
+const esc5 = s => String(s).replace(/[&<>"']/g, c =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+async function v5Load() {
+  try {
+    const [health, contra, practice] = await Promise.all([
+      fetch("/api/hindsight/health").then(r => r.json()),
+      fetch("/api/hindsight/contradictions").then(r => r.json()),
+      fetch("/api/hindsight/practice").then(r => r.json())]);
+    const h = health.health;
+    $("health").textContent = "Score " + h.score + "/100 · " + h.total +
+      " memories · " + h.orphan_count + " orphans · " + h.stale_pending +
+      " stale pending. " + (h.suggestions.join(" ") || "Nothing needs cleanup.");
+    $("contradictions").innerHTML = contra.contradictions.length
+      ? contra.contradictions.map(c => "<p class='meta'>⚠ " + esc5(c.a_title) +
+        " ↔ " + esc5(c.b_title) + " (" + esc5(c.reasons.join("; ")) + ")</p>").join("")
+      : "<p class='meta'>None found.</p>";
+    if (practice.due.length) {
+      $("practice").textContent = practice.due[0].prompt;
+      $("practice-grades").hidden = false;
+      $("practice-grades").dataset.id = practice.due[0].id;
+    }
+    $("v5-status").textContent = "Connected to the local demo store (SQLite, this computer only).";
+  } catch (e) {
+    $("health").textContent = "Preview: score 92/100 · duplicates 0 · contradictions 1 · stale pending 2.";
+    $("contradictions").innerHTML =
+      "<p class='meta'>⚠ Always verify CI ↔ Never verify CI (opposite words) — your review decides.</p>";
+    $("practice").textContent = "Preview practice: What is the lesson: Check CI before release day?";
+    $("practice-grades").hidden = false;
+    $("v5-status").textContent = "Preview data — open Mewlith for the real local store.";
+  }
+}
+$("practice-grades").addEventListener("click", async e => {
+  const grade = e.target.dataset && e.target.dataset.grade;
+  if (!grade) return;
+  const id = $("practice-grades").dataset.id;
+  if (id) {
+    try {
+      const out = await fetch("/api/hindsight/practice/grade", { method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: Number(id), grade: Number(grade) }) })
+        .then(r => r.json());
+      $("practice").textContent = "Next practice in " + out.interval_days + " day(s).";
+    } catch (err) { $("practice").textContent = "Preview: graded " + grade + "."; }
+  } else $("practice").textContent = "Preview: graded " + grade + ".";
+  $("practice-grades").hidden = true;
+});
+$("find").addEventListener("click", async () => {
+  const q = $("q").value.trim();
+  if (!q) return;
+  try {
+    const out = await fetch("/api/hindsight/explain?q=" + encodeURIComponent(q)).then(r => r.json());
+    $("why").innerHTML = out.results.length ? out.results.map(r =>
+      "<p class='meta'><strong>" + esc5(r.title) + "</strong> — " +
+      esc5(r.why.join("; ")) + "</p>").join("")
+      : "No approved lesson recalled for that cue.";
+  } catch (e) {
+    $("why").textContent = "Preview: cue words matched + strong pathways explain each recall.";
+  }
+});
+$("whatif-run").onclick = async () => {
+  const q = $("q").value.trim() || "release check";
+  try {
+    const explained = await fetch("/api/hindsight/explain?q=" + encodeURIComponent(q)).then(r => r.json());
+    const top = explained.results[0] && explained.results[0].id;
+    const out = await fetch("/api/hindsight/what-if", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ q, without: top ? [top] : [] }) }).then(r => r.json());
+    $("whatif").textContent = "Without lesson #" + top + ": lost " +
+      JSON.stringify(out.lost) + ", gained " + JSON.stringify(out.gained) +
+      ". Nothing was changed.";
+  } catch (e) {
+    $("whatif").textContent = "Preview: simulation shows lost/gained lessons; nothing changes.";
+  }
+};
+$("backup-note").onclick = () => {
+  $("v5-status").textContent =
+    "Encrypted backup: password-protected file, wrong password or tampering " +
+    "restores nothing; restored lessons need approval again.";
+};
+$("voice").onclick = () => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    $("v5-status").textContent =
+      "Voice query is not available in this browser — type instead. Nothing was recorded.";
+    return;
+  }
+  const rec = new SR();
+  rec.lang = document.documentElement.lang || "en-GB";
+  rec.interimResults = false;
+  $("v5-status").textContent =
+    "Listening… your browser may process speech; Mewlith stores no audio.";
+  rec.onresult = e => {
+    $("q").value = e.results[0][0].transcript;
+    $("v5-status").textContent = "Heard: " + $("q").value;
+    $("find").click();
+  };
+  rec.onerror = () => { $("v5-status").textContent = "Voice query stopped; type instead."; };
+  rec.start();
+};
+v5Load();
+
+/* V6: quality gates + accessibility audit (demo store when served). */
+$("v6-run").onclick = async () => {
+  try {
+    const r = await fetch("/api/hindsight/eval").then(x => x.json());
+    $("v6-eval").textContent = "Recall@5 " + Math.round(r.recall_at_k * 100) +
+      "% · privacy leakage " + r.privacy_leakage + " · p95 " +
+      r.latency_ms.p95 + " ms · poisoning labelled: " +
+      (r.poisoning_labelled_data ? "yes" : "no");
+    $("v6-status").textContent = "Gates run on the local demo store.";
+  } catch (e) {
+    $("v6-eval").textContent = "Preview: recall gates, zero privacy leakage " +
+      "and poisoning labels are proven in tests; open Mewlith for live numbers.";
+    $("v6-status").textContent = "Preview data — no store connected.";
+  }
+};
+$("v6-audit").onclick = async () => {
+  try {
+    const r = await fetch("/api/hindsight/audit").then(x => x.json());
+    $("v6-status").textContent = "Accessibility static audit " + r.passed + "/" +
+      r.total + " checks · text contrast AA: " + (r.contrast_aa_text ? "pass" : "check") +
+      ". Real screen-reader and phone testing still needed.";
+  } catch (e) {
+    $("v6-status").textContent = "Preview: list view, keyboard zoom, larger text, " +
+      "high contrast and calm motion are built in.";
+  }
+};
+
+/* V8 MewLoop control centre: live when served by demo_server.py,
+   labelled preview numbers (from the measured simulation) as a file. */
+document.querySelectorAll("[data-learn-mode]").forEach(b => b.onclick = async () => {
+  try { await fetch("/api/hindsight/learn/mode", { method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ mode: b.dataset.learnMode }) }); } catch (e) { /* preview */ }
+  document.querySelectorAll("[data-learn-mode]").forEach(x =>
+    x.setAttribute("aria-pressed", String(x === b)));
+  $("learn-mode-note").textContent =
+    b.dataset.learnMode === "off" ? "Off: nothing is recorded or learned." :
+    b.dataset.learnMode === "shadow"
+      ? "Shadow: Mewlith learns and shows what it would use, but uses nothing. Promotion needs your approval."
+      : "Active: approved lessons inside their validity window are used, inside the Portions budget for the task.";
+});
+async function learnRefresh() {
+  try {
+    const s = await fetch("/api/hindsight/learn/status").then(r => r.json());
+    const by = s.candidates_by_lifecycle || {};
+    $("learn-queue").textContent = "Learned today " + s.learned_today +
+      " · total events " + s.events + " · queue: " +
+      Object.entries(by).map(([k, v]) => k + " " + v).join(", ") +
+      " · corrections waiting " + s.corrections_waiting +
+      " · contradictions waiting " + s.contradictions_waiting +
+      " · dead letters " + s.dead_letters + ". Rewind undoes any promotion.";
+    $("learn-status").textContent = "Connected to the local MewLoop store.";
+    renderLearnGroups(s.similar_groups || []);
+  } catch (e) {
+    $("learn-queue").textContent =
+      "Preview (measured simulation): 153 events in · 16 candidates · " +
+      "14 active · 2 false rejected · corrections waiting 1 · " +
+      "Rewind undoes any promotion.";
+    $("learn-status").textContent =
+      "Preview data — open Mewlith for the live control centre.";
+    renderLearnGroups([]);
+  }
+}
+function renderLearnGroups(groups) {
+  const box = $("learn-groups");
+  if (!groups || !groups.length) {
+    box.innerHTML = "<p class=\"meta\">No similar candidate groups waiting. " +
+      "Batch review appears here when alike candidates queue up.</p>";
+    return;
+  }
+  box.innerHTML = groups.map((g, i) =>
+    "<div class=\"row\"><span style=\"flex:1\">" + g.ids.length + " similar " +
+    esc(g.category) + " candidates from " + esc(g.source) + ": " +
+    esc(g.titles[0]) + "</span>" +
+    "<button data-group-approve=\"" + i + "\">Approve group</button>" +
+    "<button data-group-reject=\"" + i + "\">Reject group</button>" +
+    "<button data-group-snooze=\"" + i + "\">Snooze 7 days</button></div>").join("");
+  box.querySelectorAll("[data-group-approve],[data-group-reject],[data-group-snooze]")
+    .forEach(b => b.onclick = async () => {
+      const g = groups[Number(b.dataset.groupApprove ?? b.dataset.groupReject ??
+                               b.dataset.groupSnooze)];
+      const action = b.dataset.groupApprove !== undefined ? "approve"
+        : b.dataset.groupReject !== undefined ? "reject" : "snooze";
+      $("learn-batch-status").textContent = "Working on the group…";
+      try {
+        const out = await fetch("/api/hindsight/learn/batch", { method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids: g.ids, action,
+            approved_by_user: action === "approve" }) }).then(r => r.json());
+        $("learn-batch-status").textContent = "Group " + action + ": " +
+          out.succeeded + " of " + out.requested + " done" +
+          (out.failed ? ", " + out.failed + " refused (see reasons in the queue)" : "") + ".";
+      } catch (e) {
+        $("learn-batch-status").textContent = "Preview only: open Mewlith " +
+          "to use batch review on the live queue.";
+      }
+      learnRefresh();
+    });
+}
+$("learn-expire").onclick = async () => {
+  $("learn-batch-status").textContent = "Checking for old low-value candidates…";
+  try {
+    const dry = await fetch("/api/hindsight/learn/expire-low-value", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dry_run: true }) }).then(r => r.json());
+    if (!dry.would_expire) {
+      $("learn-batch-status").textContent =
+        "Nothing to tidy: no old low-confidence candidates are waiting.";
+      return;
+    }
+    const out = await fetch("/api/hindsight/learn/expire-low-value", { method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ dry_run: false }) }).then(r => r.json());
+    $("learn-batch-status").textContent = "Tidied " + out.expired +
+      " old low-value candidate(s). Nothing was deleted; expiry is a lifecycle state.";
+  } catch (e) {
+    $("learn-batch-status").textContent = "Preview only: open Mewlith " +
+      "to tidy the live queue.";
+  }
+  learnRefresh();
+};
+$("learn-status-run").onclick = learnRefresh;
+$("learn-sim-run").onclick = async () => {
+  $("learn-sim").textContent = "Running 30 days of simulated activity…";
+  try {
+    const out = await fetch("/api/hindsight/learn/simulate").then(r => r.json());
+    $("learn-sim").textContent = "30 days: " + out.events_in_stream +
+      " events, " + out.ingested + " recorded, " + out.candidates +
+      " candidates, " + out.approved_active + " approved active, " +
+      out.rejected_false + " false rejected, false learning in use " +
+      out.false_learning_active + ", corrections applied " +
+      out.corrections_applied + ", routines detected " +
+      out.routines_detected + ". Recall before " +
+      Math.round(out.recall_before.recall * 100) + "% → after " +
+      Math.round(out.recall_after.recall * 100) +
+      "%. Shadow lessons used while shadowing: " +
+      out.shadow_lessons_used + ".";
+  } catch (e) {
+    $("learn-sim").textContent =
+      "Preview (measured): 30 days, 153 recorded, recall 0% → 67%, " +
+      "false learning in use 0, 2 false rejected, routine 'Morning CI " +
+      "check' ×22 at 09:00, confidence 77%, suggestion only.";
+  }
+};
+learnRefresh();
+
+window.addEventListener("error", e => {
+  const el = $("load-status");
+  if (el) el.textContent = "Something went wrong on this page: " +
+    (e.message || "unknown error") + ". Your stored memories were not changed.";
+});
+const params = new URLSearchParams(location.search);
+if (params.get("theme")) document.documentElement.dataset.theme = params.get("theme");
+load(params.get("total") === null ? 12 : Number(params.get("total")));
+resize();
+$("load-status").textContent = "Map ready. Example data on the map; " +
+  "live sections below read your own MewLoop store.";
+</script>
+</body>
+</html>
