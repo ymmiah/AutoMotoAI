@@ -766,9 +766,23 @@ class LearnLoopMap(SelfLearningHindsightMap, HindsightV5):
             c.execute("INSERT OR IGNORE INTO learn_validity(node_id) VALUES (?)",
                       (int(node_id),))
             if sets:
-                sql = ", ".join(f"{k}=?" for k in sets)
-                c.execute(f"UPDATE learn_validity SET {sql} WHERE node_id=?",
-                          (*sets.values(), int(node_id)))
+                # Presence flags distinguish an explicit NULL (clear expiry,
+                # etc.) from an omitted field. All values stay bound.
+                columns = ("valid_from", "valid_to", "superseded_by", "lifecycle",
+                           "hold", "retention_until", "revalidate_by", "snapshot")
+                params = tuple(v for key in columns for v in (key in sets, sets.get(key)))
+                c.execute(
+                    """UPDATE learn_validity SET
+                       valid_from=CASE WHEN ? THEN ? ELSE valid_from END,
+                       valid_to=CASE WHEN ? THEN ? ELSE valid_to END,
+                       superseded_by=CASE WHEN ? THEN ? ELSE superseded_by END,
+                       lifecycle=CASE WHEN ? THEN ? ELSE lifecycle END,
+                       hold=CASE WHEN ? THEN ? ELSE hold END,
+                       retention_until=CASE WHEN ? THEN ? ELSE retention_until END,
+                       revalidate_by=CASE WHEN ? THEN ? ELSE revalidate_by END,
+                       snapshot=CASE WHEN ? THEN ? ELSE snapshot END
+                       WHERE node_id=?""",
+                    (*params, int(node_id)))
 
     def validity(self, node_id: int) -> dict[str, Any] | None:
         with closing(self._conn()) as c:

@@ -328,40 +328,39 @@ class HindsightV5(NeuralHindsightMap):
                   created_before=None, limit=900):
         """Exact-count cluster shards for a viewport/zoom. Never row dumps."""
         cell = max(0.01, min(float(cell), 4.0))
-        where, args = ["1=1"], []
-        if kind:
-            where.append("n.kind=?"); args.append(kind)
-        if status:
-            where.append("n.status=?"); args.append(status)
-        if created_before is not None:
-            where.append("n.created<=?"); args.append(float(created_before))
+        cutoff = float(created_before) if created_before is not None else None
+        viewport = (None, None, None, None)
         if bounds:
             x0, y0, x1, y1 = [float(v) for v in bounds]
-            where.append("p.x BETWEEN ? AND ? AND p.y BETWEEN ? AND ?")
-            args += [min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1)]
+            viewport = (min(x0, x1), max(x0, x1), min(y0, y1), max(y0, y1))
         # floor(), not CAST: CAST truncates toward zero, which puts
         # negative coordinates in a different cell than the panel's
         # Math.floor grid — clusters disagreed across half the map.
         # v10: one grouped pass, not two full scans. The window total is
         # computed over every group before LIMIT slices the page, so the
         # caller still gets the exact filtered total.
-        sql = f"""
+        sql = """
           WITH grouped AS (
-            SELECT CAST(floor(p.x / {cell}) AS INTEGER) AS gx,
-                   CAST(floor(p.y / {cell}) AS INTEGER) AS gy,
+            SELECT CAST(floor(p.x / ?) AS INTEGER) AS gx,
+                   CAST(floor(p.y / ?) AS INTEGER) AS gy,
                    COUNT(*) AS count, AVG(p.x) AS x, AVG(p.y) AS y,
                    AVG(n.confidence) AS confidence,
                    SUM(n.private) AS private_count,
                    SUM(CASE WHEN n.status='pending' THEN 1 ELSE 0 END) AS pending,
                    MAX(n.updated) AS newest
             FROM hindsight_nodes n JOIN hindsight_positions p ON p.node_id=n.id
-            WHERE {' AND '.join(where)}
+            WHERE (NOT ? OR n.kind=?)
+              AND (NOT ? OR n.status=?)
+              AND (NOT ? OR n.created<=?)
+              AND (NOT ? OR (p.x BETWEEN ? AND ? AND p.y BETWEEN ? AND ?))
             GROUP BY gx, gy
           )
           SELECT *, SUM(count) OVER () AS total FROM grouped
           ORDER BY count DESC LIMIT ?"""
         with closing(self._conn()) as c:
-            rows = [dict(r) for r in c.execute(sql, (*args, int(limit)))]
+            rows = [dict(r) for r in c.execute(
+                sql, (cell, cell, bool(kind), kind or None, bool(status), status or None,
+                      created_before is not None, cutoff, bool(bounds), *viewport, int(limit)))]
         total = int(rows[0]["total"]) if rows else 0
         for r in rows:
             r.pop("total", None)
@@ -377,15 +376,15 @@ class HindsightV5(NeuralHindsightMap):
         cell = max(0.01, min(float(cell), 4.0))
         with _LOCK, closing(self._conn()) as c, c:
             c.execute("DELETE FROM hindsight_cluster_cache WHERE cell=?", (cell,))
-            c.execute(f"""
+            c.execute("""
               INSERT INTO hindsight_cluster_cache
-              SELECT {cell}, CAST(floor(p.x / {cell}) AS INTEGER),
-                     CAST(floor(p.y / {cell}) AS INTEGER), COUNT(*), AVG(p.x), AVG(p.y),
+              SELECT ?, CAST(floor(p.x / ?) AS INTEGER),
+                     CAST(floor(p.y / ?) AS INTEGER), COUNT(*), AVG(p.x), AVG(p.y),
                      AVG(n.confidence), SUM(n.private),
                      SUM(CASE WHEN n.status='pending' THEN 1 ELSE 0 END),
                      MAX(n.updated)
               FROM hindsight_nodes n JOIN hindsight_positions p ON p.node_id=n.id
-              GROUP BY 2, 3""")
+              GROUP BY 2, 3""", (cell, cell, cell))
             total = c.execute("SELECT COALESCE(SUM(count),0) n FROM "
                               "hindsight_cluster_cache WHERE cell=?",
                               (cell,)).fetchone()["n"]

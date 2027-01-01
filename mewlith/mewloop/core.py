@@ -196,10 +196,25 @@ class HindsightMap:
         if "confidence" in sets:
             sets["confidence"] = max(0.0, min(1.0, float(sets["confidence"])))
         sets["updated"] = time.time()
-        sql = ", ".join(f"{k}=?" for k in sets)  # keys are from the fixed allow-list
+        # Fixed SQL; bind a presence flag independently of each value so a
+        # partial update never overwrites fields that were not supplied.
+        columns = ("title", "body", "expected", "actual", "confidence", "status",
+                   "private", "allow_context", "tags")
+        params = tuple(v for key in columns for v in (key in sets, sets.get(key)))
         with _LOCK, closing(self._conn()) as c, c:
-            n = c.execute(f"UPDATE hindsight_nodes SET {sql} WHERE id=?",
-                          (*sets.values(), int(node_id))).rowcount
+            n = c.execute(
+                """UPDATE hindsight_nodes SET
+                   title=CASE WHEN ? THEN ? ELSE title END,
+                   body=CASE WHEN ? THEN ? ELSE body END,
+                   expected=CASE WHEN ? THEN ? ELSE expected END,
+                   actual=CASE WHEN ? THEN ? ELSE actual END,
+                   confidence=CASE WHEN ? THEN ? ELSE confidence END,
+                   status=CASE WHEN ? THEN ? ELSE status END,
+                   private=CASE WHEN ? THEN ? ELSE private END,
+                   allow_context=CASE WHEN ? THEN ? ELSE allow_context END,
+                   tags=CASE WHEN ? THEN ? ELSE tags END,
+                   updated=? WHERE id=?""",
+                (*params, sets["updated"], int(node_id))).rowcount
             if n:
                 self._audit(c, "update", int(node_id), ",".join(sorted(sets)))
         return n > 0

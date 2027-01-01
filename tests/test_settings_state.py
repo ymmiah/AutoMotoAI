@@ -225,12 +225,13 @@ def _flatten(routes):
 
 
 def test_route_table_snapshot_equivalence():
-    # 84 external routers first, then eleven internal routers (including LAN), then static.
+    # 84 external routers first, then twelve internal routers (including LAN
+    # and MewLoop), then static. Keep the exact route contract below.
     kinds = [type(r).__name__ for r in server.app.routes]
     assert kinds[:84] == ["_IncludedRouter"] * 84
-    assert kinds[84:95] == ["_IncludedRouter"] * 11
-    assert kinds[95] == "Mount" and server.app.routes[95].name == "static"
-    assert len(kinds) == 96
+    assert kinds[84:96] == ["_IncludedRouter"] * 12
+    assert kinds[96] == "Mount" and server.app.routes[96].name == "static"
+    assert len(kinds) == 97
     # External routers keep their original order (first route and size each).
     external = []
     for route in server.app.routes[:84]:
@@ -240,7 +241,7 @@ def test_route_table_snapshot_equivalence():
     visual = _flatten(server.app.routes[1].original_router.routes)
     assert [(tuple(sorted(r.methods)), r.name) for r in visual
             if r.path == "/api/visual/studio/generate"] == [(("POST",), "generate")]
-    # Internal routes are exactly the pre-split table plus /api/state.
+    # Internal routes are exactly the pre-split table plus approved additions.
     internal = {(tuple(sorted(r.methods or [])), r.path, r.name)
                 for r in _flatten(server.app.routes)
                 if getattr(getattr(r, "endpoint", None), "__module__", "").startswith("mewlith.routes.")}
@@ -260,8 +261,39 @@ def test_route_table_snapshot_equivalence():
         (("POST",), "/api/lan/pairing", "pairing"),
         (("POST",), "/api/lan/revoke/{device_id}", "revoke"),
     }
-    assert internal == EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")} | enterprise | forge | lan
-    assert len(internal) == 121
+    hindsight = {
+        (("GET",), "/api/hindsight/health", "health"),
+        (("GET",), "/api/hindsight/map", "map_data"),
+        (("GET",), "/api/hindsight/aggregate", "aggregate"),
+        (("GET",), "/api/hindsight/timeline", "timeline"),
+        (("GET",), "/api/hindsight/search", "search"),
+        (("GET",), "/api/hindsight/explain", "explain"),
+        (("GET",), "/api/hindsight/practice", "practice"),
+        (("GET",), "/api/hindsight/contradictions", "contradictions"),
+        (("GET",), "/api/hindsight/eval", "eval_gates"),
+        (("GET",), "/api/hindsight/audit", "audit"),
+        (("POST",), "/api/hindsight/add", "add"),
+        (("POST",), "/api/hindsight/review", "review"),
+        (("POST",), "/api/hindsight/approve", "approve"),
+        (("POST",), "/api/hindsight/practice/grade", "practice_grade"),
+        (("POST",), "/api/hindsight/what-if", "what_if"),
+        (("POST",), "/api/hindsight/import-memory", "import_memory"),
+        (("GET",), "/api/hindsight/learn/status", "learn_status"),
+        (("GET",), "/api/hindsight/learn/simulate", "learn_simulate"),
+        (("POST",), "/api/hindsight/learn/mode", "learn_mode"),
+        (("POST",), "/api/hindsight/learn/consent", "learn_consent"),
+        (("POST",), "/api/hindsight/learn/event", "learn_event"),
+        (("POST",), "/api/hindsight/learn/batch", "learn_batch"),
+        (("POST",), "/api/hindsight/learn/expire-low-value", "learn_expire"),
+        (("POST",), "/api/hindsight/learn/feedback", "learn_feedback"),
+        (("GET",), "/mewloop", "mewloop_page"),
+    }
+    map_routes = _flatten(server.app.routes[92].original_router.routes)
+    assert {(tuple(sorted(r.methods or [])), r.path, r.name)
+            for r in map_routes} == hindsight
+    assert internal == (EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")}
+                        | enterprise | forge | lan | hindsight)
+    assert len(internal) == 146
 
 
 def test_server_delegates_mutable_state_to_common(monkeypatch):
