@@ -355,17 +355,37 @@ class Agent:
             {"id": h.id, "name": h.name, "role": "helper"} for h in self.team]
         return plan
 
-    def system(self, plan: Any = None) -> str:
+    def _memory_block(self, query: str = "", task_type: str = "chat") -> str:
+        """Memory for the prompt: saved facts/journal plus the MewLoop packet.
+
+        The packet is empty unless MewLoop mode is Active; then it holds only
+        approved, in-validity, non-private lessons inside the Portions budget
+        for the task type, defanged, with its receipt kept for the journal.
+        MewLoop failures never break a run.
+        """
+        block = self.memory.prompt_block()
+        try:
+            from mewlith.mewloop import service
+
+            packet = service.context_packet(query or "", task_type=task_type)
+            if packet.get("text"):
+                block = (block + "\n\n" + packet["text"]).strip()
+                self._mewloop_receipt = packet.get("receipt")
+        except Exception:
+            pass
+        return block
+
+    def system(self, plan: Any = None, query: str = "") -> str:
         from mewlith import local_llm, planner
         from mewlith.agent import agent_system_prompt
 
         who = self.active_agent
         persona = {} if who is None or who.default else {"name": who.name, "persona": who.persona}
         if plan is None:
-            prompt = agent_system_prompt(memory=self.memory.prompt_block(), skills=skills_mod.prompt_block(self.skills),
+            prompt = agent_system_prompt(memory=self._memory_block(query), skills=skills_mod.prompt_block(self.skills),
                                          desktop=self.desktop, tool_names=list(tools_mod.offered(self.tools)), **persona)
         else:
-            prompt = agent_system_prompt(memory=self.memory.prompt_block(), desktop=self.desktop, tool_names=plan.tools,
+            prompt = agent_system_prompt(memory=self._memory_block(query, "tool_task"), desktop=self.desktop, tool_names=plan.tools,
                                          task=planner.prompt_block(plan, self.skills), **persona)
         if local_llm.serving_locally():
             prompt += "\n\n" + local_llm.local_task_guide()
@@ -544,7 +564,7 @@ class Agent:
         direct = (plan is not None and (self.active_agent is None or self.active_agent.default) and isinstance(goal, str)
                   and self.client not in ("routine", "eval") and planner.answers_directly(plan, goal))
         history: list[dict[str, Any]] = [{"role": "system", "content": (
-            direct_system_prompt(memory=self.memory.prompt_block()) if direct else self.system(plan))}]
+            direct_system_prompt(memory=self._memory_block(goal_text, "plain_question")) if direct else self.system(plan, query=goal_text))}]
         history += [m for m in messages if m.get("role") in ("user", "assistant", "tool")]
         last = ("", "")
         dead: set[str] = set()  # providers whose key was rejected during this run
@@ -611,7 +631,7 @@ class Agent:
             if direct:
                 direct = False
                 if NEED_TOOLS in turn.text:
-                    history[0] = {"role": "system", "content": self.system(plan)}
+                    history[0] = {"role": "system", "content": self.system(plan, query=goal_text)}
                     continue
             if not turn.tool_calls:
                 clean, loose = tc.parse_loose_calls(turn.text, specs)
@@ -865,6 +885,12 @@ class Agent:
     def _journal(self, goal: str, answer: str, steps: int, files: list[dict[str, Any]] | None = None) -> None:
         try:
             self.memory.log(self.client, f"{goal[:200]} → {answer[:300]} ({steps} steps)")
+        except Exception:
+            pass
+        try:
+            from mewlith.mewloop import service
+
+            service.record_outcome(goal, answer, client=self.client)
         except Exception:
             pass
         try:

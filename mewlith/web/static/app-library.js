@@ -83,7 +83,10 @@ export function createLibrary(ctx) {
         h("input", { class: "input", id: "factFilter", type: "search", placeholder: "Filter facts", "aria-label": "Filter facts", style: "width:200px" })),
       h("div", { id: "facts" }),
       h("div", { class: "toolbar", style: "margin-top:22px" }, h("b", null, "Journal")),
-      h("div", { class: "timeline", id: "journal" })));
+      h("div", { class: "timeline", id: "journal" }),
+      h("div", { class: "toolbar", style: "margin-top:22px" }, h("b", null, "Memory Map & self-learning (MewLoop)"),
+        h("span", "spacer"), h("a", { class: "btn", href: "/mewloop" }, "Open Memory Map")),
+      h("div", { class: "card", id: "mewloopCard" }, h("div", "muted", "Loading MewLoop status…"))));
     let facts = [];
     const drawFacts = () => {
       const q = $("#factFilter").value.toLowerCase();
@@ -129,12 +132,41 @@ export function createLibrary(ctx) {
       if (document.body.classList.contains("hosted")) $("#autoMem").disabled = true;
     } catch { $(".auto-mem").hidden = true; }
     $("#autoMem").onchange = async (e) => { if (await saveSetting({ auto_memory: e.target.checked })) toast(e.target.checked ? "I'll learn from your messages" : "Automatic memory is off"); else e.target.checked = !e.target.checked; };
+    const drawMewloop = async () => {
+      const box = $("#mewloopCard"); if (!box) return;
+      try {
+        const st = await api("/api/hindsight/learn/status");
+        const by = st.candidates_by_lifecycle || {};
+        const queue = Object.entries(by).map(([k, v]) => `${k} ${v}`).join(", ") || "empty";
+        const modes = ["off", "shadow", "active"].map((m) =>
+          h("button", { class: "btn" + (st.mode === m ? " primary" : ""), dataset: { mlMode: m } }, m[0].toUpperCase() + m.slice(1)));
+        const consents = Object.entries(st.consent || {}).flatMap(([mod, cats]) =>
+          Object.entries(cats).map(([cat, on]) => h("label", { style: "display:flex;gap:6px;align-items:center;font-size:13px" },
+            h("input", { type: "checkbox", dataset: { mlConsent: `${mod}|${cat}` }, checked: on || undefined }), `${mod} · ${cat}`)));
+        box.replaceChildren(
+          h("div", "row", h("span", { style: "flex:1" },
+            `Mode: ${st.mode} · events ${st.events} · learned today ${st.learned_today} · queue: ${queue}. ` +
+            "Recording is off unless you switch a source on. Shadow learns but uses nothing; Active uses approved lessons only.")),
+          h("div", { class: "row", style: "margin-top:10px" }, ...modes),
+          consents.length ? h("div", { style: "margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:6px" }, ...consents) : null);
+        $$("[data-ml-mode]", box).forEach((b) => b.onclick = async () => {
+          try { await api("/api/hindsight/learn/mode", { mode: b.dataset.mlMode }); toast(`MewLoop mode: ${b.dataset.mlMode}`); drawMewloop(); }
+          catch (e) { toast(e.message, "bad"); }
+        });
+        $$("[data-ml-consent]", box).forEach((c) => c.onchange = async () => {
+          const [mod, cat] = c.dataset.mlConsent.split("|");
+          try { await api("/api/hindsight/learn/consent", { module: mod, category: cat, enabled: c.checked }); toast(`${mod} · ${cat} ${c.checked ? "on" : "off"}`); }
+          catch (e) { toast(e.message, "bad"); c.checked = !c.checked; }
+        });
+      } catch (e) { box.replaceChildren(h("div", "muted", "MewLoop status unavailable: " + e.message)); }
+    };
     $("#factForm").onsubmit = async (e) => {
       e.preventDefault(); const f = new FormData(e.target);
       try { await api("/api/memory", { text: f.get("text"), tags: f.get("tags") || "" }); e.target.reset(); toast("Remembered"); load(); }
       catch (err) { toast(err.message, "bad"); }
     };
     await load();
+    await drawMewloop();
   };
 
   PAGES.routines = async () => {
