@@ -304,7 +304,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     mobilePane = p; root.dataset.pane = p;
     for (const b of toggle.querySelectorAll("button")) b.setAttribute("aria-pressed", String(b.dataset.pane === p));
   }
-  function renderPage() { page.innerHTML = markdownToHtml(doc.markdown); refreshGaps(); } // allowlisted: every text run is escaped in markdownToHtml
+  function renderPage() { (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(page, markdownToHtml(doc.markdown)) : (page.textContent = '')); refreshGaps(); } // allowlisted: every text run is escaped in markdownToHtml
   function refreshGaps() {
     const gaps = page.querySelectorAll("button.ds-fill").length;
     gapPill.hidden = gaps === 0;
@@ -398,7 +398,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
     const history = historyForAI();
     thread.push({ role: "user", text: request });
     show("work");
-    if (!doc.markdown) { root.classList.add("ds-first"); page.innerHTML = ""; }
+    if (!doc.markdown) { root.classList.add("ds-first"); page.replaceChildren(); }
     setBusy(true);
     try {
       const r = await api("/api/documents/write/ai", { request, markdown: doc.markdown || null, name: doc.name || null, history });
@@ -415,7 +415,7 @@ export async function mountSimpleDocuments({ api, toast, uploadFile }) {
       const code = e.data?.detail?.code;
       if (code === "no_ai") thread.push({ role: "assistant", error: true, setup: true, text: "There's no AI set up yet, so I can't write this. Set one up and try again; it only takes a minute." });
       else thread.push({ role: "assistant", error: true, retry: request, text: e.message || "Something went wrong. Please try again." });
-      if (!doc.markdown) page.innerHTML = markdownToHtml("");
+      if (!doc.markdown) (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(page, markdownToHtml("")) : (page.textContent = ''));
     } finally {
       root.classList.remove("ds-first");
       setBusy(false);

@@ -341,8 +341,8 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
   }
   function renderWriting(){
     const value=source.value;
-    at("daPaper").innerHTML=renderDocumentPreview(value,esc)||
-      '<p class="da-placeholder">Your document appears here as you write.</p>';
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("daPaper"), renderDocumentPreview(value,esc)||
+      '<p class="da-placeholder">Your document appears here as you write.</p>') : (at("daPaper").textContent = ''));
     const options=readOptions(),paper=at("daPaper");
     paper.dataset.orientation=options.orientation;
     paper.style.setProperty("--da-font",JSON.stringify(options.font));
@@ -352,10 +352,10 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       options.heading_color:"#1F3864");
     const headings=documentOutline(value);
     at("daOutlineCount").textContent=headings.length+" heading"+(headings.length===1?"":"s");
-    at("daOutline").innerHTML=headings.length?headings.map((h,i)=>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("daOutline"), headings.length?headings.map((h,i)=>
       '<button type="button" class="da-outline-entry" data-da-heading="'+i+'"'+
       ' style="--da-depth:'+Math.min(5,h.level-1)+'">'+esc(h.text)+'</button>'
-    ).join(""):'<p class="muted small">Add a heading to navigate your document.</p>';
+    ).join(""):'<p class="muted small">Add a heading to navigate your document.</p>') : (at("daOutline").textContent = ''));
     at("daCount").textContent=value.length.toLocaleString()+" characters";
     const editable=!current||current.editable;
     at("daSave").disabled=!editable;
@@ -531,13 +531,13 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     const query=at("daSearch").value.trim().toLowerCase();
     const matched=documentList.filter(doc=>doc.name.toLowerCase().includes(query));
     const list=at("daLibrary");
-    list.innerHTML=matched.length?matched.map(item=>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(list, matched.length?matched.map(item=>
       '<button type="button" class="da-file" role="listitem" data-da-open="'+esc(item.path)+
       '" aria-current="'+(current?.path===item.path?'true':'false')+'">'+
       '<span class="da-file-type">'+esc(item.kind.toUpperCase())+'</span>'+
       '<span class="da-file-name">'+esc(item.name)+'</span>'+
       '<span class="da-file-size">'+(item.size/1024).toFixed(0)+' KB</span></button>'
-    ).join(""):'<p class="muted small">No matching documents. Import a file or create a draft.</p>';
+    ).join(""):'<p class="muted small">No matching documents. Import a file or create a draft.</p>') : (list.textContent = ''));
   }
   async function refreshLibrary(){
     try{
@@ -757,13 +757,13 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     for(const path of [...researchSelection])if(!valid.has(path))researchSelection.delete(path);
     at("daResearchCount").textContent=researchSelection.size+" of "+MAX_RESEARCH_SOURCES+" selected";
     const panel=at("daResearchSources");
-    panel.innerHTML=candidates.length?candidates.map(item=>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(panel, candidates.length?candidates.map(item=>
       '<label class="da-research-source"><input type="checkbox" data-research-path="'+esc(item.path)+
       '" '+(researchSelection.has(item.path)?"checked":"")+' '+
       (!researchSelection.has(item.path)&&researchSelection.size>=MAX_RESEARCH_SOURCES?"disabled":"")+'>'+
       '<span>'+esc(item.name)+'</span><small>'+esc(item.kind.toUpperCase())+
       '</small></label>').join(""):
-      '<p class="muted small">No supported documents yet. Save a draft or import a local document, PDF or text file.</p>';
+      '<p class="muted small">No supported documents yet. Save a draft or import a local document, PDF or text file.</p>') : (panel.textContent = ''));
   }
   at("daResearchSources").onchange=event=>{
     const checkbox=event.target.closest("input[data-research-path]");
@@ -877,12 +877,12 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
       at("daRichStats").textContent=value.paragraphs.length+" displayed paragraphs · "+
         value.tables.length+" tables · "+value.images+" images · "+value.sections+
         " sections"+(value.truncated?" (large structure truncated; edit visible items only)":"");
-      at("daRichParagraph").innerHTML=value.paragraphs.map(p=>
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("daRichParagraph"), value.paragraphs.map(p=>
         '<option value="'+p.index+'">'+p.index+' · '+esc(p.style)+' · '+
-        esc((p.text||"(empty)").slice(0,62))+'</option>').join("");
-      at("daRichTable").innerHTML=value.tables.map(t=>
+        esc((p.text||"(empty)").slice(0,62))+'</option>').join("")) : (at("daRichParagraph").textContent = ''));
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("daRichTable"), value.tables.map(t=>
         '<option value="'+t.index+'">Table '+t.index+' · '+t.rows+' rows × '+
-        t.columns+' columns</option>').join("");
+        t.columns+' columns</option>').join("")) : (at("daRichTable").textContent = ''));
       at("daRichRow").value="0";at("daRichCell").value="0";
       renderRichControls();
       richStatus("Document structure loaded. Every operation produces a new copy.");
@@ -908,9 +908,9 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     at("daRichWidthLabel").hidden=action!=="insert_image";
     at("daRichCurrentLabel").hidden=!["replace_run","table_cell"].includes(action);
     at("daRichNewLabel").hidden=!["replace_run","table_cell","append_row"].includes(action);
-    at("daRichRun").innerHTML=paragraph?paragraph.runs.map(r=>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("daRichRun"), paragraph?paragraph.runs.map(r=>
       '<option value="'+r.index+'">Run '+r.index+' · '+esc((r.text||"(empty)").slice(0,80))+
-      '</option>').join(""):"";
+      '</option>').join(""):"") : (at("daRichRun").textContent = ''));
     if(table){
       at("daRichRow").max=Math.max(0,Math.min(table.rows,12)-1);
       at("daRichCell").max=Math.max(0,Math.min(table.columns,12)-1);
@@ -1061,12 +1061,12 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     if(!publication.references.length){
       list.innerHTML='<p class="muted small">No sources entered. Bibliographies are never invented.</p>';return;
     }
-    list.innerHTML=publication.references.map(ref=>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(list, publication.references.map(ref=>
       '<article class="da-ref-card"><span class="da-ref-id">'+esc(ref.id)+'</span>'+
       '<span class="da-ref-name">'+esc(ref.authors)+' ('+esc(ref.year)+') · '+esc(ref.title)+'</span>'+
       '<button class="btn" type="button" data-da-cite="'+esc(ref.id)+'">Insert citation</button>'+
       '<button class="btn" type="button" data-da-delete-ref="'+esc(ref.id)+'">Remove</button></article>'
-    ).join("");
+    ).join("")) : (list.textContent = ''));
   }
   function setPublication(value){
     publication=publicationOptions(value);
@@ -1160,8 +1160,8 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
     try{
       const result=await api("/api/documents/templates");
       templates=Array.isArray(result.templates)?result.templates:[];
-      at("daTemplate").innerHTML='<option value="">Choose a template…</option>'+
-        templates.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join("");
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("daTemplate"), '<option value="">Choose a template…</option>'+
+        templates.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join("")) : (at("daTemplate").textContent = ''));
       at("daTemplate").value=publication.template;
     }catch(error){at("daPreflightResult").textContent="Templates unavailable: "+error.message;}
   }

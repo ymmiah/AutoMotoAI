@@ -147,7 +147,7 @@ export function createAbout(ctx) {
     const existing = document.querySelector(".mw-dialog [data-upd]");
     if (existing && (/** @type {any} */ (window)).__mwUpdatesClose) {
       const inner = existing.closest(".modal-box") || existing;
-      inner.innerHTML = html; // allowlisted: dialog markup refresh (see dialogContent)
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(inner, html) : (inner.textContent = '')); // allowlisted: dialog markup refresh (see dialogContent)
       hydrateIcons(/** @type {any} */ (inner));
       bind(inner, (/** @type {any} */ (window)).__mwUpdatesClose);
       return (/** @type {any} */ (window)).__mwUpdatesClose;

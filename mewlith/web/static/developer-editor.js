@@ -302,7 +302,7 @@ export function mountDeveloperEditor({api,host,project,status,onFileOpened=()=>{
         const highlighted=lang && window.hljs.getLanguage(lang)
           ? window.hljs.highlight(tab.text,{language:lang,ignoreIllegals:true}).value
           : window.hljs.highlightAuto(tab.text).value;
-        code.innerHTML=window.DOMPurify.sanitize(highlighted,{ALLOWED_TAGS:["span"],ALLOWED_ATTR:["class"]});
+        (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(code, window.DOMPurify.sanitize(highlighted,{ALLOWED_TAGS:["span"],ALLOWED_ATTR:["class"]})) : (code.textContent = ''));
       }
     }catch{code.textContent=tab.text;}
   }

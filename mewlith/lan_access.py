@@ -5,10 +5,16 @@ short-lived one-time token (QR/link) or 6-digit code; each phone gets its own
 revocable token, stored only as a SHA-256 hash. Only private/loopback client
 addresses are accepted directly. An address does not prove the device is on
 the same Wi-Fi; do not forward ports or put the desktop server behind a proxy.
-Traffic is plain HTTP on the local network, so use a trusted network only.
+
+Opt-in HTTPS ('tls_enabled'): generates a local ECDSA P-256 self-signed
+certificate with SANs for localhost and the machine's current LAN IPs, and
+embeds the SHA-256 certificate fingerprint ('fp=...') in the pairing QR URL
+for certificate pinning. Plain HTTP remains available as a fallback with an
+explicit warning when TLS is disabled or unavailable.
 """
 from __future__ import annotations
 
+import datetime
 import hashlib
 import hmac
 import ipaddress
@@ -27,6 +33,10 @@ COOKIE = "mewlith_lan"
 _LOCK = threading.Lock()
 PAIR_TTL = 600
 MAX_ATTEMPTS = 5
+PLAIN_HTTP_WARNING = (
+    "Plain HTTP on your local network. Enable LAN HTTPS in Settings > Phone "
+    "to encrypt traffic and pin the certificate fingerprint."
+)
 # Restrict phone access to actual private unicast ranges, not every address
 # that Python classifies as non-global (e.g. reserved/documentation ranges).
 _PRIVATE_NETWORKS = tuple(ipaddress.ip_network(net) for net in (
@@ -39,17 +49,22 @@ def _path() -> Path:
     return home.base() / "lan_access.json"
 
 
+def _tls_dir() -> Path:
+    return home.base() / "lan_tls"
+
+
 def _load() -> dict[str, Any]:
     try:
         data = json.loads(_path().read_text(encoding="utf-8"))
         if isinstance(data, dict):
             data.setdefault("enabled", False)
+            data.setdefault("tls_enabled", False)
             data.setdefault("devices", [])
             data.setdefault("pairing", None)
             return data
     except (OSError, ValueError):
         pass
-    return {"enabled": False, "devices": [], "pairing": None}
+    return {"enabled": False, "tls_enabled": False, "devices": [], "pairing": None}
 
 
 def _save(data: dict[str, Any]) -> None:
@@ -73,6 +88,10 @@ def enabled() -> bool:
     return bool(_load()["enabled"])
 
 
+def tls_enabled() -> bool:
+    return bool(_load().get("tls_enabled", False))
+
+
 def set_enabled(on: bool) -> dict[str, Any]:
     with _LOCK:
         data = _load()
@@ -81,6 +100,122 @@ def set_enabled(on: bool) -> dict[str, Any]:
             data["pairing"] = None  # phones stop working at once; devices kept for re-enable
         _save(data)
         return data
+
+
+def set_tls_enabled(on: bool) -> dict[str, Any]:
+    with _LOCK:
+        data = _load()
+        data["tls_enabled"] = bool(on)
+        _save(data)
+        return data
+
+
+def _format_fingerprint(hex_digest: str) -> str:
+    h = hex_digest.upper()
+    return ":".join(h[i:i + 2] for i in range(0, len(h), 2))
+
+
+def tls_fingerprint() -> str | None:
+    """Return the formatted SHA-256 fingerprint of the current LAN TLS cert, if present."""
+    cert_path = _tls_dir() / "cert.pem"
+    if not cert_path.is_file():
+        return None
+    try:
+        from cryptography import x509
+        from cryptography.hazmat.primitives import hashes
+
+        cert = x509.load_pem_x509_certificate(cert_path.read_bytes())
+        return _format_fingerprint(cert.fingerprint(hashes.SHA256()).hex())
+    except Exception:
+        return None
+
+
+def ensure_tls_cert(addresses: list[str] | None = None) -> dict[str, str]:
+    """Generate or reuse a cross-platform self-signed ECDSA P-256 cert for LAN HTTPS.
+
+    Covers localhost, 127.0.0.1, ::1, and all current LAN IPv4 addresses in SANs.
+    Returns 'cert_path', 'key_path', 'fingerprint' (colon-hex), and 'fingerprint_hex'.
+    """
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import ec
+    from cryptography.x509.oid import NameOID
+
+    addrs = list(addresses) if addresses is not None else lan_addresses()
+    tls_dir = _tls_dir()
+    tls_dir.mkdir(parents=True, exist_ok=True)
+    cert_path = tls_dir / "cert.pem"
+    key_path = tls_dir / "key.pem"
+
+    expected_ips = {"127.0.0.1", "::1"}
+    for a in addrs:
+        try:
+            expected_ips.add(str(ipaddress.ip_address(a)))
+        except ValueError:
+            pass
+
+    if cert_path.is_file() and key_path.is_file():
+        try:
+            existing = x509.load_pem_x509_certificate(cert_path.read_bytes())
+            now = datetime.datetime.now(datetime.timezone.utc)
+            san = existing.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+            have_ips = {str(ip) for ip in san.get_values_for_type(x509.IPAddress)}
+            not_after = getattr(existing, "not_valid_after_utc", None) or existing.not_valid_after.replace(tzinfo=datetime.timezone.utc)
+            if expected_ips.issubset(have_ips) and (not_after - now).days > 30:
+                fp_hex = existing.fingerprint(hashes.SHA256()).hex()
+                return {
+                    "cert_path": str(cert_path),
+                    "key_path": str(key_path),
+                    "fingerprint": _format_fingerprint(fp_hex),
+                    "fingerprint_hex": fp_hex,
+                }
+        except Exception:
+            pass  # regenerate cleanly
+
+    key = ec.generate_private_key(ec.SECP256R1())
+    subject = issuer = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Mewlith Local LAN")])
+    san_entries: list[x509.GeneralName] = [x509.DNSName("localhost")]
+    for ip_str in sorted(expected_ips):
+        san_entries.append(x509.IPAddress(ipaddress.ip_address(ip_str)))
+
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(subject)
+        .issuer_name(issuer)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - datetime.timedelta(minutes=5))
+        .not_valid_after(now + datetime.timedelta(days=365))
+        .add_extension(x509.SubjectAlternativeName(san_entries), critical=False)
+        .add_extension(x509.BasicConstraints(ca=False, path_length=None), critical=True)
+        .sign(key, hashes.SHA256())
+    )
+
+    key_pem = key.private_bytes(
+        encoding=serialization.Encoding.PEM,
+        format=serialization.PrivateFormat.PKCS8,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    cert_pem = cert.public_bytes(serialization.Encoding.PEM)
+
+    # Write private key with restrictive permissions (0600 on POSIX)
+    fd = os.open(str(key_path), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "wb") as fh:
+        fh.write(key_pem)
+    try:
+        os.chmod(key_path, 0o600)
+    except OSError:
+        pass
+    cert_path.write_bytes(cert_pem)
+
+    fp_hex = cert.fingerprint(hashes.SHA256()).hex()
+    return {
+        "cert_path": str(cert_path),
+        "key_path": str(key_path),
+        "fingerprint": _format_fingerprint(fp_hex),
+        "fingerprint_hex": fp_hex,
+    }
 
 
 def is_private_client(host: str) -> bool:
@@ -118,7 +253,11 @@ def lan_addresses() -> list[str]:
 
 
 def new_pairing(port: int) -> dict[str, Any]:
-    """One-time pairing token + code. Only hashes are stored."""
+    """One-time pairing token + code. Only hashes are stored.
+
+    When opt-in LAN HTTPS is enabled, pairing URLs use 'https://' and embed
+    '&fp=<sha256_hex>' so mobile clients can pin the local self-signed cert.
+    """
     token = secrets.token_urlsafe(24)
     code = f"{secrets.randbelow(1_000_000):06d}"
     with _LOCK:
@@ -127,9 +266,34 @@ def new_pairing(port: int) -> dict[str, Any]:
         data["pairing"] = {"token_hash": _hash(token), "code_hash": _hash(code),
                            "expires": time.time() + PAIR_TTL, "attempts": 0}
         _save(data)
-    urls = [f"http://{ip}:{port}/pair?t={token}" for ip in lan_addresses()]
-    return {"code": code, "urls": urls, "expires_in": PAIR_TTL,
-            "qr_svg": qr_svg(urls[0]) if urls else None}
+        use_tls = bool(data.get("tls_enabled", False))
+
+    addrs = lan_addresses()
+    scheme = "http"
+    fingerprint = None
+    fp_query = ""
+    warning: str | None = PLAIN_HTTP_WARNING
+    if use_tls:
+        try:
+            cert_info = ensure_tls_cert(addrs)
+            scheme = "https"
+            fingerprint = cert_info["fingerprint"]
+            fp_query = f"&fp={cert_info['fingerprint_hex']}"
+            warning = None
+        except Exception:
+            scheme = "http"
+            warning = "TLS certificate generation failed; falling back to plain HTTP on your local network."
+
+    urls = [f"{scheme}://{ip}:{port}/pair?t={token}{fp_query}" for ip in addrs]
+    return {
+        "code": code,
+        "urls": urls,
+        "expires_in": PAIR_TTL,
+        "qr_svg": qr_svg(urls[0]) if urls else None,
+        "tls": scheme == "https",
+        "fingerprint": fingerprint,
+        "warning": warning,
+    }
 
 
 def qr_svg(url: str) -> str | None:
@@ -205,6 +369,14 @@ def revoke(device_id: str) -> bool:
 
 def status(port: int) -> dict[str, Any]:
     data = _load()
-    return {"enabled": bool(data["enabled"]), "addresses": lan_addresses(), "port": port,
-            "devices": [{"id": d.get("id"), "name": d.get("name"), "created": d.get("created"),
-                         "last_seen": d.get("last_seen")} for d in data["devices"] if isinstance(d, dict)]}
+    use_tls = bool(data.get("tls_enabled", False))
+    return {
+        "enabled": bool(data["enabled"]),
+        "tls_enabled": use_tls,
+        "tls_fingerprint": tls_fingerprint() if use_tls else None,
+        "warning": None if (not data["enabled"] or use_tls) else PLAIN_HTTP_WARNING,
+        "addresses": lan_addresses(),
+        "port": port,
+        "devices": [{"id": d.get("id"), "name": d.get("name"), "created": d.get("created"),
+                     "last_seen": d.get("last_seen")} for d in data["devices"] if isinstance(d, dict)],
+    }

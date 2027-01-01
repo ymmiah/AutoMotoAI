@@ -270,28 +270,28 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     return data.spec;
   }
   function fillThemeSelect(){
-    at("vsTheme").innerHTML=Object.keys(PALETTES).map(id=>
-      '<option value="'+id+'">'+esc(THEME_LABELS[id]||id)+'</option>').join("");
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsTheme"), Object.keys(PALETTES).map(id=>
+      '<option value="'+id+'">'+esc(THEME_LABELS[id]||id)+'</option>').join("")) : (at("vsTheme").textContent = ''));
   }
   function fillTemplateSelect(){
     const order=["diagrams","presentations","social","posters","brand","user"];
-    at("vsTemplate").innerHTML=order.map(cat=>{
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsTemplate"), order.map(cat=>{
       const items=TEMPLATE_OPTIONS.filter(t=>t.category===cat);
       if(!items.length)return "";
       return '<optgroup label="'+esc(TEMPLATE_CATEGORY_LABELS[cat]||cat)+'">'+
         items.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.name)+'</option>').join("")+
         '</optgroup>';
-    }).join("");
+    }).join("")) : (at("vsTemplate").textContent = ''));
     if(TEMPLATE_OPTIONS.some(t=>t.id===currentTemplateId))at("vsTemplate").value=currentTemplateId;
   }
   function fillSizeSelect(){
-    at("vsSize").innerHTML='<option value="">Custom size</option>'+
-      SIZE_PRESETS.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+p.width+'×'+p.height+'</option>').join("");
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsSize"), '<option value="">Custom size</option>'+
+      SIZE_PRESETS.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+' · '+p.width+'×'+p.height+'</option>').join("")) : (at("vsSize").textContent = ''));
     syncSizeSelect();
   }
   function fillIllustrationSelect(){
-    at("vsIllustration").innerHTML=ILLUSTRATIONS.map(i=>
-      '<option value="'+esc(i.id)+'">'+esc(i.name)+'</option>').join("");
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsIllustration"), ILLUSTRATIONS.map(i=>
+      '<option value="'+esc(i.id)+'">'+esc(i.name)+'</option>').join("")) : (at("vsIllustration").textContent = ''));
   }
   function syncSizeSelect(){
     const match=SIZE_PRESETS.find(p=>spec&&p.width===spec.width&&p.height===spec.height);
@@ -315,10 +315,10 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   function pageBars(){
     storePage();
     at("vsPageCount").textContent=(activePage+1)+" / "+pages.length+" · max 20";
-    at("vsPageTabs").innerHTML=pages.map((p,i)=>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsPageTabs"), pages.map((p,i)=>
       '<button type="button" class="vs-page-tab" data-page-index="'+i+'"'+
       ' aria-current="'+(i===activePage?"page":"false")+'" title="'+esc(p.name)+'">'+
-      '<span>'+(i+1)+'</span> '+esc(p.name)+'</button>').join("");
+      '<span>'+(i+1)+'</span> '+esc(p.name)+'</button>').join("")) : (at("vsPageTabs").textContent = ''));
     at("vsPageName").value=pages[activePage].name;
     at("vsPageAdd").disabled=pages.length>=20;
     at("vsPageDuplicate").disabled=pages.length>=20;
@@ -411,7 +411,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   function isLocked(index=selected){return !!currentUnit(index)?.locked;}
   function drawLayers(){
     const layers=layerUnits(spec).slice().reverse();
-    at("vsLayers").innerHTML=layers.map((u,order)=>{
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsLayers"), layers.map((u,order)=>{
       const active=selectionKeys.has(u.key),iconName=u.isConnector?"link":u.key.startsWith("group:")?"folder":"file";
       const label=u.label+" ("+u.indices.length+")";
       const common=' data-layer-key="'+esc(u.key)+'"';
@@ -429,7 +429,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
         ' aria-label="Move '+esc(u.label)+' forward" '+(order===0||u.isConnector||u.locked?'disabled':'')+'>'+icon("up")+'</button>'+
         '<button class="vs-layer-btn" data-layer-act="back"'+common+
         ' aria-label="Move '+esc(u.label)+' backwards" '+(order===layers.length-1||u.isConnector||u.locked?'disabled':'')+'>'+icon("down")+'</button></div>';
-    }).join("")||'<p class="vs-inspector-note">No objects yet. Add text, shapes or images.</p>';
+    }).join("")||'<p class="vs-inspector-note">No objects yet. Add text, shapes or images.</p>') : (at("vsLayers").textContent = ''));
   }
   function drawTimeline(){
     const gif=at("vsFormat").value==="gif",effect=at("vsEffect").value;
@@ -445,11 +445,11 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
         at("vsTracks").innerHTML='<p class="vs-inspector-note">Group visible layers before using the reveal timeline.</p>';
         return;
       }
-      at("vsTracks").innerHTML=config.stages.map(({group,start},index)=>
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsTracks"), config.stages.map(({group,start},index)=>
          '<label class="vs-track"><span class="vs-track-name">'+esc(group)+'</span>'+
          '<input type="range" data-track="'+index+'" min="0" max="90" step="5" value="'+Math.round(start*100)+'" aria-label="Reveal '+esc(group)+' at percent">'+
          '<output>'+Math.round(start*100)+'%</output></label>'
-      ).join("");
+      ).join("")) : (at("vsTracks").textContent = ''));
       return;
     }
     at("vsTimeTitle").textContent="Motion keyframe editor";
@@ -459,7 +459,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       at("vsTracks").innerHTML='<p class="vs-inspector-note">Group two or more native layers to create a motion track. Original photos and wording stay unchanged.</p>';
       return;
     }
-    at("vsTracks").innerHTML=config.tracks.map(track=>{
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsTracks"), config.tracks.map(track=>{
       const chosen=Math.min(motionSelected.get(track.group)??0,track.keyframes.length-1);
       motionSelected.set(track.group,chosen);
       const key=track.keyframes[chosen];
@@ -486,7 +486,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
         '<label>Easing <select data-motion-easing="'+esc(track.group)+'" aria-label="Easing for '+esc(track.group)+'">'+
         MOTION_EASINGS.map(v=>'<option value="'+v+'"'+(key.easing===v?' selected':'')+'>'+v+'</option>').join('')+
         '</select></label></div></section>';
-    }).join("");
+    }).join("")) : (at("vsTracks").textContent = ''));
   }
   function highlight(){
     overlay.replaceChildren();
@@ -532,9 +532,9 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   }
   function inspector(){
     const pick=at("vsElement");
-    pick.innerHTML='<option value="">Select an object</option>'+
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(pick, '<option value="">Select an object</option>'+
       spec.elements.map((e,i)=>'<option value="'+i+'"'+(i===selected?' selected':'')+'>'+
-        (i+1)+' · '+esc(e.type)+' '+(e.type==="text"?esc(e.text.slice(0,20)):esc(e.group||""))+'</option>').join("");
+        (i+1)+' · '+esc(e.type)+' '+(e.type==="text"?esc(e.text.slice(0,20)):esc(e.group||""))+'</option>').join("")) : (pick.textContent = ''));
     const area=at("vsProperties");
     if(selectedUnits().length>1){
       area.innerHTML='<p class="vs-inspector-note full">Multiple layers selected. Use Align, Distribute, Group or drag to move them. Choose one layer to edit individual properties.</p>';
@@ -580,7 +580,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
         field("alt","Alternative text",e.alt||"Original photograph","text",true);
       }
     }
-    area.innerHTML=html;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(area, html) : (area.textContent = ''));
     const readonly=isLocked();
     QA("[data-key]",area).forEach(input=>{
       input.disabled=readonly;
@@ -687,8 +687,8 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       const imgs=data.items.filter(e=>!e.dir&&/\.(png|jpg|jpeg|webp|bmp)$/i.test(e.name));
       const options=imgs.map(e=>'<option value="'+esc(e.path)+'">'+esc(e.name)+'</option>').join("");
       const oldLogo=at("vsBrandLogo").value;
-      at("vsAssets").innerHTML='<option value="">Choose uploaded image</option>'+options;
-      at("vsBrandLogo").innerHTML='<option value="">No logo selected</option>'+options;
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsAssets"), '<option value="">Choose uploaded image</option>'+options) : (at("vsAssets").textContent = ''));
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsBrandLogo"), '<option value="">No logo selected</option>'+options) : (at("vsBrandLogo").textContent = ''));
       if(oldLogo && imgs.some(item=>item.path===oldLogo))at("vsBrandLogo").value=oldLogo;
     }catch{ /* Uploads folder may not exist yet. */ }
   }
@@ -733,8 +733,8 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     try{
       const result=await api("/api/visual/studio/brand-kits/list");
       const current=at("vsBrandKits").value;
-      at("vsBrandKits").innerHTML='<option value="">Select a kit</option>'+
-        result.kits.map(k=>'<option value="'+esc(k.path)+'">'+esc(k.name)+'</option>').join("");
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsBrandKits"), '<option value="">Select a kit</option>'+
+        result.kits.map(k=>'<option value="'+esc(k.path)+'">'+esc(k.name)+'</option>').join("")) : (at("vsBrandKits").textContent = ''));
       if(result.kits.some(k=>k.path===current))at("vsBrandKits").value=current;
     }catch(e){status("Could not load brand kits: "+e.message,true);}
   }
@@ -824,8 +824,8 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   async function loadDrafts(){
     try{
       const data=await api("/api/visual/studio/list");
-      at("vsDraft").innerHTML='<option value="">Saved designs…</option>'+data.designs.map(d=>
-        '<option value="'+esc(d.path)+'">'+esc(d.name)+'</option>').join("");
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsDraft"), '<option value="">Saved designs…</option>'+data.designs.map(d=>
+        '<option value="'+esc(d.path)+'">'+esc(d.name)+'</option>').join("")) : (at("vsDraft").textContent = ''));
     }catch(e){status("Cannot list drafts: "+e.message,true);}
   }
   at("vsTemplate").onchange=async e=>{
@@ -970,16 +970,16 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
     before.hidden=!proposal.original_preview;
     if(proposal.original_preview)before.src=proposal.original_preview;
     else before.removeAttribute("src");
-    at("vsRepairList").innerHTML=(proposal.changes||[]).map((f,i)=>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsRepairList"), (proposal.changes||[]).map((f,i)=>
       '<li><label class="vs-repair-choice"><input type="checkbox" data-repair-index="'+i+
       '" checked aria-label="Include layer '+(f.index+1)+' '+esc(f.field)+' repair"><span><b>'+
       esc(f.reason)+'</b> · Layer '+(f.index+1)+', '+esc(f.field)+
       ': '+esc(String(f.old))+' → '+esc(String(f.new))+'</span></label></li>').join("")||
-      '<li>No editable change suggested. Review the design notes below.</li>';
-    at("vsRepairNotes").innerHTML=(proposal.design_notes||[]).map(n=>
+      '<li>No editable change suggested. Review the design notes below.</li>') : (at("vsRepairList").textContent = ''));
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(at("vsRepairNotes"), (proposal.design_notes||[]).map(n=>
       '<li>'+(n.category?'<strong>'+esc(n.category)+'</strong> · ':'')+
       'Layer '+Number(n.layer)+': '+esc(n.message)+'</li>').join("")||
-      '<li>No additional design-review observations.</li>';
+      '<li>No additional design-review observations.</li>') : (at("vsRepairNotes").textContent = ''));
     status(proposal.changed?"Inspect suggested changes before approval; original untouched.":
       "Review finished; no editable changes suggested. Original untouched.");
     panel.scrollIntoView({block:"nearest",behavior:"auto"});
@@ -1424,10 +1424,10 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       const preview="/api/files/preview?path="+encodeURIComponent(out.path);
       const box=at("vsOutput");box.hidden=false;
       const project=out.draft?'/api/files/download?path='+encodeURIComponent(out.draft):null;
-      box.innerHTML='<strong>Export ready</strong> <a class="btn primary" href="'+file+'" download>'+
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(box, '<strong>Export ready</strong> <a class="btn primary" href="'+file+'" download>'+
         icon("download")+' Download '+esc(fmt.toUpperCase())+'</a> '+
         (project?'<a class="btn" href="'+project+'" download>Download editable layers</a>':'')+
-        (fmt==="gif"?'<img src="'+preview+'" alt="Live animated GIF" style="max-height:155px;max-width:220px;object-fit:contain">':"");
+        (fmt==="gif"?'<img src="'+preview+'" alt="Live animated GIF" style="max-height:155px;max-width:220px;object-fit:contain">':"")) : (box.textContent = ''));
       await loadDrafts();toast(wholeDocument?"Document exported":"Page exported");
       status("Exported "+out.path+(wholeDocument?" · "+pages.length+" pages.":pages.length>1
         ?" · Only the active page was exported.":".")+" Refreshing the latest preview…");
@@ -1646,7 +1646,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
       status("Could not make that design: "+e.message,true);
     }finally{
       generating=false;
-      make.disabled=false;vary.disabled=false;make.innerHTML=makeLabel;
+      make.disabled=false;vary.disabled=false;(window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(make, makeLabel) : (make.textContent = ''));
     }
   }
   at("vsMakeIt").onclick=()=>generateDesign(false);

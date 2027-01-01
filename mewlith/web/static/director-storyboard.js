@@ -35,7 +35,7 @@ export function h(tag, attrs = {}, ...kids) {
   for (const c of kids.flat()) if (c !== null && c !== undefined && c !== false) n.append(c.nodeType ? c : document.createTextNode(String(c)));
   return n;
 }
-const ico = (name) => { const s = h("span", { class: "sb-ico", "aria-hidden": "true" }); s.innerHTML = icon(name); return s; };
+const ico = (name) => { const s = h("span", { class: "sb-ico", "aria-hidden": "true" }); (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(s, icon(name)) : (s.textContent = '')); return s; };
 
 /** Pure model helpers (also unit-tested in node). */
 export const model = {

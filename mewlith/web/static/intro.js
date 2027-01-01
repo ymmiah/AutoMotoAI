@@ -165,7 +165,7 @@ function playIntro(ctx, decision) {
     el.setAttribute("aria-label", `Welcome to Mewlith`);
     el.setAttribute("aria-describedby", "miSummary");
     el.dataset.kind = decision.kind;
-    el.innerHTML = overlayHtml(decision.kind, L.displayVersion(VER));
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(el, overlayHtml(decision.kind, L.displayVersion(VER))) : (el.textContent = ''));
     const before = document.activeElement;
     // Everything else is inert while the overlay is up, then exactly restored.
     const inerted = [...document.body.children].filter((n) => n !== el && !n.inert && n.tagName !== "SCRIPT");
@@ -600,7 +600,7 @@ export async function openWhatsNew(ctx) {
     const before = document.activeElement;
     const el = document.createElement("div");
     el.className = "wn-wrap";
-    el.innerHTML = `
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(el, `
       <div class="wn" role="dialog" aria-modal="true" aria-labelledby="wnTitle" aria-describedby="wnPos">
         <header class="wn-head"><h2 id="wnTitle">${escText(title)}</h2>
           <button type="button" class="wn-x" aria-label="Close what's new">&times;</button></header>
@@ -619,7 +619,7 @@ export async function openWhatsNew(ctx) {
           <button type="button" class="btn wn-back">Back</button>
           <button type="button" class="btn primary wn-next">Next</button>
         </footer>
-      </div>`;
+      </div>`) : (el.textContent = ''));
     const inerted = [...document.body.children].filter((n) => n !== el && !n.inert && n.tagName !== "SCRIPT");
     document.body.appendChild(el);
     inerted.forEach((n) => { n.inert = true; });

@@ -68,7 +68,7 @@
     };
   }
 
-  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html) e.innerHTML = html; return e; }
+  function el(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html) (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(e, html) : (e.textContent = '')); return e; }
 
   /** Mount a card in host. opts: { onAction(name), compact } -> { set(payload), el } */
   function mount(host, opts) {
@@ -77,9 +77,9 @@
     card.setAttribute('role', 'status');
     card.setAttribute('aria-live', 'polite');
     var art = el('div', 'mwp-art');
-    art.innerHTML = '<svg class="mwp-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="mwp-track" cx="60" cy="60" r="' + R + '"/>' +
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(art, '<svg class="mwp-ring" viewBox="0 0 120 120" aria-hidden="true"><circle class="mwp-track" cx="60" cy="60" r="' + R + '"/>' +
       '<circle class="mwp-bar" cx="60" cy="60" r="' + R + '" stroke-dasharray="' + C.toFixed(2) + '" stroke-dashoffset="' + C.toFixed(2) + '"/></svg>' +
-      '<div class="mwp-logo">' + CAT + '<i class="mwp-sheen"></i></div>';
+      '<div class="mwp-logo">' + CAT + '<i class="mwp-sheen"></i></div>') : (art.textContent = ''));
     var title = el('h1', 'mwp-title'), line = el('p', 'mwp-line'), detail = el('p', 'mwp-detail');
     var bar = el('div', 'mwp-actions');
     var brand = el('p', 'mwp-brand', '<b>Mewlith</b>');

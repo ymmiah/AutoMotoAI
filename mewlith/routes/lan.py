@@ -35,6 +35,7 @@ class PairIn(BaseModel):
 
 class EnableIn(BaseModel):
     enabled: bool
+    tls_enabled: bool | None = None
 
 
 def _port(request: Request) -> int:
@@ -74,6 +75,7 @@ def pair(request: Request, body: PairIn):
         raise HTTPException(401, "that code did not work")
     resp = JSONResponse({"ok": True})
     resp.set_cookie(lan_access.COOKIE, token, httponly=True, samesite="strict",
+                    secure=(request.url.scheme == "https"),
                     path="/", max_age=30 * 24 * 3600)
     return resp
 
@@ -88,6 +90,8 @@ def status(request: Request) -> dict[str, Any]:
 def enable(request: Request, body: EnableIn) -> dict[str, Any]:
     _loopback_only(request)
     lan_access.set_enabled(body.enabled)
+    if body.tls_enabled is not None:
+        lan_access.set_tls_enabled(body.tls_enabled)
     return lan_access.status(_port(request))
 
 

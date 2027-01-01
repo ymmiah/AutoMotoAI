@@ -36,7 +36,7 @@ export function createUi(ctx) {
   function dialogContent(html) {
     const div = document.createElement("div");
     div.className = "modal-box";
-    if (typeof html === "string") div.innerHTML = html; // allowlisted: dialog markup, escaped by callers
+    if (typeof html === "string") (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(div, html) : (div.textContent = '')); // allowlisted: dialog markup, escaped by callers
     else div.append(html);
     hydrateIcons(/** @type {any} */ (div));
     return div;
@@ -77,7 +77,7 @@ export function createUi(ctx) {
     const html = window.DOMPurify ? DOMPurify.sanitize(raw, { FORBID_TAGS: ["style", "form", "input"], FORBID_ATTR: ["style"] }) : esc(text);
     const div = document.createElement("div");
     div.className = "md";
-    div.innerHTML = html; // allowlisted: DOMPurify-sanitised markdown
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(div, html) : (div.textContent = '')); // allowlisted: DOMPurify-sanitised markdown
     $$("pre > code", div).forEach((code) => {
       const lang = ([...code.classList].find((c) => c.startsWith("language-")) || "").replace("language-", "");
       const pre = code.parentElement;
@@ -89,7 +89,7 @@ export function createUi(ctx) {
       try {
         if (window.hljs) {
           if (lang && hljs.getLanguage(lang)) hljs.highlightElement(code);
-          else { code.innerHTML = hljs.highlightAuto(code.textContent).value; code.classList.add("hljs"); } // allowlisted: hljs output
+          else { (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(code, hljs.highlightAuto(code.textContent).value) : (code.textContent = '')); code.classList.add("hljs"); } // allowlisted: hljs output
         }
       } catch { /* plain text is fine */ }
     });

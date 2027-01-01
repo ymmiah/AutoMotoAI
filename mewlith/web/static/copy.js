@@ -65,12 +65,12 @@ export function flash(btn, ok) {
   const words = btn.textContent.trim();
   if (btn._copyIcon == null) btn._copyIcon = btn.innerHTML;
   if (words && !btn.classList.contains("copy-btn")) btn.textContent = ok ? "Copied" : "Couldn't copy";
-  else btn.innerHTML = icon(ok ? "check" : "alert");
+  else (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(btn, icon(ok ? "check" : "alert")) : (btn.textContent = ''));
   btn.classList.toggle("copied", ok); btn.classList.toggle("copy-failed", !ok);
   btn.dataset.copyState = ok ? "copied" : "failed";
   announce(ok ? "Copied" : "Couldn't copy. Select the text and press Ctrl+C.");
   btn._copyTimer = setTimeout(() => {
-    btn.innerHTML = btn._copyIcon; btn._copyIcon = null;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(btn, btn._copyIcon) : (btn.textContent = '')); btn._copyIcon = null;
     btn.classList.remove("copied", "copy-failed"); delete btn.dataset.copyState;
   }, FLASH_MS);
 }
@@ -82,7 +82,7 @@ export function copyButton({ getText, label = "code", cls = "", prompt = false }
   btn.className = ("copy-btn " + cls).trim();
   btn.setAttribute("aria-label", "Copy " + label);
   btn.title = "Copy";
-  btn.innerHTML = icon("copy");
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(btn, icon("copy")) : (btn.textContent = ''));
   btn._copyReady = true;
   btn.addEventListener("click", async (e) => {
     e.preventDefault(); e.stopPropagation();

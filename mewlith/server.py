@@ -167,9 +167,22 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
     launch = f"{url}?launch={new_launch_token(ttl=3600)}"
     write_session_file(url, port)
     print(f"{brand.name()} {__version__} is ready: {url}", flush=True)
+    ssl_kwargs: dict[str, Any] = {}
+    lan_scheme = "http"
     if wildcard and lan_access.enabled():
+        if lan_access.tls_enabled():
+            try:
+                cert_info = lan_access.ensure_tls_cert()
+                ssl_kwargs = {"ssl_certfile": cert_info["cert_path"], "ssl_keyfile": cert_info["key_path"]}
+                lan_scheme = "https"
+                fp = cert_info["fingerprint"]
+                print(f"Phone HTTPS enabled · cert SHA-256: {fp}", flush=True)
+            except Exception as exc:
+                print(f"WARNING: Could not initialise LAN HTTPS ({exc}); falling back to plain HTTP.", flush=True)
+        else:
+            print("WARNING: Phone LAN access is using plain HTTP. Enable LAN HTTPS in Settings > Phone to encrypt traffic.", flush=True)
         for ip in lan_access.lan_addresses():
-            print(f"Phone (same Wi-Fi): http://{ip}:{port}/pair  - pair in Settings > Phone", flush=True)
+            print(f"Phone (same Wi-Fi): {lan_scheme}://{ip}:{port}/pair  - pair in Settings > Phone", flush=True)
     print(f"Open (one-time link): {launch}", flush=True)
     tools, errors = mcp_mod.connect_all()
     _common.MCP_TOOLS[:] = tools
@@ -185,7 +198,7 @@ def run(host: str = "127.0.0.1", port: int = 8765, open_browser: bool = True) ->
         threading.Timer(1.2, lambda: webbrowser.open(launch)).start()
     try:
         uvicorn.run(app, host=host, port=port, log_level="warning", server_header=False,
-                    proxy_headers=False)
+                    proxy_headers=False, **ssl_kwargs)
     finally:
         remove_session_file()
 

@@ -68,7 +68,7 @@ export function frag(...children) {
  */
 export function iconNode(name, cls = "") {
   const t = document.createElement("template");
-  t.innerHTML = icon(name, cls); // allowlisted: static icon shapes only
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(t, icon(name, cls)) : (t.textContent = '')); // allowlisted: static icon shapes only
   return t.content.firstElementChild;
 }
 

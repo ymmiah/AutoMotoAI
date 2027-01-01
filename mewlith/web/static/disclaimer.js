@@ -42,11 +42,11 @@ export async function maybeShowDisclaimer({ api, hosted = false, force = false }
     wrap.setAttribute("role", "dialog");
     wrap.setAttribute("aria-modal", "true");
     wrap.setAttribute("aria-labelledby", "mwDiscTitle");
-    wrap.innerHTML = '<div class="mw-disc-card"><div class="mw-disc-head"><span class="mw-disc-logo">' + CAT + '</span><div><h1 id="mwDiscTitle">Welcome to Mewlith</h1><p>Please read and agree before you start.</p></div></div>' +
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(wrap, '<div class="mw-disc-card"><div class="mw-disc-head"><span class="mw-disc-logo">' + CAT + '</span><div><h1 id="mwDiscTitle">Welcome to Mewlith</h1><p>Please read and agree before you start.</p></div></div>' +
       '<div class="mw-disc-body" tabindex="0">' + renderText(st.text) + '</div>' +
       '<div class="mw-disc-foot"><label class="mw-disc-agree"><input type="checkbox" id="mwDiscAgree"> I agree to these terms</label>' +
       '<span class="mw-disc-ver">Version ' + esc(st.version) + '</span><button type="button" class="mw-disc-go" id="mwDiscGo" disabled>Continue</button></div>' +
-      '<p class="mw-disc-err" role="alert" hidden></p></div>';
+      '<p class="mw-disc-err" role="alert" hidden></p></div>') : (wrap.textContent = ''));
     const others = [...document.body.children].filter((n) => n !== wrap && n.tagName !== "SCRIPT");
     others.forEach((n) => { n.inert = true; });
     document.body.appendChild(wrap);

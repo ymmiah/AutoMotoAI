@@ -233,7 +233,7 @@ export function setAvatar(name) {
   const el = $("#railAvatarText");
   if (!el) return;
   const letter = String(name || "").trim().charAt(0).toUpperCase();
-  el.innerHTML = letter ? esc(letter) : icon("user");
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(el, letter ? esc(letter) : icon("user")) : (el.textContent = ''));
   if (name) $("#railAvatar").title = name;
 }
 
@@ -280,11 +280,11 @@ export function renderProjects(convRow) {
   let changed = false;
   for (const p of list) for (const c of p.chats) { const k = known.get(c.id); if (k && k.title !== c.title) { c.title = k.title; changed = true; } }
   if (changed) saveProjects(list);
-  box.innerHTML = list.map((p) => `<div class="project" role="listitem" data-project="${esc(p.id)}">
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(box, list.map((p) => `<div class="project" role="listitem" data-project="${esc(p.id)}">
       <div class="project-row" tabindex="0" role="button" aria-expanded="${p.open ? "true" : "false"}" data-ptoggle>${icon("folder")}<span class="t">${esc(p.name)}</span><span class="n">${p.chats.length || ""}</span>
         <span class="p-acts"><button type="button" class="icon-btn sm" data-prename aria-label="Rename project">${icon("edit")}</button><button type="button" class="icon-btn sm" data-pdelete aria-label="Delete project">${icon("trash")}</button></span></div>
       ${p.open ? `<div class="project-chats">${p.chats.map((c) => convRow(known.get(c.id) || { id: c.id, title: c.title, mode: "agent", updated: 0 })).join("") || '<div class="empty-list">Use “Move to project” on a chat.</div>'}</div>` : ""}
-    </div>`).join("");
+    </div>`).join("")) : (box.textContent = ''));
   $$(".project", box).forEach((el) => {
     const id = el.dataset.project;
     const toggle = () => { const l = projects(); const p = l.find((x) => x.id === id); if (p) { p.open = !p.open; saveProjects(l); renderProjects(convRow); } };
@@ -336,13 +336,13 @@ function wireConvMenu() {
   wireDDKeys(panel);
   btn.addEventListener("click", () => {
     const c = ctx.state.cur;
-    panel.innerHTML = (c ? `<button type="button" role="menuitem" data-c="rename">${icon("edit")}Rename</button>
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(panel, (c ? `<button type="button" role="menuitem" data-c="rename">${icon("edit")}Rename</button>
       <button type="button" role="menuitem" data-c="project">${icon("folder")}Move to project…</button>
       <button type="button" role="menuitem" data-c="copy">${icon("copy")}Copy conversation</button>
       <div role="separator"></div>` : "") +
       `<button type="button" role="menuitem" data-do="toggle-panel">${icon("panel")}Toggle preview panel <span class="k">Ctrl+.</span></button>
       <button type="button" role="menuitem" data-do="new-chat">${icon("plus")}New chat <span class="k">Ctrl+N</span></button>` +
-      (c ? `<div role="separator"></div><button type="button" role="menuitem" data-c="delete" style="color:var(--bad)">${icon("trash")}Delete chat</button>` : "");
+      (c ? `<div role="separator"></div><button type="button" role="menuitem" data-c="delete" style="color:var(--bad)">${icon("trash")}Delete chat</button>` : "")) : (panel.textContent = ''));
     showDD(btn, panel);
   });
   panel.addEventListener("click", (e) => {
@@ -379,7 +379,7 @@ export function noteFiles(files) {
 }
 function drawTabs() {
   const list = $("#pvTabList"); if (!list) return;
-  list.innerHTML = pv.tabs.map((t) => `<span role="tab" tabindex="0" class="pv-tab${pv.active === t.id ? " active" : ""}" data-pv-tab="${esc(t.id)}" aria-selected="${pv.active === t.id}" title="${esc(t.path)}">${icon(IMAGE_EXT.test(t.path) ? "image" : TEXT_EXT.test(t.path) ? "code" : "file")}<span class="pv-tab-t">${esc(t.name)}</span><span class="pv-x" role="button" tabindex="-1" aria-label="Close tab ${esc(t.name)}" data-pv-x="${esc(t.id)}">${icon("x")}</span></span>`).join("");
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(list, pv.tabs.map((t) => `<span role="tab" tabindex="0" class="pv-tab${pv.active === t.id ? " active" : ""}" data-pv-tab="${esc(t.id)}" aria-selected="${pv.active === t.id}" title="${esc(t.path)}">${icon(IMAGE_EXT.test(t.path) ? "image" : TEXT_EXT.test(t.path) ? "code" : "file")}<span class="pv-tab-t">${esc(t.name)}</span><span class="pv-x" role="button" tabindex="-1" aria-label="Close tab ${esc(t.name)}" data-pv-x="${esc(t.id)}">${icon("x")}</span></span>`).join("")) : (list.textContent = ''));
   $("#pvTabRun")?.classList.toggle("active", pv.active === "run");
   $("#pvTabRun")?.setAttribute("aria-selected", String(pv.active === "run"));
   $$(".pv-pane", info()).forEach((p) => { p.hidden = (p.dataset.pane === "run") !== (pv.active === "run"); });
@@ -420,13 +420,13 @@ async function renderFile(tab) {
   const textual = TEXT_EXT.test(tab.path);
   srcBtn.disabled = !/\.(md|markdown|html?|csv|tsv|json)$/i.test(tab.path);
   srcBtn.setAttribute("aria-pressed", String(!!tab.source));
-  body.innerHTML = `<div class="pv-loading">Opening ${esc(tab.name)}…</div>`;
-  const fail = (title, why) => { if (seq === renderSeq) { body.innerHTML = emptyState(tab, title, why); wireEmpty(tab); } };
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<div class="pv-loading">Opening ${esc(tab.name)}…</div>`) : (body.textContent = ''));
+  const fail = (title, why) => { if (seq === renderSeq) { (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, emptyState(tab, title, why)) : (body.textContent = '')); wireEmpty(tab); } };
   if (tab.bytes != null && tab.bytes > MAX_PREVIEW) return fail("Could not open file", `This file is too large to preview here (${fmtSize(tab.bytes)}). Download it or open it with another app.`);
   if (IMAGE_EXT.test(tab.path) || (OFFICE_EXT.test(tab.path) && !tab.source)) {
     const img = new Image();
     img.className = "pv-img"; img.alt = `Preview of ${tab.name}`;
-    img.onload = () => { if (seq === renderSeq) { body.innerHTML = ""; body.appendChild(img); } };
+    img.onload = () => { if (seq === renderSeq) { body.replaceChildren(); body.appendChild(img); } };
     img.onerror = () => fail("Could not open file", OFFICE_EXT.test(tab.path) ? "A preview of this document is not available on this computer. Previews of Office files need LibreOffice." : "This picture could not be shown.");
     img.src = `/api/files/preview?path=${encodeURIComponent(tab.path)}&page=1`;
     return;
@@ -440,10 +440,10 @@ async function renderFile(tab) {
       const text = await r.text();
       if (seq !== renderSeq) return;
       if (tab.bytes == null) { tab.bytes = text.length; $("#pvSize").textContent = fmtSize(tab.bytes); }
-      if (/\.(md|markdown)$/i.test(tab.path) && !tab.source) { body.innerHTML = ""; body.appendChild(ctx.renderMarkdown(text)); return; }
-      if (/\.(csv|tsv)$/i.test(tab.path) && !tab.source) { body.innerHTML = csvTable(text, /\.tsv$/i.test(tab.path) ? "\t" : ","); return; }
-      if (/\.json$/i.test(tab.path) && !tab.source) { let pretty = text; try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* keep raw */ } body.innerHTML = `<pre class="pv-src">${esc(pretty)}</pre>`; return; }
-      body.innerHTML = `<pre class="pv-src">${esc(text)}</pre>`;
+      if (/\.(md|markdown)$/i.test(tab.path) && !tab.source) { body.replaceChildren(); body.appendChild(ctx.renderMarkdown(text)); return; }
+      if (/\.(csv|tsv)$/i.test(tab.path) && !tab.source) { (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, csvTable(text, /\.tsv$/i.test(tab.path) ? "\t" : ",")) : (body.textContent = '')); return; }
+      if (/\.json$/i.test(tab.path) && !tab.source) { let pretty = text; try { pretty = JSON.stringify(JSON.parse(text), null, 2); } catch { /* keep raw */ } (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<pre class="pv-src">${esc(pretty)}</pre>`) : (body.textContent = '')); return; }
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<pre class="pv-src">${esc(text)}</pre>`) : (body.textContent = ''));
       return;
     } catch (e) { return fail("Could not open file", e.message); }
   }
@@ -469,17 +469,17 @@ async function renderInspect(tab, seq) {
   const body = $("#pvBody");
   let d;
   try { d = await ctx.api(`/api/files/inspect?path=${encodeURIComponent(tab.path)}`); }
-  catch (e) { return seq === renderSeq && (body.innerHTML = emptyState(tab, "Could not open file", e.status === 415 || /preview|type/i.test(e.message) ? "There is no preview for this kind of file. You can still download it or open it with another app." : e.message), wireEmpty(tab)); }
+  catch (e) { return seq === renderSeq && ((window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, emptyState(tab, "Could not open file", e.status === 415 || /preview|type/i.test(e.message) ? "There is no preview for this kind of file. You can still download it or open it with another app." : e.message), wireEmpty(tab)) : (body.textContent = ''))); }
   if (seq !== renderSeq) return;
   if (d.kind === "table") {
-    body.innerHTML = `<p class="muted small">${Number(d.total_rows || 0).toLocaleString()} rows · ${d.columns.length} columns · first ${d.rows.length} shown</p>
-      <div class="table-wrap"><table class="data"><thead><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${d.rows.map((r) => `<tr>${r.map((v) => `<td>${v == null ? "" : esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<p class="muted small">${Number(d.total_rows || 0).toLocaleString()} rows · ${d.columns.length} columns · first ${d.rows.length} shown</p>
+      <div class="table-wrap"><table class="data"><thead><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead><tbody>${d.rows.map((r) => `<tr>${r.map((v) => `<td>${v == null ? "" : esc(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`) : (body.textContent = ''));
   } else if (d.kind === "archive") {
-    body.innerHTML = `<p class="muted small">${esc(d.report?.format || "archive")} · ${d.report?.files ?? d.entries.length} files</p><div class="tree">${d.entries.map((e) => `<div class="tree-row">${icon(e.kind === "dir" ? "folder" : "file")}<span>${esc(e.name)}</span></div>`).join("")}</div>`;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<p class="muted small">${esc(d.report?.format || "archive")} · ${d.report?.files ?? d.entries.length} files</p><div class="tree">${d.entries.map((e) => `<div class="tree-row">${icon(e.kind === "dir" ? "folder" : "file")}<span>${esc(e.name)}</span></div>`).join("")}</div>`) : (body.textContent = ''));
   } else if (d.kind === "data") {
-    body.innerHTML = `<pre class="pv-src">${esc((d.outline || []).join("\n"))}</pre>`;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<pre class="pv-src">${esc((d.outline || []).join("\n"))}</pre>`) : (body.textContent = ''));
   } else {
-    body.innerHTML = `<pre class="pv-src">${esc(d.text || "")}</pre>`;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<pre class="pv-src">${esc(d.text || "")}</pre>`) : (body.textContent = ''));
   }
 }
 function wireEmpty(tab) {
@@ -520,7 +520,7 @@ function wirePanel() {
   wireDDKeys(owMenu);
   owBtn.addEventListener("click", () => {
     const tab = pv.tabs.find((t) => t.id === pv.active); if (!tab) return;
-    owMenu.innerHTML = openWithMenu(tab); showDD(owBtn, owMenu);
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(owMenu, openWithMenu(tab)) : (owMenu.textContent = '')); showDD(owBtn, owMenu);
   });
   owMenu.addEventListener("click", (e) => {
     const tab = pv.tabs.find((t) => t.id === pv.active); if (!tab) return;
@@ -542,16 +542,16 @@ function wirePanel() {
     if (dir == null) {
       html += `<div class="dd-label">Recent files</div>` + (pv.recent.length ? pv.recent.map((r) => `<button type="button" role="menuitem" data-pv-open="${esc(r.path)}" data-bytes="${r.bytes ?? ""}">${icon(IMAGE_EXT.test(r.path) ? "image" : "file")}<span>${esc(r.name)}<span class="dd-sub">${esc(r.path)}</span></span></button>`).join("") : `<div class="muted small" style="padding:4px 10px 8px">Files the assistant makes appear here.</div>`);
       html += `<div role="separator"></div><button type="button" role="menuitem" data-pv-dir=".">${icon("folder")}Browse workspace…</button><button type="button" role="menuitem" data-do="open-file">${icon("upload")}Open a file from this computer…</button>`;
-      addMenu.innerHTML = html; hydrateIcons(addMenu); return;
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(addMenu, html) : (addMenu.textContent = '')); hydrateIcons(addMenu); return;
     }
     addMenu.innerHTML = `<div class="pv-loading">Loading…</div>`;
     try {
       const d = await ctx.api(`/api/files?dir=${encodeURIComponent(dir)}`);
       const up = d.dir === "." ? "" : `<button type="button" role="menuitem" data-pv-dir="${esc(d.dir.split("/").slice(0, -1).join("/") || ".")}">${icon("back")}Up</button>`;
-      addMenu.innerHTML = `<div class="dd-label">${esc(d.dir === "." ? "workspace" : d.dir)}</div>${up}` + (d.items.map((it) => it.dir
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(addMenu, `<div class="dd-label">${esc(d.dir === "." ? "workspace" : d.dir)}</div>${up}` + (d.items.map((it) => it.dir
         ? `<button type="button" role="menuitem" data-pv-dir="${esc(it.path)}">${icon("folder")}${esc(it.name)}</button>`
-        : `<button type="button" role="menuitem" data-pv-open="${esc(it.path)}" data-bytes="${it.size ?? ""}">${icon("file")}${esc(it.name)}<span class="k">${esc(fmtSize(it.size))}</span></button>`).join("") || '<div class="muted small" style="padding:4px 10px">Empty folder</div>');
-    } catch (e) { addMenu.innerHTML = `<div class="muted small" style="padding:6px 10px">${esc(e.message)}</div>`; }
+        : `<button type="button" role="menuitem" data-pv-open="${esc(it.path)}" data-bytes="${it.size ?? ""}">${icon("file")}${esc(it.name)}<span class="k">${esc(fmtSize(it.size))}</span></button>`).join("") || '<div class="muted small" style="padding:4px 10px">Empty folder</div>')) : (addMenu.textContent = ''));
+    } catch (e) { (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(addMenu, `<div class="muted small" style="padding:6px 10px">${esc(e.message)}</div>`) : (addMenu.textContent = '')); }
     ddItems(addMenu)[0]?.focus();
   };
   addBtn.addEventListener("click", () => { drawAdd(null); showDD(addBtn, addMenu); });
@@ -659,8 +659,8 @@ export function wireComposerExtras() {
   if (chip && menu) {
     wireDDKeys(menu);
     chip.addEventListener("click", () => {
-      menu.innerHTML = `<div class="dd-label">Approvals</div>` +
-        APPROVALS.map(([v, l, d]) => `<button type="button" role="menuitemradio" class="dd-rich" data-appr="${v}" aria-checked="${approvalNow === v}">${icon(v === "auto" ? "alert" : v === "readonly" ? "eye" : "shield")}<span>${esc(l)}<span class="dd-sub">${esc(d)}</span></span></button>`).join("");
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(menu, `<div class="dd-label">Approvals</div>` +
+        APPROVALS.map(([v, l, d]) => `<button type="button" role="menuitemradio" class="dd-rich" data-appr="${v}" aria-checked="${approvalNow === v}">${icon(v === "auto" ? "alert" : v === "readonly" ? "eye" : "shield")}<span>${esc(l)}<span class="dd-sub">${esc(d)}</span></span></button>`).join("")) : (menu.textContent = ''));
       showDD(chip, menu);
     });
     menu.addEventListener("click", async (e) => {
@@ -756,7 +756,7 @@ export function speak(text, btn) {
 export function moreMenu(btn, items) {
   let panel = btn.parentElement.querySelector(".am-dd");
   if (!panel) { panel = document.createElement("div"); panel.className = "am-dd"; panel.setAttribute("role", "menu"); panel.hidden = true; btn.parentElement.appendChild(panel); wireDDKeys(panel); }
-  panel.innerHTML = items.map((it, i) => `<button type="button" role="menuitem" data-i="${i}">${icon(it.icon)}${esc(it.label)}</button>`).join("");
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(panel, items.map((it, i) => `<button type="button" role="menuitem" data-i="${i}">${icon(it.icon)}${esc(it.label)}</button>`).join("")) : (panel.textContent = ''));
   panel.onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; closeDD(true); items[Number(b.dataset.i)].run(); };
   showDD(btn, panel);
 }
@@ -800,7 +800,7 @@ const CAT_SVG = '<svg viewBox="0 0 110 110" width="100%" height="100%" aria-hidd
 // ---------------------------------------------------------------- init
 export function initShell(context) {
   ctx = context;
-  $$(".am-chrome-app .am-mark, .rail-mark, .side-head .logo").forEach((el) => { el.innerHTML = CAT_SVG; });
+  $$(".am-chrome-app .am-mark, .rail-mark, .side-head .logo").forEach((el) => { (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(el, CAT_SVG) : (el.textContent = '')); });
   const z = store.get("mewlith.zoom", 1);
   if (z && z !== 1) setZoom(z);
   wireMenubar(); wireRail(); wireConvMenu(); wirePanel(); wireKeys();

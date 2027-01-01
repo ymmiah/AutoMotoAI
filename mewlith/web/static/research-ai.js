@@ -2,7 +2,7 @@
    Source excerpts and suggestions are DOM text only. No automatic publishing. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchAI({host,api,toast}){
-  host.innerHTML=[
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(host, [
     '<section class="rai-shell" aria-labelledby="raiTitle">',
     '<header class="rai-hero"><div><span class="rai-kicker">RESEARCH STUDIO · V5 · LOCAL OLLAMA</span>',
     '<h3 id="raiTitle">Offline AI research analysis</h3>',
@@ -40,7 +40,7 @@ export function mountResearchAI({host,api,toast}){
     '<p id="raiStatus" class="rai-status" role="status" aria-live="polite">',
     'Offline research synthesis requires an explicitly enabled installed Ollama model.</p>',
     '</section>'
-  ].join('');
+  ].join('')) : (host.textContent = ''));
   const el=id=>host.querySelector('#'+id);
   const element=(tag,value,cls)=>{
     const item=document.createElement(tag);item.textContent=String(value??'');

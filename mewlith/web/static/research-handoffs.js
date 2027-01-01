@@ -2,7 +2,7 @@
    Untrusted research text is displayed only through textContent. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchHandoffs({host,api,toast}){
-  host.innerHTML=[
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(host, [
     '<section class="rsh-shell" aria-labelledby="rshTitle">',
     '<header class="rsh-hero"><div><span class="rsh-kicker">RESEARCH STUDIO · V6 · CONTROLLED HAND-OFFS</span>',
     '<h3 id="rshTitle">Carry evidence into your next workspace</h3>',
@@ -40,7 +40,7 @@ export function mountResearchHandoffs({host,api,toast}){
     '</section>',
     '<p role="status" aria-live="polite" id="rshStatus" class="rsh-status">No transfer is authorised until you inspect a preview and confirm.</p>',
     '</section>'
-  ].join('');
+  ].join('')) : (host.textContent = ''));
   const el=id=>host.querySelector('#'+id);
   let catalog={comparisons:[],human_reviews:[]},preview=null,sequence=0,busy=false;
   function status(message,error=false){

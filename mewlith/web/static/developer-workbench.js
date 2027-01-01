@@ -24,12 +24,12 @@ export function mountDeveloperWorkbench({api,host,getProject,status}){
     "dsLogicRoot","dsLegacyRoot","dsWasmRoot","dsIosRoot","dsPhoneRoot","dsPatchRoot"];
   const title=document.createElement("header");
   title.className="ds-v33-title";
-  title.innerHTML='<div class="ds-v33-brand"><span class="ds-v33-mark" aria-hidden="true">◇</span>'+
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(title, '<div class="ds-v33-brand"><span class="ds-v33-mark" aria-hidden="true">◇</span>'+
     '<div><strong>'+esc(BRAND)+' Developer</strong><small>WORKBENCH · V34</small></div></div>'+
     '<div class="ds-v33-title-actions">'+
     '<span class="ds-v33-badge" id="dsV33WorkspaceState">No workspace</span>'+
     '<button type="button" class="btn sm" id="dsV33Tools" aria-expanded="false" aria-controls="dsV33ToolsDrawer">Extensions &amp; tools</button>'+
-    '<button type="button" class="btn sm" id="dsV33AgentToggle" aria-expanded="true" aria-controls="dsV33AgentPanel">AI Agent</button></div>';
+    '<button type="button" class="btn sm" id="dsV33AgentToggle" aria-expanded="true" aria-controls="dsV33AgentPanel">AI Agent</button></div>') : (title.textContent = ''));
   shell.prepend(title);
   const layout=document.createElement("div");
   layout.className="ds-v33-layout";
@@ -50,7 +50,7 @@ export function mountDeveloperWorkbench({api,host,getProject,status}){
   panel.className="ds-v33-agent";
   panel.id="dsV33AgentPanel";
   panel.setAttribute("aria-label",BRAND+" coding agent");
-  panel.innerHTML='<header class="ds-v33-agent-head"><div><strong>'+esc(BRAND)+' Agent</strong>'+
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(panel, '<header class="ds-v33-agent-head"><div><strong>'+esc(BRAND)+' Agent</strong>'+
     '<small>One task at a time · stops after each request</small></div>'+
     '<span id="dsV33AgentState" role="status" aria-live="polite">Ready</span></header>'+
     '<div id="dsV33AgentTimeline" class="ds-v33-timeline" role="log" aria-live="polite" aria-relevant="additions">'+
@@ -61,7 +61,7 @@ export function mountDeveloperWorkbench({api,host,getProject,status}){
     '<div class="ds-v33-composer-actions"><span id="dsV33Scope">Local trusted workspace required</span>'+
     '<button id="dsV33Send" type="submit" class="btn primary" disabled>Run task</button>'+
     '<button id="dsV33Stop" type="button" class="btn" disabled>Stop</button></div>'+
-    '<p class="ds-v33-footnote">No unattended follow-up, auto-merge, publish or deployment. Approve risky actions individually.</p></form>';
+    '<p class="ds-v33-footnote">No unattended follow-up, auto-merge, publish or deployment. Approve risky actions individually.</p></form>') : (panel.textContent = ''));
   // V52: limits remain user-visible on desktop, tablet and mobile.
   const limitsPanel=document.createElement("section");
   limitsPanel.className="ds-v52-limits";
