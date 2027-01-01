@@ -269,3 +269,17 @@ def test_windows_uninstaller_and_nsis_postuninstall_manifest_safeguard():
     assert 'DeleteRegKey HKCU "Software\\Classes\\mewlith"' in post
     assert "install-manifest.json" in post
     assert "MessageBox MB_YESNO|MB_ICONQUESTION|MB_DEFBUTTON2" in post
+
+
+def test_uninstall_sh_survives_path_containing_mewlith(tmp_path):
+    script_src = ROOT / "scripts/uninstall.sh"
+    mewlith_dir = tmp_path / "mewlith-checkout"
+    mewlith_dir.mkdir(parents=True)
+    script_copy = mewlith_dir / "uninstall.sh"
+    script_copy.write_text(script_src.read_text(encoding="utf-8"), encoding="utf-8")
+    fake_home = tmp_path / "home"
+    (fake_home / ".cache/mewlith").mkdir(parents=True)
+    env = {**os.environ, "HOME": str(fake_home), "MEWLITH_DATA_DIR": str(fake_home / ".mewlith")}
+    r = subprocess.run(["sh", str(script_copy), "--yes"], env=env, capture_output=True, text=True, check=True)
+    assert r.returncode == 0
+    assert not (fake_home / ".cache/mewlith").exists()

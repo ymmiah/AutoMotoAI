@@ -493,3 +493,24 @@ def test_pipeline_guard_blocks_pil_imagemath_usage(tmp_path):
     findings = mod.banned_api_findings(tmp_path, files=["mewlith/bad_img.py"])
     assert len(findings) == 1
     assert "ImageMath" in findings[0]
+
+
+def test_macos_runner_fanout_stays_within_capacity_and_preserves_checks():
+    """ci.yml spreads macOS across Intel and arm64 pools while keeping required check
+    names, and desktop.yml serialises its two macOS builds so total concurrent macOS
+    jobs on a PR stay under GitHub's 5-runner limit."""
+    ci = _load(WORKFLOWS / "ci.yml")
+    test_inc = ci["jobs"]["test"]["strategy"]["matrix"]["include"]
+    macos_test = [e for e in test_inc if e["os"] == "macos-latest"]
+    assert {e["python"] for e in macos_test} == {"3.11", "3.13"}
+    assert {e["runner"] for e in macos_test} == {"macos-15", "macos-15-intel"}
+    assert ci["jobs"]["test"]["name"] == "test (${{ matrix.os }}, ${{ matrix.python }})"
+
+    inst_inc = ci["jobs"]["install"]["strategy"]["matrix"]["include"]
+    macos_inst = [e for e in inst_inc if e["os"] == "macos-latest"]
+    assert len(macos_inst) == 1
+    assert macos_inst[0]["runner"] == "macos-15-intel"
+    assert ci["jobs"]["install"]["name"] == "install (${{ matrix.os }})"
+
+    desktop = _load(WORKFLOWS / "desktop.yml")
+    assert desktop["jobs"]["macos"]["strategy"].get("max-parallel") == 1

@@ -43,12 +43,22 @@ def transport(fail=None, log=None, text="ok"):
 
 
 def test_keyless_providers_are_registered_in_priority_order():
-    assert keyless.KEYLESS_ORDER == ("kilo", "ovh", "llm7", "aihorde")
+    assert keyless.KEYLESS_ORDER == (
+        "kilo", "ovh", "llm7", "aihorde",
+        "freeai", "pollinations", "apisfreellm", "flm", "blockrun", "mlvoca",
+    )
     assert REGISTRY["kilo"].base_url == "https://ai-gateway.kilo.ai/api/v1"
     assert REGISTRY["ovh"].base_url == "https://oai.endpoints.kepler.ai.cloud.ovh.net/v1"
     assert REGISTRY["llm7"].base_url == "https://api.llm7.io/v1"
     assert REGISTRY["aihorde"].base_url == "https://oai.aihorde.net/v1"
-    assert "ch.at" not in " ".join(p.base_url or "" for p in REGISTRY.values())
+    assert REGISTRY["freeai"].base_url == "https://api.free.ai/v1"
+    assert REGISTRY["pollinations"].base_url == "https://text.pollinations.ai/openai"
+    assert REGISTRY["apisfreellm"].base_url == "https://api.apisfreellm.com/v1"
+    assert REGISTRY["flm"].base_url == "https://flm.stonech.at/v1"
+    assert REGISTRY["blockrun"].base_url == "https://blockrun.ai/api/v1"
+    assert REGISTRY["mlvoca"].base_url == "https://mlvoca.com/api/generate"
+    assert REGISTRY["mlvoca"].kind == "ollama_generate"
+    assert "://ch.at" not in " ".join(p.base_url or "" for p in REGISTRY.values())
     assert [REGISTRY[i].priority for i in keyless.KEYLESS_ORDER] == sorted(REGISTRY[i].priority for i in keyless.KEYLESS_ORDER)
     for pid in keyless.KEYLESS_ORDER:
         assert REGISTRY[pid].key() == keyless.placeholder_key(pid)
@@ -295,3 +305,57 @@ def test_free_public_ai_setting_validates():
         with pytest.raises(settings.SettingsError):
             settings.update({"free_public_ai": bad})
     assert settings.update({"free_public_ai": None})["free_public_ai"] is None
+
+
+def test_pollinations_402_triggers_cooldown_and_failover():
+    log = []
+    ans = router.ask(
+        "hello",
+        prefer="pollinations",
+        transport=transport(fail={"pollinations": 402}, log=log),
+    )
+    assert ans.provider != "pollinations"
+    assert keyless.provider_cooling("pollinations") is True
+
+
+def test_mlvoca_ollama_generate_strips_think_tags(monkeypatch):
+    import io
+    import urllib.request
+
+    class FakeResp(io.BytesIO):
+        def __enter__(self): return self
+        def __exit__(self, *a): pass
+
+    captured = {}
+
+    def fake_urlopen(req, timeout=None):
+        captured["url"] = req.full_url
+        captured["body"] = json.loads(req.data.decode("utf-8"))
+        return FakeResp(json.dumps({"response": "<think>working...</think>42"}).encode("utf-8"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", fake_urlopen)
+    out = providers.complete(
+        REGISTRY["mlvoca"],
+        [{"role": "user", "content": "What is 6*7?"}],
+        "deepseek-r1:1.5b",
+        "unused",
+    )
+    assert out == "42"
+    assert captured["url"] == "https://mlvoca.com/api/generate"
+    assert captured["body"]["model"] == "deepseek-r1:1.5b"
+    assert captured["body"]["stream"] is False
+
+
+def test_doctor_skips_keyless_when_free_public_ai_is_off():
+    from mewlith import doctor
+
+    settings.update({"offline": False, "free_public_ai": False})
+    called = []
+
+    def fake_transport(spec, *a, **kw):
+        called.append(spec.id)
+        return "ok"
+
+    rep = doctor.run(only="kilo", transport=fake_transport)
+    assert rep["providers"] == []
+    assert called == []

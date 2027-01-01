@@ -297,6 +297,9 @@ jobs:
       contents: write   # only used on tags, to attach the .dmg to the release
     strategy:
       fail-fast: false
+      # Run arm64 then x64 sequentially (~6m total, faster than Windows) so Desktop
+      # uses at most 1 macOS runner at a time and stays under GitHub's 5-macOS cap.
+      max-parallel: 1
       matrix:
         include:
           - os: macos-15

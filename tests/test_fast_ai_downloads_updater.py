@@ -16,8 +16,8 @@ from mewlith import free_router, gguf_runtime, local_llm, providers, router, ser
 # ---------------- Phase 1: Routing, pooling, fast models, Qwen3 thinking, streaming ----------------
 
 def test_fast_online_default_models():
-    assert providers.REGISTRY["groq"].text_model == "llama-3.1-8b-instant"
-    assert providers.REGISTRY["groq"].strong_model == "llama-3.3-70b-versatile"
+    assert providers.REGISTRY["groq"].text_model == "qwen/qwen3.8-27b"
+    assert providers.REGISTRY["groq"].strong_model == "openai/gpt-oss-120b"
     assert providers.REGISTRY["nim"].text_model == "meta/llama-3.3-70b-instruct"
     assert providers.REGISTRY["nim"].vision_model == "meta/llama-3.2-11b-vision-instruct"
     assert providers.REGISTRY["cerebras"].text_model == "llama3.1-8b"

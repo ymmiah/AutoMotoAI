@@ -98,8 +98,8 @@ def run(keys: dict[str, str] | None = None, *, only: str | None = None,
             continue
         if spec.id == keyless.AUTO_ID:
             continue  # a menu alias for the keyless providers below, not a provider of its own
-        if offline and keyless.is_keyless(spec.id):
-            continue  # Offline only: never contact the public keyless services
+        if (offline or not keyless.allowed()) and keyless.is_keyless(spec.id):
+            continue  # Never contact public keyless services while Offline mode is on or free_public_ai is off
         key = spec.key(keys)
         if not key:
             continue

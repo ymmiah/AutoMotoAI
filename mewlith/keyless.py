@@ -1,16 +1,23 @@
 """Zero-signup, no-API-key public LLM providers with automatic failover.
 
-Verified live on 28 Dec 2026 (anonymous, per-IP free quota):
+Verified live (anonymous, per-IP free quota):
 
 * Kilo AI Gateway   https://ai-gateway.kilo.ai/api/v1          no Authorization header
 * OVH AI Endpoints  https://oai.endpoints.kepler.ai.cloud.ovh.net/v1  no Authorization header
 * LLM7.io           https://api.llm7.io/v1                    Authorization: Bearer unused
 * AI Horde          https://oai.aihorde.net/v1                Authorization: Bearer 0000000000
+* Free.ai           https://api.free.ai/v1                    no Authorization header
+* Pollinations      https://text.pollinations.ai/openai       no Authorization header
+* APIsFreeLLM       https://api.apisfreellm.com/v1            no Authorization header
+* flm               https://flm.stonech.at/v1                 no Authorization header
+* BlockRun          https://blockrun.ai/api/v1                no Authorization header
+* mlvoca            https://mlvoca.com/api/generate           no Authorization header (Ollama generate API)
 
 ch.at answered HTTP 500 upstream errors, so it is not included.
 
-These are public anonymous services: they may log prompts. They are only used when
-Offline only is off, and they are tried after the user's own providers and local models.
+These are public anonymous services: they may log prompts. They are on by default so a fresh
+install answers out of the box without API keys, and can be switched off any time in Settings
+(or by turning Offline mode on). They are always tried after the user's own providers and local models.
 """
 
 from __future__ import annotations
@@ -22,12 +29,43 @@ import urllib.error
 import urllib.request
 from typing import Any
 
-KEYLESS_ORDER: tuple[str, ...] = ("kilo", "ovh", "llm7", "aihorde")
+KEYLESS_ORDER: tuple[str, ...] = (
+    "kilo",
+    "ovh",
+    "llm7",
+    "aihorde",
+    "freeai",
+    "pollinations",
+    "apisfreellm",
+    "flm",
+    "blockrun",
+    "mlvoca",
+)
 AUTO_ID = "keyless"  # the chat model menu's "Free Keyless (automatic)" choice
 
-# Providers that reject a dummy bearer token (401 / 403), so no Authorization header is sent.
-NO_AUTH_HEADER = frozenset({"kilo", "ovh"})
-PLACEHOLDER_KEYS = {"kilo": "unused", "ovh": "unused", "llm7": "unused", "aihorde": "0000000000"}
+# Providers that reject a dummy bearer token (401 / 403) or work cleanly with no Authorization header.
+NO_AUTH_HEADER = frozenset({
+    "kilo",
+    "ovh",
+    "freeai",
+    "pollinations",
+    "apisfreellm",
+    "flm",
+    "blockrun",
+    "mlvoca",
+})
+PLACEHOLDER_KEYS = {
+    "kilo": "unused",
+    "ovh": "unused",
+    "llm7": "unused",
+    "aihorde": "0000000000",
+    "freeai": "unused",
+    "pollinations": "unused",
+    "apisfreellm": "unused",
+    "flm": "unused",
+    "blockrun": "unused",
+    "mlvoca": "unused",
+}
 
 # OVH anonymous limits are per model, so a 429 rotates to the next OVH model.
 ROTATE_ON_429 = frozenset({"ovh"})
@@ -39,9 +77,25 @@ VERIFIED_MODELS: dict[str, tuple[str, ...]] = {
             "Olala-v1.0-summarise"),
     "llm7": ("gpt-oss:20b", "gemma4:31b", "mistral-Nemo-Instruct-2407"),
     "aihorde": ("Qwen/Qwen3.8-Flash-Next", "koboldcpp/Qwen3-8B", "koboldcpp/Llama-3.2-3B-Instruct"),
+    "freeai": ("auto", "auto-fast", "auto-chat", "auto-coding", "auto-reasoning", "qwen3-8b", "qwen3-coder",
+               "mistral", "deepseek-r1"),
+    "pollinations": ("openai-fast",),
+    "apisfreellm": ("free-ai",),
+    "flm": ("auto",),
+    "blockrun": ("nvidia/nemotron-3.5-lightning", "nvidia/nemotron-3-super-120b",
+                 "nvidia/nemotron-3-ultra-550b", "nvidia/minimax-m3.1-flash",
+                 "nvidia/nemotron-3.5-bolt", "stepfun/step-5-preview",
+                 "poolside/laguna-xs-2.1", "thinkingmachines/inkling-2-small"),
+    "mlvoca": ("deepseek-r1:1.5b", "tinyllama"),
 }
 # OVH models that are not plain chat (translate needs source_language).
 OVH_EXCLUDE = frozenset({"Olala-v1.0-translate"})
+
+# Providers whose /models URL differs from <base_url>/models, or that have no public /models endpoint.
+DISCOVERY_URLS: dict[str, str | None] = {
+    "pollinations": "https://text.pollinations.ai/models",
+    "mlvoca": None,
+}
 
 PRIVACY_NOTE = ("Public anonymous service with a free per-IP allowance and no sign-up or API key. "
                 "It may log prompts, so do not send private information.")
@@ -56,7 +110,7 @@ _discovered: dict[str, tuple[float, tuple[str, ...]]] = {}
 
 
 def allowed() -> bool:
-    """True only after the person has said yes to free public AI (they may keep prompts)."""
+    """True when free public AI is enabled in Settings (on by default; users may switch it off)."""
     try:
         from mewlith import settings
 
@@ -84,6 +138,12 @@ def _model_ok(provider_id: str, model: str) -> bool:
         return model in VERIFIED_MODELS["ovh"] and model not in OVH_EXCLUDE
     if provider_id == "llm7":
         return model in VERIFIED_MODELS["llm7"]
+    if provider_id == "pollinations":
+        return model in VERIFIED_MODELS["pollinations"]
+    if provider_id == "apisfreellm":
+        return model == "free-ai"
+    if provider_id == "flm":
+        return model == "auto"
     return True
 
 
@@ -91,10 +151,19 @@ def _parse_models(provider_id: str, data: Any) -> tuple[str, ...]:
     items = data.get("data") if isinstance(data, dict) else data
     out: list[str] = []
     for item in items or []:
-        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+        if not isinstance(item, dict):
             continue
-        mid = item["id"]
+        if provider_id == "pollinations":
+            if item.get("tier") != "anonymous":
+                continue
+            mid = item.get("name") or item.get("id")
+        else:
+            mid = item.get("id")
+        if not isinstance(mid, str):
+            continue
         if provider_id == "llm7" and item.get("tier") != "turbo":
+            continue
+        if provider_id == "blockrun" and item.get("billing_mode") != "free" and not mid.endswith(":free"):
             continue
         if _model_ok(provider_id, mid) and mid not in out:
             out.append(mid)
@@ -111,21 +180,24 @@ def discover(provider_id: str, *, timeout: float = 6.0, force: bool = False) -> 
     if hit and not force and now - hit[0] < DISCOVERY_TTL_S:
         return hit[1]
     spec = REGISTRY[provider_id]
+    disc_url = DISCOVERY_URLS.get(provider_id, (spec.base_url or "").rstrip("/") + "/models")
+    if not disc_url:
+        result = VERIFIED_MODELS[provider_id]
+        with _lock:
+            _discovered[provider_id] = (now, result)
+        return result
     headers = {"Accept": "application/json", "User-Agent": "Mewlith"}
     if provider_id not in NO_AUTH_HEADER:
         headers["Authorization"] = "Bearer " + placeholder_key(provider_id)
     found: tuple[str, ...] = ()
     try:
-        req = urllib.request.Request((spec.base_url or "").rstrip("/") + "/models", headers=headers)
+        req = urllib.request.Request(disc_url, headers=headers)
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - fixed https registry URLs
             found = _parse_models(provider_id, json.loads(resp.read(4_000_000).decode("utf-8", "replace") or "{}"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
         found = ()
-    if provider_id == "aihorde" and found:
-        verified = [m for m in VERIFIED_MODELS["aihorde"] if m in found]
-        found = tuple(verified + [m for m in found if m not in verified])
-    if provider_id == "kilo" and found:
-        verified = [m for m in VERIFIED_MODELS["kilo"] if m in found]
+    if provider_id in ("aihorde", "kilo", "freeai", "blockrun") and found:
+        verified = [m for m in VERIFIED_MODELS[provider_id] if m in found]
         found = tuple(verified + [m for m in found if m not in verified])
     result = found or VERIFIED_MODELS[provider_id]
     with _lock:
@@ -139,7 +211,7 @@ def models_for(provider_id: str) -> list[str]:
         hit = _discovered.get(provider_id)
     if hit and time.monotonic() - hit[0] < DISCOVERY_TTL_S:
         return list(hit[1])
-    if allowed():  # no contact with public services at all until the person allows them
+    if allowed():  # no contact with public services at all when disabled
         _refresh_async(provider_id)
     return list(VERIFIED_MODELS[provider_id])
 

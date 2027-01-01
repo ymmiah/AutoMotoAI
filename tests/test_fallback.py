@@ -127,7 +127,8 @@ def test_403_stops_that_provider_and_says_get_a_new_key(monkeypatch):
     with pytest.raises(router.AllProvidersFailed) as ei:
         router.ask("hello", transport=scripted(all_fail({"nim": ProviderError("nim", "PermissionDeniedError: 403", status=403)}), log))
     assert [c for c in log if c[0] == "nim"] == [("nim", NIM.all_models("text")[0])]  # rejected key: one NIM probe only
-    assert {c[0] for c in log} <= {"nim", "kilo", "ovh", "llm7", "aihorde"}  # then the keyless last resort
+    from mewlith import keyless
+    assert {c[0] for c in log} <= {"nim", *keyless.KEYLESS_ORDER}  # then the keyless last resort
     msg = str(ei.value)
     assert "key was rejected (403)" in msg and "build.nvidia.com" in msg and "NVIDIA_API_KEY" in msg
     assert NIM.all_models("text")[0] in msg
