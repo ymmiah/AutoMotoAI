@@ -343,8 +343,10 @@ def load(request: Request, path: str):
 
 
 @router.post("/export")
-def export(body: ExportIn, request: Request):
+def export(body: ExportIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     report = summarise(body)
     target = _path(body.name, body.format)
     if body.format == "csv":
@@ -360,5 +362,5 @@ def export(body: ExportIn, request: Request):
     if len(content) > 3_000_000:
         raise HTTPException(413, "Financial report exceeds the export limit.")
     _atomic_file(target, content)
-    return {"path": _rel(target), "format": body.format, "currency": body.currency,
-            "draft_invoices_excluded": True, "offline": True, "verified": False}
+    return studio_exports.attach(scope, {"path": _rel(target), "format": body.format, "currency": body.currency,
+            "draft_invoices_excluded": True, "offline": True, "verified": False}, "finance_export", target=target, display_name=body.name+"."+body.format)

@@ -518,8 +518,10 @@ def import_artwork(body: ImportIn,request: Request):
 
 
 @router.post("/export")
-def export(body: ExportIn, request: Request):
+def export(body: ExportIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     fmt = body.format.lower()
     if fmt not in FORMATS:
         raise HTTPException(422, "unsupported export format")
@@ -558,9 +560,9 @@ def export(body: ExportIn, request: Request):
             (_root()/draft).unlink(missing_ok=True)
         if isinstance(exc,HTTPException): raise
         raise HTTPException(500,f"could not finish output: {exc}") from None
-    return {"path": target.relative_to(_root()).as_posix(),
+    return studio_exports.attach(scope, {"path": target.relative_to(_root()).as_posix(),
             "manifest": sidecar.relative_to(_root()).as_posix(),
             "draft": draft, "output_mode": body.output_mode, "format": fmt,
             "export_options": {"scale": body.scale, "dpi": body.dpi,
                                "transparent": body.transparent, "pdf_vector": body.pdf_vector},
-            "message": message}
+            "message": message}, "visual_export", target=target, display_name=body.name+"."+fmt)

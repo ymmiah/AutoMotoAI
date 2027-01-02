@@ -18,6 +18,7 @@ export function createChatRun(ctx) {
   const stepCard = (...a) => ctx.stepCard(...a);
   const setStepStatus = (...a) => ctx.setStepStatus(...a);
   const renderOutputFiles = (...a) => ctx.renderOutputFiles(...a);
+  const renderManaged = (...a) => ctx.renderManagedArtifact(...a);
   const pretty = (...a) => ctx.pretty(...a);
   const stepLabel = (...a) => ctx.stepLabel(...a);
   const addBot = (...a) => ctx.addBot(...a);
@@ -34,6 +35,10 @@ export function createChatRun(ctx) {
   const note = (cls, ico, ...children) => h("div", cls, iconNode(ico), " ", ...children);
   function renderEvent(ctx, ev) {
     const steps = $(".steps", ctx.el), st = $(".st-text", ctx.el);
+    if(ctx.live && ["artifact.created","artifact.progress","artifact.ready","artifact.revised","artifact.failed","artifact.cancelled"].includes(ev.type)){
+      // The durable catalogue is authoritative; never construct a filesystem path from an event.
+      renderManaged(ev.artifact);return;
+    }
     if (ev.type === "delta") {
       if (!ctx.draft) {
         ctx.draft = h("div", "live-draft");

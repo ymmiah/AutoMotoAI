@@ -359,3 +359,19 @@ def test_doctor_skips_keyless_when_free_public_ai_is_off():
     rep = doctor.run(only="kilo", transport=fake_transport)
     assert rep["providers"] == []
     assert called == []
+
+
+@pytest.mark.parametrize("offline_env,offline_setting,public", [
+    ("1", False, True), (None, True, True), ("0", False, False),
+])
+def test_direct_discovery_refuses_network_when_disabled(monkeypatch, offline_env, offline_setting, public):
+    settings.update({"offline": offline_setting, "free_public_ai": public})
+    if offline_env is None:
+        monkeypatch.delenv("MEWLITH_OFFLINE", raising=False)
+    else:
+        monkeypatch.setenv("MEWLITH_OFFLINE", offline_env)
+    def denied(*args, **kwargs):
+        pytest.fail("Disabled public provider attempted network discovery")
+    monkeypatch.setattr(keyless.urllib.request, "urlopen", denied)
+    assert not keyless.allowed()
+    assert keyless.discover("llm7", force=True) == keyless.VERIFIED_MODELS["llm7"]

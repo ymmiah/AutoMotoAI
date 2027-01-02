@@ -255,3 +255,7 @@ html:is([data-chrome="custom"], [data-chrome="bar"]) :is(.sidebar, .info, .scrim
 .msg-worked.linkish:hover { color: var(--text); }
 .msg-worked[aria-expanded="false"] .svg:last-child { transform: rotate(-90deg); }
 .steps[hidden] { display: none; }
+
+.pv-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}.pv-page-input{width:64px;padding:4px}.out-open{white-space:normal;text-align:left;overflow-wrap:anywhere}
+
+.out-name.out-open{background:none;border:0;padding:0;cursor:pointer;text-align:left;font:inherit;font-weight:600;color:var(--text);line-height:1.4}.out-name.out-open:hover{text-decoration:underline}.out-name.out-open:disabled{cursor:default;text-decoration:none}

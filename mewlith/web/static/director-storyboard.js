@@ -2134,6 +2134,10 @@ ${r.markdown}`);
     if (r.state === "cancelled") out.append(h("p", { class: "muted", text: "Stopped. Files already made are kept." }));
     if (r.state === "done" && r.output) {
       if (sb) sb.open = false;
+      if(r.chat_artifact?.scope_id && r.chat_artifact?.revision?.number) {
+        out.append(h("div",{class:"ed-lastsync"},h("p",{class:"muted"},"Verified video copy saved to chat."),
+          h("a",{class:"btn sm",href:"#/c/"+encodeURIComponent(r.chat_artifact.scope_id)},"Open output chat")));
+      } else if(r.chat_artifact_error) out.append(h("p",{class:"muted"},r.chat_artifact_error));
       out.append(h("div", { class: "ed-result" },
         h("video", { src: media(r.output) + `&t=${Math.round(r.finished || 0)}`, controls: true, preload: "metadata", class: "ed-player", "aria-label": "Finished video" }),
         h("div", { class: "ed-row" },

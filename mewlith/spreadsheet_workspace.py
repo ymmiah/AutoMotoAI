@@ -513,11 +513,13 @@ def load_spreadsheet(path: str, request: Request):
 
 
 @router.post("/export")
-def export_spreadsheet(body: ExportIn, request: Request):
+def export_spreadsheet(body: ExportIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     book = _normalise(body)
     if body.format == "xlsx":
-        return _deliver_excel(book, book["name"])
+        return studio_exports.attach(scope, _deliver_excel(book, book["name"]), "spreadsheet_export", display_name=book["name"]+".xlsx")
     if len(book["sheets"]) != 1:
         raise HTTPException(422, "CSV export needs exactly one worksheet.")
     calculated = _checked_calculation(book)
@@ -537,8 +539,8 @@ def export_spreadsheet(body: ExportIn, request: Request):
         writer.writerow(values)
     _atomic_file(target, stream.getvalue().encode("utf-8-sig"))
     rel = target.relative_to(_root()).as_posix()
-    return {"path": rel, "format": "csv", "download_url": "/api/files/download?path=" + rel,
-            "original_unchanged": True}
+    return studio_exports.attach(scope, {"path": rel, "format": "csv", "download_url": "/api/files/download?path=" + rel,
+            "original_unchanged": True}, "spreadsheet_export", target=target, display_name=book["name"]+".csv")
 
 
 @router.post("/invoice/preview")
@@ -565,8 +567,10 @@ def load_invoice(path: str, request: Request):
 
 
 @router.post("/invoice/export")
-def export_invoice(body: InvoiceIn, request: Request):
+def export_invoice(body: InvoiceIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     totals = _invoice_preview(body)
     target = _make_path("invoice-" + body.number, "xlsx")
     with tempfile.TemporaryDirectory(prefix="mewlith-invoice-") as folder:
@@ -577,5 +581,5 @@ def export_invoice(body: InvoiceIn, request: Request):
             raise HTTPException(422, "Unsafe invoice output refused.")
         _atomic_file(target, temporary.read_bytes())
     rel = target.relative_to(_root()).as_posix()
-    return {"path": rel, "download_url": "/api/files/download?path=" + rel,
-            "format": "xlsx", "draft_only": True, "sent": False, "paid": False, "totals": totals}
+    return studio_exports.attach(scope, {"path": rel, "download_url": "/api/files/download?path=" + rel,
+            "format": "xlsx", "draft_only": True, "sent": False, "paid": False, "totals": totals}, "invoice_export", target=target, display_name="Invoice "+body.number+".xlsx")

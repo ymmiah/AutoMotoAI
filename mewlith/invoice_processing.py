@@ -1173,8 +1173,10 @@ def decide(body: DecideIn, request: Request):
 
 
 @router.post("/export")
-def export(body: ExportIn, request: Request):
+def export(body: ExportIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     record = _load_record(body.id)
     folder = _store(create=True) / "exports"
     if body.format == "json":
@@ -1198,6 +1200,6 @@ def export(body: ExportIn, request: Request):
         target.chmod(0o600)
     except OSError:
         pass
-    return {"path": target.relative_to(_root()).as_posix(), "format": body.format,
+    return studio_exports.attach(scope, {"path": target.relative_to(_root()).as_posix(), "format": body.format,
             "id": record["id"], "status": record["status"],
-            "draft_only": True, "paid": False, "sent": False}
+            "draft_only": True, "paid": False, "sent": False}, "invoice_record_export", target=target)

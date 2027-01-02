@@ -228,6 +228,16 @@ export function createSettings(ctx) {
                 h("dt", null, h("kbd", null, "Esc")), h("dd", null, "Stop a run / close dialogs")),
             enterpriseSection(ctx))))));
     window.__mewlithSettingsShellMs = Math.round(performance.now() - shellAt);
+    if(!HOSTED){
+      const look=$('[data-set-panel="look"]');
+      api("/api/local/mewpet-preview").then(cap=>{
+        if(cap?.enabled===true && look?.isConnected){
+          look.append(h("div","set-block",h("h4",null,"MewPet companion (preview)"),
+            h("p","set-hint","Try a resizable desktop concept. No real desktop access."),
+            h("a",{class:"btn sm",href:"#/mewpet"},"Open MewPet preview")));
+        }
+      }).catch(()=>{});
+    }
     const drawLan = async () => {
       const box = $("#lanBox"); if (!box) return;
       let st; try { st = await api("/api/lan/status"); } catch (e) { box.textContent = e.message; return; }

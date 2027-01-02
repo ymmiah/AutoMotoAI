@@ -276,3 +276,24 @@ def test_hosted_mode_and_missing_authorisation_reject(project):
     assert client.post(BASE+"/scan",json={
         "project":str(root),"format":"typst","main":"main.typ"}).status_code==403
     assert client.get(HANDOFF+"/handoffs").status_code==403
+
+
+def test_actual_developer_zip_captured_to_chat(project,monkeypatch):
+    from mewlith.conversations import Conversations
+    monkeypatch.setenv("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL","1")
+    monkeypatch.setenv("MEWLITH_OFFLINE","1")
+    client,root=project
+    handoff,_=make_handoff(client)
+    cid=Conversations().create("Research review export")["id"]
+    body={"project":str(root),"format":"typst","handoff_path":handoff["path"],
+          "handoff_sha256":handoff["sha256"],"confirmed":True,"acknowledge_not_publication_ready":True}
+    bad=client.post(HANDOFF+"/download",headers=AUTH,params={"artifact_scope":"missing"},json=body)
+    assert bad.status_code==404
+    exported=client.post(HANDOFF+"/download",headers=AUTH,params={"artifact_scope":cid},json=body)
+    assert exported.status_code==200,exported.text
+    result=exported.json()
+    record=result["chat_artifact"]
+    raw=base64.b64decode(result["zip_base64"])
+    assert record["scope_id"]==cid and record["revision"]["sha256"]==hashlib.sha256(raw).hexdigest()
+    content=client.get(f"/api/conversations/{cid}/artifacts/{record['artifact_id']}/content",headers=AUTH,params={"revision":1})
+    assert content.content==raw

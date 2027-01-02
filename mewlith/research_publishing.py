@@ -729,8 +729,10 @@ def save_draft(body: SaveDraftIn, request: Request):
 
 
 @router.post("/export")
-def export(body: ExportIn, request: Request):
+def export(body: ExportIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     source, state = _assemble(body)
     if not state["review_complete"]:
         raise HTTPException(422, "All V3 excerpts require human classification before export.")
@@ -749,7 +751,7 @@ def export(body: ExportIn, request: Request):
                 raise HTTPException(422, f"slide export failed: {str(exc)[:450]}") from None
         target = document_workspace._unique(body.title, ".pptx")
         document_workspace._atomic_file(target, data)
-        return {
+        return studio_exports.attach(scope, {
             "path": target.relative_to(document_workspace._root()).as_posix(),
             "format": "pptx", "slides": len(spec["slides"]),
             "warnings": state["warnings"] + state["licence_warnings"],
@@ -758,15 +760,15 @@ def export(body: ExportIn, request: Request):
             "reference_count": state["references"], "citation_style": body.style,
             "comparison_sha256": state["comparison_sha256"],
             "manual_reference_check_required": True, "science_verified": False,
-        }
+        }, "research_export", target=target, display_name=body.title+".pptx")
     result = document_workspace.export_document(
         document_workspace.ExportIn(**source.model_dump(), format=body.format), request)
-    return {
+    return studio_exports.attach(scope, {
         **result, "source_files_modified": False,
         "reference_count": state["references"], "citation_style": body.style,
         "comparison_sha256": state["comparison_sha256"],
         "manual_reference_check_required": True, "science_verified": False,
-    }
+    }, "research_export", display_name=body.title+"."+body.format)
 
 
 @router.post("/bibliography")

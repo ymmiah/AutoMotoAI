@@ -11,6 +11,8 @@ when the run ends; they are never stored in the task record or its events.
 from __future__ import annotations
 
 import contextvars
+import os
+import sqlite3
 import threading
 import time
 import uuid
@@ -71,7 +73,8 @@ class TaskManager:
               max_steps: int | None = None,
               agent_kwargs: dict[str, Any] | None = None, auto_deny: bool = False,
               conversation_id: str | None = None, on_done: Callable[[Task], None] | None = None,
-              owner: str | None = None, coding_budget: Any = None) -> Task:
+              owner: str | None = None, coding_budget: Any = None,
+              artifact_capture_allowed: bool = False) -> Task:
         last = next((m.get("content") for m in reversed(messages) if m.get("role") == "user"), "")
         text = last if isinstance(last, str) else " ".join(p.get("text", "") for p in last if isinstance(p, dict))
         task = Task(id=uuid.uuid4().hex[:10], title=(title or text or "task")[:120], source=source,
@@ -109,6 +112,22 @@ class TaskManager:
                 coding_budget.start()
             try:
                 agent = self.agent_factory(**(agent_kwargs or {}))
+                # WP02 experimental trusted-producer capture. Off by default;
+                # never enabled by a model, hosted tenant or paired LAN device.
+                if (os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL") == "1"
+                        and artifact_capture_allowed is True
+                        and conversation_id and (agent_kwargs or {}).get("local_apps") is True):
+                    from mewlith import tenancy
+                    from mewlith.artifact_catalog import ArtifactCatalog, CatalogError
+                    from mewlith.artifact_producers import ArtifactEmitter
+                    from mewlith.loop import Agent
+                    if not tenancy.multiuser() and tenancy.current() is None and isinstance(agent, Agent):
+                        try:
+                            agent.ctx.artifact_emitter = ArtifactEmitter(
+                                ArtifactCatalog(), conversation_id, task.id, task.push_event,
+                            )
+                        except (CatalogError, OSError, sqlite3.Error):
+                            task.push_event({"type": "artifact.unavailable", "reason": "Managed file catalog unavailable."})
                 res = agent.run(messages, approver=approver, on_event=task.push_event, keys=keys,
                                 prefer=prefer, model=model, max_steps=max_steps, cancel=task.cancel)
                 task.result = res.as_dict()
@@ -142,6 +161,11 @@ class TaskManager:
     def list(self, owner: str | None = None) -> list[dict[str, Any]]:
         return [t.summary() for t in sorted(self.tasks.values(), key=lambda t: -t.created)
                 if owner is None or t.owner == owner]
+
+    def active_for_conversation(self, scope: str) -> bool:
+        with self._lock:
+            return any(t.conversation_id == scope and t.status not in ("done","error","cancelled","limited")
+                       for t in self.tasks.values())
 
     def running(self, owner: str) -> int:
         return sum(1 for t in self.tasks.values() if t.owner == owner and t.status in ("queued", "running",

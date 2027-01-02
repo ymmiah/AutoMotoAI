@@ -22,6 +22,7 @@ install answers out of the box without API keys, and can be switched off any tim
 
 from __future__ import annotations
 
+import contextvars
 import json
 import threading
 import time
@@ -112,9 +113,9 @@ _discovered: dict[str, tuple[float, tuple[str, ...]]] = {}
 def allowed() -> bool:
     """True when free public AI is enabled in Settings (on by default; users may switch it off)."""
     try:
-        from mewlith import settings
+        from mewlith import local_llm, settings
 
-        return settings.get("free_public_ai") is True
+        return not local_llm.offline() and settings.get("free_public_ai") is True
     except Exception:  # noqa: BLE001 - unreadable settings mean "not allowed"
         return False
 
@@ -174,6 +175,8 @@ def discover(provider_id: str, *, timeout: float = 6.0, force: bool = False) -> 
     """Live model list (cached), filtered to models that work without a key. Falls back to the verified list."""
     from mewlith.providers import REGISTRY
 
+    if not allowed():
+        return VERIFIED_MODELS[provider_id]
     now = time.monotonic()
     with _lock:
         hit = _discovered.get(provider_id)
@@ -192,6 +195,8 @@ def discover(provider_id: str, *, timeout: float = 6.0, force: bool = False) -> 
     found: tuple[str, ...] = ()
     try:
         req = urllib.request.Request(disc_url, headers=headers)
+        if not allowed():
+            return VERIFIED_MODELS[provider_id]
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # nosec B310 - fixed https registry URLs
             found = _parse_models(provider_id, json.loads(resp.read(4_000_000).decode("utf-8", "replace") or "{}"))
     except (urllib.error.URLError, TimeoutError, OSError, ValueError):
@@ -217,6 +222,8 @@ def models_for(provider_id: str) -> list[str]:
 
 
 def _refresh_async(provider_id: str) -> None:
+    if not allowed():
+        return
     with _lock:
         hit = _discovered.get(provider_id)
         if hit and hit[0] == -1.0:
@@ -225,12 +232,17 @@ def _refresh_async(provider_id: str) -> None:
 
     def run() -> None:
         try:
-            discover(provider_id, force=True)
+            if allowed():
+                discover(provider_id, force=True)
         except Exception:  # noqa: BLE001 - discovery is best effort
+            pass
+        finally:
             with _lock:
-                _discovered[provider_id] = (time.monotonic(), VERIFIED_MODELS[provider_id])
+                if _discovered.get(provider_id, (None, ()))[0] == -1.0:
+                    _discovered.pop(provider_id, None)
 
-    threading.Thread(target=run, name=f"keyless-discover-{provider_id}", daemon=True).start()
+    context = contextvars.copy_context()
+    threading.Thread(target=context.run, args=(run,), name=f"keyless-discover-{provider_id}", daemon=True).start()
 
 
 def cool_down(provider_id: str, model: str, *, status: int | None, retry_after: float | None = None) -> None:

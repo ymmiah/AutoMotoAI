@@ -389,6 +389,7 @@ function activate(id) {
   pv.active = id;
   drawTabs();
   if (id !== "run") renderFile(pv.tabs.find((t) => t.id === id));
+  else {++renderSeq;stopPreviewMedia();}
 }
 function closeTab(id) {
   const i = pv.tabs.findIndex((t) => t.id === id);
@@ -405,23 +406,45 @@ export function openPreview(path, meta = {}) {
   setPanel(true);
   activate(tab.id);
 }
+function managedUrl(tab, action, extra="") {
+  const m=tab.managed;
+  return `/api/conversations/${encodeURIComponent(m.scope)}/artifacts/${encodeURIComponent(m.id)}/${action}?revision=${m.revision}${extra}`;
+}
+function downloadURL(tab) { return tab.managed ? managedUrl(tab,"external-copy") : `/api/files/download?path=${encodeURIComponent(tab.path)}`; }
+export function openManagedPreview(scope,id,revision,name,bytes) {
+  const key=scope+":"+id+":"+revision;
+  let tab=pv.tabs.find(t=>t.managed?.key===key);
+  if (!tab) {
+    tab={id:"m"+Math.random().toString(36).slice(2,10),path:name,name,bytes,source:false,managed:{key,scope,id,revision}};
+    pv.tabs.push(tab);
+  }
+  setPanel(true);activate(tab.id);
+}
 function emptyState(tab, title, why) {
   return `<div class="pv-empty"><div class="pv-empty-ico">${icon("file")}</div><h3>${esc(title)}</h3><p>${esc(why)}</p>
-    <div class="row"><a class="btn sm" href="/api/files/download?path=${encodeURIComponent(tab.path)}" download>${icon("download")} Download</a><button type="button" class="btn sm" data-pv-files>${icon("folder")} Show in Files</button></div></div>`;
+    <div class="row"><a class="btn sm" href="${esc(downloadURL(tab))}" download>${icon("download")} ${tab.managed?"Save verified copy":"Download"}</a>${tab.managed?"":`<button type="button" class="btn sm" data-pv-files>${icon("folder")} Show in Files</button>`}</div></div>`;
 }
 let renderSeq = 0;
+function stopPreviewMedia(){const v=$("#pvBody video");if(v){v.pause();v.removeAttribute("src");v.load();}}
 async function renderFile(tab) {
   if (!tab) return;
   const seq = ++renderSeq;
+  stopPreviewMedia();
   const body = $("#pvBody");
   $("#pvName").textContent = tab.name; $("#pvName").title = tab.path;
   $("#pvSize").textContent = fmtSize(tab.bytes);
   const srcBtn = $("#pvSource");
   const textual = TEXT_EXT.test(tab.path);
-  srcBtn.disabled = !/\.(md|markdown|html?|csv|tsv|json)$/i.test(tab.path);
+  srcBtn.disabled = !!tab.managed || !/\.(md|markdown|html?|csv|tsv|json)$/i.test(tab.path);
   srcBtn.setAttribute("aria-pressed", String(!!tab.source));
   (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, `<div class="pv-loading">Opening ${esc(tab.name)}…</div>`) : (body.textContent = ''));
   const fail = (title, why) => { if (seq === renderSeq) { (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(body, emptyState(tab, title, why)) : (body.textContent = '')); wireEmpty(tab); } };
+  if (tab.managed) return renderSharedViewer(tab,seq,fail);
+  try {
+    const capability=await ctx.api("/api/files/studio-capabilities");
+    if(seq!==renderSeq)return;
+    if(capability.enabled && (OFFICE_EXT.test(tab.path)||IMAGE_EXT.test(tab.path))) return renderSharedViewer(tab,seq,fail);
+  } catch { /* retain existing viewer for disabled feature */ }
   if (tab.bytes != null && tab.bytes > MAX_PREVIEW) return fail("Could not open file", `This file is too large to preview here (${fmtSize(tab.bytes)}). Download it or open it with another app.`);
   if (IMAGE_EXT.test(tab.path) || (OFFICE_EXT.test(tab.path) && !tab.source)) {
     const img = new Image();
@@ -448,6 +471,53 @@ async function renderFile(tab) {
     } catch (e) { return fail("Could not open file", e.message); }
   }
   return renderInspect(tab, seq);
+}
+async function renderSharedViewer(tab,seq,fail) {
+  const body=$("#pvBody");
+  tab.page=tab.page||1; tab.sheet=tab.sheet||0; tab.offset=tab.offset||0;
+  const args=`&page=${tab.page}&sheet=${tab.sheet}&offset=${tab.offset}`;
+  const path=tab.managed?managedUrl(tab,"preview",args):`/api/files/preview-info?path=${encodeURIComponent(tab.path)}${args}`;
+  let data;
+  try { data=await ctx.api(path); } catch(e) { if(seq===renderSeq)fail("Could not open file",e.message);return; }
+  if(seq!==renderSeq)return;
+  if(data.mode==="unsupported")return fail("Internal preview unavailable",data.message);
+  const paged=data.mode==="raster"||data.mode==="text_groups";
+  const nav=paged&&data.pages>1?`<div class="pv-nav"><button type="button" class="btn sm" data-prev ${tab.page<=1?"disabled":""}>Previous</button><label>${esc(data.label)} <input type="number" class="input pv-page-input" data-page min="1" max="${data.pages}" value="${tab.page}"> / ${data.pages}</label><button type="button" class="btn sm" data-go>Go</button><button type="button" class="btn sm" data-next ${tab.page>=data.pages?"disabled":""}>Next</button></div>`:"";
+  if (!window.mewlithSetSafeHtml) return fail("Internal preview unavailable","Safe renderer unavailable.");
+  window.mewlithSetSafeHtml(body, nav+(data.message?`<p class="muted small">${esc(data.message)}</p>`:""));
+  const jump=n=>{if(Number.isInteger(n)&&n>=1&&n<=data.pages){tab.page=n;renderFile(tab);}else ctx.toast("Page outside the preview range","warn");};
+  $("[data-prev]",body)?.addEventListener("click",()=>jump(tab.page-1));
+  $("[data-next]",body)?.addEventListener("click",()=>jump(tab.page+1));
+  $("[data-go]",body)?.addEventListener("click",()=>jump(Number($("[data-page]",body).value)));
+  if(data.mode==="video"){
+    if(!tab.managed || data.mime!=="video/mp4" || !Number.isSafeInteger(data.bytes) || data.bytes<12 || data.bytes>60*1024*1024)
+      return fail("Internal playback unavailable","Save a verified copy to play in another application.");
+    const video=document.createElement("video");
+    video.controls=true;video.preload="metadata";video.className="pv-img";video.setAttribute("aria-label","Local video preview");
+    video.onerror=()=>{if(seq===renderSeq)fail("Internal playback unavailable","This browser cannot decode the video. Save a verified copy.");};
+    video.src=managedUrl(tab,"playback");body.appendChild(video);
+  } else if(data.mode==="raster") {
+    const url=tab.managed?managedUrl(tab,"raster",`&page=${tab.page}`):`/api/files/view-raster?path=${encodeURIComponent(tab.path)}&page=${tab.page}`;
+    try {
+      const response=await fetch(url,{credentials:"same-origin",headers:ctx.authHeaders()});
+      if(!response.ok)throw Error("Preview raster unavailable ("+response.status+")");
+      const blob=await response.blob(); if(seq!==renderSeq)return;
+      const object=URL.createObjectURL(blob);
+      const img=new Image();img.className="pv-img";img.alt="Preview of "+tab.name;
+      img.onload=()=>URL.revokeObjectURL(object);
+      img.onerror=()=>{URL.revokeObjectURL(object);if(seq===renderSeq)fail("Could not open file","Image could not be rendered.");};
+      body.appendChild(img);img.src=object;
+    }catch(e){if(seq===renderSeq)fail("Could not open file",e.message);}
+  } else if(data.mode==="sheet"){
+    const sheetBody = document.createElement("div");
+    window.mewlithSetSafeHtml(sheetBody,`<label>Worksheet <select class="input" data-sheet>${data.sheets.map((name,index)=>`<option value="${index}" ${index===tab.sheet?"selected":""}>${esc(name)}</option>`).join("")}</select></label><div class="row"><button type="button" class="btn sm" data-rows-prev ${tab.offset===0?"disabled":""}>Previous rows</button><span class="muted small">Rows ${tab.offset+1}–${Math.min(data.total_rows,tab.offset+50)} of ${data.total_rows}</span><button type="button" class="btn sm" data-rows-next ${tab.offset+50>=data.total_rows?"disabled":""}>Next rows</button></div><div class="table-wrap"><table class="data"><tbody>${data.rows.map(row=>`<tr>${row.map(value=>`<td>${esc(value??"")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+    body.appendChild(sheetBody);
+    $("[data-sheet]",body).addEventListener("change",e=>{tab.sheet=Number(e.target.value);tab.offset=0;renderFile(tab);});
+    $("[data-rows-prev]",body).addEventListener("click",()=>{tab.offset=Math.max(0,tab.offset-50);renderFile(tab);});
+    $("[data-rows-next]",body).addEventListener("click",()=>{tab.offset+=50;renderFile(tab);});
+  } else {
+    const pre=document.createElement("pre");pre.className="pv-src";pre.textContent=data.text||"";body.appendChild(pre);
+  }
 }
 function csvTable(text, sep) {
   const rows = [];
@@ -485,13 +555,28 @@ async function renderInspect(tab, seq) {
 function wireEmpty(tab) {
   $("[data-pv-files]", $("#pvBody"))?.addEventListener("click", () => ctx.openWorkspaceFile(tab.path));
 }
-function openWithMenu(tab) {
+function openWithMenu(tab, capabilities = {}, external = null) {
   const p = tab.path;
   const items = [
-    `<a role="menuitem" href="/api/files/download?path=${encodeURIComponent(p)}" download>${icon("download")}Download a copy</a>`,
-    `<button type="button" role="menuitem" data-ow="files">${icon("folder")}Files</button>`,
+    `<a role="menuitem" href="${esc(downloadURL(tab))}" download>${icon("download")}${tab.managed?"Save verified copy":"Download a copy"}</a>`,
+    ...(!tab.managed?[`<button type="button" role="menuitem" data-ow="files">${icon("folder")}Files</button>`]:[]),
   ];
-  if (/\.(docx|pdf|pptx|xlsx|md|txt)$/i.test(p) || /\.document\.json$/i.test(p)) items.push(`<button type="button" role="menuitem" data-ow="documents">${icon("file")}Documents studio</button>`);
+  const labels = {documents:"Document Assistant",spreadsheets:"Spreadsheet Studio",visual:"Visual Studio"};
+  const ext = p.slice(p.lastIndexOf(".")).toLowerCase();
+  if (capabilities.enabled) {
+    for (const studio of Object.keys(labels)) {
+      if (capabilities.extensions?.[studio]?.includes(ext)) items.push(`<button type="button" role="menuitem" data-ow="studio-${studio}">${icon(studio==="visual"?"image":"file")}Open in ${labels[studio]} (copy)</button>`);
+    }
+  }
+  if(tab.managed){
+    items.push('<div role="separator"></div>');
+    items.push('<div class="dd-label">External application</div>');
+    items.push('<div class="muted small" style="padding:6px 10px;overflow-wrap:anywhere">'+
+      (external ? esc(external.message)+'<br><b>'+esc(external.filename)+'</b>' : 'Save a verified copy. Native application selection is not available in this build.')+
+      '<br>Native chooser unavailable. No application opens automatically.</div>');
+    return items.join("");
+  }
+  if ((!capabilities.enabled && /\.(docx|pdf|pptx|xlsx|md|txt)$/i.test(p)) || /\.document\.json$/i.test(p)) items.push(`<button type="button" role="menuitem" data-ow="documents">${icon("file")}Documents studio</button>`);
   if (IMAGE_EXT.test(p)) items.push(`<button type="button" role="menuitem" data-ow="visual">${icon("image")}Visual studio (layers)</button>`);
   items.push(`<button type="button" role="menuitem" data-ow="ask">${icon("chat")}Ask the assistant about it</button>`, `<div role="separator"></div>`, `<button type="button" role="menuitem" data-ow="copy">${icon("copy")}Copy path</button>`);
   return items.join("");
@@ -518,18 +603,41 @@ function wirePanel() {
   });
   const owBtn = $("#pvOpenWith"), owMenu = $("#pvOpenMenu");
   wireDDKeys(owMenu);
-  owBtn.addEventListener("click", () => {
+  owBtn.addEventListener("click", async () => {
     const tab = pv.tabs.find((t) => t.id === pv.active); if (!tab) return;
-    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(owMenu, openWithMenu(tab)) : (owMenu.textContent = '')); showDD(owBtn, owMenu);
+    if (openDD?.panel === owMenu) { closeDD(true); return; }
+    let capabilities = {};
+    try { capabilities = await ctx.api("/api/files/studio-capabilities"); } catch { /* existing legacy options */ }
+    let external=null;
+    if(tab.managed){try{external=await ctx.api(managedUrl(tab,"external-copy-info"));}catch{/* copy route still verifies independently */}}
+    if (pv.active !== tab.id) return;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(owMenu, openWithMenu(tab, capabilities, external)) : (owMenu.textContent = '')); showDD(owBtn, owMenu);
   });
-  owMenu.addEventListener("click", (e) => {
+  owMenu.addEventListener("click", async (e) => {
     const tab = pv.tabs.find((t) => t.id === pv.active); if (!tab) return;
     if (e.target.closest("a")) { closeDD(); return; }
     const b = e.target.closest("[data-ow]"); if (!b) return;
     closeDD();
     const p = tab.path;
+    if (b.dataset.ow.startsWith("studio-")) {
+      const studio = b.dataset.ow.slice(7);
+      const key = {documents:"mewlith_document_open_path",spreadsheets:"mewlith_spreadsheet_open_path",visual:"mewlith_visual_open_image"}[studio];
+      if (!key) return;
+      try {
+        const result = tab.managed
+          ? await ctx.api(`/api/conversations/${encodeURIComponent(tab.managed.scope)}/artifacts/${encodeURIComponent(tab.managed.id)}/studio`,{revision:tab.managed.revision,studio})
+          : await ctx.api("/api/files/studio-copy",{path:p,studio});
+        if (!result.copy || !result.path || result.studio !== studio) throw Error("Studio import copy was not confirmed.");
+        sessionStorage.setItem(key,result.path);
+        sessionStorage.setItem(key+"_name",tab.name);
+        if(tab.managed)sessionStorage.setItem("mewlith_studio_export_scope",tab.managed.scope);
+        history.pushState(null,"",studio==="documents"?"#/documents/advanced":"#/"+studio);
+        await ctx.renderRoute();
+      } catch (error) { ctx.toast("Could not import a Studio copy: "+error.message,"warn"); }
+      return;
+    }
     if (b.dataset.ow === "files") ctx.openWorkspaceFile(p);
-    if (b.dataset.ow === "documents") { sessionStorage.setItem("mewlith_document_open_path", p); location.hash = "#/documents"; }
+    if (b.dataset.ow === "documents") { sessionStorage.setItem("mewlith_document_open_path", p); history.pushState(null,"","#/documents/advanced"); await ctx.renderRoute(); }
     if (b.dataset.ow === "visual") { sessionStorage.setItem("mewlith_visual_open_image", p); location.hash = "#/visual"; }
     if (b.dataset.ow === "ask") ctx.askAbout(p);
     if (b.dataset.ow === "copy") { ctx.copyText(p); ctx.toast("Path copied"); }
@@ -544,7 +652,7 @@ function wirePanel() {
       html += `<div role="separator"></div><button type="button" role="menuitem" data-pv-dir=".">${icon("folder")}Browse workspace…</button><button type="button" role="menuitem" data-do="open-file">${icon("upload")}Open a file from this computer…</button>`;
       (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(addMenu, html) : (addMenu.textContent = '')); hydrateIcons(addMenu); return;
     }
-    addMenu.innerHTML = `<div class="pv-loading">Loading…</div>`;
+    (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(addMenu, `<div class="pv-loading">Loading…</div>`) : (addMenu.textContent = "Loading…"));
     try {
       const d = await ctx.api(`/api/files?dir=${encodeURIComponent(dir)}`);
       const up = d.dir === "." ? "" : `<button type="button" role="menuitem" data-pv-dir="${esc(d.dir.split("/").slice(0, -1).join("/") || ".")}">${icon("back")}Up</button>`;

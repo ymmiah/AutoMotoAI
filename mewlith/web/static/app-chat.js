@@ -138,6 +138,7 @@ export function createChat(ctx) {
       setMode(conv.mode || state.mode, false);
       renderConvs();
       renderChat(conv);
+      await restoreManagedArtifacts(id);
       const t = (await api("/api/tasks")).tasks.find((x) => x.conversation_id === id && ["running", "waiting_approval", "queued"].includes(x.status));
       if (t && state.cur?.id === id) { state.running.set(id, t.id); streamTask(t.id, addBot(), id); }
     } catch (e) {
@@ -439,7 +440,7 @@ export function createChat(ctx) {
     card.replaceChildren(
       h("div", { class: "out-ico", "aria-hidden": "true" }, iconNode(t.ico)),
       h("div", "out-meta",
-        h("div", { class: "out-name", title: f.path }, name),
+        h("button", { type:"button", class:"out-name btn sm out-open", title: name }, name),
         h("div", "out-sub", h("span", null, t.label), f.bytes != null ? h("span", null, fmtBytes(f.bytes)) : null, status),
         h("div", "out-path", h("code", null, f.path))),
       h("div", "out-actions",
@@ -449,6 +450,7 @@ export function createChat(ctx) {
         outBtn("save", "download", "Save as…", true),
         outBtn("reveal", "folder", "Show in folder", true)));
     $(".out-path", card).appendChild(mwCopyBtn({ getText: () => f.path, label: "file path", small: true, cls: "out-copy" }));
+    card.querySelector(".out-open")?.addEventListener("click", () => shell.openPreview(f.path,{name,bytes:f.bytes??null}));
     card.querySelector('[data-out="preview"]')?.addEventListener("click", () => shell.openPreview(f.path, { name, bytes: f.bytes ?? null }));
     for (const a of ["open", "save", "reveal"]) card.querySelector(`[data-out="${a}"]`).addEventListener("click", (e) => fileAction(f.path, a, e.currentTarget));
     fileActions().then((cap) => {
@@ -460,6 +462,57 @@ export function createChat(ctx) {
       $('[data-out="download"]', card).hidden = desk;
     });
     return card;
+  }
+  async function restoreManagedArtifacts(id) {
+    let cursor=null;
+    try {
+      do {
+        const result=await api(`/api/conversations/${encodeURIComponent(id)}/artifacts?limit=100`+(cursor?"&after_id="+encodeURIComponent(cursor):""));
+        if(state.cur?.id!==id)return;
+        for(const item of result.items||[]) renderManagedArtifact(item);
+        cursor=result.next_id;
+      } while(cursor);
+    } catch { /* Experimental route disabled or not available. Legacy cards remain. */ }
+  }
+  function renderManagedArtifact(a) {
+    if(!a||a.scope_id!==state.cur?.id||typeof a.artifact_id!=="string"||!$("#thread"))return;
+    if(!/^[a-f0-9]{32}$/.test(a.artifact_id))return;
+    let box=$("#managed-artifacts");
+    if(!box) {
+      box=h("section",{id:"managed-artifacts",class:"out-files","aria-label":"Managed files"},h("div","out-head",iconNode("folder")," ",h("b",null,"Managed files")),h("div",{class:"out-list",role:"list"}));
+      $("#thread").appendChild(box);
+    }
+    const host=$(".out-list",box);
+    let card=$$("[data-managed-artifact]",host).find(c=>c.dataset.managedArtifact===a.artifact_id);
+    if(card&&Number(card.dataset.updated)>Number(a.updated))return;
+    if(!card){card=h("div",{class:"out-card",role:"listitem",dataset:{managedArtifact:a.artifact_id}});host.appendChild(card);}
+    card.dataset.updated=String(a.updated);
+    const rev=a.revision, ready=a.state==="ready"&&rev?.number>0;
+    const studioSources = new Set(["document_create","document_export","spreadsheet_export","invoice_export","visual_export","visual_document_export","commercial_export","finance_export","research_export","invoice_record_export","director_render","developer_research_zip"]);
+    const status=ready?(studioSources.has(a.source_tool)?"Studio export · ":"")+"Verified bytes · revision "+rev.number:a.state==="generating"?"Generating"+(a.progress==null?"":" "+a.progress+"%"):a.state==="failed"?"File generation failed":"Cancelled";
+    const open=h("button",{type:"button",class:"out-name out-open",disabled:!ready},a.name);
+    if(ready)open.addEventListener("click",()=>shell.openManagedPreview(a.scope_id,a.artifact_id,rev.number,a.name,rev.byte_size));
+    const url=`/api/conversations/${encodeURIComponent(a.scope_id)}/artifacts/${encodeURIComponent(a.artifact_id)}/external-copy?revision=${rev?.number||0}`;
+    const save=ready?h("a",{class:"btn sm",href:url,download:"",title:"Save the exact verified revision as a separate copy. Does not open an external app."},iconNode("download")," Save r"+rev.number):null;
+    const versions=h("button",{type:"button",class:"btn sm",disabled:!ready||rev?.number<2},"Versions");
+    versions.addEventListener("click",async()=>{
+      try{
+        const data=await api(`/api/conversations/${encodeURIComponent(a.scope_id)}/artifacts/${encodeURIComponent(a.artifact_id)}/revisions`);
+        if(!card.isConnected||state.cur?.id!==a.scope_id)return;
+        const select=h("select",{class:"input","aria-label":"Select artifact revision"},...data.revisions.map(r=>h("option",{value:r.number},"Revision "+r.number)));
+        select.value=String(rev.number);
+        select.addEventListener("change",()=>{
+          const selected=data.revisions.find(r=>String(r.number)===select.value);
+          if(!selected||!save)return;
+          save.href=`/api/conversations/${encodeURIComponent(a.scope_id)}/artifacts/${encodeURIComponent(a.artifact_id)}/external-copy?revision=${selected.number}`;
+          save.replaceChildren(iconNode("download")," Save r"+selected.number);
+        });
+        const show=h("button",{type:"button",class:"btn sm"},"Open revision");
+        show.onclick=()=>{const selected=data.revisions.find(r=>String(r.number)===select.value);if(selected)shell.openManagedPreview(a.scope_id,a.artifact_id,selected.number,a.name,selected.byte_size);};
+        versions.replaceWith(select,show);
+      }catch(e){toast("Revision history unavailable: "+e.message,"warn");}
+    });
+    card.replaceChildren(h("div","out-ico",iconNode(fileType(a.name).ico)),h("div","out-meta",open,h("div","out-sub",status,ready?" · "+fmtBytes(rev.byte_size):"")),h("div","out-actions",save,ready&&rev.number>1?versions:null));
   }
   function renderOutputFiles(el, files) {
     const content = $(".content", el) || el;
@@ -479,5 +532,5 @@ export function createChat(ctx) {
     for (const f of list) if (f?.path) host.appendChild(outputCard(f));
   }
 
-  return { drawWorkbenchRail, drawFileIdeas, openConv, renderTitle, renderChat, scrollDown, openWorkspaceFile, clearHero, ensureThread, addUser, addBot, stepCard, setStepStatus, renderOutputFiles, pretty, stepLabel };
+  return { drawWorkbenchRail, drawFileIdeas, openConv, renderTitle, renderChat, scrollDown, openWorkspaceFile, clearHero, ensureThread, addUser, addBot, stepCard, setStepStatus, renderOutputFiles, renderManagedArtifact, pretty, stepLabel };
 }

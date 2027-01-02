@@ -272,8 +272,10 @@ def load_customer(path: str, request: Request):
 
 
 @router.post("/export")
-def export_document(body: CommercialIn, request: Request):
+def export_document(body: CommercialIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     totals = preview(body)
     from mewlith.commercial_pdf import render_pdf  # loaded only for PDF export
     target = _path(body.number + "-" + body.kind, "pdf")
@@ -285,6 +287,6 @@ def export_document(body: CommercialIn, request: Request):
             raise HTTPException(422, "PDF generation failed safety checks.")
         _atomic_file(target, content)
     rel = target.relative_to(_root()).as_posix()
-    return {"path": rel, "download_url": "/api/files/download?path=" + rel,
+    return studio_exports.attach(scope, {"path": rel, "download_url": "/api/files/download?path=" + rel,
             "format": "pdf", "kind": body.kind, "total": totals["total"],
-            "draft_only": True, "issued": False, "sent": False, "paid": False}
+            "draft_only": True, "issued": False, "sent": False, "paid": False}, "commercial_export", target=target, display_name=body.number+"-"+body.kind+".pdf")

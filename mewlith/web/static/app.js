@@ -155,7 +155,7 @@ async function boot() {
     renderMarkdown: ctx.renderMarkdown, copyText: ctx.copyText, uploadFile: ctx.uploadFile,
     newChat: ctx.newChat, toggleSidebar: ctx.toggleSidebar, openPalette: ctx.openPalette,
     renderConvs: ctx.renderConvs, renameConv: ctx.renameConv, deleteConv: ctx.deleteConv,
-    setMode: ctx.setMode, saveSetting: ctx.saveSetting, openWorkspaceFile: ctx.openWorkspaceFile,
+    setMode: ctx.setMode, saveSetting: ctx.saveSetting, openWorkspaceFile: ctx.openWorkspaceFile, renderRoute: ctx.renderRoute,
     askAbout: (path) => { state.files = [path]; location.hash = "#/new"; setTimeout(ctx.renderAttachments, 50); },
     authHeaders: () => ({ ...(TOKEN ? { "X-Mewlith-Token": TOKEN } : {}) }),
     BRAND, BRAND_SHORT, HOSTED,
