@@ -299,9 +299,14 @@ mod tests{
         match std::env::var("MEWPILOT_JOB_TEST_ROLE").as_deref(){
             Ok("child")=>{
                 let mut b=[0];std::io::stdin().read_exact(&mut b).unwrap();assert_eq!(b,[1]);
-                let _grandchild=Command::new(std::env::current_exe().unwrap())
+                let grandchild=Command::new(std::env::current_exe().unwrap())
                     .args(["--exact","native_shell::tests::job_child_fixture","--nocapture"])
-                    .env("MEWPILOT_JOB_TEST_ROLE","grandchild").creation_flags(0x08000000).spawn().unwrap();
+                    .env("MEWPILOT_JOB_TEST_ROLE","grandchild")
+                    .stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+                    .creation_flags(0x08000000).spawn().unwrap();
+                // Send the real spawned process ID, not an inferred job count.
+                println!("\nMEWPILOT_GRANDCHILD_PID={}",grandchild.id());
+                std::io::stdout().flush().unwrap();
                 thread::sleep(Duration::from_secs(20));
             }
             Ok("grandchild")=>thread::sleep(Duration::from_secs(20)),
@@ -311,18 +316,48 @@ mod tests{
     #[test]fn actual_windows_job_stops_contained_process_tree(){
         let job=Job::new().unwrap();let mut child=Command::new(std::env::current_exe().unwrap())
             .args(["--exact","native_shell::tests::job_child_fixture","--nocapture"])
-            .env("MEWPILOT_JOB_TEST_ROLE","child").stdin(Stdio::piped()).stdout(Stdio::null()).stderr(Stdio::null())
+            .env("MEWPILOT_JOB_TEST_ROLE","child").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null())
             .creation_flags(0x08000000).spawn().unwrap();
         if let Err(e)=job.assign(&child){let _=child.kill();let _=child.wait();panic!("{e}");}
         child.stdin.take().unwrap().write_all(&[1]).unwrap();
-        let deadline=Instant::now()+Duration::from_secs(5);
-        while job.active().unwrap()<2&&Instant::now()<deadline{thread::sleep(Duration::from_millis(20));}
-        assert_eq!(job.active().unwrap(),2);
+        // A hosted runner can have additional processes within the job. Prove
+        // both designated processes are actually members, using their handles,
+        // without requiring exactly two entries in the accounting snapshot.
+        use std::io::{BufRead, BufReader};
+        use windows_sys::Win32::System::Threading::{OpenProcess, GetExitCodeProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        let stdout=child.stdout.take().unwrap();
+        let (tx,rx)=std::sync::mpsc::sync_channel(1);
+        thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(std::result::Result::ok) {
+                if let Some(pid)=line.trim().strip_prefix("MEWPILOT_GRANDCHILD_PID=") {
+                    if let Ok(pid)=pid.parse::<u32>() { let _=tx.send(pid); return; }
+                }
+            }
+        });
+        let pid=rx.recv_timeout(Duration::from_secs(5)).expect("grandchild spawn was not confirmed");
+        assert_ne!(pid,0);
+        assert_ne!(pid,child.id());
+        let raw=unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION,0,pid) };
+        assert!(!raw.is_null(),"could not open designated grandchild");
+        let grandchild=unsafe { OwnedHandle::from_raw_handle(raw) };
+        for handle in [child.as_raw_handle(),grandchild.as_raw_handle()] {
+            let mut member=0;
+            assert_ne!(unsafe { IsProcessInJob(handle,job.0.as_raw_handle(),&mut member) },0);
+            assert_ne!(member,0,"designated process is not inside the controlled job");
+            let mut exit_code=0;
+            assert_ne!(unsafe { GetExitCodeProcess(handle,&mut exit_code) },0);
+            assert_eq!(exit_code,259,"designated process exited before Stop"); // STILL_ACTIVE
+        }
+        assert!(job.active().unwrap()>=2);
         let active=Active{child,job,start:Instant::now(),events:None};
         let mut c=Controller{active:Some(active),closed:false,generation:1};
         let fake=Config{root:PathBuf::from("unavailable"),python:PathBuf::from("unavailable")};
         assert!(c.start(&fake).is_err());assert_eq!(c.generation,1);
         let mut active=c.active.take().unwrap();assert!(active.stop().is_ok());
-        assert_eq!(active.job.active().unwrap(),0);assert!(active.child.try_wait().unwrap().is_some());
+        assert_eq!(active.job.active().unwrap(),0);
+        assert_eq!(active.child.try_wait().unwrap().unwrap().code(),Some(2));
+        let mut exit_code=0;
+        assert_ne!(unsafe { GetExitCodeProcess(grandchild.as_raw_handle(),&mut exit_code) },0);
+        assert_eq!(exit_code,2,"grandchild did not terminate with the job's Stop exit code");
     }
 }
