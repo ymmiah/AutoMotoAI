@@ -7,7 +7,7 @@
 Open **Invoices & Spreadsheets** from the sidebar or quick commands.
 
 - Edit literal text and numbers in a keyboard-accessible grid.
-- Add up to five named worksheets, with a maximum of 100 rows and 16 columns each in v1.
+- Add up to 50 named worksheets by default, with up to 100,000 rows and 256 columns each (configurable via `MEWLITH_SPREADSHEET_MAX_*` env vars, with streaming XLSX export for large sheets; originally 5×100×16 in v1).
 - Paste tab-separated cells. Leading-zero identifiers such as 00123 are retained as text.
 - Import previously uploaded XLSX or UTF-8 CSV or upload through the workspace; original files remain unchanged.
 - Save a new private create-only workbook draft and load previous copies without overwriting them.

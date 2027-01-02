@@ -145,7 +145,7 @@ def test_formula_proposal_validated_not_auto_applied_and_manual_check(client, mo
 
 @pytest.mark.parametrize("unsafe", [
     '=WEBSERVICE("https://example.invalid")', '=__import__("os")',
-    "=C2", "=1/0", "=SUM(A1:A1000)", "=B2^100",
+    "=C2", "=1/0", "=SUM(A1:A200000)", "=B2^100",
 ])
 def test_unsafe_or_circular_ai_formula_rejected(client, monkeypatch, unsafe):
     mock_model(monkeypatch, {

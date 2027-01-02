@@ -11,7 +11,7 @@ import pytest
 from fastapi.testclient import TestClient
 from openpyxl import Workbook, load_workbook
 
-from mewlith import sandbox, server
+from mewlith import sandbox, server, spreadsheet_workspace
 from mewlith.hosted import path_allowed
 
 API = "/api/spreadsheets"
@@ -167,7 +167,7 @@ def test_invalid_workbook_and_cross_scope_load_are_refused(client):
     assert client.post(API + "/save", headers=AUTH, json=illegal).status_code == 422
     dup = {**book(), "sheets": [{"name": "Sheet1", "rows": []}, {"name": "sheet1", "rows": []}]}
     assert client.post(API + "/save", headers=AUTH, json=dup).status_code == 422
-    too_big = {"name": "Big", "sheets": [{"name": "S", "rows": [[0] * 17]}]}
+    too_big = {"name": "Big", "sheets": [{"name": "S", "rows": [[0] * (spreadsheet_workspace.MAX_COLS + 1)]}]}
     assert client.post(API + "/save", headers=AUTH, json=too_big).status_code == 422
     for path in ("../../etc/passwd", "uploads/data.csv", "artifacts/spreadsheets/sneaky.sheet.json"):
         res = client.get(API + "/load", headers=AUTH, params={"path": path})

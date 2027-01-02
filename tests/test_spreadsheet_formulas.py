@@ -101,7 +101,7 @@ def test_if_only_evaluates_selected_branch(client):
 
 
 def test_cycle_invalid_ref_and_divide_by_zero_are_visible_errors(client):
-    result = calculate(client, [["=B1", "=A1", "=1/0", "=Z99", "=SUM(A1:A2)"]])
+    result = calculate(client, [["=B1", "=A1", "=1/0", "=IW99", "=SUM(A1:A2)"]])
     assert result.status_code == 200, result.text
     v = by_cell(result.json())
     assert v["A1"]["error"] == "#CYCLE!"

@@ -43,7 +43,7 @@ Existing authentication, request limits and hosted routing remain. The model has
 
 ### Supported limits
 
-V6 inherits workbook limits (up to 5 worksheets, 100 rows and 16 columns, and 300-character V2 formulas); an individual AI proposal is capped at 200 characters. At most 60 sampled cells, at most 120 characters per sampled cell, at most 8 verified evidence citations and at most 8 insight results are returned.
+V6 inherits the configurable workbook limits (default 50 worksheets, 100,000 rows and 256 columns, and 300-character V2 formulas); an individual AI proposal is capped at 200 characters. At most 60 sampled cells, at most 120 characters per sampled cell, at most 8 verified evidence citations and at most 8 insight results are returned.
 
 No automated anomaly repair, bulk rewriting, formula conversion, unsupervised data cleaning, cloud-model fallback, background spreadsheet scraping, tax calculation, financial advice, bank integrations or invoice issuance is included.
 

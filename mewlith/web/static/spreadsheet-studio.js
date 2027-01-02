@@ -1,6 +1,6 @@
 /* Mewlith — Invoice & Spreadsheet Intelligence v3.
    Safe XLSX styling, bounded editing, local sorting/filtering and cell validation. */
-import {blankBook,setGridCell,workbookPayload,invoicePayload,createWorkbookHistory,MAX_SHEETS,MAX_ROWS,MAX_COLS}
+import {blankBook,setGridCell,workbookPayload,invoicePayload,createWorkbookHistory,MAX_SHEETS,MAX_ROWS,MAX_COLS,colToLetter,parseCellAddress}
   from "./spreadsheet-model.js";
 import {styleAt,applyCellStyle,setColumnRule,validateEntry,filterIndices,sortSheetRows,NUMBER_FORMATS}
   from "./spreadsheet-editing.js";
@@ -170,7 +170,7 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     setTab(next);
     el(next==="book"?"ssTabBook":next==="invoice"?"ssTabInvoice":next==="commercial"?"ssTabCommercial":next==="finance"?"ssTabFinance":next==="workflows"?"ssTabWorkflows":"ssTabRelease").focus();
   };
-  const heading=col=>String.fromCharCode(65+col);
+  const heading=col=>colToLetter(col);
   const syncName=()=>{book.name=el("ssBookName").value;};
   let selectedCell="A1",viewFilter="",viewColumn=0;
   for(let n=0;n<MAX_COLS;n++){
@@ -334,10 +334,10 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
       button.classList.toggle("ss-formula-error",Boolean(result.error));
       button.title=result.error?"Formula error "+result.error:"Show formula in "+result.cell;
       button.onclick=()=>{
-        const cell=/^([A-P])([1-9][0-9]*)$/.exec(result.cell);
+        const cell=parseCellAddress(result.cell);
         if(!cell)return;
         const input=el("ssGrid").querySelector(
-          'input[data-row="'+(Number(cell[2])-1)+'"][data-col="'+(cell[1].charCodeAt(0)-65)+'"]');
+          'input[data-row="'+cell.row+'"][data-col="'+cell.col+'"]');
         input?.focus();input?.select();
       };
       panel.append(button);
@@ -496,8 +496,10 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
   });
   function openBook(data){
     book=data;activeSheet=0;
-    gridRows=Math.min(MAX_ROWS,Math.max(15,...book.sheets.map(s=>s.rows.length)));
-    gridCols=Math.min(MAX_COLS,Math.max(8,...book.sheets.flatMap(s=>s.rows.map(row=>row.length))));
+    // Keep the initial DOM viewport responsive even when opening a 10k-row workbook.
+    const INITIAL_VIEW_ROWS=200, INITIAL_VIEW_COLS=32;
+    gridRows=Math.min(INITIAL_VIEW_ROWS,Math.max(15,...book.sheets.map(s=>s.rows.length)));
+    gridCols=Math.min(INITIAL_VIEW_COLS,Math.max(8,...book.sheets.flatMap(s=>s.rows.map(row=>row.length))));
     el("ssBookName").value=book.name;
     el("ssCalcMode").value=book.calculation_mode||"literal";
     history.reset(book);updateHistoryButtons();
@@ -709,9 +711,9 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     getSelected:()=>selectedCell,
     applyCell:(index,address,value)=>{
       if(index!==activeSheet)return false;
-      const result=/^([A-P])(100|[1-9][0-9]?)$/.exec(address);
-      if(!result)return false;
-      const r=Number(result[2])-1,c=result[1].charCodeAt(0)-65;
+      const parsed=parseCellAddress(address);
+      if(!parsed)return false;
+      const r=parsed.row,c=parsed.col;
       const issue=validateEntry(book.sheets[index],r,c,value);
       if(issue){status(issue,true);return false;}
       setGridCell(book,index,r,c,value);

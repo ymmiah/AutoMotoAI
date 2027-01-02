@@ -20,7 +20,7 @@ Older V1/V2 drafts without style metadata remain compatible. Invoice drafts from
 
 ### Bounds and security
 
-Up to five worksheets, 100 rows and 16 columns each; 500 styled cells, 16 column rules and ten dropdown entries per list; widths 8–48. Lists cannot include spreadsheet formula expressions or unsafe characters. Unknown properties, invalid addresses, oversized values and unsafe worksheet paths are rejected. No eval, user macros, remote formula execution or customer transaction actions are enabled.
+Default limits are 50 worksheets, 100,000 rows and 256 columns each (configurable via `MEWLITH_SPREADSHEET_MAX_*`); 500 styled cells, up to one rule per column and ten dropdown entries per list; widths 8–48. Lists cannot include spreadsheet formula expressions or unsafe characters. Unknown properties, invalid addresses, oversized values and unsafe worksheet paths are rejected. No eval, user macros, remote formula execution or customer transaction actions are enabled.
 
 ## Verification
 

@@ -21,22 +21,24 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, Request
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell import WriteOnlyCell
 from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from mewlith import office, spreadsheet_formulas, spreadsheet_formatting
+from mewlith import office, spreadsheet_formatting, spreadsheet_formulas, spreadsheet_limits
 from mewlith.document_workspace import _atomic_file, _root
 from mewlith.visual_studio import _auth
 
 router = APIRouter(prefix="/api/spreadsheets", tags=["spreadsheet-workspace"])
 ROOT_DIR = "artifacts/spreadsheets"
-MAX_SHEETS = 5
-MAX_ROWS = 100
-MAX_COLS = 16
+MAX_SHEETS = spreadsheet_limits.DEFAULT_MAX_SHEETS
+MAX_ROWS = spreadsheet_limits.DEFAULT_MAX_ROWS
+MAX_COLS = spreadsheet_limits.DEFAULT_MAX_COLS
+MAX_CELLS = spreadsheet_limits.DEFAULT_MAX_CELLS
 MAX_CELL_CHARS = 2000
-MAX_IMPORT_BYTES = 10 * 1024 * 1024
-MAX_SAVED_BYTES = 750_000
+MAX_IMPORT_BYTES = spreadsheet_limits.DEFAULT_MAX_IMPORT_BYTES
+MAX_SAVED_BYTES = spreadsheet_limits.DEFAULT_MAX_SAVED_BYTES
 SHEET_FILE = re.compile(r"^[a-z0-9-]{1,48}-[0-9a-f]{12}\.sheet\.json$")
 INVOICE_FILE = re.compile(r"^[a-z0-9-]{1,48}-[0-9a-f]{12}\.invoice\.json$")
 BAD_SHEET_NAME = re.compile(r"[\[\]:*?/\\\\]")
@@ -46,19 +48,19 @@ ILLEGAL_XML = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 class SheetIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(..., min_length=1, max_length=31)
-    rows: list[list[Any]] = Field(default_factory=list, max_length=MAX_ROWS)
+    rows: list[list[Any]] = Field(default_factory=list)
     # Optional V3 metadata; absent keys preserve all V1/V2 drafts exactly.
     cell_styles: dict[str, spreadsheet_formatting.CellFormat] = Field(default_factory=dict, max_length=500)
     freeze: Literal["none", "row", "column", "both"] = "row"
     filter_enabled: bool = True
-    column_widths: dict[str, int] = Field(default_factory=dict, max_length=16)
-    validations: list[spreadsheet_formatting.ColumnValidation] = Field(default_factory=list, max_length=16)
+    column_widths: dict[str, int] = Field(default_factory=dict)
+    validations: list[spreadsheet_formatting.ColumnValidation] = Field(default_factory=list)
 
 
 class BookIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     name: str = Field(..., min_length=1, max_length=100)
-    sheets: list[SheetIn] = Field(..., min_length=1, max_length=MAX_SHEETS)
+    sheets: list[SheetIn] = Field(..., min_length=1)
     # Legacy v1 records omit this key and must retain literal =-prefixed text.
     calculation_mode: Literal["literal", "formulas"] = "literal"
 
@@ -117,13 +119,20 @@ def _storage(create: bool = False) -> Path:
 
 
 def _normalise(book: BookIn) -> dict[str, Any]:
+    limits = spreadsheet_limits.get_limits()
     name = book.name.strip()
     if not name:
         raise HTTPException(422, "Enter a workbook name.")
     if ILLEGAL_XML.search(name):
         raise HTTPException(422, "Workbook name includes invalid control characters.")
+    if len(book.sheets) > limits.max_sheets:
+        raise HTTPException(
+            422,
+            f"Workbook has {len(book.sheets)} worksheets, exceeding the limit of {limits.max_sheets} worksheets.",
+        )
     used: set[str] = set()
     sheets = []
+    total_cells = 0
     for sheet in book.sheets:
         label = sheet.name.strip()
         if not label or BAD_SHEET_NAME.search(label) or ILLEGAL_XML.search(label) or label.startswith("'") or label.endswith("'"):
@@ -131,10 +140,24 @@ def _normalise(book: BookIn) -> dict[str, Any]:
         if label.casefold() in used:
             raise HTTPException(422, "Worksheet names must be unique.")
         used.add(label.casefold())
+        if len(sheet.rows) > limits.max_rows:
+            raise HTTPException(
+                422,
+                f"Worksheet {label!r} has {len(sheet.rows):,} rows, exceeding the limit of {limits.max_rows:,} rows.",
+            )
         clean_rows = []
-        for row in sheet.rows:
-            if len(row) > MAX_COLS:
-                raise HTTPException(422, "V1 supports a maximum of 16 columns per worksheet.")
+        for r_idx, row in enumerate(sheet.rows, start=1):
+            if len(row) > limits.max_cols:
+                raise HTTPException(
+                    422,
+                    f"Worksheet {label!r} row {r_idx} has {len(row)} columns, exceeding the limit of {limits.max_cols} columns.",
+                )
+            total_cells += len(row)
+            if total_cells > limits.max_cells:
+                raise HTTPException(
+                    422,
+                    f"Workbook exceeds the safety limit of {limits.max_cells:,} total cells.",
+                )
             clean_row = []
             for value in row:
                 if value is None or isinstance(value, bool):
@@ -168,9 +191,13 @@ def _make_path(name: str, suffix: str) -> Path:
 
 
 def _save_record(name: str, schema: str, data: dict[str, Any]) -> dict[str, str]:
+    limits = spreadsheet_limits.get_limits()
     raw = json.dumps({"schema": schema, "data": data}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    if len(raw) > MAX_SAVED_BYTES:
-        raise HTTPException(413, "Private draft is too large.")
+    if len(raw) > limits.max_saved_bytes:
+        raise HTTPException(
+            413,
+            f"Private draft is {len(raw):,} bytes, exceeding the {limits.max_saved_bytes:,}-byte limit.",
+        )
     extension = "sheet.json" if schema == "spreadsheet-v1" else "invoice.json"
     path = _make_path(name, extension)
     _atomic_file(path, raw)
@@ -186,7 +213,8 @@ def _load_record(raw: str, schema: str, expression: re.Pattern[str]) -> tuple[Pa
     path = _storage() / name
     if path.is_symlink() or not path.is_file():
         raise HTTPException(404, "Private draft not found.")
-    if path.stat().st_size > MAX_SAVED_BYTES:
+    limits = spreadsheet_limits.get_limits()
+    if path.stat().st_size > limits.max_saved_bytes:
         raise HTTPException(413, "Private draft is too large.")
     try:
         content = json.loads(path.read_text(encoding="utf-8"))
@@ -210,8 +238,10 @@ def _upload(raw: str) -> Path:
         raise HTTPException(404, "Uploaded file not found.")
     if path.suffix.lower() not in (".xlsx", ".csv"):
         raise HTTPException(415, "V1 can import .xlsx and .csv files only.")
-    if path.stat().st_size > MAX_IMPORT_BYTES:
-        raise HTTPException(413, "Upload exceeds the 10 MB V1 import limit.")
+    limits = spreadsheet_limits.get_limits()
+    if path.stat().st_size > limits.max_import_bytes:
+        mb = limits.max_import_bytes // (1024 * 1024)
+        raise HTTPException(413, f"Upload exceeds the {mb} MB spreadsheet import limit.")
     return path
 
 
@@ -232,9 +262,12 @@ def _literal(value: Any, warnings: set[str]) -> Any:
 
 
 def _import_source(path: Path) -> dict[str, Any]:
+    limits = spreadsheet_limits.get_limits()
     before = hashlib.sha256(path.read_bytes()).hexdigest()
     warnings: set[str] = set()
+    truncated = False
     sheets: list[dict[str, Any]] = []
+    imported_cells = 0
     if path.suffix.lower() == ".xlsx":
         try:
             facts = office.inspect_file(path)
@@ -242,34 +275,73 @@ def _import_source(path: Path) -> dict[str, Any]:
                 raise HTTPException(422, "Macro-bearing or externally linked spreadsheets are refused.")
             wb = load_workbook(path, read_only=True, data_only=False, keep_links=False)
             try:
-                for ws in wb.worksheets[:MAX_SHEETS]:
+                total_sheets = len(wb.worksheets)
+                if total_sheets > limits.max_sheets:
+                    truncated = True
+                    warnings.add(
+                        f"Imported the first {limits.max_sheets} of {total_sheets} worksheets (limit: {limits.max_sheets})."
+                    )
+                for ws in wb.worksheets[:limits.max_sheets]:
                     rows = []
                     styles: dict[str, Any] = {}
-                    for row_index, row in enumerate(ws.iter_rows(
-                            min_row=1, max_row=min(ws.max_row or 1, MAX_ROWS),
-                            min_col=1, max_col=min(ws.max_column or 1, MAX_COLS),
-                            values_only=False), start=1):
+                    src_rows = ws.max_row
+                    src_cols = ws.max_column
+                    cap_rows = min(src_rows, limits.max_rows) if src_rows is not None else limits.max_rows
+                    cap_cols = min(src_cols, limits.max_cols) if src_cols is not None else limits.max_cols
+                    iter_kwargs: dict[str, Any] = {"min_row": 1, "min_col": 1, "values_only": False}
+                    if src_rows is not None:
+                        iter_kwargs["max_row"] = cap_rows
+                    if src_cols is not None:
+                        iter_kwargs["max_col"] = cap_cols
+                    saw_extra_rows = False
+                    saw_extra_cols = False
+                    for row_index, row in enumerate(ws.iter_rows(**iter_kwargs), start=1):
+                        if row_index > limits.max_rows:
+                            saw_extra_rows = True
+                            break
+                        if len(row) > limits.max_cols:
+                            saw_extra_cols = True
+                            row = row[:limits.max_cols]
+                        if imported_cells + len(row) > limits.max_cells:
+                            truncated = True
+                            warnings.add(
+                                f"Worksheet {ws.title!r} stopped at row {row_index - 1:,} due to the {limits.max_cells:,}-cell safety limit."
+                            )
+                            break
                         values = []
                         for col_index, cell in enumerate(row):
                             values.append(_literal(cell.value, warnings))
                             style = spreadsheet_formatting.import_cell_style(cell, warnings)
                             if style is not None and len(styles) < spreadsheet_formatting.MAX_STYLES:
-                                styles[f"{chr(65+col_index)}{row_index}"] = style
+                                styles[spreadsheet_limits.cell_label(row_index - 1, col_index)] = style
                         rows.append(values)
+                        imported_cells += len(values)
+                    if saw_extra_rows and (src_rows is None or src_rows <= limits.max_rows):
+                        truncated = True
+                        warnings.add(f"Worksheet {ws.title!r} was truncated at {limits.max_rows:,} rows (limit: {limits.max_rows:,}).")
+                    if saw_extra_cols and (src_cols is None or src_cols <= limits.max_cols):
+                        truncated = True
+                        warnings.add(f"Worksheet {ws.title!r} was truncated at {limits.max_cols} columns (limit: {limits.max_cols}).")
                     entry = {"name": ws.title, "rows": rows}
                     if styles:
                         entry["cell_styles"] = styles
                     sheets.append(entry)
                     warnings.add("Only recognised visible cell styles are imported; source validations, column widths, filters, freezes, charts and other advanced layout are not preserved.")
-                    if (ws.max_row or 0) > MAX_ROWS or (ws.max_column or 0) > MAX_COLS:
-                        warnings.add("Some source rows or columns were excluded by V1 preview limits.")
-                if len(wb.worksheets) > MAX_SHEETS:
-                    warnings.add("Only the first five source worksheets were imported.")
+                    if src_rows is not None and src_rows > limits.max_rows:
+                        truncated = True
+                        warnings.add(
+                            f"Worksheet {ws.title!r} was truncated to {limits.max_rows:,} of {src_rows:,} rows (limit: {limits.max_rows:,})."
+                        )
+                    if src_cols is not None and src_cols > limits.max_cols:
+                        truncated = True
+                        warnings.add(
+                            f"Worksheet {ws.title!r} was truncated to {limits.max_cols} of {src_cols} columns (limit: {limits.max_cols})."
+                        )
             finally:
                 wb.close()
         except HTTPException:
             raise
-        except (OSError, ValueError, KeyError, IndexError, TypeError, EOFError) as exc:
+        except (OSError, ValueError, KeyError, IndexError, TypeError, EOFError):
             raise HTTPException(422, "Could not safely import this spreadsheet file.") from None
     else:
         try:
@@ -277,12 +349,20 @@ def _import_source(path: Path) -> dict[str, Any]:
                 reader = csv.reader(stream)
                 rows = []
                 for i, row in enumerate(reader):
-                    if i >= MAX_ROWS:
-                        warnings.add("Only the first 100 CSV rows were imported.")
+                    if i >= limits.max_rows:
+                        truncated = True
+                        warnings.add(f"CSV was truncated to the first {limits.max_rows:,} rows (limit: {limits.max_rows:,}).")
                         break
-                    if len(row) > MAX_COLS:
-                        warnings.add("CSV columns beyond the first 16 were excluded.")
-                    rows.append([_literal(v, warnings) for v in row[:MAX_COLS]])
+                    if len(row) > limits.max_cols:
+                        truncated = True
+                        warnings.add(f"CSV columns beyond column {limits.max_cols} were truncated (limit: {limits.max_cols}).")
+                    clipped = row[:limits.max_cols]
+                    if imported_cells + len(clipped) > limits.max_cells:
+                        truncated = True
+                        warnings.add(f"CSV stopped at row {i:,} due to the {limits.max_cells:,}-cell safety limit.")
+                        break
+                    rows.append([_literal(v, warnings) for v in clipped])
+                    imported_cells += len(clipped)
             sheets = [{"name": "Sheet1", "rows": rows}]
         except (UnicodeError, OSError, csv.Error, ValueError):
             raise HTTPException(422, "CSV must be valid UTF-8 and correctly formatted.") from None
@@ -290,10 +370,103 @@ def _import_source(path: Path) -> dict[str, Any]:
         raise HTTPException(409, "Uploaded file changed during import.")
     result = _normalise(BookIn(name=path.stem[:100], sheets=[SheetIn(**s) for s in sheets]))
     return {"workbook": result, "sha256": before, "warnings": sorted(warnings),
+            "truncated": truncated, "limits": limits.as_dict(),
             "original_unchanged": True, "not_full_fidelity": True}
 
 
+def _write_xlsx_streaming(path: Path, workbook: dict[str, Any], limits: spreadsheet_limits.SpreadsheetLimits) -> None:
+    """Memory-bounded XLSX writer using openpyxl write_only=True for large workbooks."""
+    book = Workbook(write_only=True)
+    header_fill = PatternFill("solid", fgColor="1E293B")
+    header_font = Font(name="Aptos", color="FFFFFF", bold=True, size=11)
+    header_align = Alignment(vertical="center", wrap_text=True)
+    thin = Side(style="hair", color="CBD5E1")
+    header_border = Border(bottom=thin)
+    formulas_on = workbook.get("calculation_mode") == "formulas"
+
+    for source in workbook["sheets"]:
+        sheet = book.create_sheet(source["name"])
+        rows = source["rows"]
+        max_col = min(limits.max_cols, max((len(r) for r in rows), default=1))
+        # Sample up to the first 200 rows for column widths to stay O(1) on huge sheets.
+        sample = rows[:200]
+        custom_widths = source.get("column_widths") or {}
+        for col in range(1, max_col + 1):
+            letter = get_column_letter(col)
+            if letter in custom_widths:
+                sheet.column_dimensions[letter].width = custom_widths[letter]
+            else:
+                longest = max(
+                    (len(str(r[col - 1])) for r in sample if len(r) >= col and r[col - 1] is not None),
+                    default=8,
+                )
+                sheet.column_dimensions[letter].width = min(38, max(13, longest + 3))
+
+        freeze = source.get("freeze", "row")
+        sheet.freeze_panes = {"none": None, "row": "A2", "column": "B1", "both": "B2"}.get(freeze, "A2")
+        if rows and source.get("filter_enabled", True) and max_col >= 1:
+            sheet.auto_filter.ref = f"A1:{get_column_letter(max_col)}{len(rows)}"
+
+        cell_styles = source.get("cell_styles") or {}
+        for i, row in enumerate(rows, start=1):
+            if i == 1:
+                styled_row = []
+                for j, value in enumerate(row, start=1):
+                    c = WriteOnlyCell(sheet, value=value)
+                    if isinstance(value, str):
+                        c.data_type = "f" if (formulas_on and value.startswith("=")) else "s"
+                    addr = f"{get_column_letter(j)}1"
+                    st = cell_styles.get(addr)
+                    if st:
+                        c.font = Font(name="Aptos", size=11, bold=st["bold"], italic=st["italic"], color=st["color"][1:])
+                        c.fill = PatternFill("solid", fgColor=st["fill"][1:])
+                        c.alignment = Alignment(horizontal=st["align"], vertical="center", wrap_text=True)
+                        c.number_format = spreadsheet_formatting.FORMAT_MAP[st["number_format"]]
+                    else:
+                        c.fill = header_fill
+                        c.font = header_font
+                        c.alignment = header_align
+                    c.border = header_border
+                    styled_row.append(c)
+                sheet.append(styled_row)
+                continue
+
+            needs_cell_obj = bool(cell_styles) or any(
+                isinstance(v, str) and v.startswith("=") for v in row
+            )
+            if not needs_cell_obj:
+                sheet.append(row)
+                continue
+            out_row = []
+            for j, value in enumerate(row, start=1):
+                addr = f"{get_column_letter(j)}{i}" if cell_styles else ""
+                st = cell_styles.get(addr) if addr else None
+                if st is None and not (isinstance(value, str) and value.startswith("=")):
+                    out_row.append(value)
+                    continue
+                c = WriteOnlyCell(sheet, value=value)
+                if isinstance(value, str):
+                    c.data_type = "f" if (formulas_on and value.startswith("=")) else "s"
+                if st is not None:
+                    c.font = Font(name="Aptos", size=11, bold=st["bold"], italic=st["italic"], color=st["color"][1:])
+                    c.fill = PatternFill("solid", fgColor=st["fill"][1:])
+                    c.alignment = Alignment(horizontal=st["align"], vertical="center", wrap_text=True)
+                    c.number_format = spreadsheet_formatting.FORMAT_MAP[st["number_format"]]
+                out_row.append(c)
+            sheet.append(out_row)
+    book.save(path)
+
+
 def _write_xlsx(path: Path, workbook: dict[str, Any]) -> None:
+    limits = spreadsheet_limits.get_limits()
+    total_cells = spreadsheet_limits.count_workbook_cells(workbook["sheets"])
+    has_advanced = any(
+        s.get("validations") or s.get("conditional") or s.get("chart")
+        for s in workbook["sheets"]
+    )
+    if total_cells > limits.stream_cell_threshold and not has_advanced:
+        _write_xlsx_streaming(path, workbook, limits)
+        return
     book = Workbook()
     book.remove(book.active)
     thin = Side(style="hair", color="CBD5E1")
@@ -315,7 +488,7 @@ def _write_xlsx(path: Path, workbook: dict[str, Any]) -> None:
                 else:
                     cell.font = Font(name="Aptos", color="1E293B", size=10)
                 cell.border = Border(bottom=thin)
-        for col in range(1, min(MAX_COLS, max((len(r) for r in source["rows"]), default=1)) + 1):
+        for col in range(1, min(limits.max_cols, max((len(r) for r in source["rows"]), default=1)) + 1):
             longest = max((len(str(r[col - 1])) for r in source["rows"] if len(r) >= col and r[col - 1] is not None), default=8)
             sheet.column_dimensions[get_column_letter(col)].width = min(38, max(13, longest + 3))
         sheet.freeze_panes = "A2"
@@ -454,6 +627,12 @@ def _deliver_excel(workbook: dict[str, Any], name: str) -> dict[str, Any]:
             "formulas_evaluated": report["mode"] == "formulas",
             "needs_spreadsheet_recalculation": report["formula_count"] > 0,
             "original_unchanged": True}
+
+
+@router.get("/limits")
+def spreadsheet_limits_info(request: Request) -> dict[str, Any]:
+    _auth(request)
+    return {"limits": spreadsheet_limits.get_limits().as_dict()}
 
 
 @router.get("/list")

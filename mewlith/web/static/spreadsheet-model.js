@@ -1,5 +1,23 @@
 /* Pure, offline v1 spreadsheet view model — no code execution, no formula evaluator. */
-export const MAX_SHEETS=5, MAX_ROWS=100, MAX_COLS=16;
+export const MAX_SHEETS=50, MAX_ROWS=100000, MAX_COLS=256, MAX_CELLS=10000000;
+export function colToLetter(col){
+  let n=col+1,out="";
+  while(n>0){const rem=(n-1)%26;out=String.fromCharCode(65+rem)+out;n=Math.floor((n-1)/26);}
+  return out;
+}
+export function letterToCol(label){
+  if(!/^[A-Z]{1,3}$/.test(label))return -1;
+  let col=0;
+  for(const ch of label)col=col*26+(ch.charCodeAt(0)-64);
+  return col-1;
+}
+export function parseCellAddress(address,maxRows=MAX_ROWS,maxCols=MAX_COLS){
+  const m=/^([A-Z]{1,3})([1-9][0-9]{0,6})$/.exec(String(address||""));
+  if(!m)return null;
+  const col=letterToCol(m[1]),row=Number(m[2])-1;
+  if(col<0||col>=maxCols||row<0||row>=maxRows)return null;
+  return {row,col,colLabel:m[1]};
+}
 export function blankBook(){
   return {name:"Untitled workbook",calculation_mode:"formulas",sheets:[{name:"Sheet1",rows:[["Item","Value"],["",""]]}]};
 }
@@ -16,7 +34,7 @@ export function coerceCell(raw){
 export function setGridCell(book,sheetIndex,rowIndex,colIndex,value){
   if(!Number.isInteger(sheetIndex)||sheetIndex<0||sheetIndex>=book.sheets.length||
      !Number.isInteger(rowIndex)||rowIndex<0||rowIndex>=MAX_ROWS||
-     !Number.isInteger(colIndex)||colIndex<0||colIndex>=MAX_COLS)throw Error("Cell is outside the V1 workbook limits.");
+     !Number.isInteger(colIndex)||colIndex<0||colIndex>=MAX_COLS)throw Error("Cell is outside the workbook limits ("+MAX_ROWS+" rows x "+MAX_COLS+" columns).");
   const rows=book.sheets[sheetIndex].rows;
   while(rows.length<=rowIndex)rows.push([]);
   while(rows[rowIndex].length<=colIndex)rows[rowIndex].push(null);
@@ -25,7 +43,7 @@ export function setGridCell(book,sheetIndex,rowIndex,colIndex,value){
 }
 export function workbookPayload(book){
   if(!book||!Array.isArray(book.sheets)||book.sheets.length<1||book.sheets.length>MAX_SHEETS)
-    throw Error("V1 supports one to five worksheets.");
+    throw Error("Workbooks support 1 to "+MAX_SHEETS+" worksheets.");
   const name=String(book.name||"").trim();
   if(!name||name.length>100)throw Error("Give the workbook a name (up to 100 characters).");
   const seen=new Set();
@@ -34,9 +52,9 @@ export function workbookPayload(book){
     if(!label||label.length>31||/[\[\]:*?/\\]/.test(label)||seen.has(label.toLowerCase()))
       throw Error("Worksheet names must be unique and valid for a spreadsheet.");
     seen.add(label.toLowerCase());
-    if(!Array.isArray(sheet.rows)||sheet.rows.length>MAX_ROWS)throw Error("Maximum 100 rows per sheet.");
+    if(!Array.isArray(sheet.rows)||sheet.rows.length>MAX_ROWS)throw Error("Maximum "+MAX_ROWS+" rows per sheet.");
     const rows=sheet.rows.map(row=>{
-      if(!Array.isArray(row)||row.length>MAX_COLS)throw Error("Maximum 16 columns per sheet.");
+      if(!Array.isArray(row)||row.length>MAX_COLS)throw Error("Maximum "+MAX_COLS+" columns per sheet.");
       return row.map(value=>{
         if(value==null||typeof value==="boolean")return value;
         if(typeof value==="number"&&Number.isFinite(value)&&Math.abs(value)<=1e12)return value;

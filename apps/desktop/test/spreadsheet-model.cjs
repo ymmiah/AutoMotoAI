@@ -17,7 +17,12 @@ const path=require("node:path");
   assert.equal(model.coerceCell("1e3"),"1e3");
   assert.equal(model.coerceCell("@SUM(A1)"),"@SUM(A1)");
   assert.equal(model.workbookPayload(book).sheets[0].rows[2][2],"=2+2");
-  assert.throws(()=>model.setGridCell(book,0,100,0,"nope"),/limits/);
+  assert.throws(()=>model.setGridCell(book,0,model.MAX_ROWS,0,"nope"),/limits/);
+  assert.throws(()=>model.setGridCell(book,0,0,model.MAX_COLS,"nope"),/limits/);
+  assert.equal(model.colToLetter(0),"A");
+  assert.equal(model.colToLetter(26),"AA");
+  assert.equal(model.colToLetter(49),"AX");
+  assert.equal(model.letterToCol("AX"),49);
   assert.throws(()=>model.workbookPayload({name:"A",sheets:[
     {name:"Sales",rows:[]},{name:"sales",rows:[]}]}),/unique/);
   assert.throws(()=>model.workbookPayload({name:"A",sheets:[

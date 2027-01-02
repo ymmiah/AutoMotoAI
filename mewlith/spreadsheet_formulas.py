@@ -13,6 +13,8 @@ from dataclasses import dataclass
 from decimal import Decimal, DivisionByZero, InvalidOperation, ROUND_HALF_UP, localcontext
 from typing import Any
 
+from mewlith import spreadsheet_limits
+
 MAX_FORMULA_LENGTH = 300
 MAX_FORMULAS = 500
 MAX_AST_NODES = 200
@@ -45,19 +47,21 @@ def _ref(raw: str) -> tuple[int, int]:
     m = _REF.fullmatch(raw)
     if not m:
         raise FormulaError("#NAME?", "Unknown identifier or function.")
+    limits = spreadsheet_limits.get_limits()
     col = 0
     for letter in m.group(1).upper():
         col = col * 26 + ord(letter) - ord("A") + 1
-        if col > 16:
-            raise FormulaError("#REF!", "Cell references must be in columns A–P.")
+        if col > limits.max_cols:
+            max_col = spreadsheet_limits.col_to_letter(limits.max_cols - 1)
+            raise FormulaError("#REF!", f"Cell references must be in columns A–{max_col}.")
     row = int(m.group(2))
-    if not 1 <= row <= 100:
-        raise FormulaError("#REF!", "Cell references must be in rows 1–100.")
+    if not 1 <= row <= limits.max_rows:
+        raise FormulaError("#REF!", f"Cell references must be in rows 1–{limits.max_rows:,}.")
     return row - 1, col - 1
 
 
 def _label(row: int, col: int) -> str:
-    return f"{chr(65 + col)}{row + 1}"
+    return spreadsheet_limits.cell_label(row, col)
 
 
 class Parser:

@@ -14,8 +14,10 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.worksheet.datavalidation import DataValidation
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-COLUMN = re.compile(r"^[A-P]$")
-CELL = re.compile(r"^([A-P])(100|[1-9][0-9]?)$")
+from mewlith import spreadsheet_limits
+
+COLUMN = re.compile(r"^[A-Z]{1,3}$")
+CELL = re.compile(r"^([A-Z]{1,3})([1-9][0-9]{0,6})$")
 COLOUR = r"^#[0-9A-Fa-f]{6}$"
 FORMAT_MAP = {
     "general": "General",
@@ -41,7 +43,7 @@ class CellFormat(BaseModel):
 
 class ColumnValidation(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    column: str = Field(..., pattern=r"^[A-P]$")
+    column: str = Field(..., pattern=r"^[A-Z]{1,3}$")
     kind: Literal["list", "whole", "decimal"]
     options: list[str] = Field(default_factory=list, max_length=10)
     min_value: float | None = Field(None, ge=-1e9, le=1e9, allow_inf_nan=False)
@@ -67,29 +69,50 @@ class ColumnValidation(BaseModel):
 
 def normalise_metadata(sheet: Any, rows: list[list[Any]]) -> dict[str, Any]:
     """Validate and copy only metadata explicitly supplied by the caller."""
+    limits = spreadsheet_limits.get_limits()
+    max_col_letter = spreadsheet_limits.col_to_letter(limits.max_cols - 1)
     fields = sheet.model_fields_set
     result: dict[str, Any] = {}
     if "cell_styles" in fields:
         for address in sheet.cell_styles:
-            if not CELL.fullmatch(address):
-                raise HTTPException(422, "Styles require an A1:P100 cell address.")
+            try:
+                spreadsheet_limits.parse_cell_address(address, max_rows=limits.max_rows, max_cols=limits.max_cols)
+            except ValueError:
+                raise HTTPException(
+                    422, f"Styles require a valid cell address within A1:{max_col_letter}{limits.max_rows}."
+                ) from None
         result["cell_styles"] = {key: value.model_dump() for key, value in sheet.cell_styles.items()}
     if "freeze" in fields:
         result["freeze"] = sheet.freeze
     if "filter_enabled" in fields:
         result["filter_enabled"] = sheet.filter_enabled
     if "column_widths" in fields:
-        if any(not COLUMN.fullmatch(key) or not 8 <= width <= 48
-               for key, width in sheet.column_widths.items()):
-            raise HTTPException(422, "Column widths must use A–P and values from 8–48.")
+        if len(sheet.column_widths) > limits.max_cols:
+            raise HTTPException(422, f"Column widths exceed the limit of {limits.max_cols} columns.")
+        for key, width in sheet.column_widths.items():
+            try:
+                spreadsheet_limits.parse_column_label(key, max_cols=limits.max_cols)
+            except ValueError:
+                raise HTTPException(
+                    422, f"Column widths must use A–{max_col_letter} and values from 8–48."
+                ) from None
+            if not isinstance(width, int) or isinstance(width, bool) or not 8 <= width <= 48:
+                raise HTTPException(
+                    422, f"Column widths must use A–{max_col_letter} and values from 8–48."
+                )
         result["column_widths"] = dict(sheet.column_widths)
     if "validations" in fields:
+        if len(sheet.validations) > limits.max_cols:
+            raise HTTPException(422, f"Column validations exceed the limit of {limits.max_cols} columns.")
         seen = set()
         for rule in sheet.validations:
             if rule.column in seen:
                 raise HTTPException(422, "One validation rule per column is allowed.")
             seen.add(rule.column)
-            index = ord(rule.column) - 65
+            try:
+                index = spreadsheet_limits.parse_column_label(rule.column, max_cols=limits.max_cols)
+            except ValueError as exc:
+                raise HTTPException(422, str(exc)) from None
             for row in rows[1:]:  # First row is always the heading, not validated.
                 if index >= len(row) or row[index] is None or row[index] == "":
                     continue
@@ -125,7 +148,7 @@ def apply_formatting(ws: Any, sheet: dict[str, Any]) -> None:
         if sheet["filter_enabled"] and sheet["rows"]:
             width = max((len(row) for row in sheet["rows"]), default=1)
             if width:
-                ws.auto_filter.ref = f"A1:{chr(64+width)}{len(sheet['rows'])}"
+                ws.auto_filter.ref = f"A1:{spreadsheet_limits.col_to_letter(width - 1)}{len(sheet['rows'])}"
     for letter, width in sheet.get("column_widths", {}).items():
         ws.column_dimensions[letter].width = width
     for rule in sheet.get("validations", []):
@@ -141,13 +164,14 @@ def apply_formatting(ws: Any, sheet: dict[str, Any]) -> None:
         validation.error = "Enter a value that meets the column rule."
         validation.errorTitle = "Invalid worksheet value"
         ws.add_data_validation(validation)
-        validation.add(f"{rule['column']}2:{rule['column']}100")
+        last_row = max(len(sheet.get("rows") or ()), 100)
+        validation.add(f"{rule['column']}2:{rule['column']}{last_row}")
     # Conditional highlighting, print setup and a chart from plain data.
     try:
         from openpyxl.formatting.rule import CellIsRule, ColorScaleRule, DataBarRule
         for rule in sheet.get("conditional", [])[:16]:
             rng = str(rule.get("range", ""))[:20]
-            if not re.fullmatch(r"[A-P][0-9]{1,3}:[A-P][0-9]{1,3}", rng):
+            if not re.fullmatch(r"[A-Z]{1,3}[1-9][0-9]{0,6}:[A-Z]{1,3}[1-9][0-9]{0,6}", rng):
                 continue
             kind = rule.get("kind")
             if kind == "color_scale":
