@@ -24,6 +24,7 @@ import json
 import keyword
 import re
 from collections import Counter, OrderedDict
+from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qsl, urlsplit
 
@@ -64,7 +65,8 @@ _SENSITIVE_NAME_RE = re.compile(
     re.IGNORECASE,
 )
 _JWT_RE = re.compile(r"eyJ[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\.[A-Za-z0-9_\-]{5,}\b")
-_BEARER_RE = re.compile(r"\b(Bearer|Basic|Token)\s+[A-Za-z0-9._~+/=\-]{8,}", re.IGNORECASE)
+_BEARER_RE = re.compile(r"\b(Bearer|Basic|Token|ApiKey)\s+[A-Za-z0-9._~+/=\-]{8,}", re.IGNORECASE)
+_URL_USERINFO_RE = re.compile(r"(https?://)([^/\s:@]+:[^/\s@]+)@")
 _KEYLIKE_RE = re.compile(
     r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-(?:ant-|proj-)?[A-Za-z0-9_\-]{20,}|"
     r"xox[abposr]-[A-Za-z0-9\-]{10,}|(?:AKIA|ASIA)[0-9A-Z]{16}|AIza[0-9A-Za-z_\-]{30,}|hf_[A-Za-z0-9]{30,})\b"
@@ -90,9 +92,10 @@ def env_name_for(name: str) -> str:
 
 
 def scrub_text(text: str) -> str:
-    """Remove token-shaped values (JWTs, bearer/basic credentials, well-known key formats) from text."""
+    """Remove token-shaped values (JWTs, bearer/basic credentials, URL userinfo, well-known key formats) from text."""
     if not text:
         return text
+    text = _URL_USERINFO_RE.sub(r"\1", text)
     text = _JWT_RE.sub(REDACTED, text)
     text = _BEARER_RE.sub(lambda m: f"{m.group(1)} {REDACTED}", text)
     return _KEYLIKE_RE.sub(REDACTED, text)
@@ -101,7 +104,7 @@ def scrub_text(text: str) -> str:
 def _looks_secret_value(value: Any) -> bool:
     if not isinstance(value, str):
         return False
-    return bool(_JWT_RE.search(value) or _BEARER_RE.search(value) or _KEYLIKE_RE.search(value))
+    return bool(_JWT_RE.search(value) or _BEARER_RE.search(value) or _KEYLIKE_RE.search(value) or _URL_USERINFO_RE.search(value))
 
 
 # --------------------------------------------------------------------------- HAR parsing
@@ -109,6 +112,8 @@ def _looks_secret_value(value: Any) -> bool:
 def parse_har(har: str | bytes | dict[str, Any] | list[Any]) -> list[dict[str, Any]]:
     """Return the entries of a HAR document given as JSON text, bytes or a parsed object."""
     if isinstance(har, bytes):
+        if len(har) > MAX_HAR_CHARS:
+            raise ForgeError("This capture is too large (over 60 MB). Record a shorter session and try again.")
         try:
             har = har.decode("utf-8-sig")
         except UnicodeDecodeError:
@@ -194,8 +199,8 @@ _TRACKER_PATH = re.compile(r"/(?:collect|g/collect|j/collect|beacon|pixel|track|
 
 def classify_entry(entry: dict[str, Any]) -> str:
     """'api', 'static', 'tracker' or 'other' for one HAR entry."""
-    req = entry.get("request") or {}
-    resp = entry.get("response") or {}
+    req = entry.get("request") if isinstance(entry.get("request"), dict) else {}
+    resp = entry.get("response") if isinstance(entry.get("response"), dict) else {}
     parts = urlsplit(str(req.get("url", "")))
     if parts.scheme not in ("http", "https"):
         return "static"
@@ -236,7 +241,7 @@ def segment_is_id(seg: str) -> bool:
     if not seg or _VERSION_RE.match(seg):
         return False
     return bool(_NUM_RE.match(seg) or _UUID_RE.match(seg) or _HEX_RE.match(seg) or _ULID_RE.match(seg)
-                or (_MIXED_ID_RE.match(seg) and seg.count("-") <= 3))
+                or _looks_secret_value(seg) or (_MIXED_ID_RE.match(seg) and seg.count("-") <= 3))
 
 
 def _singular(word: str) -> str:
@@ -415,6 +420,20 @@ _BORING_HEADERS = {
 }
 
 
+def _safe_origin(parts: Any) -> tuple[str, bool]:
+    """Return (origin_without_userinfo, had_userinfo) from a urlsplit result."""
+    had_userinfo = parts.username is not None or parts.password is not None
+    host = parts.hostname or ""
+    if ":" in host and not host.startswith("["):
+        host = f"[{host}]"
+    try:
+        port = parts.port
+    except ValueError:
+        port = None
+    netloc = f"{host}:{port}" if port is not None else host
+    return f"{parts.scheme}://{netloc}", had_userinfo
+
+
 def inspect_har(har: str | bytes | dict[str, Any] | list[Any]) -> dict[str, Any]:
     """Discover API endpoints in a capture. The result is fully scrubbed of credentials."""
     entries = parse_har(har)
@@ -432,7 +451,7 @@ def inspect_har(har: str | bytes | dict[str, Any] | list[Any]) -> dict[str, Any]
         resp = entry.get("response") if isinstance(entry.get("response"), dict) else {}
         method = str(req.get("method", "GET")).upper()
         parts = urlsplit(str(req.get("url", "")))
-        origin = f"{parts.scheme}://{parts.netloc}"
+        origin, had_userinfo = _safe_origin(parts)
         body, body_kind = _request_body(req)
         gql = _graphql_info(body) if body_kind == "json" else None
         if gql is None and "graphql" in parts.path.lower() and method == "GET":
@@ -452,8 +471,21 @@ def inspect_har(har: str | bytes | dict[str, Any] | list[Any]) -> dict[str, Any]
                 "statuses": Counter(), "response_mime": "", "graphql": gql, "auth": [],
             }
         g["calls"] += 1
+        if had_userinfo:
+            redacted["url:userinfo"] += 1
+            env_vars.add("API_FORGE_TOKEN")
+            if "API_FORGE_TOKEN" not in g["auth"]:
+                g["auth"].append("API_FORGE_TOKEN")
         for p in path_params:
-            g["path_params"].setdefault(p["name"], p["example"])
+            if is_sensitive_name(p["name"]) or _looks_secret_value(p["example"]):
+                g["path_params"].setdefault(p["name"], REDACTED)
+                redacted[f"path:{p['name']}"] += 1
+                env = env_name_for(p["name"])
+                env_vars.add(env)
+                if env not in g["auth"]:
+                    g["auth"].append(env)
+            else:
+                g["path_params"].setdefault(p["name"], scrub_text(p["example"]))
         for name, value in _query_pairs(req):
             if not name:
                 continue
@@ -1204,13 +1236,42 @@ def capture_status() -> dict[str, Any]:
     }
 
 
-def capture_har(url: str, out_path: str, *, wait_ms: int = 5000, headless: bool = True) -> str:
+def _validate_har_out_path(out_path: str | Path, base_dir: str | Path | None = None) -> Path:
+    raw = str(out_path or "")
+    if not raw.strip():
+        raise ForgeError("Choose a destination .har file path.")
+    if "\x00" in raw:
+        raise ForgeError("Output path contains an invalid null byte.")
+    path = Path(raw)
+    if ".." in path.parts:
+        raise ForgeError("Output path must not contain '..' parent directory traversal.")
+    if path.suffix.lower() != ".har":
+        raise ForgeError("Output path must end with .har.")
+    if base_dir is not None:
+        base = Path(base_dir).resolve()
+        candidate = (base / path) if not path.is_absolute() else path
+        resolved = candidate.resolve()
+        if not resolved.is_relative_to(base):
+            raise ForgeError("Output path escapes the allowed capture directory.")
+        return resolved
+    return path
+
+
+def capture_har(
+    url: str,
+    out_path: str,
+    *,
+    wait_ms: int = 5000,
+    headless: bool = True,
+    base_dir: str | Path | None = None,
+) -> str:
     """Optional live capture: open ``url`` in Playwright Chromium and save a .har to ``out_path``.
 
     The saved file is raw browser output; it is scrubbed when it is inspected or generated from.
     """
     if not re.match(r"^https?://", url or ""):
         raise ForgeError("Enter a full http:// or https:// address.")
+    safe_path = _validate_har_out_path(out_path, base_dir=base_dir)
     if not playwright_available():
         raise ForgeError("Live capture needs Playwright. Install it with: " + PLAYWRIGHT_INSTALL)
     from playwright.sync_api import sync_playwright  # type: ignore[import-not-found]
@@ -1218,11 +1279,11 @@ def capture_har(url: str, out_path: str, *, wait_ms: int = 5000, headless: bool 
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=headless)
         try:
-            context = browser.new_context(record_har_path=out_path)
+            context = browser.new_context(record_har_path=str(safe_path))
             page = context.new_page()
             page.goto(url, wait_until="networkidle")
             page.wait_for_timeout(max(0, min(int(wait_ms), 60000)))
             context.close()  # flushes the HAR
         finally:
             browser.close()
-    return out_path
+    return str(safe_path)
