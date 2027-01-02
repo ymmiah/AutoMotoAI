@@ -565,7 +565,18 @@ class ArtifactCatalog:
         flags=os.O_RDONLY|getattr(os,"O_BINARY",0)|getattr(os,"O_NOFOLLOW",0)|getattr(os,"O_NONBLOCK",0)
         def signature(st):
             return (st.st_dev,st.st_ino,st.st_size,st.st_mtime_ns,st.st_ctime_ns,st.st_nlink)
-        with os.fdopen(os.open(path,flags),"rb") as fh:
+        # On Windows compare handle-derived snapshots, never path-stat to
+        # handle-stat timestamps. Keep the verified handle open with no
+        # write/delete sharing during hashing and the second path binding.
+        if os.name == "nt":
+            from mewlith.native_handles import NativeHandleError, open_windows_regular
+            try:
+                fd = open_windows_regular(self.blobs, Path(sha))
+            except NativeHandleError as exc:
+                raise CatalogError(str(exc)) from None
+        else:
+            fd = os.open(path, flags)
+        with os.fdopen(fd,"rb") as fh:
             opened=os.fstat(fh.fileno())
             if not stat.S_ISREG(opened.st_mode) or opened.st_nlink!=1 or opened.st_size!=size:
                 return False
@@ -580,5 +591,15 @@ class ArtifactCatalog:
                 digest.update(block)
             if count!=size or digest.hexdigest()!=sha or signature(os.fstat(fh.fileno()))!=signature(opened):
                 return False
+            if os.name == "nt":
+                _check_managed(path,directory=False)
+                try:
+                    other = open_windows_regular(self.blobs, Path(sha))
+                    try:
+                        return signature(os.fstat(other)) == signature(opened)
+                    finally:
+                        os.close(other)
+                except NativeHandleError as exc:
+                    raise CatalogError(str(exc)) from None
         _check_managed(path,directory=False)
         return signature(path.lstat())==signature(opened)

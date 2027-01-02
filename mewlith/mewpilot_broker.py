@@ -131,6 +131,19 @@ def _plain(path: Path, *, directory: bool | None = None):
         raise PilotDenied("Expected file.")
     if stat.S_ISREG(st.st_mode) and st.st_nlink != 1:
         raise PilotDenied("Hardlinked files are not permitted.")
+    if os.name == "nt" and stat.S_ISREG(st.st_mode):
+        # Path metadata is useful for rejecting links, but Windows path-stat and
+        # handle-stat timestamps are not reliably comparable (CPython #157671).
+        # Use the same kernel-handle snapshot at approval and execution.
+        from mewlith.native_handles import NativeHandleError, open_windows_regular
+        try:
+            fd = open_windows_regular(path.parent, Path(path.name))
+            try:
+                st = os.fstat(fd)
+            finally:
+                os.close(fd)
+        except (OSError, NativeHandleError, ValueError):
+            raise PilotDenied("Cannot verify resource identity.") from None
     if not st.st_ino:
         raise PilotDenied("Resource identity unavailable.")
     return st

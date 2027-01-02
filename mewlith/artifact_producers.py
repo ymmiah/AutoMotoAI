@@ -52,8 +52,11 @@ def _open_output(root: Path, relative: Path) -> Iterator[BinaryIO]:
                 st = current.lstat()
                 if stat.S_ISLNK(st.st_mode) or getattr(st, "st_file_attributes", 0) & getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0):
                     raise CatalogError("Linked artifact outputs are refused.")
-            fd = os.open(root / relative, flags)
-            _check_windows_handle(fd, root, relative)
+            from mewlith.native_handles import NativeHandleError, open_windows_regular
+            try:
+                fd = open_windows_regular(root, relative)
+            except NativeHandleError as exc:
+                raise CatalogError(str(exc)) from None
         else:
             if not hasattr(os, "O_NOFOLLOW") or os.open not in os.supports_dir_fd:
                 raise CatalogError("Secure artifact output access is unavailable.")

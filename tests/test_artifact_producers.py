@@ -96,7 +96,7 @@ def test_default_tool_has_no_catalog_side_effect():
 ])
 def test_task_stream_opt_in_and_local_scope(monkeypatch, flag, local_apps, allowed, expect):
     import time
-    from mewlith import tasks, home
+    from mewlith import tasks, home, local_llm
     from mewlith.loop import Agent
     from mewlith.memory import Memory
     from mewlith.conversations import Conversations
@@ -104,6 +104,13 @@ def test_task_stream_opt_in_and_local_scope(monkeypatch, flag, local_apps, allow
     monkeypatch.setenv("MEWLITH_OFFLINE", "1")
     monkeypatch.setenv("OLLAMA_MODEL", "qwen2.5:3b")
     monkeypatch.setenv("OLLAMA_HOST", "127.0.0.1:9")
+    # The model transport is mocked; its capability/discovery calls must be
+    # deterministic too, not dependent on Windows TCP refusal and retry timing.
+    monkeypatch.setattr(local_llm, "installed_models", lambda *a, **k: ["qwen2.5:3b"])
+    monkeypatch.setattr(local_llm, "model_info", lambda *a, **k: {"capabilities": ["tools"]})
+    monkeypatch.setattr(local_llm, "ollama_status", lambda *a, **k: {
+        "running": True, "models": [{"name": "qwen2.5:3b"}],
+    })
     replies = iter([
         ("", [{"id": "fixture-call", "name": "write_file", "arguments": {
             "path": "artifacts/actual.txt", "content": "real output",
@@ -119,14 +126,21 @@ def test_task_stream_opt_in_and_local_scope(monkeypatch, flag, local_apps, allow
     t = manager.start(
         [{"role": "user", "content": "Make a text file in artifacts."}],
         agent_kwargs={"local_apps": local_apps}, conversation_id=cid,
-        artifact_capture_allowed=allowed,
+        artifact_capture_allowed=allowed, prefer="ollama",
     )
-    cutoff = time.monotonic() + 5
-    while not t.finished and time.monotonic() < cutoff:
-        if t.pending:
-            manager.approve(t.id, t.pending["id"], True)
-        time.sleep(.01)
-    assert t.finished and t.status == "done", t.result
+    cutoff = time.monotonic() + 20
+    try:
+        while not t.finished and time.monotonic() < cutoff:
+            pending = t.pending
+            if pending:
+                manager.approve(t.id, pending["id"], True)
+            time.sleep(.01)
+        assert t.finished and t.status == "done", (t.status, t.result, [e["type"] for e in t.events])
+    finally:
+        if not t.finished:
+            manager.cancel(t.id)
+            with t._ev_cv:
+                t._ev_cv.wait_for(lambda: t.finished is not None, timeout=10)
     assert (sandbox.default_root() / "artifacts/actual.txt").read_text() == "real output"
     captured = [ev for ev in t.events if ev["type"] in ("artifact.created", "artifact.ready")]
     if expect:

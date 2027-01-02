@@ -12,7 +12,7 @@ import stat
 from contextlib import contextmanager
 from pathlib import Path
 
-from mewlith.native_handles import NativeHandleError, check_windows_handle
+from mewlith.native_handles import NativeHandleError, check_windows_handle, open_windows_regular
 from mewlith.mewpilot_broker import PilotDenied, _identity, _relative
 
 MAX_READ = 4096
@@ -35,38 +35,8 @@ def _held_resource(lease, root):
         if os.name == "nt":
             if lease.action.kind != "read_file":
                 raise PilotDenied("Native directory enumeration is not verified on Windows.")
-            import ctypes
-            import msvcrt
-            from ctypes import wintypes
-
-            kernel = ctypes.WinDLL("kernel32", use_last_error=True)
-            getdrive = kernel.GetDriveTypeW
-            getdrive.argtypes = [wintypes.LPCWSTR]
-            getdrive.restype = wintypes.UINT
-            if getdrive(root.anchor) != 3:
-                raise PilotDenied("Only fixed local drives are supported.")
-            create = kernel.CreateFileW
-            create.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
-                               wintypes.LPVOID, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE]
-            create.restype = wintypes.HANDLE
-            close = kernel.CloseHandle
-            close.argtypes = [wintypes.HANDLE]
-            gettype = kernel.GetFileType
-            gettype.argtypes = [wintypes.HANDLE]
-            gettype.restype = wintypes.DWORD
-            # OPEN_EXISTING, FILE_FLAG_OPEN_REPARSE_POINT; no write or delete sharing.
-            handle = create(str(root.joinpath(*parts)), 0x80000000, 1, None, 3, 0x00200000, None)
-            if handle == ctypes.c_void_p(-1).value or handle is None:
-                raise PilotDenied("Cannot acquire approved file handle.")
-            try:
-                if gettype(handle) != 1:
-                    raise PilotDenied("Not a disk file.")
-                fd = msvcrt.open_osfhandle(handle, os.O_RDONLY | os.O_BINARY)
-            except BaseException:
-                close(handle)
-                raise
+            fd = open_windows_regular(root, Path(*parts))
             descriptors.append(fd)
-            check_windows_handle(fd, root, Path(*parts))
             _check_file(fd, lease)
         else:
             if (not hasattr(os, "O_NOFOLLOW") or not hasattr(os, "O_DIRECTORY")
