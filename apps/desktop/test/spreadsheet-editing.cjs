@@ -19,7 +19,7 @@ const path=require("node:path");
   assert.equal(applied.bold,true);
   assert.equal(applied.number_format,"gbp");
   assert.equal(editing.styleAt(sheet,"B2").fill,"#DCE8F2");
-  assert.throws(()=>editing.applyCellStyle(sheet,"Q1",{bold:true}),/Outside/);
+  assert.throws(()=>editing.applyCellStyle(sheet,"IW1",{bold:true}),/Outside/);
   assert.throws(()=>editing.applyCellStyle(sheet,"A2",{fill:"javascript:bad"}),/Invalid/);
   assert.equal(editing.applyCellStyle(sheet,"A100",{italic:true}).italic,true);
 

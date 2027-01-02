@@ -19,7 +19,7 @@ export function mountSpreadsheetAI({host,api,getBook,getSheet,getSelected,applyC
         <option value="formula">Suggest one safe formula</option>
         <option value="clean">Clean one existing text cell</option>
       </select></label>
-      <label>Target cell<input id="saiTarget" class="input" value="A1" maxlength="4" aria-label="Target cell A1 to P100"></label>
+      <label>Target cell<input id="saiTarget" class="input" value="A1" maxlength="10" aria-label="Target cell address such as A1 or AX500"></label>
       <button class="btn" type="button" id="saiUseSelected">Use selected cell</button>
       <label class="sai-prompt">What should the model examine or calculate?
         <textarea id="saiQuestion" class="input" maxlength="180" rows="2"
@@ -96,8 +96,8 @@ export function mountSpreadsheetAI({host,api,getBook,getSheet,getSelected,applyC
       return;
     }
     const mode=el("saiMode").value,target=el("saiTarget").value.toUpperCase().trim();
-    if(!/^[A-P](?:100|[1-9][0-9]?)$/.test(target)){
-      note("Enter a cell from A1 to P100.",true);return;
+    if(!/^[A-Z]{1,3}[1-9][0-9]{0,6}$/.test(target)){
+      note("Enter a valid cell address (for example A1 or AX250).",true);return;
     }
     const snapshot=getBook(),sheet=getSheet();
     const serialized=JSON.stringify(snapshot);

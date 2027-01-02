@@ -23,7 +23,7 @@ The deterministic parser uses an allowlist and **does not call eval, exec, Pytho
 
 ### Errors and deterministic limits
 
-User-visible formula errors include #CYCLE!, #REF!, #DIV/0!, #VALUE!, #NAME?, #NUM!, #PARSE! and #LIMIT!. Errors block exports instead of being hidden or replaced by guessed results. Formulas are capped at 300 characters; no more than 500 formulas per workbook, 60 evaluation-depth levels, and 30,000 calculation steps. Workbook dimensions remain limited to five sheets, 100 rows, 16 columns per sheet. These are v2 development limits, not general spreadsheet limits.
+User-visible formula errors include #CYCLE!, #REF!, #DIV/0!, #VALUE!, #NAME?, #NUM!, #PARSE! and #LIMIT!. Errors block exports instead of being hidden or replaced by guessed results. Formulas are capped at 300 characters; no more than 500 formulas per workbook, 60 evaluation-depth levels, and 30,000 calculation steps. Workbook dimensions default to 50 sheets, 100,000 rows, and 256 columns per sheet (configurable via `MEWLITH_SPREADSHEET_MAX_*` env vars, up to Excel's hard ceilings; originally 5×100×16 in v2).
 
 ### Compatibility and export
 

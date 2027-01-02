@@ -631,18 +631,103 @@ def _set_cell_literal(cell, value, *, formulas: bool = False):
 
 def create_xlsx(spec: dict[str, Any], out: Path, *, formulas: bool = False) -> str:
     import openpyxl
+    from openpyxl.cell import WriteOnlyCell
     from openpyxl.chart import BarChart, LineChart, PieChart, Reference, ScatterChart, Series
     from openpyxl.formatting.rule import CellIsRule, ColorScaleRule, DataBarRule, FormulaRule
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
     from openpyxl.worksheet.datavalidation import DataValidation
+    from mewlith import spreadsheet_limits
 
+    limits = spreadsheet_limits.get_limits()
     sheets = spec.get("sheets") if isinstance(spec, dict) else None
-    if not sheets or not isinstance(sheets, list) or len(sheets) > 50:
-        raise OfficeError("spec needs sheets: [{name, rows, ...}] (max 50)")
+    if not sheets or not isinstance(sheets, list):
+        raise OfficeError("spec needs sheets: [{name, rows, ...}]")
+    if len(sheets) > limits.max_sheets:
+        raise OfficeError(
+            f"Workbook has {len(sheets)} sheets, exceeding the limit of {limits.max_sheets} "
+            "(override with MEWLITH_SPREADSHEET_MAX_SHEETS)."
+        )
+    total_cells = 0
+    for idx, sh in enumerate(sheets, start=1):
+        rows = sh.get("rows") or []
+        if len(rows) > limits.max_rows:
+            raise OfficeError(
+                f"Sheet {sh.get('name', idx)!r} has {len(rows):,} rows, exceeding the limit of "
+                f"{limits.max_rows:,} rows (override with MEWLITH_SPREADSHEET_MAX_ROWS)."
+            )
+        for r in rows:
+            if len(r) > limits.max_cols:
+                raise OfficeError(
+                    f"Sheet {sh.get('name', idx)!r} has {len(r)} columns, exceeding the limit of "
+                    f"{limits.max_cols} columns (override with MEWLITH_SPREADSHEET_MAX_COLS)."
+                )
+            total_cells += len(r)
+        if total_cells > limits.max_cells:
+            raise OfficeError(
+                f"Workbook exceeds the safety limit of {limits.max_cells:,} total cells "
+                "(override with MEWLITH_SPREADSHEET_MAX_CELLS)."
+            )
+
     theme = spec.get("theme") or {}
     head_fill = _hex(theme.get("header_fill"), "1F4E79")
     font_name = theme.get("font", "Calibri")
+    can_stream = total_cells > limits.stream_cell_threshold and all(
+        sh.get("start", "A1") == "A1"
+        and not sh.get("charts")
+        and not sh.get("conditional")
+        and not sh.get("validation")
+        and not sh.get("merges")
+        and not sh.get("cells")
+        and not sh.get("number_formats")
+        for sh in sheets
+    )
+    if can_stream:
+        wb = openpyxl.Workbook(write_only=True)
+        h_fill = PatternFill("solid", fgColor=head_fill)
+        h_font = Font(name=font_name, size=10, bold=True, color="FFFFFF")
+        h_align = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        report = []
+        for idx, sh in enumerate(sheets, start=1):
+            name = str(sh.get("name", f"Sheet{idx}"))[:31]
+            if re.search(r"[\[\]:*?/\\]", name):
+                raise OfficeError(f"sheet name {name!r} has a character a spreadsheet doesn't allow")
+            ws = wb.create_sheet(name)
+            rows = sh.get("rows") or []
+            ncols = max((len(r) for r in rows), default=0)
+            if sh.get("freeze"):
+                ws.freeze_panes = sh["freeze"]
+            if sh.get("autofilter") and rows and ncols:
+                ws.auto_filter.ref = f"A1:{get_column_letter(ncols)}{len(rows)}"
+            for r_idx, row in enumerate(rows):
+                if r_idx == 0 and sh.get("header", True):
+                    hdr = []
+                    for val in row:
+                        c = WriteOnlyCell(ws, value=val)
+                        if not formulas and isinstance(val, str) and _is_formula_like(val):
+                            c.data_type = "s"
+                        c.fill = h_fill
+                        c.font = h_font
+                        c.alignment = h_align
+                        hdr.append(c)
+                    ws.append(hdr)
+                elif not formulas and any(isinstance(v, str) and _is_formula_like(v) for v in row):
+                    safe_row = []
+                    for val in row:
+                        if isinstance(val, str) and _is_formula_like(val):
+                            c = WriteOnlyCell(ws, value=val)
+                            c.data_type = "s"
+                            safe_row.append(c)
+                        else:
+                            safe_row.append(val)
+                    ws.append(safe_row)
+                else:
+                    ws.append(row)
+            report.append(f"{name}: {len(rows)}x{ncols}")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        wb.save(out)
+        return f"wrote {out.name} (streamed) — " + "; ".join(report)
+
     wb = openpyxl.Workbook()
     wb.remove(wb.active)
     thin = Side(style="thin", color="BFBFBF")
@@ -653,8 +738,6 @@ def create_xlsx(spec: dict[str, Any], out: Path, *, formulas: bool = False) -> s
             raise OfficeError(f"sheet name {name!r} has a character a spreadsheet doesn't allow")
         ws = wb.create_sheet(name)
         rows = sh.get("rows") or []
-        if len(rows) > 100000:
-            raise OfficeError("max 100000 rows per sheet")
         start = sh.get("start", "A1")
         m = _RANGE.match(start)
         r0 = int(m.group(2)) if m else 1

@@ -3,12 +3,31 @@ export const STYLE_DEFAULT={
   bold:false,italic:false,align:"left",fill:"#FFFFFF",color:"#1E293B",number_format:"general"
 };
 export const NUMBER_FORMATS=["general","number","integer","gbp","usd","eur","percent"];
+const EDIT_MAX_ROWS=100000, EDIT_MAX_COLS=256;
+function _colToLetter(col){
+  let n=col+1,out="";
+  while(n>0){const rem=(n-1)%26;out=String.fromCharCode(65+rem)+out;n=Math.floor((n-1)/26);}
+  return out;
+}
+function _letterToCol(label){
+  if(!/^[A-Z]{1,3}$/.test(label))return -1;
+  let col=0;
+  for(const ch of label)col=col*26+(ch.charCodeAt(0)-64);
+  return col-1;
+}
+function _parseAddr(address){
+  const m=/^([A-Z]{1,3})([1-9][0-9]{0,6})$/.exec(String(address||""));
+  if(!m)return null;
+  const col=_letterToCol(m[1]),row=Number(m[2])-1;
+  if(col<0||col>=EDIT_MAX_COLS||row<0||row>=EDIT_MAX_ROWS)return null;
+  return {colLabel:m[1],row,col};
+}
 
 export function styleAt(sheet,address){
   return {...STYLE_DEFAULT,...(sheet.cell_styles?.[address]||{})};
 }
 export function applyCellStyle(sheet,address,patch){
-  if(!/^[A-P](?:100|[1-9][0-9]?)$/.test(address))throw Error("Outside the editable grid.");
+  if(!_parseAddr(address))throw Error("Outside the editable grid.");
   const merged={...styleAt(sheet,address),...patch};
   if(!NUMBER_FORMATS.includes(merged.number_format)||
      !["left","center","right"].includes(merged.align)||
@@ -23,7 +42,8 @@ export function applyCellStyle(sheet,address,patch){
 }
 export function setColumnRule(sheet,rule){
   const column=String(rule?.column||"");
-  if(!/^[A-P]$/.test(column))throw Error("Choose a column A–P.");
+  const colIdx=_letterToCol(column);
+  if(colIdx<0||colIdx>=EDIT_MAX_COLS)throw Error("Choose a valid column A–"+_colToLetter(EDIT_MAX_COLS-1)+".");
   if(!["list","whole","decimal"].includes(rule.kind))throw Error("Unsupported validation rule.");
   const result={column,kind:rule.kind,options:[],min_value:null,max_value:null};
   if(rule.kind==="list"){
@@ -45,7 +65,7 @@ export function setColumnRule(sheet,rule){
 }
 export function validateEntry(sheet,rowIndex,colIndex,value){
   if(rowIndex===0||value==null||value==="")return null;
-  const letter=String.fromCharCode(65+colIndex);
+  const letter=_colToLetter(colIndex);
   const rule=(sheet.validations||[]).find(x=>x.column===letter);
   if(!rule)return null;
   if(typeof value==="string"&&value.startsWith("="))
@@ -62,7 +82,7 @@ export function validateEntry(sheet,rowIndex,colIndex,value){
 }
 export function filterIndices(sheet,column,search){
   const index=Number(column),query=String(search||"").toLocaleLowerCase();
-  if(!Number.isInteger(index)||index<0||index>=16)throw Error("Choose column A–P.");
+  if(!Number.isInteger(index)||index<0||index>=EDIT_MAX_COLS)throw Error("Choose a valid column.");
   const shown=[];
   for(let r=0;r<sheet.rows.length;r++){
     if(r===0||!query||String(sheet.rows[r]?.[index]??"").toLocaleLowerCase().includes(query))
@@ -72,7 +92,7 @@ export function filterIndices(sheet,column,search){
 }
 export function sortSheetRows(sheet,column,descending=false){
   const index=Number(column);
-  if(!Number.isInteger(index)||index<0||index>=16)throw Error("Choose column A–P.");
+  if(!Number.isInteger(index)||index<0||index>=EDIT_MAX_COLS)throw Error("Choose a valid column.");
   if(sheet.rows.some(row=>row.some(v=>typeof v==="string"&&v.startsWith("="))))
     throw Error("Sorting worksheets with formulas is disabled in v3 to avoid changing cell references.");
   const data=sheet.rows.slice(1).map((row,i)=>({row,source:i+1}));
@@ -89,11 +109,11 @@ export function sortSheetRows(sheet,column,descending=false){
   const sourceToTarget=new Map(data.map((item,i)=>[item.source,i+1]));
   const styles={};
   for(const [address,style] of Object.entries(sheet.cell_styles||{})){
-    const found=/^([A-P])(100|[1-9][0-9]?)$/.exec(address);
+    const found=_parseAddr(address);
     if(!found)continue;
-    const original=Number(found[2])-1;
+    const original=found.row;
     const moved=original===0?0:(sourceToTarget.get(original)??original);
-    styles[found[1]+String(moved+1)]=style;
+    styles[found.colLabel+String(moved+1)]=style;
   }
   sheet.rows=[sheet.rows[0]||[],...data.map(entry=>entry.row)];
   if(sheet.cell_styles)sheet.cell_styles=styles;

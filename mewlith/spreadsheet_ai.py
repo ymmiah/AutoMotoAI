@@ -19,13 +19,13 @@ from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-from mewlith import spreadsheet_formulas, tenancy, local_llm
+from mewlith import local_llm, spreadsheet_formulas, spreadsheet_limits, tenancy
 from mewlith.document_ai import _loopback_ollama, _selected_model
 from mewlith.spreadsheet_workspace import BookIn, _normalise
 from mewlith.visual_studio import _auth
 
 router = APIRouter(prefix="/api/spreadsheets/ai", tags=["spreadsheet-ai"])
-ADDR = re.compile(r"^([A-P])(100|[1-9][0-9]?)$")
+ADDR = re.compile(r"^([A-Z]{1,3})([1-9][0-9]{0,6})$")
 MAX_CONTEXT = 60
 MAX_CELL = 120
 MAX_RESPONSE = 24 * 1024
@@ -48,17 +48,18 @@ BASE_SYSTEM = (
 class AuditIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
     workbook: BookIn
-    sheet: int = Field(0, ge=0, le=4)
+    sheet: int = Field(0, ge=0)
 
 
 class ReviewIn(AuditIn):
     mode: Literal["insights", "formula", "clean"]
-    target_cell: str = Field("A1", pattern=r"^[A-P](?:100|[1-9][0-9]?)$")
+    target_cell: str = Field("A1", pattern=r"^[A-Z]{1,3}[1-9][0-9]{0,6}$")
     question: str = Field("", max_length=180)
     consent: Literal[True]
 
     @model_validator(mode="after")
     def validate_question(self):
+        spreadsheet_limits.parse_cell_address(self.target_cell)
         if not self.question.strip() and self.mode == "formula":
             raise ValueError("Explain the calculation you want before requesting a formula.")
         return self
@@ -66,7 +67,12 @@ class ReviewIn(AuditIn):
 
 class ApproveIn(AuditIn):
     snapshot_sha256: str = Field(..., pattern=r"^[0-9a-f]{64}$")
-    target_cell: str = Field(..., pattern=r"^[A-P](?:100|[1-9][0-9]?)$")
+    target_cell: str = Field(..., pattern=r"^[A-Z]{1,3}[1-9][0-9]{0,6}$")
+
+    @model_validator(mode="after")
+    def validate_target(self):
+        spreadsheet_limits.parse_cell_address(self.target_cell)
+        return self
     original: str | int | float | bool | None = None
     proposal: str = Field(..., min_length=1, max_length=MAX_SUGGESTION)
     mode: Literal["formula", "clean"]
@@ -80,10 +86,10 @@ def _sheet(book: dict[str, Any], index: int) -> dict[str, Any]:
 
 
 def _coords(address: str) -> tuple[int, int]:
-    match = ADDR.fullmatch(address)
-    if match is None:
-        raise HTTPException(422, "Choose a cell between A1 and P100.")
-    return int(match.group(2)) - 1, ord(match.group(1)) - 65
+    try:
+        return spreadsheet_limits.parse_cell_address(address)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from None
 
 
 def _cell(sheet: dict[str, Any], address: str) -> Any:
@@ -112,7 +118,7 @@ def _audit(book: dict[str, Any], index: int) -> dict[str, Any]:
     out: list[dict[str, Any]] = []
     for r, c, value in populated:
         if isinstance(value, str) and value != value.strip() and len(out) < 8:
-            out.append({"type": "whitespace", "cell": f"{chr(65+c)}{r+1}",
+            out.append({"type": "whitespace", "cell": spreadsheet_limits.cell_label(r, c),
                         "observation": "This text has leading or trailing whitespace.",
                         "evidence": _text(value)[:80]})
     # Rows are data; do not count headers as duplicates.
@@ -126,7 +132,8 @@ def _audit(book: dict[str, Any], index: int) -> dict[str, Any]:
                         "observation": f"Row {r+1} repeats row {seen[compact]+1}.",
                         "evidence": "Matching cell values (review before deleting)."})
         seen.setdefault(compact, r)
-    for col in range(16):
+    max_col = max((len(row) for row in rows), default=0)
+    for col in range(max_col):
         typed = [(r, "number" if isinstance(v, (int, float)) and not isinstance(v, bool)
                   else "text") for r, row in enumerate(rows[1:], start=1)
                  for c, v in enumerate(row) if c == col and v not in (None, "") and
@@ -134,7 +141,7 @@ def _audit(book: dict[str, Any], index: int) -> dict[str, Any]:
         kinds = {kind for _, kind in typed}
         if len(kinds) > 1 and len(out) < 8:
             cell_row = typed[-1][0]
-            out.append({"type": "mixed_types", "cell": f"{chr(65+col)}{cell_row+1}",
+            out.append({"type": "mixed_types", "cell": spreadsheet_limits.cell_label(cell_row, col),
                         "observation": "This column contains both numbers and text.",
                         "evidence": "Mixed cell types; check identifiers and numeric values."})
     errors = []
@@ -164,16 +171,17 @@ def _context(sheet: dict[str, Any], mode: str, target: str) -> dict[str, str]:
     selected: dict[str, str] = {}
     tr, tc = _coords(target)
     # Include header cells, nearby rows and the target; bounded by 60 cells.
-    indices = [0] + list(range(max(0, tr-2), min(100, tr+3)))
+    limits = spreadsheet_limits.get_limits()
+    indices = [0] + list(range(max(0, tr-2), min(limits.max_rows, tr+3)))
     for r in dict.fromkeys(indices):
         if r >= len(rows):
             continue
-        for c, value in enumerate(rows[r][:16]):
+        for c, value in enumerate(rows[r][:limits.max_cols]):
             if len(selected) >= MAX_CONTEXT:
                 break
-            if value is None or value == "":
+            if value in (None, ""):
                 continue
-            selected[f"{chr(65+c)}{r+1}"] = _text(value)[:MAX_CELL]
+            selected[spreadsheet_limits.cell_label(r, c)] = _text(value)[:MAX_CELL]
     if target not in selected:
         if len(selected) >= MAX_CONTEXT:
             selected.pop(next(reversed(selected)))
