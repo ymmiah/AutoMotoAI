@@ -30,6 +30,8 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # pinned action
         with:
           toolchain: '1.90.0'
@@ -86,6 +88,9 @@ jobs:
           $after = @(Get-ChildItem -LiteralPath $env:MEWPILOT_SHELL_LAB_ROOT -Directory).Count
           if ($before -ne $after) { throw "Invalid launch created a lab directory" }
           "PASS: invalid launches did not create an isolated worker"
+          # Both deliberate denials returned the expected nonzero exit status.
+          # Report the verified assertions rather than PowerShell's stale LASTEXITCODE.
+          exit 0
       - name: Acceptance scope
         shell: bash
         run: |

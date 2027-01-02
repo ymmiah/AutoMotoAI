@@ -15,7 +15,7 @@ def demo(tmp_path,monkeypatch):
     project=tmp_path/"demo-project";project.mkdir()
     audit=tmp_path/"audit";audit.mkdir()
     (project/"fixture.txt").write_bytes(b"Synthetic test note only.")
-    guard=Path(os.environ["PYTHONPATH"].split(os.pathsep)[0])
+    guard=Path(__file__).resolve().parents[1] / "scripts" / "artifact_ui_fixture" / "guard"
     assert (guard/"sitecustomize.py").is_file()
     with HostHarness({"demo-project":project},(),audit,readonly=True,test_guard=guard) as host:
         yield DemoController(host),audit

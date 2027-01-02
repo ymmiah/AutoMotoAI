@@ -121,11 +121,22 @@ def test_truncated_inherited_pipe_latches_stop(tmp_path,monkeypatch):
 def host(tmp_path,monkeypatch):
     data,_=_bootstrap(tmp_path,monkeypatch)
     # Only the existing synthetic no-egress guard may be inherited, not provider config.
-    guard_path=Path(os.environ["PYTHONPATH"].split(os.pathsep)[0])
+    guard_path=Path(__file__).resolve().parents[1] / "scripts" / "artifact_ui_fixture" / "guard"
     assert (guard_path/"sitecustomize.py").is_file()
     with HostHarness({"project":Path(data["roots"]["project"])},("test-window",),
                      Path(data["audit_dir"]),test_guard=guard_path) as current:
         yield current
+
+
+def test_guard_startup_failure_blocks_worker(tmp_path, monkeypatch):
+    data, _ = _bootstrap(tmp_path, monkeypatch)
+    guard = tmp_path / "broken-guard"
+    guard.mkdir()
+    (guard / "sitecustomize.py").write_text("raise RuntimeError('synthetic guard failed')", encoding="utf-8")
+    with pytest.raises(ProtocolError):
+        HostHarness({"project": Path(data["roots"]["project"])}, (),
+                    Path(data["audit_dir"]), test_guard=guard)
+
 
 
 def test_real_subprocess_review_and_dispatch(host):

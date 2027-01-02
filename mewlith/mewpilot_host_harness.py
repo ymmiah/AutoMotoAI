@@ -44,8 +44,7 @@ class HostHarness:
         source=Path(__file__).resolve().parents[1]
         # Deliberately drop inherited keys, provider settings and launch credentials.
         env={k:v for k,v in os.environ.items() if k.upper() in {
-            "PATH","SYSTEMROOT","WINDIR","TEMP","TMP","LANG","LC_ALL","LD_LIBRARY_PATH",
-            "FIXTURE_PORT","FIXTURE_NETWORK_LOG"}}
+            "PATH","SYSTEMROOT","WINDIR","TEMP","TMP","LANG","LC_ALL","LD_LIBRARY_PATH"}}
         env["MEWLITH_PILOT_EXPERIMENTAL"]="1"
         if readonly is True:
             env["MEWLITH_PILOT_READONLY_EXPERIMENTAL"]="1"
@@ -59,7 +58,14 @@ class HostHarness:
         env["USERPROFILE"]=str(audit_dir.parent)
         env["PYTHONPATH"]=str(source) if test_guard is None else str(test_guard.resolve(strict=True))+os.pathsep+str(source)
         if test_guard is not None:
+            # Explicit, isolated guard inputs. CI may not export PYTHONPATH or
+            # fixture variables; inheriting them could also target a real file.
+            guard = test_guard.resolve(strict=True) / "sitecustomize.py"
+            if not guard.is_file() or guard.is_symlink():
+                raise ProtocolError("Native test guard unavailable.")
             env["MEWLITH_PILOT_TEST_GUARD"]="1"
+            env["FIXTURE_PORT"]="0"
+            env["FIXTURE_NETWORK_LOG"]=str((audit_dir / "network-blocked.log").resolve())
         # On Windows a venv python.exe may be a redirector that creates a
         # second process. Launch the actual base interpreter so stop/timeout
         # targets the worker, not merely the redirector. Retain only the
@@ -70,13 +76,23 @@ class HostHarness:
             if not base.is_absolute() or not base.is_file():
                 raise ProtocolError("Verified native interpreter unavailable.")
             executable=str(base)
-            purelib=Path(sysconfig.get_path("purelib"))
-            if not purelib.is_absolute() or not purelib.is_dir():
-                raise ProtocolError("Trusted runtime dependencies unavailable.")
-            env["PYTHONPATH"]+=os.pathsep+str(purelib)
+        purelib=Path(sysconfig.get_path("purelib"))
+        if not purelib.is_absolute() or not purelib.is_dir():
+            raise ProtocolError("Trusted runtime dependencies unavailable.")
+        env["PYTHONPATH"]+=os.pathsep+str(purelib)
+        # Import the explicit synthetic guard before IPC. Python auto-import
+        # of sitecustomize can continue after errors, which is not acceptable.
+        if test_guard is not None:
+            code = ("import os, sitecustomize, runpy\n"
+                    "if os.path.normcase(os.path.realpath(sitecustomize.__file__)) != os.path.normcase(os.path.realpath(os.environ['MEWLITH_TEST_GUARD_PATH'])):\n"
+                    "    raise RuntimeError('Unexpected native test guard')\n"
+                    "runpy.run_module('mewlith.mewpilot_ipc', run_name='__main__')")
+            env["MEWLITH_TEST_GUARD_PATH"]=str(guard)
+        else:
+            code="import runpy; runpy.run_module('mewlith.mewpilot_ipc', run_name='__main__')"
         # Fixed interpreter/module, no caller-provided command, args or executable.
-        self._process=subprocess.Popen([executable,"-s","-m","mewlith.mewpilot_ipc"],
-            cwd=source,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
+        self._process=subprocess.Popen([executable,"-S","-B","-c",code],
+            cwd=audit_dir.parent,env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
             close_fds=True,shell=False,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0) if os.name=="nt" else 0)
         try:
             hello=self._roundtrip({"version":VERSION,"channel":self.channel,

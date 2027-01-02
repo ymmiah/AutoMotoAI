@@ -16,7 +16,7 @@ def setup(tmp_path, monkeypatch):
     root=tmp_path/"synthetic"; root.mkdir()
     audit=tmp_path/"audit"; audit.mkdir()
     (root/"note.txt").write_bytes(b"fixture only\x00\xff")
-    guard=Path(os.environ["PYTHONPATH"].split(os.pathsep)[0])
+    guard=Path(__file__).resolve().parents[1] / "scripts" / "artifact_ui_fixture" / "guard"
     assert (guard/"sitecustomize.py").is_file()
     return root,audit,guard
 

@@ -297,9 +297,32 @@ def test_route_table_snapshot_equivalence():
     map_routes = _flatten(server.app.routes[n_groups + 8].original_router.routes)
     assert {(tuple(sorted(r.methods or [])), r.path, r.name)
             for r in map_routes} == hindsight
+    # Explicit additive, local-authenticated experimental artifact/viewer
+    # routes; keep the exact old snapshot and reject any unexpected route.
+    mewpilot_artifacts = {
+        (("GET",), "/api/conversations/{cid}/artifacts", "artifact_list"),
+        (("GET",), "/api/conversations/{cid}/artifacts/events", "artifact_events"),
+        (("GET",), "/api/conversations/{cid}/artifacts/{artifact_id}/content", "artifact_content"),
+        (("GET",), "/api/conversations/{cid}/artifacts/{artifact_id}/revisions", "artifact_revisions"),
+        (("GET",), "/api/conversations/{cid}/artifacts/{artifact_id}/external-copy", "artifact_external_copy"),
+        (("GET",), "/api/conversations/{cid}/artifacts/{artifact_id}/external-copy-info", "artifact_external_copy_info"),
+        (("GET",), "/api/conversations/{cid}/artifacts/{artifact_id}/playback", "artifact_playback"),
+        (("GET",), "/api/conversations/{cid}/artifacts/{artifact_id}/preview", "artifact_preview"),
+        (("GET",), "/api/conversations/{cid}/artifacts/{artifact_id}/raster", "artifact_raster"),
+        (("POST",), "/api/conversations/{cid}/artifacts/{artifact_id}/studio", "artifact_studio_copy"),
+        (("GET",), "/api/files/preview-info", "files_preview_info"),
+        (("GET",), "/api/files/view-raster", "files_view_raster"),
+        (("GET",), "/api/files/studio-capabilities", "files_studio_capabilities"),
+        (("POST",), "/api/files/studio-copy", "files_studio_copy"),
+        (("GET",), "/api/files/managed-retention", "files_managed_retention"),
+        (("POST",), "/api/files/managed-retention/review", "files_managed_retention_review"),
+        (("POST",), "/api/files/managed-retention/remove", "files_managed_retention_remove"),
+        (("GET",), "/api/local/mewpet-preview", "mewpet_preview_capability"),
+    }
+    assert len(mewpilot_artifacts) == 18
     assert internal == (EXPECTED_INTERNAL | {(("GET",), "/api/state", "state_get")}
-                        | enterprise | forge | lan | hindsight)
-    assert len(internal) == 147
+                        | enterprise | forge | lan | hindsight | mewpilot_artifacts)
+    assert len(internal) == 165
 
 
 def test_server_delegates_mutable_state_to_common(monkeypatch):

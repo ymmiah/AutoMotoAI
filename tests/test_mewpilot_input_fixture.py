@@ -15,7 +15,7 @@ from mewlith.mewpilot_input_fixture import BUTTON_ID, HiddenButtonFixture
 def env(tmp_path,monkeypatch):
     monkeypatch.setenv("MEWLITH_PILOT_EXPERIMENTAL","1")
     audit=tmp_path/"audit";audit.mkdir()
-    guard=Path(os.environ["PYTHONPATH"].split(os.pathsep)[0])
+    guard=Path(__file__).resolve().parents[1] / "scripts" / "artifact_ui_fixture" / "guard"
     assert (guard/"sitecustomize.py").is_file()
     return audit,guard
 
