@@ -1,72 +1,54 @@
 """One studio task queue for Documents, Research, Spreadsheets, Visual and Developer.
 
-A new task waits while another is running, then starts on its own. The list is
-stored in this user's data folder, so leaving a studio does not drop it.
+A new task waits while another is running, then starts on its own. The queue is
+persisted in SQLite (``tasks.db`` under this user's data folder), so leaving a studio
+or restarting the server never silently drops queue state.
 """
 
 from __future__ import annotations
 
-import json
+from pathlib import Path
 import secrets
 import threading
-import time
 from typing import Any
 
 from mewlith import home
+from mewlith.task_store import TaskStore
 
 STUDIOS = frozenset({"documents", "research", "spreadsheets", "visual", "developer"})
 _LOCK = threading.Lock()
-_CACHE: dict[str, list[dict[str, Any]]] = {}
+_STORES: dict[str, TaskStore] = {}
 
 
-def _file():
+def _db_path() -> Path:
+    return home.home() / "tasks.db"
+
+
+def _legacy_file() -> Path:
     return home.home() / "studio-queue.json"
 
 
-def _load() -> list[dict[str, Any]]:
-    path = _file()
+def _store() -> TaskStore:
+    path = _db_path()
     key = str(path)
-    if key in _CACHE:
-        return _CACHE[key]
-    jobs: list[dict[str, Any]] = []
-    try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(raw, list):
-            jobs = [row for row in raw if isinstance(row, dict) and isinstance(row.get("id"), str)]
-    except (OSError, ValueError):
-        jobs = []
-    _CACHE[key] = jobs
-    return jobs
+    store = _STORES.get(key)
+    if store is None:
+        store = TaskStore(path)
+        store.migrate_legacy_studio_queue(_legacy_file(), STUDIOS)
+        _STORES[key] = store
+    return store
 
 
-def _save(jobs: list[dict[str, Any]]) -> None:
-    path = _file()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(jobs, ensure_ascii=False), encoding="utf-8")
-    tmp.replace(path)
-    _CACHE[str(path)] = jobs
-
-
-def init() -> None:
-    """Explicitly initialise the shared studio queue from disk (called in app lifespan)."""
+def init(*, now: float | None = None) -> None:
+    """Initialise the studio queue on server startup and mark stale running jobs interrupted."""
     with _LOCK:
-        _load()
+        _store().recover_studio_queue(now=now)
 
 
 def reset_for_tests() -> None:
-    """Drop the in-memory copy so the next read comes from disk."""
-    _CACHE.pop(str(_file()), None)
-
-
-def _promote(jobs: list[dict[str, Any]]) -> None:
-    if any(job.get("status") == "running" for job in jobs):
-        return
-    for job in jobs:
-        if job.get("status") == "queued":
-            job["status"] = "running"
-            job["progress"] = "Running"
-            return
+    """Drop the cached store handle so the next read comes fresh from SQLite."""
+    with _LOCK:
+        _STORES.pop(str(_db_path()), None)
 
 
 def _clean(title: str) -> str:
@@ -78,80 +60,39 @@ def enqueue(studio: str, title: str) -> dict[str, Any]:
     if studio not in STUDIOS:
         raise ValueError("That studio is not in the queue.")
     with _LOCK:
-        jobs = _load()
-        job = {
-            "id": secrets.token_hex(8),
-            "studio": studio,
-            "title": _clean(title),
-            "status": "queued",
-            "progress": "Waiting for the task ahead of it",
-            "created": time.time(),
-        }
-        jobs.append(job)
-        _promote(jobs)
-        _save(jobs)
-        return dict(job)
+        return _store().enqueue_studio_job(secrets.token_hex(8), studio, _clean(title))
 
 
 def jobs() -> list[dict[str, Any]]:
     with _LOCK:
-        return [dict(job) for job in _load()]
+        return _store().list_studio_jobs()
 
 
 def cancel(job_id: str) -> list[dict[str, Any]]:
     with _LOCK:
-        rows = _load()
-        for job in rows:
-            if job.get("id") == job_id and job.get("status") in {"queued", "running"}:
-                job["status"] = "cancelled"
-                job["progress"] = "Cancelled"
-        _promote(rows)
-        _save(rows)
-        return [dict(job) for job in rows]
+        return _store().cancel_studio_job(job_id)
 
 
 def reorder(job_id: str, direction: str) -> list[dict[str, Any]]:
     if direction not in {"up", "down"}:
         raise ValueError("Reorder up or down.")
     with _LOCK:
-        rows = _load()
-        queued = [job for job in rows if job.get("status") == "queued"]
-        index = next((i for i, job in enumerate(queued) if job.get("id") == job_id), None)
-        if index is None:
-            return [dict(job) for job in rows]
-        swap = index - 1 if direction == "up" else index + 1
-        if swap < 0 or swap >= len(queued):
-            return [dict(job) for job in rows]
-        first, second = queued[index], queued[swap]
-        ia, ib = rows.index(first), rows.index(second)
-        rows[ia], rows[ib] = rows[ib], rows[ia]
-        _save(rows)
-        return [dict(job) for job in rows]
+        return _store().reorder_studio_job(job_id, direction)
 
 
 def update(job_id: str, progress: str) -> dict[str, Any] | None:
     text = " ".join(str(progress or "").split())[:240]
     with _LOCK:
-        rows = _load()
-        found = None
-        for job in rows:
-            if job.get("id") == job_id and job.get("status") == "running":
-                job["progress"] = text or job.get("progress") or "Running"
-                found = dict(job)
-        if found:
-            _save(rows)
-        return found
+        return _store().update_studio_job(job_id, text)
 
 
 def finish(job_id: str, *, ok: bool, progress: str = "") -> list[dict[str, Any]]:
     text = " ".join(str(progress or "").split())[:240]
     with _LOCK:
-        rows = _load()
-        for job in rows:
-            if job.get("id") == job_id and job.get("status") == "running":
-                job["status"] = "done" if ok else "cancelled"
-                job["progress"] = text or ("Done" if ok else "Stopped")
-                break
-        _promote(rows)
-        _save(rows)
-        return [dict(job) for job in rows]
+        return _store().finish_studio_job(job_id, ok=ok, progress=text)
+
+
+def prune(*, max_jobs: int | None = None, retention_days: float | None = None, now: float | None = None) -> int:
+    """Prune completed studio queue jobs according to retention limits."""
+    with _LOCK:
+        return _store().prune_studio_jobs(max_jobs=max_jobs, retention_days=retention_days, now=now)

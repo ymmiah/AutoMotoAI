@@ -130,17 +130,17 @@ def test_task_stream_opt_in_and_local_scope(monkeypatch, flag, local_apps, allow
     )
     cutoff = time.monotonic() + 20
     try:
-        while not t.finished and time.monotonic() < cutoff:
+        while t.status not in tasks.TERMINAL_STATUSES and time.monotonic() < cutoff:
             pending = t.pending
             if pending:
                 manager.approve(t.id, pending["id"], True)
             time.sleep(.01)
         assert t.finished and t.status == "done", (t.status, t.result, [e["type"] for e in t.events])
     finally:
-        if not t.finished:
+        if t.status not in tasks.TERMINAL_STATUSES:
             manager.cancel(t.id)
             with t._ev_cv:
-                t._ev_cv.wait_for(lambda: t.finished is not None, timeout=10)
+                t._ev_cv.wait_for(lambda: t.status in tasks.TERMINAL_STATUSES, timeout=10)
     assert (sandbox.default_root() / "artifacts/actual.txt").read_text() == "real output"
     captured = [ev for ev in t.events if ev["type"] in ("artifact.created", "artifact.ready")]
     if expect:
