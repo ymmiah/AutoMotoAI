@@ -155,7 +155,7 @@ class TaskManager:
         """Load persisted tasks from SQLite and recover interrupted runs / approvals."""
         self._ensure_loaded(force_reload=True, now=now)
 
-    def _persist_task(self, task: Task, store: TaskStore | None = None) -> None:
+    def _persist_task(self, task: Task, store: TaskStore | None = None, *, status: str | None = None) -> None:
         st = store if store is not None else self._store
         if st is None:
             return
@@ -164,7 +164,7 @@ class TaskManager:
                 task_id=task.id,
                 title=task.title,
                 source=task.source,
-                status=task.status,
+                status=task.status if status is None else status,
                 created=task.created,
                 finished=task.finished,
                 result=task.result,
@@ -259,26 +259,32 @@ class TaskManager:
             self._persist_task(task, store)
             if coding_budget is not None:
                 coding_budget.start()
+            final_status = "error"
+            final_result: dict[str, Any] | None = None
             try:
                 agent = self.agent_factory(**(agent_kwargs or {}))
                 res = agent.run(messages, approver=approver, on_event=task.push_event, keys=keys,
                                 prefer=prefer, model=model, max_steps=max_steps, cancel=task.cancel)
-                task.result = res.as_dict()
-                task.status = "cancelled" if res.stopped == "cancelled" else (
+                final_result = res.as_dict()
+                final_status = "cancelled" if res.stopped == "cancelled" else (
                     "limited" if res.stopped == "limited" else (
                     "error" if res.stopped == "error" else "done"))
             except Exception as exc:  # pragma: no cover - defensive
-                task.result = {"text": f"✗ {exc.__class__.__name__}: {exc}"}
-                task.status = "error"
+                final_result = {"text": f"✗ {exc.__class__.__name__}: {exc}"}
+                final_status = "error"
             finally:
                 keys = None  # noqa: F841 - drop BYOK keys as soon as the run ends
+                task.result = final_result
+                task.finished = time.time()
+                # Persist the terminal state BEFORE exposing it on task.status so wait()/API
+                # callers never observe a finished task whose SQLite row is still "running".
+                self._persist_task(task, store, status=final_status)
+                task.status = final_status
                 if on_done:
                     try:
                         on_done(task)
                     except Exception:
                         pass
-                task.finished = time.time()
-                self._persist_task(task, store)
                 task.notify_status()
 
         # the run keeps the caller's context (hosted mode: the user's tenant -> their own sandbox and memory)
