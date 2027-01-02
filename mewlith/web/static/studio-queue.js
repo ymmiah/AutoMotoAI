@@ -16,14 +16,15 @@ async function reload() {
 function draw(jobs) {
   const box = $("#studioQueue");
   if (!box) return;
-  const live = jobs.filter((job) => job.status !== "done" && job.status !== "cancelled");
-  const recent = jobs.filter((job) => job.status === "done" || job.status === "cancelled").slice(-3);
+  const isTerminal = (s) => s === "done" || s === "cancelled" || s === "interrupted";
+  const live = jobs.filter((job) => !isTerminal(job.status));
+  const recent = jobs.filter((job) => isTerminal(job.status)).slice(-3);
   const rows = [...live, ...recent];
   box.hidden = rows.length === 0;
   if (!rows.length) { box.replaceChildren(); return; }
   (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(box, `<div class="sq-head"><b>Studio tasks</b><span class="muted small">A new task waits, then starts on its own. Switching studios does not stop the one that is running.</span></div>` +
     rows.map((job) => `<div class="sq-row" data-sq="${client.esc(job.id)}" data-status="${client.esc(job.status)}">
-      <span class="pill ${job.status === "running" ? "running" : job.status === "done" ? "done" : job.status === "cancelled" ? "off" : ""}">${client.esc(job.status)}</span>
+      <span class="pill ${job.status === "running" ? "running" : job.status === "done" ? "done" : job.status === "interrupted" ? "interrupted" : job.status === "cancelled" ? "off" : ""}">${client.esc(job.status)}</span>
       <span class="grow"><b>${client.esc(job.title)}</b><span class="muted small"> ${client.esc(job.studio)} · ${client.esc(job.progress || "")}</span></span>
       ${job.status === "queued" ? `<button type="button" class="icon-btn sm" data-sq-up="${client.esc(job.id)}" aria-label="Move earlier">↑</button><button type="button" class="icon-btn sm" data-sq-down="${client.esc(job.id)}" aria-label="Move later">↓</button>` : ""}
       ${job.status === "queued" || job.status === "running" ? `<button type="button" class="btn sm" data-sq-cancel="${client.esc(job.id)}">Cancel</button>` : ""}

@@ -57,7 +57,7 @@ def delegate(ctx: Any, task: str, tools: str = "", max_steps: int = 6, timeout_s
     helper = Agent(tools=subset, memory=info.get("memory"), skills=info.get("skills") or {},
                    transport=info.get("transport"), client="delegate",
                    workspace=info.get("workspace"), depth=int(info.get("depth", 0)) + 1)
-    manager = TaskManager(agent_factory=lambda **_kw: helper)
+    manager = TaskManager(agent_factory=lambda **_kw: helper, persist=False)
     sub = manager.start([{"role": "user", "content": task}], title=f"delegate: {task[:60]}",
                         source="delegate", keys=info.get("keys"), prefer=info.get("prefer"),
                         model=info.get("model"), max_steps=steps)
@@ -72,7 +72,7 @@ def delegate(ctx: Any, task: str, tools: str = "", max_steps: int = 6, timeout_s
         current = manager.get(sub.id)
         if current is None:
             return "delegation failed: helper task disappeared"
-        if current.status in ("done", "error", "cancelled", "limited"):
+        if current.status in ("done", "error", "cancelled", "limited", "interrupted"):
             break
         pending = current.pending
         if pending and pending.get("id") not in bridged:
