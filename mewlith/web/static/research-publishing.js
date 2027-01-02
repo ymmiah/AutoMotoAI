@@ -2,7 +2,7 @@
    Registry data, source paths, quotes and user text never become HTML. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchPublishing({host,api,toast}){
-  host.innerHTML=[
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(host, [
     '<section class="rp-shell" aria-labelledby="rpTitle">',
     '<header class="rp-hero"><div><span class="rp-eyebrow">RESEARCH STUDIO · V4 · ACADEMIC PUBLISHING</span>',
     '<h3 id="rpTitle">Academic references & research reports</h3>',
@@ -56,7 +56,7 @@ export function mountResearchPublishing({host,api,toast}){
     '</section>',
     '<p id="rpStatus" role="status" aria-live="polite" class="rp-status">No report has been generated or sent anywhere.</p>',
     '</section>'
-  ].join('');
+  ].join('')) : (host.textContent = ''));
   const el=id=>host.querySelector('#'+id);
   let prepared=null,validated=null,validatedBody=null,run=0;
   const text=(tag,value,cls='')=>{const n=document.createElement(tag);n.textContent=String(value??'');

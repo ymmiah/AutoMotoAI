@@ -1,7 +1,7 @@
 /* Research Studio V8 — portable encrypted recovery with separate inspection and staging. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchPortable({host,api,uploadCapsule,downloadCapsule,toast}){
-  host.innerHTML=[
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(host, [
     '<section class="rsp-shell" aria-labelledby="rspTitle">',
     '<header class="rsp-heading"><div><span class="rsp-eyebrow">RESEARCH STUDIO · V8 · PORTABLE RESILIENCE</span>',
     '<h3 id="rspTitle">Password-encrypted recovery across devices</h3>',
@@ -34,7 +34,7 @@ export function mountResearchPortable({host,api,uploadCapsule,downloadCapsule,to
     'Restoration to trusted documents is intentionally not automatic; review staged originals and their manifest first.</p>',
     '</section></div><p id="rspStatus" class="rsp-result" role="status" aria-live="polite">',
     'Choose an existing verified recovery snapshot to create a portable copy, or select an .amrc8 file to import.</p></section>'
-  ].join('');
+  ].join('')) : (host.textContent = ''));
   const el=id=>host.querySelector('#'+id);
   const option=(label,value)=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o;};
   let snapshots=[],exports=[],verified=null,busy=false,inspectSeq=0;

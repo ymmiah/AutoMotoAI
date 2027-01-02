@@ -2,7 +2,7 @@
    Dynamic registry/web text always uses textContent, never string interpolation into HTML. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchDiscovery({host,api,refreshSources,toast}){
-  host.innerHTML = `
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(host, `
     <section class="rd-panel" aria-labelledby="rdTitle">
       <div class="rd-hero">
         <div><span class="rd-kicker">RESEARCH STUDIO · V2</span>
@@ -49,7 +49,7 @@ export function mountResearchDiscovery({host,api,refreshSources,toast}){
         </div>
       </div>
       <p class="rd-status" id="rdStatus" role="status" aria-live="polite">Registry searches require Internet access and respect offline mode. Existing private evidence search remains offline.</p>
-    </section>`.replaceAll("\\`","`");
+    </section>`.replaceAll("\\`","`")) : (host.textContent = ''));
   const el=id=>host.querySelector("#"+id);
   let works=[],requestVersion=0;
   function notify(message,error=false){

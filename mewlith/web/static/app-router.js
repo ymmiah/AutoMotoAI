@@ -50,7 +50,7 @@ export function createRouter(ctx) {
     else if (inner != null) {
       // Allowlisted: studios pass HTML strings through their ctx contract.
       const slot = document.createElement("template");
-      slot.innerHTML = String(inner);
+      (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(slot, String(inner)) : (slot.textContent = ''));
       host.append(slot.content);
     }
     $("#view").replaceChildren(h("div", "page", host));

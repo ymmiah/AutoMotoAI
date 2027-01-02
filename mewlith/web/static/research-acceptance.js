@@ -1,7 +1,7 @@
 /* Research Studio V7: private acceptance audit and non-destructive recovery. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchAcceptance({host,api,toast}){
-  host.innerHTML=[
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(host, [
     '<section class="rsa-shell" aria-labelledby="rsaTitle">',
     '<header class="rsa-hero"><div><span class="rsa-kicker">RESEARCH STUDIO · V7 · QUALITY & RECOVERY</span>',
     '<h3 id="rsaTitle">Verify evidence. Protect original work.</h3>',
@@ -37,7 +37,7 @@ export function mountResearchAcceptance({host,api,toast}){
     '</section>',
     '<p class="rsa-status" id="rsaStatus" role="status" aria-live="polite">Research acceptance requires a complete saved V3 comparison.</p>',
     '</section>'
-  ].join('');
+  ].join('')) : (host.textContent = ''));
   const el=id=>host.querySelector('#'+id);
   const create=(tag,content,cls)=>{
     const n=document.createElement(tag);n.textContent=String(content??'');

@@ -18,7 +18,7 @@ const ws = path.join(data, 'ws'); mkdirSync(ws, { recursive: true });
 const token = randomBytes(32).toString('hex');
 const port = 8898, base = `http://127.0.0.1:${port}`;
 const py = process.env.PYTHON || 'python';
-const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000', MEWLITH_WORKSPACE: ws };
+const env = { ...process.env, MEWLITH_DATA_DIR: data, MEWLITH_LAUNCH_TOKEN: token, MEWLITH_SANDBOX: 'local', MEWLITH_RATE_LIMIT: '10000', MEWLITH_WORKSPACE: ws, MEWLITH_OFFLINE: '1' };
 for (const k of ['GEMINI_API_KEY', 'GROQ_API_KEY', 'OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'OPENROUTER_API_KEY']) delete env[k];
 const server = spawn(py, ['-m', 'mewlith', 'serve', '--no-browser', '--port', String(port)], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
 let log = ''; server.stdout.on('data', d => { log += d; }); server.stderr.on('data', d => { log += d; });

@@ -3345,19 +3345,32 @@ let browser;
   }
   // Every existing Studio must have one authenticated central Agent link.
   await page.setViewportSize({width:1280,height:900});
-  for(const name of ['documents','research','spreadsheets','visual','developer']){
-    await page.locator('.nav [data-page="'+name+'"]').click();
+  const studioBridgeChecks = [
+    ['documents', 'Document Assistant', 'visible'],
+    ['research', 'Research Studio', 'visible'],
+    ['spreadsheets', 'Invoice & Spreadsheet Intelligence', 'visible'],
+    // Visual Studio (Layout 10) and Developer Studio (chat-first dsx-page) keep
+    // the bridge mounted and connected in the DOM while CSS hides the generic panel.
+    ['visual', 'Visual Studio', 'attached'],
+    ['developer', 'Developer Studio', 'attached'],
+  ];
+  for (const [name, expectedTitle, bridgeState] of studioBridgeChecks) {
+    await page.locator('.nav [data-page="' + name + '"]').click();
     if (name === 'documents') {
       // The simple Files screen intentionally keeps ordinary document editing
       // separate from the advanced review-only central-agent hand-off.
       await page.locator('#dsHello').waitFor();
       await page.getByRole('link', { name: 'Advanced editor' }).click();
     }
-    await page.locator('.studio-agent-bridge').waitFor();
-    await page.waitForFunction(()=>document.querySelector('.studio-agent-state')?.textContent
-      ==='Connected to central agent');
-    assert.equal(await page.locator('.studio-agent-bridge').count(),1,
-      'Every Studio must share one central Agent bridge: '+name);
+    await page.waitForFunction(
+      (t) => document.querySelector('#pageTitle')?.textContent === t,
+      expectedTitle
+    );
+    await page.locator('.studio-agent-bridge').waitFor({ state: bridgeState });
+    await page.waitForFunction(() => document.querySelector('.studio-agent-state')?.textContent
+      === 'Connected to central agent');
+    assert.equal(await page.locator('.studio-agent-bridge').count(), 1,
+      'Every Studio must share one central Agent bridge: ' + name);
   }
   await page.screenshot({path:path.join(output,'all-five-studios-central-agent.png')});
 

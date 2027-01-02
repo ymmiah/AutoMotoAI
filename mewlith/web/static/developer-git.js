@@ -8,7 +8,7 @@ const LABEL={modified:"changed",added:"new",deleted:"deleted",renamed:"renamed",
 export function mountDeveloperGit({api,host,getProject,status,afterFilesChanged}){
   const BASE="/api/developer/studio/git";
   const root=host.querySelector("#dsGitRoot");
-  root.innerHTML='<section class="dsg" aria-label="Git">'+
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(root, '<section class="dsg" aria-label="Git">'+
     '<div class="dsr-head"><div><h3>Git</h3><p class="dsr-note">Saves versions of your project on this computer. '+BRAND+' never pushes or uploads anything.</p></div>'+
     '<span class="dsx-gap"></span><button type="button" class="btn sm" id="dsgRefresh">Refresh</button></div>'+
     '<div id="dsgInit" class="dsg-empty" hidden><p>This folder isn\'t using Git yet.</p><button type="button" class="btn sm primary" id="dsgInitBtn">Start tracking with Git</button></div>'+
@@ -30,7 +30,7 @@ export function mountDeveloperGit({api,host,getProject,status,afterFilesChanged}
         '<div class="dsg-viewer" id="dsgViewer" aria-live="polite"><p class="dsr-note">Pick a file to see what changed.</p></div>'+
       '</div>'+
     '</div>'+
-    '<p class="dsr-status" id="dsgStatus" role="status" aria-live="polite">Open a project to see its Git status.</p></section>';
+    '<p class="dsr-status" id="dsgStatus" role="status" aria-live="polite">Open a project to see its Git status.</p></section>') : (root.textContent = ''));
   const $=id=>root.querySelector("#"+id);
   let state=null,seq=0,busy=false,branchList=[],lastError=null;
   const listeners=new Set();

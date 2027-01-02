@@ -2,7 +2,7 @@
    inserted only via textContent; no AI stance inference or source mutation. */
 import { mwConfirm, mwPrompt } from "./ui-kit.js";
 export function mountResearchComparison({host,api,toast}){
-  host.innerHTML=[
+  (window.mewlithSetSafeHtml ? window.mewlithSetSafeHtml(host, [
     '<section class="rc-shell" aria-labelledby="rcTitle">',
     '<header class="rc-hero"><div><span class="rc-kicker">RESEARCH STUDIO · V3 · OFFLINE</span>',
     '<h3 id="rcTitle">Compare evidence across sources</h3>',
@@ -37,7 +37,7 @@ export function mountResearchComparison({host,api,toast}){
     '<p class="rc-hint">Reviews are immutable, private and human-authored. Reopen checks for changed or missing source files without changing the historical judgement.</p></section>',
     '<p id="rcStatus" role="status" aria-live="polite" class="rc-status">No external requests or source modifications.</p>',
     '</section>'
-  ].join('');
+  ].join('')) : (host.textContent = ''));
   const el=id=>host.querySelector('#'+id);
   const node=(tag,value,cls)=>{const n=document.createElement(tag);n.textContent=String(value??'');
     if(cls)n.className=cls;return n;};
