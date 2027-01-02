@@ -23,7 +23,7 @@ defusedxml>=0.7,<1
 # V8 private authenticated portable recovery (encrypted, source-preserving)
 cryptography>=50.0.2,<51
 python-multipart>=0.0.20,<1
-Pillow>=13.0.0  # 13.0.0 fixes earlier heap overflows; CVE-2026-137940 (ImageMath, unused here) has no fixed release yet — bump when 13.1.0 ships
+Pillow>=13.0.0  # 13.0.0 fixes earlier heap overflows; CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (ImageMath, unused here) has no fixed release yet (Review-by: 2027-03-01)
 pandas>=2
 
 # Data files and archives (v5.4): YAML (safe_load only), TOML on Python 3.10.
