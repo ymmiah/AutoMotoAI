@@ -70,6 +70,7 @@ def __dir__() -> list[str]:
 
 @asynccontextmanager
 async def _lifespan(_app: FastAPI):
+    _common.TASKS.init()
     studio_queue.init()
     yield
 
