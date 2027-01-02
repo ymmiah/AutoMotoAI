@@ -105,11 +105,14 @@ pub fn migrate_app_dirs(app: &AppHandle) {
 mod tests {
     use super::*;
 
-    fn tmp(name: &str) -> PathBuf {
-        let d = std::env::temp_dir().join(format!("mewlith-migrate-{name}-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&d);
-        std::fs::create_dir_all(&d).unwrap();
-        d
+    fn tmp(name: &str) -> tempfile::TempDir {
+        // Exclusive random folder; no fixed PID-derived path or preemptive
+        // recursive deletion. Keep it alive for the entire test and report
+        // the actual runner error if its temporary directory is unusable.
+        tempfile::Builder::new()
+            .prefix(&format!("mewlith-migrate-{name}-"))
+            .tempdir()
+            .unwrap_or_else(|e| panic!("Cannot create migration fixture in {:?}: {e}", std::env::temp_dir()))
     }
 
     #[test]
@@ -121,42 +124,44 @@ mod tests {
 
     #[test]
     fn copies_old_settings_when_new_is_missing_and_keeps_the_old_copy() {
-        let root = tmp("copy");
+        let fixture = tmp("copy");
+        let root = fixture.path();
         let old = root.join("com.ymmiah.automoto");
-        std::fs::create_dir_all(old.join("EBWebView")).unwrap();
+        std::fs::create_dir_all(old.join("EBWebView")).unwrap_or_else(|e| panic!("Cannot create {:?}: {e}", old.join("EBWebView")));
         std::fs::write(old.join("settings.json"), r#"{"mode":"local"}"#).unwrap();
-        std::fs::write(old.join("EBWebView/Local State"), "x").unwrap();
+        std::fs::write(old.join("EBWebView").join("Local State"), "x").unwrap();
         let new = root.join("com.ymmiah.mewlith");
         assert!(migrate_dir(&old, &new));
         assert_eq!(std::fs::read_to_string(new.join("settings.json")).unwrap(), r#"{"mode":"local"}"#);
-        assert!(new.join("EBWebView/Local State").is_file());
+        assert!(new.join("EBWebView").join("Local State").is_file());
         assert!(old.join("settings.json").is_file(), "the old folder is copied, not moved");
-        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]
     fn stale_web_caches_are_not_carried_over() {
-        let root = tmp("cache");
+        let fixture = tmp("cache");
+        let root = fixture.path();
         let old = root.join("com.ymmiah.automoto");
         for d in ["Cache", "Code Cache", "GPUCache", "Service Worker"] {
-            std::fs::create_dir_all(old.join("EBWebView/Default").join(d)).unwrap();
-            std::fs::write(old.join("EBWebView/Default").join(d).join("old.js"), "stale").unwrap();
+            let cache_dir = old.join("EBWebView").join("Default").join(d);
+            std::fs::create_dir_all(&cache_dir).unwrap_or_else(|e| panic!("Cannot create {cache_dir:?}: {e}"));
+            std::fs::write(old.join("EBWebView").join("Default").join(d).join("old.js"), "stale").unwrap();
         }
-        std::fs::create_dir_all(old.join("EBWebView/Default/Local Storage")).unwrap();
-        std::fs::write(old.join("EBWebView/Default/Local Storage/leveldb"), "prefs").unwrap();
+        std::fs::create_dir_all(old.join("EBWebView").join("Default").join("Local Storage")).unwrap();
+        std::fs::write(old.join("EBWebView").join("Default").join("Local Storage").join("leveldb"), "prefs").unwrap();
         let new = root.join("com.ymmiah.mewlith");
         assert!(migrate_dir(&old, &new));
         for d in ["Cache", "Code Cache", "GPUCache", "Service Worker"] {
-            assert!(!new.join("EBWebView/Default").join(d).exists(), "{d} must not be copied");
+            assert!(!new.join("EBWebView").join("Default").join(d).exists(), "{d} must not be copied");
         }
-        assert!(new.join("EBWebView/Default/Local Storage/leveldb").is_file(), "preferences are kept");
-        assert!(old.join("EBWebView/Default/Cache/old.js").is_file(), "the old folder is untouched");
-        let _ = std::fs::remove_dir_all(&root);
+        assert!(new.join("EBWebView").join("Default").join("Local Storage").join("leveldb").is_file(), "preferences are kept");
+        assert!(old.join("EBWebView").join("Default").join("Cache").join("old.js").is_file(), "the old folder is untouched");
     }
 
     #[test]
     fn never_overwrites_a_new_folder_that_has_data() {
-        let root = tmp("keep");
+        let fixture = tmp("keep");
+        let root = fixture.path();
         let old = root.join("com.ymmiah.automoto");
         let new = root.join("com.ymmiah.mewlith");
         std::fs::create_dir_all(&old).unwrap();
@@ -165,6 +170,5 @@ mod tests {
         std::fs::write(new.join("settings.json"), "new").unwrap();
         assert!(!migrate_dir(&old, &new));
         assert_eq!(std::fs::read_to_string(new.join("settings.json")).unwrap(), "new");
-        let _ = std::fs::remove_dir_all(&root);
     }
 }

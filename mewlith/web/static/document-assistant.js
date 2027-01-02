@@ -1257,8 +1257,11 @@ export async function mountDocuments({api,page,toast,esc,icon,uploadFile}) {
   await loadTemplates();
   await refreshRecoveryList();
   refreshAIContext();
+  if(!root.isConnected)return;
   const openPath=sessionStorage.getItem("mewlith_document_open_path");
+  const displayName=sessionStorage.getItem("mewlith_document_open_path_name");
   sessionStorage.removeItem("mewlith_document_open_path");
-  if(openPath)await openDocument(openPath);
+  sessionStorage.removeItem("mewlith_document_open_path_name");
+  if(openPath){await openDocument(openPath);if(displayName&&root.isConnected)at("daName").value=displayName;}
   else await newDocument();
 }

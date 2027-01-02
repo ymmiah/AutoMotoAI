@@ -180,8 +180,10 @@ def preview(request: Request, body: TransferIn):
 
 
 @router.post("/download")
-def download(request: Request, body: DownloadIn):
+def download(request: Request, body: DownloadIn, artifact_scope: str | None = None):
     studio._auth(request)
+    from mewlith import studio_exports
+    scope=studio_exports.prepare(request,artifact_scope)
     root = studio._project(body.project)
     result = _package(root, body)  # recheck at moment of export
     data = io.BytesIO()
@@ -193,9 +195,9 @@ def download(request: Request, body: DownloadIn):
     raw = data.getvalue()
     if len(raw)>MAX_PACKAGE:
         raise HTTPException(413, "Manuscript archive is too large.")
-    return {"filename": "mewlith-research-" + body.format + "-review.zip",
+    return studio_exports.attach_developer_zip(scope, {"filename": "mewlith-research-" + body.format + "-review.zip",
             "zip_base64": base64.b64encode(raw).decode("ascii"),
             "zip_sha256": hashlib.sha256(raw).hexdigest(),
             "manifest": result["manifest"], "source_files_modified": False,
             "manual_publication_review_required": True,
-            "network_used": False, "compiler_executed": False}
+            "network_used": False, "compiler_executed": False},raw)

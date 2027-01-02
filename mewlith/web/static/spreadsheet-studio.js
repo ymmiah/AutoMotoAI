@@ -551,17 +551,18 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     selectFill("ssSavedInvoices",data.invoices||[],"Select an invoice draft");
     selectFill("ssImportPick",data.imports||[],"Select uploaded XLSX/CSV");
   }
-  el("ssImport").onclick=async()=>{
-    const path=el("ssImportPick").value;
+  async function importFromWorkspace(path, displayName=null){
     if(!path){status("Select an uploaded CSV or spreadsheet file.",true);return;}
     try{
       status("Reading the uploaded spreadsheet safely…");
       const result=await api("/api/spreadsheets/import",{path});
       if(!root.isConnected)return;
+      if(displayName)result.workbook.name=displayName.replace(/\.(xlsx|csv)$/i,"").slice(0,100);
       openBook(result.workbook);
       status("Imported into an unsaved V1 preview. "+(result.warnings||[]).join(" "));
     }catch(error){status("Import failed: "+error.message,true);}
-  };
+  }
+  el("ssImport").onclick=()=>importFromWorkspace(el("ssImportPick").value);
   el("ssUpload").onchange=async e=>{
     const file=e.target.files?.[0];
     if(!file)return;
@@ -722,5 +723,11 @@ export async function mountSpreadsheetStudio({api,page,uploadFile}){
     }
   });
   try{await refreshLibrary();}catch(error){status("Could not load workspace files: "+error.message,true);}
+  if(!root.isConnected)return;
+  const handoff=sessionStorage.getItem("mewlith_spreadsheet_open_path");
+  const displayName=sessionStorage.getItem("mewlith_spreadsheet_open_path_name");
+  sessionStorage.removeItem("mewlith_spreadsheet_open_path");
+  sessionStorage.removeItem("mewlith_spreadsheet_open_path_name");
+  if(handoff)await importFromWorkspace(handoff,displayName);
   return root;
 }

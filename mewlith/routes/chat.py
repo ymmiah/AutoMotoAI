@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from threading import BoundedSemaphore
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import JSONResponse
 from mewlith import config, sandbox, tenancy
@@ -229,7 +230,8 @@ def agent_start(body: AgentIn, request: Request) -> dict[str, Any]:
                                                            else agents_mod.selection(workspace)),
                                          "session": body.session or conv_id},
                            conversation_id=conv_id, on_done=on_done, owner=_owner(request),
-                           coding_budget=coding_budget)
+                           coding_budget=coding_budget,
+                           artifact_capture_allowed=_local(request) and _session_ok(request))
     return {"task_id": task.id, "status": task.status, "conversation_id": conv_id,
             "coding_budget": coding_budget.snapshot() if coding_budget else None}
 
@@ -326,6 +328,218 @@ def conv_list(request: Request, q: str = "") -> dict[str, Any]:
 def conv_create(body: ConvIn, request: Request) -> dict[str, Any]:
     _authorise(request)
     return Conversations().create(body.title, body.mode)
+
+
+def _artifact_local(request: Request, cid: str):
+    import os
+    from mewlith.artifact_catalog import ArtifactCatalog
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403, "Artifacts require a local authenticated session.")
+    if os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL") != "1":
+        raise HTTPException(404, "Artifacts unavailable.")
+    if not Conversations().get(cid, with_messages=False):
+        raise HTTPException(404, "Conversation not found.")
+    return ArtifactCatalog()
+
+
+@router.get("/api/conversations/{cid}/artifacts")
+def artifact_list(cid: str, request: Request, after_id: str | None = None, limit: int = 100):
+    from mewlith.artifact_catalog import CatalogError
+    try:
+        return _artifact_local(request, cid).list_scope(cid, after_id=after_id, limit=limit)
+    except CatalogError:
+        raise HTTPException(400, "Artifact list unavailable.") from None
+
+
+@router.get("/api/conversations/{cid}/artifacts/events")
+def artifact_events(cid: str, request: Request, after: int = 0, limit: int = 100):
+    from mewlith.artifact_catalog import CatalogError
+    try:
+        return {"events": _artifact_local(request, cid).events(cid, after=after, limit=limit)}
+    except CatalogError:
+        raise HTTPException(400, "Artifact events unavailable.") from None
+
+
+@router.get("/api/conversations/{cid}/artifacts/{artifact_id}/revisions")
+def artifact_revisions(cid: str, artifact_id: str, request: Request):
+    from mewlith.artifact_catalog import CatalogError
+    try:
+        return {"revisions": _artifact_local(request, cid).revisions(cid, artifact_id)}
+    except CatalogError:
+        raise HTTPException(404, "Artifact revisions unavailable.") from None
+
+
+_ARTIFACT_READ_SLOTS = BoundedSemaphore(2)
+
+
+@router.get("/api/conversations/{cid}/artifacts/{artifact_id}/content")
+def artifact_content(cid: str, artifact_id: str, request: Request, revision: int):
+    return _artifact_attachment(cid,artifact_id,request,revision,external=False)
+
+
+@router.get("/api/conversations/{cid}/artifacts/{artifact_id}/external-copy-info")
+def artifact_external_copy_info(cid: str,artifact_id: str,request: Request,revision: int):
+    from mewlith.artifact_catalog import CatalogError, MAX_ARTIFACT_BYTES
+    from mewlith.artifact_external import external_copy_info
+    catalog=_artifact_local(request,cid)
+    try:
+        record=catalog.get(cid,artifact_id)
+        meta=next((r for r in catalog.revisions(cid,artifact_id) if r["number"]==revision),None)
+    except CatalogError:
+        raise HTTPException(404,"Artifact revision unavailable.") from None
+    if not meta or not 0<=meta["byte_size"]<=MAX_ARTIFACT_BYTES:
+        raise HTTPException(404,"Artifact revision unavailable.")
+    return external_copy_info(record["name"],meta)
+
+
+@router.get("/api/conversations/{cid}/artifacts/{artifact_id}/external-copy")
+def artifact_external_copy(cid: str,artifact_id: str,request: Request,revision: int):
+    return _artifact_attachment(cid,artifact_id,request,revision,external=True)
+
+
+@router.get("/api/conversations/{cid}/artifacts/{artifact_id}/playback")
+def artifact_playback(cid: str,artifact_id: str,request: Request,revision: int):
+    return _artifact_attachment(cid,artifact_id,request,revision,external=False,playback=True)
+
+
+def _artifact_attachment(cid: str, artifact_id: str, request: Request, revision: int, *, external: bool, playback: bool=False):
+    import hashlib
+    import tempfile
+    from urllib.parse import quote
+    from fastapi.responses import StreamingResponse
+    from starlette.background import BackgroundTask
+    from mewlith.artifact_catalog import CatalogError, CHUNK, MAX_ARTIFACT_BYTES
+
+    catalog = _artifact_local(request, cid)
+    try:
+        record = catalog.get(cid, artifact_id)
+        meta = next((r for r in catalog.revisions(cid, artifact_id) if r["number"] == revision), None)
+    except CatalogError:
+        raise HTTPException(404, "Artifact content unavailable.") from None
+    if not meta or not 0 <= meta["byte_size"] <= MAX_ARTIFACT_BYTES:
+        raise HTTPException(404, "Artifact revision unavailable.")
+    if playback:
+        from pathlib import Path
+        from mewlith.file_viewer import MAX_VIEW_BYTES
+        if Path(record["name"]).suffix.lower()!=".mp4" or meta["byte_size"]>MAX_VIEW_BYTES:
+            raise HTTPException(415,"Managed playback is limited to bounded MP4 files.")
+    if not _ARTIFACT_READ_SLOTS.acquire(blocking=False):
+        raise HTTPException(503, "Artifact readers are busy. Try again.")
+    copied = None
+    closed = False
+
+    def cleanup():
+        nonlocal closed
+        if closed:
+            return
+        closed = True
+        try:
+            if copied is not None:
+                copied.close()
+        finally:
+            _ARTIFACT_READ_SLOTS.release()
+
+    try:
+        copied = tempfile.SpooledTemporaryFile(max_size=CHUNK, mode="w+b", dir=catalog.root)
+        digest, size = hashlib.sha256(), 0
+        with catalog.open_verified(cid, artifact_id, revision=revision) as stream:
+            while block := stream.read(CHUNK):
+                size += len(block)
+                if size > meta["byte_size"]:
+                    raise CatalogError("Artifact changed.")
+                digest.update(block)
+                copied.write(block)
+        if size != meta["byte_size"] or digest.hexdigest() != meta["sha256"]:
+            raise CatalogError("Artifact changed.")
+        copied.seek(0)
+        if playback:
+            header=copied.read(12)
+            if len(header)!=12 or header[4:8]!=b"ftyp":
+                raise CatalogError("MP4 container header not recognised.")
+            copied.seek(0)
+    except (CatalogError, OSError):
+        cleanup()
+        raise HTTPException(409, "Artifact integrity verification failed.") from None
+    except BaseException:
+        cleanup()
+        raise
+
+    def chunks():
+        try:
+            while block := copied.read(CHUNK):
+                yield block
+        finally:
+            cleanup()
+
+    filename=record["name"]
+    if external:
+        from mewlith.artifact_external import external_copy_info
+        filename=external_copy_info(filename,meta)["filename"]
+    return StreamingResponse(chunks(), media_type="video/mp4" if playback else "application/octet-stream",
+        headers={"Content-Disposition": ("inline" if playback else "attachment")+"; filename*=UTF-8''" + quote(filename, safe=""),
+                 "Content-Length": str(size), "X-Content-Type-Options": "nosniff",
+                 "X-Mewlith-Artifact-Revision": str(revision), "X-Mewlith-Content-SHA256":meta["sha256"],
+                 "Content-Security-Policy": "default-src 'none'; sandbox", "Cache-Control": "no-store"},
+        background=BackgroundTask(cleanup))
+
+
+def _artifact_view(cid: str, artifact_id: str, request: Request, revision: int, *, page: int, sheet: int=0, offset: int=0, raster_only: bool=False):
+    from fastapi.responses import Response
+    from mewlith.artifact_catalog import CatalogError
+    from mewlith.file_viewer import materialise, preview_info, raster
+    catalog=_artifact_local(request,cid)
+    try:
+        record=catalog.get(cid,artifact_id)
+        meta=next((r for r in catalog.revisions(cid,artifact_id) if r["number"]==revision),None)
+        if not meta:
+            raise HTTPException(404,"Artifact revision unavailable.")
+        with catalog.open_verified(cid,artifact_id,revision=revision) as stream, materialise(stream,record["name"],meta["sha256"]) as path:
+            if raster_only:
+                return Response(raster(path,page=page),media_type="image/png",
+                    headers={"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'","Cache-Control":"no-store"})
+            return preview_info(path,page=page,sheet=sheet,offset=offset)
+    except CatalogError:
+        raise HTTPException(404,"Verified artifact unavailable.") from None
+
+
+@router.get("/api/conversations/{cid}/artifacts/{artifact_id}/preview")
+def artifact_preview(cid: str,artifact_id: str,request: Request,revision: int,page: int=1,sheet: int=0,offset: int=0):
+    return _artifact_view(cid,artifact_id,request,revision,page=page,sheet=sheet,offset=offset)
+
+
+@router.get("/api/conversations/{cid}/artifacts/{artifact_id}/raster")
+def artifact_raster(cid: str,artifact_id: str,request: Request,revision: int,page: int=1):
+    return _artifact_view(cid,artifact_id,request,revision,page=page,raster_only=True)
+
+
+class ManagedStudioCopyIn(BaseModel):
+    revision: int = Field(..., ge=1, strict=True)
+    studio: str = Field(..., max_length=20)
+
+
+@router.post("/api/conversations/{cid}/artifacts/{artifact_id}/studio")
+def artifact_studio_copy(cid: str, artifact_id: str, body: ManagedStudioCopyIn, request: Request):
+    import os
+    from mewlith.artifact_catalog import ArtifactCatalog, CatalogError
+    from mewlith.studio_handoff import copy_into_studio
+
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403, "Studio copy requires a local authenticated session.")
+    if os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL") != "1":
+        raise HTTPException(404, "Studio copy unavailable.")
+    if not Conversations().get(cid, with_messages=False):
+        raise HTTPException(404, "Conversation not found.")
+    try:
+        catalog = ArtifactCatalog()
+        artifact = catalog.get(cid, artifact_id)
+        revision = next((r for r in catalog.revisions(cid, artifact_id) if r["number"] == body.revision), None)
+        if not revision:
+            raise HTTPException(409, "Verified revision unavailable.")
+        with catalog.open_verified(cid, artifact_id, revision=body.revision) as stream:
+            return copy_into_studio(request, stream=stream, name=artifact["name"],
+                                    studio=body.studio, expected_sha256=revision["sha256"])
+    except CatalogError:
+        raise HTTPException(404, "Verified artifact unavailable.") from None
 
 
 @router.get("/api/conversations/{cid}")

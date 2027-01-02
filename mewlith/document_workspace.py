@@ -282,7 +282,7 @@ def _build_spec(body: DocumentSource) -> dict[str, Any]:
 
 
 @router.post("/create")
-def create_document(body: CreateIn, request: Request):
+def create_document(body: CreateIn, request: Request, artifact_scope: str | None = None):
     """v8: create a new document from scratch — DOCX, PPTX, XLSX, PDF, MD or TXT.
 
     Previously Document Assistant could only create Markdown drafts
@@ -292,6 +292,8 @@ def create_document(body: CreateIn, request: Request):
     from the same source instead of a separate code path.
     """
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     name = _name(body.name)
     fmt = body.format
     warnings: list[str] = []
@@ -343,9 +345,9 @@ def create_document(body: CreateIn, request: Request):
         data = produced.read_bytes()
     target = _unique(name, "." + fmt)
     _atomic_file(target, data)
-    return {"path": target.relative_to(_root()).as_posix(), "format": fmt,
+    return studio_exports.attach(scope, {"path": target.relative_to(_root()).as_posix(), "format": fmt,
             "warnings": warnings,
-            "message": f"Created a new {fmt.upper()} document; no existing file was changed"}
+            "message": f"Created a new {fmt.upper()} document; no existing file was changed"}, "document_create", target=target, display_name=name+"."+fmt)
 
 
 def _markdown_to_slides(markdown: str, name: str) -> dict[str, Any]:
@@ -478,8 +480,10 @@ def preflight_document(body: DocumentSource, request: Request):
 
 
 @router.post("/export")
-def export_document(body: ExportIn, request: Request):
+def export_document(body: ExportIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     name = _name(body.name)
     source = _build_spec(body)
     warnings = []
@@ -514,9 +518,9 @@ def export_document(body: ExportIn, request: Request):
             raise HTTPException(422, f"document publishing failed: {str(exc)[:450]}") from None
     target = _unique(name, "." + body.format)
     _atomic_file(target, data)
-    return {"path": target.relative_to(_root()).as_posix(), "format": body.format,
+    return studio_exports.attach(scope, {"path": target.relative_to(_root()).as_posix(), "format": body.format,
             "warnings": warnings,
-            "message": "Published a new file from editable source; original documents unchanged"}
+            "message": "Published a new file from editable source; original documents unchanged"}, "document_export", target=target, display_name=name+"."+body.format)
 
 
 @router.post("/replace-copy")

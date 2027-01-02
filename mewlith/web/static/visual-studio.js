@@ -1665,7 +1665,10 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
   pages=[{name:"Page 1",spec}];
   captureBrandForm();draw();schedule(0);
   await Promise.all([loadAssets(),loadDrafts(),loadBrandKits()]);
+  if(!root.isConnected)return;
   const openImage=sessionStorage.getItem("mewlith_visual_open_image");
+  const displayName=sessionStorage.getItem("mewlith_visual_open_image_name");
+  sessionStorage.removeItem("mewlith_visual_open_image_name");
   const openDraft=sessionStorage.getItem("mewlith_visual_open_draft");
   if(openImage||openDraft){
     sessionStorage.removeItem("mewlith_visual_open_image");
@@ -1675,7 +1678,7 @@ export async function mountVisualStudio({api,page,toast,esc,icon}){
         ? await api("/api/visual/studio/load?path="+encodeURIComponent(openDraft))
         : await api("/api/visual/studio/import",{path:openImage});
       setDocument(result);
-      name=result.name||"Imported image";
+      name=displayName?displayName.replace(/\.[a-z0-9]+$/i,"").slice(0,100):result.name||"Imported image";
       at("vsName").value=name;
       if(pages.length>1)at("vsFormat").value="pptx";
       selected=spec.elements.findIndex(e=>e.type==="image");

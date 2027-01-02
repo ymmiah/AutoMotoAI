@@ -28,7 +28,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 # ---------------------------------------------------------------------------
-# 1. External links: Tauri capability, opener fallback, and frontend prompt
+# 1. External links: Tauri capability, validated native opener, and frontend prompt
 # ---------------------------------------------------------------------------
 
 def test_tauri_external_links_capability_and_rust_opener():
@@ -45,9 +45,14 @@ def test_tauri_external_links_capability_and_rust_opener():
     assert "fn open_url_in_default_browser" in main_rs
     assert "fn spawn_open_url" in main_rs
     assert "async fn open_external_url" in main_rs
-    assert 'args(["/C", "start", "", url_str])' in main_rs
-    assert 'Command::new("open")' in main_rs
-    assert 'Command::new("xdg-open")' in main_rs
+    # A URL is untrusted input: it must not be reinterpreted by a shell.
+    opener = main_rs[main_rs.index("fn open_validated_url"):main_rs.index("fn spawn_open_url")]
+    assert "validate_external_url(raw)?" in opener
+    assert "opener(parsed.as_str())" in opener
+    assert "app.opener().open_url(url, None::<&str>)" in opener
+    assert "map_err" in opener
+    assert "Command::new" not in opener
+    assert 'args(["/C", "start", "", url_str])' not in main_rs
 
 
 def test_frontend_external_link_permission_prompt_and_doctor_nav():

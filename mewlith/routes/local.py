@@ -209,3 +209,12 @@ def local_gguf_upload(request: Request, file: UploadFile = File(...)) -> dict[st
         return gguf_runtime.import_stream(file.file, file.filename or "")
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from None
+
+
+@router.get("/api/local/mewpet-preview")
+def mewpet_preview_capability(request: Request):
+    import os
+    if not _common._local(request) or not _common._session_ok(request):
+        raise HTTPException(403,"MewPet preview requires a local authenticated session.")
+    return {"enabled":os.environ.get("MEWLITH_MEWPET_EXPERIMENTAL")=="1",
+            "native_overlay":False,"desktop_control":False}

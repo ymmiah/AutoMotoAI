@@ -435,3 +435,63 @@ def test_lifespan_initialises_tasks_and_studio_queue(tmp_path, monkeypatch):
         assert r_sq.status_code == 200
         sq_by_id = {row["id"]: row for row in r_sq.json()["jobs"]}
         assert sq_by_id["sq-boot"]["status"] == "interrupted"
+
+
+def test_managed_retention_respects_recovered_task_states(tmp_path):
+    db = tmp_path / "tasks.db"
+    store = TaskStore(db)
+    now = time.time()
+    store.upsert_task(
+        task_id="run-retention", title="Interrupted work", source="web", status="running",
+        created=now - 10, conversation_id="interrupted-scope",
+    )
+    pending = {"id": "review", "name": "write_file", "args": {}, "reason": "Review", "level": "risky"}
+    store.upsert_task(
+        task_id="pending-retention", title="Waiting for review", source="web", status="waiting_approval",
+        created=now - 10, conversation_id="pending-scope", pending=pending,
+    )
+    store.record_approval(
+        "pending-retention", "review", tool_name="write_file", args={}, reason="Review",
+        level="risky", created=now - 5,
+    )
+    mgr = tasks.TaskManager(lambda: _SimpleAgent(), db_path=db)
+    assert not mgr.active_for_conversation("interrupted-scope")
+    assert mgr.active_for_conversation("pending-scope")
+    assert not mgr.active_for_conversation("another-scope")
+    assert mgr.cancel("pending-retention")
+    assert not mgr.active_for_conversation("pending-scope")
+
+
+def test_waiting_status_not_exposed_before_approval_record(tmp_path, monkeypatch):
+    db = tmp_path / "tasks.db"
+    entered = threading.Event()
+    recording = threading.Event()
+    release = threading.Event()
+    original = TaskStore.record_approval
+
+    def delayed_record(self, *args, **kwargs):
+        recording.set()
+        assert release.wait(timeout=5)
+        return original(self, *args, **kwargs)
+
+    monkeypatch.setattr(TaskStore, "record_approval", delayed_record)
+    mgr = tasks.TaskManager(lambda: _ApprovalAgent(entered=entered), db_path=db)
+    t = mgr.start([{"role": "user", "content": "Run a tool"}])
+    try:
+        assert entered.wait(timeout=5)
+        assert recording.wait(timeout=5)
+        assert t.status == "running"
+    finally:
+        release.set()
+    deadline = time.monotonic() + 5
+    while t.status != "waiting_approval" and time.monotonic() < deadline:
+        time.sleep(0.01)
+    try:
+        assert t.status == "waiting_approval"
+        assert TaskStore(db).list_approvals(t.id)[0]["status"] == "pending"
+        assert mgr.approve(t.id, "call-1", True)
+        assert mgr.wait(t.id, timeout=5).status == "done"
+    finally:
+        if t.status not in tasks.TERMINAL_STATUSES:
+            mgr.cancel(t.id)
+            mgr.wait(t.id, timeout=5)

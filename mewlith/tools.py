@@ -11,6 +11,7 @@ import html
 import json
 import re
 import urllib.parse
+from contextlib import nullcontext
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
@@ -47,6 +48,10 @@ class ToolContext:
     expand: Callable[[str], list[str]] | None = None  # the agent loop's planner hook for more_tools
     depth: int = 0  # MewCrew delegation depth of the running agent (0 = top-level run)
     delegate_ctx: dict[str, Any] | None = None  # MewCrew: what a delegate call may reuse from this run
+    artifact_emitter: Any = None  # internal task-owned bridge, not an offered tool
+
+    def capture_artifact(self, source_tool: str, path: Path):
+        return self.artifact_emitter.capture(source_tool, path) if self.artifact_emitter else nullcontext()
 
 
 def _obj(props: dict[str, Any], required: list[str] | None = None) -> dict[str, Any]:
@@ -131,11 +136,12 @@ def write_file(ctx: ToolContext, path: str, content: str, append: bool = False) 
         raise ToolFailed(f"{sandbox.rel(p)} is a folder")
     p.parent.mkdir(parents=True, exist_ok=True)
     content = str(content)
-    if append and p.exists():
-        with p.open("a", encoding="utf-8") as fh:
-            fh.write(content)
-    else:
-        p.write_text(content, encoding="utf-8")
+    with ctx.capture_artifact("write_file", p):
+        if append and p.exists():
+            with p.open("a", encoding="utf-8") as fh:
+                fh.write(content)
+        else:
+            p.write_text(content, encoding="utf-8")
     return f"wrote {len(content)} chars to {sandbox.rel(p)}"
 
 
@@ -157,7 +163,8 @@ def edit_file(ctx: ToolContext, path: str, old: str, new: str, count: int = 1) -
     if found > 1 and count == 1:
         raise ToolFailed(f"old text appears {found} times - add surrounding lines so it is unique, or set count")
     text = text.replace(old, new, count if count > 0 else -1)
-    p.write_text(text, encoding="utf-8")
+    with ctx.capture_artifact("edit_file", p):
+        p.write_text(text, encoding="utf-8")
     return f"edited {sandbox.rel(p)}: replaced {min(found, count) if count > 0 else found} occurrence(s)"
 
 

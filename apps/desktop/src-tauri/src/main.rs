@@ -14,6 +14,9 @@ mod chrome;
 mod engine_guard;
 mod local;
 mod migrate;
+mod native_launch_mode;
+#[cfg(all(windows, debug_assertions, feature = "native-consent-shell"))]
+mod native_shell;
 mod settings;
 mod update;
 
@@ -97,52 +100,28 @@ fn validate_external_url(raw: &str) -> Result<Url, String> {
     }
 }
 
-/// Open a validated external URL in the system default browser using tauri-plugin-opener,
-/// falling back to the native OS launcher if the plugin returns an error.
-fn open_url_in_default_browser(app: &AppHandle, raw: &str) -> Result<(), String> {
+/// Pass exactly one validated URL to the native opener. If the OS cannot open
+/// it, fail closed; never reinterpret a URL through a command shell.
+fn open_validated_url<E>(
+    raw: &str,
+    opener: impl FnOnce(&str) -> Result<(), E>,
+) -> Result<(), String> {
     let parsed = validate_external_url(raw)?;
-    let url_str = parsed.as_str();
-    if app.opener().open_url(url_str, None::<&str>).is_ok() {
-        return Ok(());
-    }
-    // Fallback to OS default browser launcher (never swallow errors).
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        // On Windows, cmd /c start "" <url> invokes ShellExecute with the system default browser
-        // (Brave, Chrome, Edge, Firefox, etc.) without flashing a console window.
-        std::process::Command::new("cmd")
-            .args(["/C", "start", "", url_str])
-            .creation_flags(CREATE_NO_WINDOW)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Could not open default browser: {e}"))
-    }
-    #[cfg(target_os = "macos")]
-    {
-        std::process::Command::new("open")
-            .arg(url_str)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Could not open default browser: {e}"))
-    }
-    #[cfg(all(unix, not(target_os = "macos")))]
-    {
-        std::process::Command::new("xdg-open")
-            .arg(url_str)
-            .spawn()
-            .map(|_| ())
-            .map_err(|e| format!("Could not open default browser: {e}"))
-    }
+    opener(parsed.as_str()).map_err(|_| "Could not open the URL in the system default browser.".into())
 }
 
+/// The locked Tauri opener enables its Windows ShellExecute implementation.
+/// No custom cmd.exe, shell or process-launch fallback is allowed.
+fn open_url_in_default_browser(app: &AppHandle, raw: &str) -> Result<(), String> {
+    open_validated_url(raw, |url| app.opener().open_url(url, None::<&str>))
+}
 /// Spawn opening an external URL off the WebView2 COM callback thread so Windows never blocks or silently drops it.
 fn spawn_open_url(app: &AppHandle, url: String) {
     let handle = app.clone();
     tauri::async_runtime::spawn_blocking(move || {
         if let Err(err) = open_url_in_default_browser(&handle, &url) {
-            eprintln!("mewlith: failed to open external URL {url}: {err}");
+            let _ = err; // Do not log URLs, query parameters or OS error details.
+            eprintln!("mewlith: failed to open external URL");
         }
     });
 }
@@ -1001,6 +980,24 @@ fn on_menu(app: &AppHandle, id: &str) {
 }
 
 fn main() {
+    use native_launch_mode::Mode;
+    let mode = native_launch_mode::classify(&std::env::args().skip(1).collect::<Vec<_>>(),
+        cfg!(all(windows, debug_assertions, feature = "native-consent-shell")));
+    match mode {
+        Mode::Normal => {},
+        Mode::Reject => { eprintln!("Native lab mode unavailable or invalid; no app started."); std::process::exit(2); }
+        Mode::Shell | Mode::Worker => {
+            #[cfg(all(windows, debug_assertions, feature = "native-consent-shell"))]
+            {
+                let result = if mode == Mode::Shell { native_shell::run() } else { native_shell::worker() };
+                if let Err(reason) = result { eprintln!("Native lab stopped: {reason}"); std::process::exit(2); }
+                return;
+            }
+            #[cfg(not(all(windows, debug_assertions, feature = "native-consent-shell")))]
+            { std::process::exit(2); }
+        }
+    }
+
     let local_flag = std::env::args().any(|a| a == "--local");
     let mut builder = tauri::Builder::default();
     #[cfg(desktop)]
@@ -1119,6 +1116,26 @@ mod tests {
         assert!(validate_external_url("file:///C:/Windows/win.ini").is_err());
         assert!(validate_external_url("data:text/html,hi").is_err());
         assert!(validate_external_url("").is_err());
+    }
+    #[test]
+    fn native_url_opener_receives_one_inert_argument_and_failure_is_closed() {
+        use super::open_validated_url;
+        let mut seen = Vec::new();
+        let target = "https://example.invalid/search?q=one%20two&sort=asc#reference";
+        assert_eq!(open_validated_url(target, |value| {
+            seen.push(value.to_owned());
+            Err::<(), _>("fixture opener unavailable")
+        }), Err("Could not open the URL in the system default browser.".to_owned()));
+        assert_eq!(seen, vec![target.to_owned()]);
+        assert!(open_validated_url("javascript:invalid", |_| {
+            panic!("unsupported URL must not reach the opener");
+            #[allow(unreachable_code)]
+            Ok::<(), ()>(())
+        }).is_err());
+        assert!(open_validated_url("mailto:test@example.invalid", |value| {
+            assert_eq!(value, "mailto:test@example.invalid");
+            Ok::<(), ()>(())
+        }).is_ok());
     }
     #[test]
     fn engine_version_follows_the_app() {

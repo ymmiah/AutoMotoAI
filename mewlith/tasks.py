@@ -15,6 +15,8 @@ when the run ends; they are never stored in the task record, its events or SQLit
 from __future__ import annotations
 
 import contextvars
+import os
+import sqlite3
 from dataclasses import dataclass, field
 from pathlib import Path
 import threading
@@ -190,7 +192,8 @@ class TaskManager:
               max_steps: int | None = None,
               agent_kwargs: dict[str, Any] | None = None, auto_deny: bool = False,
               conversation_id: str | None = None, on_done: Callable[[Task], None] | None = None,
-              owner: str | None = None, coding_budget: Any = None) -> Task:
+              owner: str | None = None, coding_budget: Any = None,
+              artifact_capture_allowed: bool = False) -> Task:
         store = self._ensure_loaded()
         last = next((m.get("content") for m in reversed(messages) if m.get("role") == "user"), "")
         text = last if isinstance(last, str) else " ".join(p.get("text", "") for p in last if isinstance(p, dict))
@@ -222,7 +225,6 @@ class TaskManager:
                 # through Task.summary() to the API.
                 task.pending = {"id": call["id"], "name": call["name"], "args": masked_args,
                                 "reason": decision.reason, "level": decision.level}
-                task.status = "waiting_approval"
                 if store is not None:
                     try:
                         store.record_approval(
@@ -232,7 +234,9 @@ class TaskManager:
                         )
                     except Exception:
                         pass
-                    self._persist_task(task, store)
+                    self._persist_task(task, store, status="waiting_approval")
+                # Publish the status only after the pending approval is recorded.
+                task.status = "waiting_approval"
                 task.notify_status()
                 timeout = min(self._approval_timeout_s, coding_budget.remaining()) if coding_budget else self._approval_timeout_s
                 ok = task._cv.wait_for(lambda: call["id"] in task._answers or task.cancel.is_set(),
@@ -263,6 +267,22 @@ class TaskManager:
             final_result: dict[str, Any] | None = None
             try:
                 agent = self.agent_factory(**(agent_kwargs or {}))
+                # WP02 experimental trusted-producer capture. Off by default;
+                # never enabled by a model, hosted tenant or paired LAN device.
+                if (os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL") == "1"
+                        and artifact_capture_allowed is True
+                        and conversation_id and (agent_kwargs or {}).get("local_apps") is True):
+                    from mewlith import tenancy
+                    from mewlith.artifact_catalog import ArtifactCatalog, CatalogError
+                    from mewlith.artifact_producers import ArtifactEmitter
+                    from mewlith.loop import Agent
+                    if not tenancy.multiuser() and tenancy.current() is None and isinstance(agent, Agent):
+                        try:
+                            agent.ctx.artifact_emitter = ArtifactEmitter(
+                                ArtifactCatalog(), conversation_id, task.id, task.push_event,
+                            )
+                        except (CatalogError, OSError, sqlite3.Error):
+                            task.push_event({"type": "artifact.unavailable", "reason": "Managed file catalog unavailable."})
                 res = agent.run(messages, approver=approver, on_event=task.push_event, keys=keys,
                                 prefer=prefer, model=model, max_steps=max_steps, cancel=task.cancel)
                 final_result = res.as_dict()
@@ -305,6 +325,14 @@ class TaskManager:
             items = list(self.tasks.values())
         return [t.summary() for t in sorted(items, key=lambda t: -t.created)
                 if owner is None or t.owner == owner]
+
+    def active_for_conversation(self, scope: str) -> bool:
+        # Include recovered approvals before authorising managed-copy retention.
+        # Interrupted runs are terminal and cannot resume following a restart.
+        self._ensure_loaded()
+        with self._lock:
+            return any(t.conversation_id == scope and t.status not in TERMINAL_STATUSES
+                       for t in self.tasks.values())
 
     def running(self, owner: str) -> int:
         self._ensure_loaded()

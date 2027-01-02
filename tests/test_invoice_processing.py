@@ -269,7 +269,11 @@ def test_non_invoice_document_and_corrupt_pdf(client):
     assert bad.status_code == 422
 
 
-def test_scanned_image_needs_ocr_and_invents_nothing(client):
+def test_scanned_image_needs_ocr_and_invents_nothing(client, monkeypatch):
+    # This test covers the missing local OCR engine, not a host's installed tools.
+    import shutil
+    original_which = shutil.which
+    monkeypatch.setattr(shutil, "which", lambda name, *args, **kwargs: None if name == "tesseract" else original_which(name, *args, **kwargs))
     image = Image.new("RGB", (900, 300), "white")
     draw = ImageDraw.Draw(image)
     draw.text((20, 20), "INVOICE INV-SCAN-1\nAcme Supplies Ltd\nTotal: £42.00", fill="black")

@@ -112,6 +112,11 @@ class Conversations:
                 rows = c.execute("SELECT * FROM conversations ORDER BY updated DESC LIMIT ?", (limit,)).fetchall()
         return [dict(r) for r in rows]
 
+    def existing_scope_ids(self, candidates: set[str]) -> set[str]:
+        """Only ID membership for bounded local managed-copy retention inventory."""
+        with closing(self._conn()) as c:
+            return {row[0] for row in c.execute("SELECT id FROM conversations") if row[0] in candidates}
+
     def get(self, cid: str, *, with_messages: bool = True) -> dict[str, Any] | None:
         with closing(self._conn()) as c:
             row = c.execute("SELECT * FROM conversations WHERE id=?", (cid,)).fetchone()

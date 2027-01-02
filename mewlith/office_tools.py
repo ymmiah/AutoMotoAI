@@ -42,7 +42,9 @@ def _wrap(fn):
 def create_docx(ctx: ToolContext, path: str, spec: Any) -> str:
     from mewlith import office_build
 
-    return office_build.create_docx(_spec(spec), office.resolve_out(path, DOCX))
+    output = office.resolve_out(path, DOCX)
+    with ctx.capture_artifact("office_create_docx", output):
+        return office_build.create_docx(_spec(spec), output)
 
 
 @_wrap
@@ -53,7 +55,9 @@ def create_xlsx(ctx: ToolContext, path: str, spec: Any) -> str:
     # formulas"), so it opts in explicitly. The Document Assistant API paths
     # stay literal-by-default: their cell text is request data, not a
     # deliberate formula.
-    return office_build.create_xlsx(_spec(spec), office.resolve_out(path, XLSX), formulas=True)
+    output = office.resolve_out(path, XLSX)
+    with ctx.capture_artifact("office_create_xlsx", output):
+        return office_build.create_xlsx(_spec(spec), output, formulas=True)
 
 
 @_wrap
@@ -63,7 +67,8 @@ def create_pptx(ctx: ToolContext, path: str, spec: Any) -> str:
     from mewlith import office_check
 
     output = office.resolve_out(path, PPTX)
-    result = office_build.create_pptx(_spec(spec), output)
+    with ctx.capture_artifact("office_create_pptx", output):
+        result = office_build.create_pptx(_spec(spec), output)
     # Do not rely on the AI remembering a follow-up tool call: check every deck
     # immediately and return actionable warnings for a corrective edit.
     warnings = [msg for severity, msg in office_check.check_pptx(output) if severity == "warn"]

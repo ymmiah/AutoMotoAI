@@ -1808,7 +1808,7 @@ def _hold_notes(proj: Path, sl: dict[str, Any], side: dict[str, Any]) -> list[st
     return out
 
 
-def _run_render(proj: Path) -> None:
+def _run_render(proj: Path, artifact_scope: str | None = None) -> None:
     sl_path = proj / SHOTLIST
     work = proj / "edit" / "storyboard"
     notes: list[str] = []
@@ -1925,7 +1925,11 @@ def _run_render(proj: Path) -> None:
         sync = {k: report.get(k) for k in ("ok", "overlaps", "max_caption_drift_s", "problems")}
         if not report.get("ok"):
             notes.append("Sync check: NOT in sync. " + "; ".join((report.get("problems") or [])[:8]))
-        _set(state="done", step="done", output=_rel(proj, out), notes=notes, sync=sync, finished=time.time())
+        if _RENDER.get("cancel"):
+            raise _Cancelled()
+        from mewlith import studio_exports
+        captured=studio_exports.attach_director(artifact_scope,proj,out)
+        _set(state="done", step="done", output=_rel(proj, out), notes=notes, sync=sync, finished=time.time(), **captured)
     except _Cancelled:
         _set(state="cancelled", notes=notes, finished=time.time())
     except (director.DirectorError, HTTPException, OSError, ValueError, KeyError) as exc:
@@ -1953,9 +1957,12 @@ class _Cancelled(Exception):
 
 
 @router.post("/render")
-def render(request: Request, body: RenderIn) -> dict[str, Any]:
+def render(request: Request, body: RenderIn, artifact_scope: str | None = None) -> dict[str, Any]:
     """Voice changed lines, cut, mix (ducked), loudness, captions and the AI label, into exports/."""
     _auth(request)
+    from mewlith import studio_exports
+    import contextvars
+    scope=studio_exports.prepare(request,artifact_scope)
     proj = _project(body.project)
     if not director.ffmpeg_path():
         raise HTTPException(424, director.INSTALL_FFMPEG)
@@ -1965,7 +1972,7 @@ def render(request: Request, body: RenderIn) -> dict[str, Any]:
         _RENDER.clear()
         _RENDER.update(state="running", project=str(proj), step="clips", i=0, n=len(STEPS), started=time.time(),
                        steps=list(STEPS))
-    threading.Thread(target=_run_render, args=(proj,), daemon=True, name="director-storyboard-render").start()
+    threading.Thread(target=contextvars.copy_context().run, args=(_run_render,proj,scope), daemon=True, name="director-storyboard-render").start()
     return render_state()
 
 

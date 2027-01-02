@@ -116,8 +116,10 @@ def save_document(body: DocumentIn, request: Request):
 
 
 @router.post("/export")
-def export_document(body: DocumentExportIn, request: Request):
+def export_document(body: DocumentExportIn, request: Request, artifact_scope: str | None = None):
     _auth(request)
+    from mewlith import studio_exports
+    scope = studio_exports.prepare(request, artifact_scope)
     pages, scenes = _pages(body.pages)
     # Validate before touching disk, and preserve photo hashes with the
     # renderer's existing provenance check.
@@ -162,11 +164,11 @@ def export_document(body: DocumentExportIn, request: Request):
         if isinstance(exc, HTTPException):
             raise
         raise HTTPException(422, f"document export failed: {str(exc)[:700]}") from None
-    return {
+    return studio_exports.attach(scope, {
         "path": target.relative_to(_root()).as_posix(),
         "manifest": manifest.relative_to(_root()).as_posix(),
         "draft": draft, "page_count": len(scenes), "format": body.format,
         "output_mode": body.output_mode,
         "export_options": {"dpi": body.dpi, "pdf_vector": body.pdf_vector},
         "message": f"Exported {len(scenes)} validated pages as {body.format.upper()}.",
-    }
+    }, "visual_document_export", target=target, display_name=body.name+"."+body.format)

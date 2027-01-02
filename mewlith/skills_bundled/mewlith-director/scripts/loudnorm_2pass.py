@@ -15,8 +15,11 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
+import os
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -52,62 +55,77 @@ def main() -> int:
     lra = a.lra if a.lra is not None else lra
     src, dst = Path(a.src), Path(a.dst)
 
+    if src.resolve() == dst.resolve():
+        die("input and output must be different files")
     m1 = measure(src, i, tp, lra)
     print(f"pass 1: input {m1['input_i']} LUFS, true peak {m1['input_tp']} dBTP, LRA {m1['input_lra']}")
-    if m1["input_i"] in ("-inf", "inf"):
+    if not math.isfinite(float(m1["input_i"])):
         die("input is silent; nothing to normalise")
-    work_src = src
     is_video = bool(re.search(r"Video:", run(["ffmpeg", "-hide_banner", "-i", src], check=False).stderr))
-    # AAC encoding adds a few tenths of a dB of inter-sample overshoot, so lossy outputs aim a little lower.
-    margin = 0.0 if (dst.suffix.lower() == ".wav" and not is_video) else 0.5
-    tp_aim = tp - margin
-
-    def short_of_headroom(m):  # dB the true peak would overshoot the ceiling after the linear gain needed
-        return float(m["input_tp"]) + (i - float(m["input_i"])) - tp_aim
-    if short_of_headroom(m1) > 0.2:
-        # Linear gain alone would clip, ffmpeg would silently drop to dynamic mode and land off target.
-        # Tame the peaks first: gentle compressor, then a limiter whose ceiling is set from the measured headroom.
-        print("peaks too high for a linear gain: pre-compressing + limiting ...")
-        tmp = dst.with_suffix(".precomp.wav")
-        chain = "acompressor=threshold=-24dB:ratio=3:attack=8:release=120:makeup=3"
-        run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-af", chain, "-c:a", "pcm_s24le", tmp])
-        m1 = measure(tmp, i, tp, lra)
-        ceiling_db = None
-        for _ in range(6):
-            over = short_of_headroom(m1)
-            if over <= 0.2:
+    lossy = dst.suffix.lower() != ".wav" or is_video
+    # AAC's decoded true peak can exceed the encoder input ceiling. Measure
+    # actual output and retry from the original, never from an encoded trial.
+    tp_aim = tp - (0.5 if lossy else 0.0)
+    with tempfile.TemporaryDirectory(prefix=".mewlith-loudnorm-", dir=dst.parent) as directory:
+        tmp = Path(directory)
+        for attempt in range(1, 4):
+            if tp_aim < -9.0:  # FFmpeg loudnorm's supported true-peak floor
                 break
-            # The limiter works on sample peaks and true (inter-sample) peaks land a little above its
-            # ceiling, so lower the ONE limiter's ceiling step by step instead of stacking limiters.
-            ceiling_db = (float(m1["input_tp"]) if ceiling_db is None else ceiling_db) - over - 0.3
-            limited = chain + f",alimiter=limit={10 ** (ceiling_db / 20):.4f}:level=disabled:attack=3:release=60"
-            run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-af", limited, "-c:a", "pcm_s24le", tmp])
-            m1 = measure(tmp, i, tp, lra)
-        work_src = tmp
-        print(f"pass 1 (after pre-processing): input {m1['input_i']} LUFS, true peak {m1['input_tp']} dBTP, LRA {m1['input_lra']}")
-    # ffmpeg only keeps linear mode when the measured LRA fits the target LRA; otherwise it silently switches to
-    # dynamic mode and can land more than 1 LU off target (narration over ducked music easily measures LRA > 11).
-    # Loudness range is not what a platform normalises, so widen the LRA to fit (ffmpeg accepts up to 20).
-    lra2 = min(20.0, max(lra, float(m1["input_lra"]) + 0.5))
-    flt = (f"loudnorm=I={i}:TP={tp_aim}:LRA={lra2}:measured_I={m1['input_i']}:measured_TP={m1['input_tp']}:"
-           f"measured_LRA={m1['input_lra']}:measured_thresh={m1['input_thresh']}:offset={m1['target_offset']}:linear=true")
-    audio_in = work_src
-    cmd = ["ffmpeg", "-y", "-v", "error", "-i", src]
-    if is_video and work_src != src:
-        cmd += ["-i", work_src, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", flt + ",aresample=48000", "-c:a", "aac", "-b:a", "192k"]
-    elif is_video:
-        cmd += ["-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", flt + ",aresample=48000", "-c:a", "aac", "-b:a", "192k"]
-    elif dst.suffix.lower() == ".wav":
-        cmd = ["ffmpeg", "-y", "-v", "error", "-i", work_src, "-af", flt, "-ar", "48000", "-c:a", "pcm_s24le"]
-    else:
-        cmd = ["ffmpeg", "-y", "-v", "error", "-i", work_src, "-af", flt + ",aresample=48000", "-c:a", "aac", "-b:a", "192k"]
-    run(cmd + [dst])
-    if work_src != src:
-        work_src.unlink(missing_ok=True)
-    m2 = measure(dst, i, tp, lra)
-    ok = abs(float(m2["input_i"]) - i) <= 1.0 and float(m2["input_tp"]) <= tp + 0.3
-    print(f"result: {m2['input_i']} LUFS, true peak {m2['input_tp']} dBTP  (target {i} LUFS / {tp} dBTP) -> {'PASS' if ok else 'CHECK'}")
-    return 0 if ok else 1
+            candidate = tmp / ("verified" + dst.suffix)
+            work_src = src
+            measured = m1
+
+            def short_of_headroom(m):
+                return float(m["input_tp"]) + (i - float(m["input_i"])) - tp_aim
+
+            if short_of_headroom(measured) > 0.2:
+                print("peaks too high for a linear gain: pre-compressing + limiting ...")
+                precomp = tmp / "precomp.wav"
+                chain = "acompressor=threshold=-24dB:ratio=3:attack=8:release=120:makeup=3"
+                run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-af", chain, "-c:a", "pcm_s24le", precomp])
+                measured = measure(precomp, i, tp, lra)
+                ceiling_db = None
+                for _ in range(6):
+                    over = short_of_headroom(measured)
+                    if over <= 0.2:
+                        break
+                    ceiling_db = (float(measured["input_tp"]) if ceiling_db is None else ceiling_db) - over - 0.3
+                    limited = chain + f",alimiter=limit={10 ** (ceiling_db / 20):.4f}:level=disabled:attack=3:release=60"
+                    run(["ffmpeg", "-y", "-v", "error", "-i", src, "-vn", "-af", limited, "-c:a", "pcm_s24le", precomp])
+                    measured = measure(precomp, i, tp, lra)
+                work_src = precomp
+                print(f"pass 1 (after pre-processing): input {measured['input_i']} LUFS, true peak {measured['input_tp']} dBTP, LRA {measured['input_lra']}")
+
+            # Preserve the existing loudness-range policy and final tolerances.
+            lra2 = min(20.0, max(lra, float(measured["input_lra"]) + 0.5))
+            flt = (f"loudnorm=I={i}:TP={tp_aim:.6g}:LRA={lra2}:measured_I={measured['input_i']}:measured_TP={measured['input_tp']}:"
+                   f"measured_LRA={measured['input_lra']}:measured_thresh={measured['input_thresh']}:offset={measured['target_offset']}:linear=true")
+            cmd = ["ffmpeg", "-y", "-v", "error", "-i", src]
+            if is_video and work_src != src:
+                cmd += ["-i", work_src, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", flt + ",aresample=48000", "-c:a", "aac", "-b:a", "192k"]
+            elif is_video:
+                cmd += ["-map", "0:v", "-map", "0:a", "-c:v", "copy", "-af", flt + ",aresample=48000", "-c:a", "aac", "-b:a", "192k"]
+            elif dst.suffix.lower() == ".wav":
+                cmd = ["ffmpeg", "-y", "-v", "error", "-i", work_src, "-af", flt, "-ar", "48000", "-c:a", "pcm_s24le"]
+            else:
+                cmd = ["ffmpeg", "-y", "-v", "error", "-i", work_src, "-af", flt + ",aresample=48000", "-c:a", "aac", "-b:a", "192k"]
+            run(cmd + [candidate])
+            m2 = measure(candidate, i, tp, lra)
+            loudness, peak = float(m2["input_i"]), float(m2["input_tp"])
+            ok = math.isfinite(loudness) and math.isfinite(peak) and abs(loudness - i) <= 1.0 and peak <= tp + 0.3
+            print(f"result: {m2['input_i']} LUFS, true peak {m2['input_tp']} dBTP  (target {i} LUFS / {tp} dBTP) -> {'PASS' if ok else 'CHECK'}")
+            if ok:
+                # Existing destination remains intact until a trial passes.
+                os.replace(candidate, dst)
+                return 0
+            if not math.isfinite(peak) or peak <= tp + 0.3 or attempt == 3:
+                break
+            # Account for the measured peak excess rather than guessing a new
+            # fixed margin. 0.3 dB additional safety headroom; bounded retry.
+            tp_aim -= max(0.3, peak - tp + 0.3)
+            print(f"Decoded peak too high; retrying from original at {tp_aim:.2f} dBTP")
+    print("CHECK: no verified output was published")
+    return 1
 
 
 if __name__ == "__main__":

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import secrets
+import sqlite3
 from pathlib import Path
 from typing import Any, Literal
 from fastapi import APIRouter, HTTPException, Request
@@ -159,6 +160,102 @@ def files_upload(request: Request, body: UploadIn) -> dict[str, Any]:
     return {"path": dest.relative_to(sandbox.default_root().resolve()).as_posix(), "size": len(raw), "notes": notes}
 
 
+@router.get("/api/files/studio-capabilities")
+def files_studio_capabilities(request: Request):
+    import os
+    from mewlith.studio_handoff import STUDIO_EXTENSIONS
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403, "Studio copy requires a local authenticated session.")
+    enabled = os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL") == "1"
+    return {"enabled": enabled,
+            "extensions": {name: sorted(exts) for name, exts in STUDIO_EXTENSIONS.items()} if enabled else {}}
+
+
+def _retention_enabled(request: Request) -> bool:
+    import os
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403,"Managed retention requires a local authenticated session.")
+    return (os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL")=="1" and
+            os.environ.get("MEWLITH_MANAGED_RETENTION_EXPERIMENTAL")=="1")
+
+
+class RetentionReviewIn(BaseModel):
+    scope: str = Field(...,pattern=r"^[0-9a-f]{12}$",strict=True)
+
+
+class RetentionRemoveIn(RetentionReviewIn):
+    review_token: str = Field(...,pattern=r"^[0-9a-f]{64}$",strict=True)
+    confirmation: Literal["REMOVE_MANAGED_COPIES"]
+
+
+@router.get("/api/files/managed-retention")
+def files_managed_retention(request: Request):
+    from mewlith.artifact_catalog import ArtifactCatalog, CatalogError
+    from mewlith.artifact_retention import inventory
+    if not _retention_enabled(request):
+        return {"enabled":False,"scopes":[],"total":0,"truncated":False}
+    try:
+        return {"enabled":True,**inventory(ArtifactCatalog())}
+    except (CatalogError,OSError,sqlite3.Error):
+        raise HTTPException(409,"Managed-copy inventory unavailable.") from None
+
+
+@router.post("/api/files/managed-retention/review")
+def files_managed_retention_review(request: Request,body: RetentionReviewIn):
+    from mewlith.artifact_catalog import ArtifactCatalog, CatalogError
+    from mewlith.artifact_retention import review
+    from mewlith.routes._common import TASKS
+    if not _retention_enabled(request):
+        raise HTTPException(404,"Managed retention unavailable.")
+    try:
+        return review(ArtifactCatalog(),body.scope,active_check=TASKS.active_for_conversation)
+    except (CatalogError,OSError,sqlite3.Error):
+        raise HTTPException(409,"Deleted-chat copies cannot be reviewed now.") from None
+
+
+@router.post("/api/files/managed-retention/remove")
+def files_managed_retention_remove(request: Request,body: RetentionRemoveIn):
+    from mewlith.artifact_catalog import ArtifactCatalog, CatalogError
+    from mewlith.artifact_retention import remove
+    from mewlith.routes._common import TASKS
+    if not _retention_enabled(request):
+        raise HTTPException(404,"Managed retention unavailable.")
+    try:
+        return remove(ArtifactCatalog(),body.scope,body.review_token,active_check=TASKS.active_for_conversation)
+    except (CatalogError,OSError,sqlite3.Error):
+        raise HTTPException(409,"Retention review no longer valid. Review again.") from None
+
+
+class StudioCopyIn(BaseModel):
+    path: str = Field(..., min_length=1, max_length=1000)
+    studio: Literal["documents", "spreadsheets", "visual"]
+
+
+@router.post("/api/files/studio-copy")
+def files_studio_copy(request: Request, body: StudioCopyIn):
+    import os
+    from mewlith.artifact_catalog import CatalogError
+    from mewlith.artifact_producers import _open_output
+    from mewlith.studio_handoff import copy_into_studio
+
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403, "Studio copy requires a local authenticated session.")
+    if os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL") != "1":
+        raise HTTPException(404, "Studio copy unavailable.")
+    root = sandbox.default_root().resolve()
+    relative = Path(body.path)
+    if relative.is_absolute() or relative.drive or not relative.parts or ".." in relative.parts:
+        raise HTTPException(400, "Invalid workspace file.")
+    path = _ws_path(body.path)
+    if path != root / relative:
+        raise HTTPException(400, "Linked or outside workspace file refused.")
+    try:
+        with _open_output(root, relative) as stream:
+            return copy_into_studio(request, stream=stream, name=relative.name, studio=body.studio)
+    except CatalogError:
+        raise HTTPException(400, "File could not be safely opened.") from None
+
+
 @router.get("/api/files/download")
 def files_download(request: Request, path: str):
     _authorise(request)
@@ -236,6 +333,40 @@ def files_delete(request: Request, body: FileDeleteIn) -> dict[str, Any]:
     else:
         p.unlink()
     return {"ok": True}
+
+
+def _viewer_workspace(request: Request, path: str, *, raster_only: bool, page: int, sheet: int = 0, offset: int = 0):
+    import os
+    from fastapi.responses import Response
+    from mewlith.artifact_catalog import CatalogError
+    from mewlith.artifact_producers import _open_output
+    from mewlith.file_viewer import materialise, preview_info, raster
+    if not _local(request) or not _session_ok(request):
+        raise HTTPException(403, "Internal viewer requires a local authenticated session.")
+    if os.environ.get("MEWLITH_ARTIFACT_CATALOG_EXPERIMENTAL") != "1":
+        raise HTTPException(404, "Internal viewer unavailable.")
+    relative=Path(path)
+    root=sandbox.default_root().resolve()
+    if relative.is_absolute() or relative.drive or not relative.parts or ".." in relative.parts or _ws_path(path)!=root/relative:
+        raise HTTPException(400,"Invalid workspace file.")
+    try:
+        with _open_output(root,relative) as stream, materialise(stream,relative.name) as snapshot:
+            if raster_only:
+                return Response(raster(snapshot,page=page),media_type="image/png",
+                    headers={"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'none'","Cache-Control":"no-store"})
+            return preview_info(snapshot,page=page,sheet=sheet,offset=offset)
+    except CatalogError:
+        raise HTTPException(400,"File could not be safely opened.") from None
+
+
+@router.get("/api/files/preview-info")
+def files_preview_info(request: Request,path: str,page: int=1,sheet: int=0,offset: int=0):
+    return _viewer_workspace(request,path,raster_only=False,page=page,sheet=sheet,offset=offset)
+
+
+@router.get("/api/files/view-raster")
+def files_view_raster(request: Request,path: str,page: int=1):
+    return _viewer_workspace(request,path,raster_only=True,page=page)
 
 
 @router.get("/api/files/preview")

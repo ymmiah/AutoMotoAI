@@ -24,11 +24,63 @@ export function createFiles(ctx) {
         h("button", { class: "btn", id: "fRefresh" }, iconNode("refresh"), " Refresh"),
         h("button", { class: "btn primary", id: "fUploadBtn" }, iconNode("upload"), " Upload")),
       h("div", { id: "fNote", class: "muted", style: "font-size:13px;margin:6px 0 12px" }),
+      h("section", { id: "managedRetention", class: "card", hidden: true }),
       h("div", { class: "grid files-grid", id: "fList" })));
     const focus = sessionStorage.getItem("mewlith_focus_file");
     sessionStorage.removeItem("mewlith_focus_file");
     let dir = focus ? (focus.includes("/") ? focus.split("/").slice(0, -1).join("/") : ".") : (sessionStorage.getItem("mewlith_files_dir") || ".");
     const fmt = (n) => n == null ? "" : n < 1024 ? `${n} B` : n < 1048576 ? `${(n / 1024).toFixed(0)} KB` : `${(n / 1048576).toFixed(1)} MB`;
+    const retention = $("#managedRetention");
+    async function drawRetention(message = "") {
+      if (!retention?.isConnected) return;
+      let inventory;
+      try { inventory = await api("/api/files/managed-retention"); } catch { return; }
+      if (!retention.isConnected || inventory.enabled !== true) return;
+      retention.hidden = false;
+      const status = h("p", {role:"status", class:"muted"}, message);
+      const list = h("div", {class:"row",style:"flex-wrap:wrap;align-items:center;gap:8px"});
+      const reviewBox = h("div", {"aria-live":"polite",style:"border-top:1px solid var(--line);padding-top:10px;margin-top:12px"});
+      retention.replaceChildren(h("h3",null,"Managed chat copies"),
+        h("p","muted","Review retained copies from deleted chats. Workspace originals and shared copies stay intact."),
+        status, list, reviewBox);
+      list.append(h("span",{class:"muted",style:"margin-right:8px"},inventory.total ? inventory.total+" deleted conversation(s) have retained copies." : "No retained copies from deleted chats."));
+      for (const scope of inventory.scopes || []) {
+        const button=h("button",{type:"button",class:"btn sm"},"Review "+scope);
+        button.onclick=async()=>{
+          button.disabled=true;reviewBox.replaceChildren(h("p","muted","Checking exact retained copies…"));
+          try {
+            const plan=await api("/api/files/managed-retention/review",{scope},"POST");
+            if(!reviewBox.isConnected)return;
+            const names=h("ul",{style:"max-height:180px;overflow:auto;margin:8px 0"},...plan.files.map(file=>h("li",null,file.name+" ("+file.state+")")));
+            reviewBox.replaceChildren(h("h4",null,"Review deleted conversation "+scope),
+              h("p",null,plan.records+" managed copies · "+plan.revisions+" revisions · "+fmt(plan.exclusive_bytes)+" exclusive storage"),
+              h("p","muted",plan.shared_blobs+" shared blob(s) will be preserved. "+plan.pending+" pending cleanup item(s)."),
+              names);
+            if(plan.blocked||!plan.review_token){
+              reviewBox.append(h("p","muted","A task is still active or generating; no removal is available."));return;
+            }
+            const remove=h("button",{class:"btn danger",type:"button"},"Permanently remove managed copies");
+            const cancel=h("button",{class:"btn",type:"button"},"Cancel");
+            cancel.onclick=()=>reviewBox.replaceChildren();
+            remove.onclick=async()=>{
+              remove.disabled=true;cancel.disabled=true;
+              try {
+                const result=await api("/api/files/managed-retention/remove",{scope,review_token:plan.review_token,confirmation:"REMOVE_MANAGED_COPIES"},"POST");
+                await drawRetention(result.records_removed+" managed copy record(s) removed; "+result.blobs_removed+" exclusive blob(s) removed. "+result.pending+" pending. Workspace originals unchanged.");
+              } catch(e) {
+                await drawRetention(e.message+" No further action was taken; review again.");
+              }
+            };
+            reviewBox.append(h("p","muted","Originals, downloads and backups stay intact. Not forensic erasure. Review expires in five minutes."),
+              h("div","row",remove,cancel));
+          } catch(e) {reviewBox.replaceChildren(h("p","muted",e.message));}
+          finally {button.disabled=false;}
+        };
+        list.append(button);
+      }
+      if(inventory.truncated) list.append(h("p","muted","Showing the first 100 deleted conversations; review remaining scopes after cleanup."));
+    }
+    drawRetention();
     const prevUrl = (p) => `/api/files/preview?path=${encodeURIComponent(p)}&page=1`;
     const dlUrl = (p) => `/api/files/download?path=${encodeURIComponent(p)}`;
     async function draw() {
@@ -78,7 +130,7 @@ export function createFiles(ctx) {
       };
       $$("[data-open-document]").forEach((b) => b.onclick = () => {
         sessionStorage.setItem("mewlith_document_open_path", b.dataset.openDocument);
-        history.pushState(null, "", "#/documents");
+        history.pushState(null, "", "#/documents/advanced");
         Promise.resolve(renderRoute()).catch(err => toast("Could not open Document Assistant: " + err.message, "bad"));
       });
       $$("[data-studio-image]").forEach((b) => b.onclick = () =>
